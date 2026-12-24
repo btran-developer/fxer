@@ -14,8 +14,10 @@ public struct ShellCommand: Sendable {
     public static let name = "fx"
     private let script: String
     private let home: String
+    /// How a link into this app ends, wherever the app is. One into another copy, with another name, is not ours.
+    private var ending: String { "/" + script.split(separator: "/").suffix(4).joined(separator: "/") }
 
-    /// - Parameter script: inside the app.
+    /// - Parameter script: inside the app, as in `FXer.app/Contents/Resources/fx`.
     public init(script: String, home: String = NSHomeDirectory()) {
         self.script = script
         self.home = home
@@ -45,10 +47,10 @@ public struct ShellCommand: Sendable {
         return unlink(link) == 0 ? nil : String(cString: strerror(errno))
     }
 
-    /// A link into an FXer app, this one or one that was moved since.
+    /// A link into this app, here or where it was before it was moved.
     private func isOurs(_ path: String) -> Bool {
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return false }
-        return target == script || target.hasSuffix("/FXer.app/Contents/Resources/fx")
+        return target == script || target.hasSuffix(ending)
     }
 
     private func isSuitable(_ folder: String) -> Bool {
