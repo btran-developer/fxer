@@ -85,6 +85,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     }()
     private var hasStack = false
     private let line = NSStackView()
+    private var markColour = NSColor.labelColor
     /// `M`, or a dot when something inside has changed.
     private let mark = NSTextField(labelWithString: "")
     private var shownPath = ""
@@ -142,7 +143,8 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
             ])
         }
         mark.stringValue = decoration.change?.letter ?? (decoration.hasChangesInside ? "•" : "")
-        mark.textColor = decoration.change.map(ProjectStyle.colour) ?? ProjectStyle.orange
+        markColour = decoration.change.map(ProjectStyle.colour) ?? ProjectStyle.orange
+        showMarkColour()
         mark.toolTip = decoration.change?.word ?? (decoration.hasChangesInside ? "Something inside has changed" : nil)
         mark.setAccessibilityElement(false)
         showStack([])
@@ -182,6 +184,15 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         }
     }
 
+    /// White on the blue of a selected row, where no other colour can be read.
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { showMarkColour() } }
+
+    private func showMarkColour() {
+        let isOnBlue = backgroundStyle == .emphasized
+        mark.textColor = isOnBlue ? .alternateSelectedControlTextColor : markColour
+        if hasStack { stack.isOnBlue = isOnBlue }
+    }
+
     private func showStack(_ stacks: [Stack]) {
         let first = stacks.first { $0.mark != nil }
         guard let first else {
@@ -189,6 +200,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
             return
         }
         stack.isHidden = false
+        stack.isOnBlue = backgroundStyle == .emphasized
         stack.show(first.mark!, ProjectStyle.colour(of: first.family))
         stack.toolTip = stacks.map(\.title).joined(separator: ", ")
         stack.setAccessibilityLabel(first.title + " project")

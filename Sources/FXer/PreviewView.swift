@@ -176,7 +176,7 @@ final class PreviewView: NSView {
                 CodeView.Line(
                     old: line.old.map(String.init), number: line.new.map(String.init),
                     tint: line.kind == .added ? ProjectStyle.green.withAlphaComponent(0.13) : line.kind == .removed ? ProjectStyle.red.withAlphaComponent(0.12)
-                        : line.kind == .hunk ? NSColor.labelColor.withAlphaComponent(0.05) : nil,
+                        : line.kind == .hunk ? NSColor.quaternarySystemFill : nil,
                     sign: line.kind == .added ? "+" : line.kind == .removed ? "−" : nil
                 )
             }

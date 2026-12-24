@@ -14,12 +14,14 @@ final class ProjectBar: NSView {
     let branch = NSTextField(labelWithString: "")
     private let branchIcon = NSImageView(image: NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: nil)!)
     private let sync = NSTextField(labelWithString: "")
+    private let row = NSStackView()
 
     init() {
         super.init(frame: .zero)
         name.font = .systemFont(ofSize: 13, weight: .semibold)
         name.onClick = { [weak self] in self?.onRoot?() }
-        package.font = .systemFont(ofSize: 12)
+        // The size of the name, so that both stand on one line.
+        package.font = .systemFont(ofSize: 13)
         package.onClick = { [weak self] in self?.onPackage?() }
         changes.onClick = { [weak self] in self?.onChanges?() }
         run.onClick = { [weak self] in
@@ -32,15 +34,15 @@ final class ProjectBar: NSView {
             label.textColor = .secondaryLabelColor
             label.lineBreakMode = .byTruncatingMiddle
         }
+        stack.lineBreakMode = .byTruncatingTail
         sync.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
         branchIcon.symbolConfiguration = .init(pointSize: 10.5, weight: .medium)
         branchIcon.contentTintColor = .secondaryLabelColor
 
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [name, package, stack, branchIcon, branch, sync, changes, gap, run])
+        row.setViews([name, package, stack, branchIcon, branch, sync, changes, gap, run], in: .leading)
         row.spacing = 6
-        row.setCustomSpacing(2, after: name)
         row.setCustomSpacing(12, after: stack)
         row.setCustomSpacing(4, after: branchIcon)
         row.setCustomSpacing(8, after: branch)
@@ -76,6 +78,8 @@ final class ProjectBar: NSView {
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
         package.isHidden = project.packagePath == nil
+        // Both buttons have room at their sides, which would tear the path apart.
+        row.setCustomSpacing(package.isHidden ? 2 : -5, after: name)
         package.set("› " + SmallFile.displayable(project.packagePath ?? ""), colour: .secondaryLabelColor)
         package.toolTip = "Go to \(project.package)"
         stack.stringValue = project.stacks.prefix(2).map(\.title).joined(separator: "  +  ")

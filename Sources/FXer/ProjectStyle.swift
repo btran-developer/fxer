@@ -77,6 +77,7 @@ final class StackMarks {
 /// `JS` in a small rounded box.
 final class StackPill: NSView {
     private var text = "", colour = NSColor.secondaryLabelColor
+    var isOnBlue = false { didSet { if isOnBlue != oldValue { needsDisplay = true } } }
 
     func show(_ text: String, _ colour: NSColor) {
         self.text = text
@@ -87,7 +88,8 @@ final class StackPill: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        colour.withAlphaComponent(0.15).setFill()
+        let colour = isOnBlue ? NSColor.alternateSelectedControlTextColor : colour
+        colour.withAlphaComponent(isOnBlue ? 0.25 : 0.15).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
         let font = NSFont.systemFont(ofSize: 9.5, weight: .bold)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colour]

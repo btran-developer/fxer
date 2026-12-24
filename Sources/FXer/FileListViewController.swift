@@ -196,15 +196,24 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         view.window?.recalculateKeyViewLoop()
     }
 
+    private func showKind(_ shows: Bool) {
+        guard let kind = table.tableColumn(withIdentifier: .init(ItemOrder.Column.kind.rawValue)), kind.isHidden == shows,
+              let name = table.tableColumn(withIdentifier: .init(ItemOrder.Column.name.rawValue)) else { return }
+        // The table fits the names again when the column returns. When it goes, that isn't enough if
+        // the columns were wider than the list, as they are beside the preview.
+        let before = name.width
+        kind.isHidden = !shows
+        guard !shows else { return }
+        let columns = table.tableColumns.filter { !$0.isHidden }
+        let others = columns.map { $0.width + table.intercellSpacing.width }.reduce(0, +) - name.width
+        name.width = max(before, (table.enclosingScrollView?.contentSize.width ?? 0) - others - 20)
+    }
+
     private func updateBars() {
         projectBar.isHidden = model.project == nil
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room.
-        let kind = table.tableColumn(withIdentifier: .init(ItemOrder.Column.kind.rawValue))
-        if kind?.isHidden != (model.changes != nil) {
-            kind?.isHidden = model.changes != nil
-            table.sizeToFit()
-        }
+        showKind(model.changes == nil)
         if let project = model.project { projectBar.show(project, status: model.status, showsChanges: model.changes != nil) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count

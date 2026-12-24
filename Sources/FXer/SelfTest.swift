@@ -637,9 +637,15 @@ enum SelfTest {
         }
 
         // What changed.
+        func width(_ column: ItemOrder.Column) -> CGFloat { table.tableColumn(withIdentifier: .init(column.rawValue))?.width ?? 0 }
+        let widths = (width(.name), width(.modified), width(.size))
         await press("g", .command)
         await check("Cmd-G lists what changed, in groups") {
             model.changes?.isRunning == false && names() == ["gone.ts", "main.ts", "new.txt"] && list.rowKeys.first == "/heading/Not Staged" && !list.changesBar.isHidden
+        }
+        await check("names get the room of the hidden column, and dates stay in view") {
+            width(.name) > widths.0 && width(.modified) == widths.1 && width(.size) == widths.2
+                && table.rect(ofColumn: table.column(withIdentifier: .init("size"))).maxX <= table.visibleRect.maxX
         }
         await check("the first is selected, and a deleted file can't be opened or trashed") {
             selected() == ["gone.ts"] && browser.obstacle(to: #selector(BrowserWindowController.openSelection)) == "This file was deleted"
@@ -655,6 +661,11 @@ enum SelfTest {
         await check("Escape closes the preview first") { !browser.previewPanel.isVisible && model.changes != nil }
         await press("\u{1b}")
         await check("and then goes back to the folder") { model.changes == nil && names().contains("package.json") && list.changesBar.isHidden }
+        print("note  column widths before and after: \(widths), \((width(.name), width(.modified), width(.size)))")
+        await check("with every column in view again") {
+            width(.name) >= 160 && width(.modified) == widths.1 && width(.size) == widths.2
+                && table.rect(ofColumn: table.column(withIdentifier: .init("kind"))).maxX <= table.visibleRect.maxX
+        }
         await git("add", "-A")
         await git("commit", "-qm", "y")
         await press("g", .command)
@@ -702,10 +713,16 @@ enum SelfTest {
         await check("folders with projects are recognised") { StackMarks.shared.known(base + "/app") == "JS" && StackMarks.shared.known(base + "/loose") == "Rs" && StackMarks.shared.known(base + "/plain") == nil }
         model.open(app)
         await check("back in the project") { model.path == app && model.status != nil }
-        try? await Task.sleep(for: .seconds(1.5))
-        let count = Repository.readings
-        try? await Task.sleep(for: .seconds(2))
-        await check("git comes to rest when nothing happens") { Repository.readings == count }
+        // A file event can still arrive late. Were reading to cause events, there would be a reading about every half second.
+        var count = Repository.readings, history: [Int] = [], calm = 0
+        for _ in 0..<16 where calm < 8 {
+            try? await Task.sleep(for: .milliseconds(500))
+            history.append(Repository.readings - count)
+            calm = Repository.readings == count ? calm + 1 : 0
+            count = Repository.readings
+        }
+        print("note  git readings in each half second at rest: \(history)")
+        await check("git comes to rest when nothing happens") { calm >= 8 }
         await check("no lock is left") { !files.fileExists(atPath: app + "/.git/index.lock") }
 
         // No two items may share a shortcut.

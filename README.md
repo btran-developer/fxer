@@ -7,6 +7,15 @@ A native macOS file manager for developers: the Finder that understands projects
 It browses, copies, moves, renames and creates. Every change can be undone, nothing is ever
 overwritten, and what gets replaced or removed goes to the Trash.
 
+**It knows when you are in a project.** A slim bar shows what it is made with, the branch and what changed,
+and **Run** starts the project's own commands in your terminal, only when you pick one. Generated folders
+fold into one quiet row with their size. Small letters show what git thinks of each file.
+
+**⌘G shows what changed**, and Space or the preview beside the list (⇧⌘P) shows the difference.
+Space also shows code in colour, Markdown as a page and JSON laid out.
+
+![What changed, with the preview beside it](docs/screenshots/changes.png)
+
 **⌘K goes to anything**: folders you use, files of the project, every command, or a path.
 Paste `src/main.ts:12:5` from a compiler and your editor opens at that line.
 
@@ -35,7 +44,8 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | `scripts/build.sh` | Release build. `--debug` adds the developer launch options, `--open` starts it. |
 | `scripts/test.sh` | Unit tests. |
 | `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few seconds. |
-| `scripts/bench.sh` | Times opening a folder of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
+| `scripts/bench.sh` | Times opening a folder and a repository of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
+| `scripts/sample-project.sh` | Makes a small made-up project, for screenshots. |
 | `scripts/signing-setup.sh` | Once per Mac: a local signing certificate, so macOS keeps folder permissions between builds. |
 
 ## Keys
@@ -53,7 +63,11 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Undo, redo | ⌘Z ⇧⌘Z |
 | Enclosing folder | ⌘↑ |
 | Back, forward | ⌘[ ⌘] |
-| Quick Look | Space, ⌘Y |
+| Preview, Quick Look | Space, ⌘Y |
+| Preview beside the list | ⇧⌘P |
+| What changed in the project | ⌘G |
+| Run a command of the project | ⌥⌘R |
+| Project root | ⇧⌘↑ |
 | Go to anything: folder, file, command, path | ⌘K, ⇧⌘G |
 | Show a result in its folder | ⌘Return |
 | Filter | ⌘F |

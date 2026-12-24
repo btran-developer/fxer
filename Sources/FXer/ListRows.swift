@@ -95,6 +95,8 @@ final class QuietCell: NSTableCellView {
 
     func show(_ text: String, names: String, isExpanded: Bool) {
         label.stringValue = text
+        // Beside the folders it is about, and out of the way otherwise.
+        trash.isHidden = !isExpanded
         toolTip = names
         arrow.image = NSImage(systemSymbolName: isExpanded ? "chevron.down" : "chevron.right", accessibilityDescription: isExpanded ? "Fold" : "Unfold")?
             .withSymbolConfiguration(.init(pointSize: 9.5, weight: .semibold))
