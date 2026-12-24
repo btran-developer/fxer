@@ -1,0 +1,619 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import FXCore
+
+/// Two folders and a pretend Trash, with short ways to fill and inspect them.
+private final class Desk {
+    let temp: TempFolder
+    let ops: FileOperations
+    var a: String { temp.path + "/a" }
+    var b: String { temp.path + "/b" }
+    var bin: String { temp.path + "/bin" }
+
+    init(trash: (any Trash)? = nil) throws {
+        temp = try TempFolder()
+        for name in ["a", "b", "bin"] { try temp.folder(name) }
+        let bin = temp.path + "/bin"
+        ops = FileOperations(trash: trash ?? FolderTrash { _ in bin })
+    }
+
+    func write(_ path: String, _ text: String) throws {
+        let full = temp.path + "/" + path
+        try FileManager.default.createDirectory(atPath: PathTools.parent(of: full)!, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: URL(filePath: full))
+    }
+
+    func read(_ path: String) -> String? { try? String(contentsOfFile: temp.path + "/" + path, encoding: .utf8) }
+
+    /// Everything below, as `path=contents`. Two equal lists mean nothing was lost.
+    func tree(_ folder: String = "") -> [String] { contents(temp.path + (folder.isEmpty ? "" : "/" + folder)) }
+
+    /// The same without the Trash.
+    func files() -> [String] { tree().filter { !$0.hasPrefix("bin") } }
+
+    func answer(_ resolutions: Resolution..., all: Bool = false) -> FileOperations.Resolver {
+        let queue = Mutex(resolutions)
+        return { _ in queue.withLock { Decision($0.count > 1 ? $0.removeFirst() : $0[0], appliesToAll: all) } }
+    }
+}
+
+private func contents(_ root: String) -> [String] {
+    (FileManager.default.subpaths(atPath: root) ?? []).sorted().map { name in
+        let path = root + "/" + name
+        guard let stamp = Stamp(path) else { return name + "?" }
+        if stamp.isFolder { return name + "/" }
+        if stamp.type == S_IFLNK { return name + "->" + ((try? TreeCopy.linkTarget(path)) ?? "?") }
+        return name + "=" + ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "?")
+    }
+}
+
+private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.contains(Disk.temporaryPrefix) } }
+
+@Suite struct OperationTests {
+    // MARK: Copy, move, duplicate
+
+    @Test func copyLeavesTheOriginal() throws {
+        let desk = try Desk()
+        try desk.write("a/x.txt", "one")
+        let outcome = desk.ops.perform(.copy([desk.a + "/x.txt"], to: desk.b))
+        #expect(outcome.failures.isEmpty)
+        #expect(outcome.results == [desk.b + "/x.txt"])
+        #expect(desk.read("a/x.txt") == "one" && desk.read("b/x.txt") == "one")
+        #expect(outcome.record.name == "Copy of “x.txt”")
+    }
+
+    @Test func moveFolderWithContents() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/deep/x", "1")
+        let outcome = desk.ops.perform(.move([desk.a + "/dir"], to: desk.b))
+        #expect(outcome.failures.isEmpty)
+        #expect(desk.tree("a").isEmpty)
+        #expect(desk.read("b/dir/deep/x") == "1")
+    }
+
+    @Test func copyIntoTheSameFolderMakesACopy() throws {
+        let desk = try Desk()
+        try desk.write("a/x.tar.gz", "1")
+        desk.ops.perform(.copy([desk.a + "/x.tar.gz"], to: desk.a))
+        desk.ops.perform(.duplicate([desk.a + "/x.tar.gz"]))
+        #expect(desk.tree("a") == ["x copy 2.tar.gz=1", "x copy.tar.gz=1", "x.tar.gz=1"])
+    }
+
+    @Test func moveIntoTheSameFolderDoesNothing() throws {
+        let desk = try Desk()
+        try desk.write("a/x", "1")
+        let outcome = desk.ops.perform(.move([desk.a + "/x"], to: desk.a))
+        #expect(outcome.record.steps.isEmpty && outcome.failures.isEmpty)
+        #expect(desk.tree("a") == ["x=1"])
+    }
+
+    @Test func metadataSurvivesCopying() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/x", "1")
+        let x = desk.a + "/dir/x"
+        for path in [x, desk.a + "/dir"] {
+            setxattr(path, "com.apple.metadata:_kMDItemUserTags", "tag", 3, 0, 0)
+        }
+        chmod(x, 0o751)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000), .creationDate: Date(timeIntervalSince1970: 900_000)], ofItemAtPath: x)
+        chmod(desk.a + "/dir", 0o555)
+        try desk.temp.link("a/link", to: "dir/x")
+        try desk.temp.link("a/broken", to: "nowhere")
+        let outcome = desk.ops.perform(.copy(["dir", "link", "broken"].map { desk.a + "/" + $0 }, to: desk.b))
+        #expect(outcome.failures.isEmpty)
+        let made = try FileManager.default.attributesOfItem(atPath: desk.b + "/dir/x")
+        #expect(made[.posixPermissions] as? Int == 0o751)
+        #expect(made[.modificationDate] as? Date == Date(timeIntervalSince1970: 1_000_000))
+        #expect(made[.creationDate] as? Date == Date(timeIntervalSince1970: 900_000))
+        #expect(getxattr(desk.b + "/dir/x", "com.apple.metadata:_kMDItemUserTags", nil, 0, 0, 0) == 3)
+        #expect(getxattr(desk.b + "/dir", "com.apple.metadata:_kMDItemUserTags", nil, 0, 0, 0) == 3)
+        #expect(try TreeCopy.linkTarget(desk.b + "/link") == "dir/x")
+        #expect(try TreeCopy.linkTarget(desk.b + "/broken") == "nowhere")
+        chmod(desk.b + "/dir", 0o755)
+    }
+
+    @Test func folderIntoItselfIsRefused() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/sub/x", "1")
+        try desk.temp.link("b/sneaky", to: desk.a + "/dir/sub")
+        let before = desk.tree()
+        for target in [desk.a + "/dir", desk.a + "/dir/sub", desk.b + "/sneaky"] {
+            #expect(desk.ops.perform(.move([desk.a + "/dir"], to: target)).failures.first?.error == .intoItself("dir"))
+            #expect(desk.ops.perform(.copy([desk.a + "/dir"], to: target)).failures.first?.error == .intoItself("dir"))
+        }
+        #expect(desk.tree() == before)
+    }
+
+    @Test func vanishedSourceDoesNotStopTheOthers() throws {
+        let desk = try Desk()
+        try desk.write("a/y", "1")
+        let outcome = desk.ops.perform(.copy([desk.a + "/gone", desk.a + "/y"], to: desk.b))
+        #expect(outcome.failures.map(\.error) == [.vanished("gone")])
+        #expect(desk.tree("b") == ["y=1"])
+    }
+
+    @Test func pipesCopyAndSocketsAreRefusedWithoutHanging() throws {
+        let desk = try Desk()
+        mkfifo(desk.a + "/pipe", 0o600)
+        #expect(desk.ops.perform(.copy([desk.a + "/pipe"], to: desk.b)).failures.isEmpty)
+        #expect(Stamp(desk.b + "/pipe")?.type == S_IFIFO)
+    }
+
+    @Test func readOnlyFolderIsReportedAndUntouched() throws {
+        let desk = try Desk()
+        try desk.write("a/x", "1")
+        chmod(desk.b, 0o555)
+        #expect(desk.ops.perform(.copy([desk.a + "/x"], to: desk.b)).failures.first?.error == .noPermission("b"))
+        #expect(desk.ops.perform(.move([desk.a + "/x"], to: desk.b)).failures.first?.error == .noPermission("b"))
+        #expect(desk.ops.perform(.newFolder(in: desk.b)).failures.first?.error == .noPermission("b"))
+        #expect(desk.read("a/x") == "1")
+    }
+
+    @Test func unreadableFileInAFolderLeavesNoHalfCopy() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/1", "1")
+        try desk.write("a/dir/2", "2")
+        chmod(desk.a + "/dir/2", 0)
+        let outcome = desk.ops.perform(.copy([desk.a + "/dir"], to: desk.b))
+        #expect(outcome.failures.count == 1)
+        #expect(desk.tree("b").isEmpty)
+    }
+
+    @Test func lockedFiles() throws {
+        let desk = try Desk()
+        try desk.write("a/x", "1")
+        let x = desk.a + "/x"
+        lchflags(x, UInt32(UF_IMMUTABLE))
+        #expect(desk.ops.perform(.trash([x])).failures.first?.error == .locked("x"))
+        #expect(desk.ops.perform(.rename(x, to: "y")).failures.first?.error == .locked("x"))
+        #expect(desk.ops.perform(.move([x], to: desk.b)).failures.first?.error == .locked("x"))
+        #expect(desk.ops.perform(.copy([x], to: desk.b)).failures.isEmpty)
+        #expect(desk.read("b/x") == "1")
+        #expect(Stamp(desk.b + "/x")?.isLocked == true)
+        #expect(leftovers(desk.temp.path).isEmpty)
+        // A locked file in the way is not replaced.
+        try desk.write("a/new/x", "2")
+        let replace = desk.ops.perform(.copy([desk.a + "/new/x"], to: desk.b), resolve: desk.answer(.replace))
+        #expect(replace.failures.first?.error == .locked("x"))
+        #expect(desk.read("b/x") == "1")
+    }
+
+    @Test func folderProtectedByAccessRulesStillCopies() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/x", "1")
+        try shell(["/bin/chmod", "+a", "everyone deny delete", desk.a + "/dir"])
+        #expect(desk.ops.perform(.copy([desk.a + "/dir"], to: desk.b)).failures.isEmpty)
+        #expect(desk.read("b/dir/x") == "1")
+        #expect(try shell(["/bin/ls", "-led", desk.b + "/dir"]).output.contains("deny delete"))
+        #expect(leftovers(desk.temp.path).isEmpty)
+    }
+
+    // MARK: Conflicts
+
+    @Test func keepBoth() throws {
+        let desk = try Desk()
+        try desk.write("a/x.txt", "new")
+        try desk.write("b/x.txt", "old")
+        let outcome = desk.ops.perform(.copy([desk.a + "/x.txt"], to: desk.b), resolve: desk.answer(.keepBoth))
+        #expect(desk.tree("b") == ["x 2.txt=new", "x.txt=old"])
+        #expect(outcome.results == [desk.b + "/x 2.txt"])
+    }
+
+    @Test(arguments: [true, false]) func replaceSendsTheOldOneToTheTrash(moves: Bool) throws {
+        let desk = try Desk()
+        try desk.write("a/x", "new")
+        try desk.write("b/x", "old")
+        let before = desk.tree()
+        let request: Request = moves ? .move([desk.a + "/x"], to: desk.b) : .copy([desk.a + "/x"], to: desk.b)
+        let outcome = desk.ops.perform(request, resolve: desk.answer(.replace))
+        #expect(desk.read("b/x") == "new" && desk.read("bin/x") == "old")
+        let undone = desk.ops.revert(outcome.record)
+        #expect(undone.failure == nil)
+        #expect(desk.read("a/x") == "new" && desk.read("b/x") == "old")
+        if moves { #expect(desk.tree() == before) }
+        #expect(desk.ops.revert(undone.reverted).failure == nil)
+        #expect(desk.read("b/x") == "new")
+    }
+
+    @Test func skipAndCancel() throws {
+        let desk = try Desk()
+        for name in ["1", "2", "3"] { try desk.write("a/" + name, "new"); try desk.write("b/" + name, "old") }
+        let sources = ["1", "2", "3"].map { desk.a + "/" + $0 }
+        let outcome = desk.ops.perform(.move(sources, to: desk.b), resolve: desk.answer(.skip, .replace, .cancel))
+        #expect(outcome.wasCancelled)
+        #expect(desk.tree("a") == ["1=new", "3=new"])
+        #expect(desk.tree("b") == ["1=old", "2=new", "3=old"])
+        #expect(desk.tree("bin") == ["2=old"])
+    }
+
+    @Test func applyToAllStaysWithinItsKind() throws {
+        let desk = try Desk()
+        for name in ["1", "2"] { try desk.write("a/" + name, "new"); try desk.write("b/" + name, "old") }
+        try desk.write("a/thing", "file")
+        try desk.write("b/thing/precious", "keep")
+        let asked = Mutex(0)
+        desk.ops.perform(.copy(["1", "2", "thing"].map { desk.a + "/" + $0 }, to: desk.b)) { conflict in
+            asked.withLock { $0 += 1 }
+            return conflict.existing.isFolder ? Decision(.skip) : Decision(.replace, appliesToAll: true)
+        }
+        #expect(asked.withLock { $0 } == 2)
+        #expect(desk.read("b/2") == "new" && desk.read("b/thing/precious") == "keep")
+    }
+
+    @Test(arguments: [true, false]) func mergeAndUndo(moves: Bool) throws {
+        let desk = try Desk()
+        try desk.write("a/dir/same", "new")
+        try desk.write("a/dir/sub/fresh", "f")
+        try desk.write("a/dir/only", "o")
+        try desk.write("b/dir/same", "old")
+        try desk.write("b/dir/sub/kept", "k")
+        let before = desk.tree()
+        let request: Request = moves ? .move([desk.a + "/dir"], to: desk.b) : .copy([desk.a + "/dir"], to: desk.b)
+        let outcome = desk.ops.perform(request, resolve: desk.answer(.merge, .replace))
+        #expect(outcome.failures.isEmpty)
+        #expect(desk.tree("b") == ["dir/", "dir/only=o", "dir/same=new", "dir/sub/", "dir/sub/fresh=f", "dir/sub/kept=k"])
+        #expect(desk.tree("a").isEmpty == moves)
+        let undone = desk.ops.revert(outcome.record)
+        #expect(undone.failure == nil)
+        if moves { #expect(desk.tree() == before) }
+        #expect(desk.tree("b") == ["dir/", "dir/same=old", "dir/sub/", "dir/sub/kept=k"])
+        #expect(desk.ops.revert(undone.reverted).failure == nil)
+        #expect(desk.read("b/dir/same") == "new" && desk.read("b/dir/sub/fresh") == "f")
+    }
+
+    @Test func mergeNeverWritesThroughALink() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/x", "1")
+        try desk.write("elsewhere/x", "mine")
+        try desk.temp.link("b/dir", to: "../elsewhere")
+        let outcome = desk.ops.perform(.copy([desk.a + "/dir"], to: desk.b), resolve: desk.answer(.merge))
+        #expect(desk.read("elsewhere/x") == "mine")
+        #expect(outcome.results == [desk.b + "/dir 2"])
+    }
+
+    @Test func skippedItemsStayWhenMerging() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/x", "new")
+        try desk.write("a/dir/y", "y")
+        try desk.write("b/dir/x", "old")
+        desk.ops.perform(.move([desk.a + "/dir"], to: desk.b), resolve: desk.answer(.merge, .skip))
+        #expect(desk.tree("a") == ["dir/", "dir/x=new"])
+        #expect(desk.tree("b") == ["dir/", "dir/x=old", "dir/y=y"])
+    }
+
+    @Test func replacingTheParentIsRefused() throws {
+        let desk = try Desk()
+        try desk.write("a/name/name", "inner")
+        let before = desk.tree()
+        for request in [Request.move([desk.a + "/name/name"], to: desk.a), .copy([desk.a + "/name/name"], to: desk.a)] {
+            let outcome = desk.ops.perform(request, resolve: desk.answer(.replace))
+            #expect(outcome.failures.first?.error == .replacesOwnParent("name"))
+        }
+        #expect(desk.tree() == before)
+    }
+
+    @Test func whatChangedWhileAskingIsAskedAgain() throws {
+        let desk = try Desk()
+        try desk.write("a/x", "new")
+        try desk.write("b/x", "old")
+        let path = desk.b + "/x", asked = Mutex(0)
+        desk.ops.perform(.copy([desk.a + "/x"], to: desk.b)) { _ in
+            let count = asked.withLock { $0 += 1; return $0 }
+            if count == 1 { try? Data("edited meanwhile".utf8).write(to: URL(filePath: path)); return Decision(.replace) }
+            return Decision(.skip)
+        }
+        #expect(asked.withLock { $0 } == 2)
+        #expect(desk.read("b/x") == "edited meanwhile")
+    }
+
+    private struct BrokenTrash: Trash {
+        func trash(_ path: String) throws -> String { throw OperationError.noTrash(PathTools.name(of: path)) }
+    }
+
+    @Test func withoutATrashNothingIsReplaced() throws {
+        let desk = try Desk(trash: BrokenTrash())
+        try desk.write("a/x", "new")
+        try desk.write("b/x", "old")
+        for request in [Request.copy([desk.a + "/x"], to: desk.b), .move([desk.a + "/x"], to: desk.b), .trash([desk.a + "/x"])] {
+            #expect(desk.ops.perform(request, resolve: desk.answer(.replace)).failures.first?.error == .noTrash("x"))
+        }
+        #expect(desk.tree() == ["a/", "a/x=new", "b/", "b/x=old", "bin/"])
+    }
+
+    /// Takes the freed name the moment the old item is gone.
+    private struct RacingTrash: Trash {
+        let inner: FolderTrash
+        func trash(_ path: String) throws -> String {
+            let moved = try inner.trash(path)
+            if PathTools.name(of: path) == "x" { try Data("intruder".utf8).write(to: URL(filePath: path)) }
+            return moved
+        }
+    }
+
+    @Test func aRaceForTheNameLosesNothing() throws {
+        let place = try TempFolder()
+        let bin = place.path
+        let desk = try Desk(trash: RacingTrash(inner: FolderTrash { _ in bin }))
+        try desk.write("a/x", "new")
+        try desk.write("b/x", "old")
+        let outcome = desk.ops.perform(.move([desk.a + "/x"], to: desk.b), resolve: desk.answer(.replace, .skip))
+        #expect(desk.read("a/x") == "new")
+        #expect(desk.read("b/x") == "intruder")
+        #expect(contents(bin) == ["x=old"])
+        #expect(outcome.record.steps.count == 1)
+    }
+
+    // MARK: Rename and create
+
+    @Test func renameAndCaseOnlyRename() throws {
+        let desk = try Desk()
+        try desk.write("a/readme", "1")
+        try desk.write("a/other", "2")
+        let outcome = desk.ops.perform(.rename(desk.a + "/readme", to: "README"))
+        #expect(outcome.failures.isEmpty)
+        #expect(desk.tree("a") == ["README=1", "other=2"])
+        #expect(desk.ops.revert(outcome.record).failure == nil)
+        #expect(desk.tree("a") == ["other=2", "readme=1"])
+        #expect(desk.ops.perform(.rename(desk.a + "/readme", to: "OTHER")).failures.first?.error == .exists("OTHER"))
+        #expect(desk.tree("a") == ["other=2", "readme=1"])
+    }
+
+    @Test(arguments: ["", ".", "..", "a/b", String(repeating: "x", count: 256)])
+    func badNames(name: String) throws {
+        let desk = try Desk()
+        try desk.write("a/x", "1")
+        #expect(desk.ops.perform(.rename(desk.a + "/x", to: name)).failures.count == 1)
+        #expect(desk.tree("a") == ["x=1"])
+    }
+
+    @Test func createByPath() throws {
+        let desk = try Desk()
+        let outcome = desk.ops.perform(.create("src/utils/date.ts", in: desk.a))
+        #expect(outcome.results == [desk.a + "/src"])
+        #expect(desk.tree("a") == ["src/", "src/utils/", "src/utils/date.ts="])
+        desk.ops.perform(.create("src/utils/time.ts", in: desk.a))
+        desk.ops.perform(.create("docs/img/", in: desk.a))
+        #expect(desk.tree("a") == ["docs/", "docs/img/", "src/", "src/utils/", "src/utils/date.ts=", "src/utils/time.ts="])
+        // The first create is no longer as FXer left it.
+        #expect(desk.ops.revert(outcome.record).failure == .changed("src"))
+    }
+
+    @Test(arguments: ["../x", "a/../../x", "/etc/x", "~/x", "", "/", "taken", "taken/x", "out/x", "."])
+    func createRefuses(path: String) throws {
+        let desk = try Desk()
+        try desk.write("a/taken", "1")
+        try desk.temp.link("a/out", to: "../b")
+        let before = desk.tree()
+        #expect(desk.ops.perform(.create(path, in: desk.a)).failures.count == 1)
+        #expect(desk.tree() == before)
+    }
+
+    @Test func newFolders() throws {
+        let desk = try Desk()
+        desk.ops.perform(.newFolder(in: desk.a))
+        desk.ops.perform(.newFolder(in: desk.a))
+        #expect(desk.tree("a") == ["untitled folder/", "untitled folder 2/"])
+    }
+
+    @Test func longNamesStayWithinTheLimit() throws {
+        let desk = try Desk()
+        let name = String(repeating: "é", count: 125) + ".txt"
+        try desk.write("a/" + name, "1")
+        let outcome = desk.ops.perform(.duplicate([desk.a + "/" + name]))
+        #expect(outcome.failures.isEmpty)
+        #expect(outcome.results.first?.hasSuffix(" copy.txt") == true)
+    }
+
+    @Test func nameParts() {
+        #expect(FileNames.split("a.b.txt") == ("a.b", ".txt"))
+        #expect(FileNames.split(".env") == (".env", ""))
+        #expect(FileNames.split("v1.2", isFolder: true) == ("v1.2", ""))
+        #expect(FileNames.split("x.tar.gz") == ("x", ".tar.gz"))
+    }
+
+    // MARK: Undo
+
+    @Test func undoAndRedoEverything() throws {
+        let desk = try Desk()
+        for name in ["1", "2"] { try desk.write("a/" + name, name) }
+        try desk.write("a/dir/x", "x")
+        let paths = ["1", "2", "dir"].map { desk.a + "/" + $0 }
+        for request in [Request.copy(paths, to: desk.b), .move(paths, to: desk.b), .duplicate(paths), .trash(paths),
+                        .rename(paths[0], to: "one"), .newFolder(in: desk.b), .create("p/q", in: desk.b)] {
+            let before = desk.files()
+            let outcome = desk.ops.perform(request)
+            let after = desk.files()
+            #expect(after != before, "\(request)")
+            var ledger = UndoLedger()
+            ledger.add(outcome.record)
+            for _ in 0..<2 {
+                ledger.finish(desk.ops.revert(ledger.takeUndo()!), wasUndo: true)
+                #expect(desk.files() == before, "\(request)")
+                ledger.finish(desk.ops.revert(ledger.takeRedo()!), wasUndo: false)
+                #expect(desk.files() == after, "\(request)")
+            }
+            ledger.finish(desk.ops.revert(ledger.takeUndo()!), wasUndo: true)
+            #expect(desk.files() == before)
+        }
+    }
+
+    @Test func undoRefusesWhenThingsChanged() throws {
+        let desk = try Desk()
+        try desk.write("a/dir/x", "1")
+        try desk.write("a/y", "2")
+        let copy = desk.ops.perform(.copy([desk.a + "/dir"], to: desk.b))
+        try desk.write("b/dir/x", "my edits")
+        #expect(desk.ops.revert(copy.record).failure == .changed("dir"))
+        #expect(desk.read("b/dir/x") == "my edits")
+
+        let move = desk.ops.perform(.move([desk.a + "/y"], to: desk.b))
+        try desk.write("a/y", "someone else")
+        #expect(desk.ops.revert(move.record).failure == .exists("y"))
+        #expect(desk.read("a/y") == "someone else" && desk.read("b/y") == "2")
+
+        let trash = desk.ops.perform(.trash([desk.b + "/y"]))
+        try FileManager.default.removeItem(atPath: desk.bin + "/y")
+        #expect(desk.ops.revert(trash.record).failure == .vanished("y"))
+    }
+
+    @Test func undoChecksEverythingBeforeStarting() throws {
+        let desk = try Desk()
+        for name in ["1", "2"] { try desk.write("a/" + name, name) }
+        let outcome = desk.ops.perform(.copy([desk.a + "/1", desk.a + "/2"], to: desk.b))
+        try desk.write("b/1", "changed")
+        let undone = desk.ops.revert(outcome.record)
+        #expect(undone.failure == .changed("1"))
+        #expect(undone.reverted.steps.isEmpty && undone.remaining.steps.count == 2)
+        #expect(desk.tree("b") == ["1=changed", "2=2"])
+    }
+
+    @Test func finderDroppingsDoNotBlockUndo() throws {
+        let desk = try Desk()
+        let outcome = desk.ops.perform(.create("p/", in: desk.a))
+        try desk.write("a/p/.DS_Store", "finder")
+        #expect(desk.ops.revert(outcome.record).failure == nil)
+    }
+
+    @Test func aNewOperationClearsRedo() {
+        var ledger = UndoLedger()
+        let record = OperationRecord(name: "A", steps: [.appeared(path: "/x", fingerprint: 1)])
+        ledger.add(record)
+        ledger.finish(.init(reverted: ledger.takeUndo()!, remaining: .init(name: "A", steps: []), failure: nil), wasUndo: true)
+        #expect(ledger.redo.count == 1)
+        ledger.add(record)
+        #expect(ledger.redo.isEmpty && ledger.undo.count == 1)
+        ledger.add(OperationRecord(name: "nothing", steps: []))
+        #expect(ledger.undo.count == 1)
+    }
+
+    @Test func cancelledBeforeStarting() throws {
+        let desk = try Desk()
+        try desk.write("a/x", "1")
+        let control = OperationControl()
+        control.cancel()
+        let outcome = desk.ops.perform(.copy([desk.a + "/x"], to: desk.b), control: control)
+        #expect(outcome.wasCancelled && desk.tree("b").isEmpty)
+    }
+}
+
+/// Between disks, and on disks that are full, read-only or simple. One at a time: each mounts an image.
+@Suite(.serialized) struct OtherDiskTests {
+    private func ops(_ disk: TempDisk, _ desk: TempFolder) throws -> FileOperations {
+        let there = disk.path, here = desk.path
+        try? FileManager.default.createDirectory(atPath: there + "/bin", withIntermediateDirectories: true)
+        try desk.folder("bin")
+        return FileOperations(trash: FolderTrash { $0.hasPrefix(there) ? there + "/bin" : here + "/bin" })
+    }
+
+    @Test func moveAcrossDisksAndBack() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        try desk.folder("dir/sub")
+        try Data("hello".utf8).write(to: URL(filePath: desk.path + "/dir/sub/x"))
+        try desk.link("dir/link", to: "sub/x")
+        try desk.file("dir/big", bytes: 3_000_000)
+        setxattr(desk.path + "/dir/big", "com.apple.metadata:_kMDItemUserTags", "tag", 3, 0, 0)
+        let before = contents(desk.path + "/dir")
+        let outcome = ops.perform(.move([desk.path + "/dir"], to: disk.path))
+        #expect(outcome.failures.isEmpty)
+        #expect(!Disk.exists(desk.path + "/dir"))
+        #expect(contents(disk.path + "/dir") == before)
+        #expect(getxattr(disk.path + "/dir/big", "com.apple.metadata:_kMDItemUserTags", nil, 0, 0, 0) == 3)
+        let undone = ops.revert(outcome.record)
+        #expect(undone.failure == nil)
+        #expect(contents(desk.path + "/dir") == before)
+        #expect(!Disk.exists(disk.path + "/dir"))
+        #expect(leftovers(disk.path).isEmpty && leftovers(desk.path).isEmpty)
+    }
+
+    @Test func fullDiskKeepsTheOriginalAndLeavesNothing() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        try desk.file("huge", bytes: 40_000_000)
+        try desk.file("small", bytes: 10)
+        // Not all zeros, which the disk could store for free.
+        try shell(["/bin/dd", "if=/dev/urandom", "of=" + desk.path + "/huge", "bs=1m", "count=40"])
+        for request in [Request.move([desk.path + "/huge", desk.path + "/small"], to: disk.path), .copy([desk.path + "/huge"], to: disk.path)] {
+            let outcome = ops.perform(request)
+            #expect(outcome.failures.map(\.error) == [.diskFull])
+            #expect(outcome.record.steps.isEmpty)
+        }
+        #expect(Stamp(desk.path + "/huge")?.size == 41_943_040)
+        #expect(Disk.exists(desk.path + "/small"))
+        #expect(leftovers(disk.path).isEmpty)
+        #expect(!Disk.exists(disk.path + "/huge"))
+    }
+
+    @Test func fullDiskWhileReplacingKeepsTheOldOne() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        try shell(["/bin/dd", "if=/dev/urandom", "of=" + desk.path + "/x", "bs=1m", "count=40"])
+        try Data("old".utf8).write(to: URL(filePath: disk.path + "/x"))
+        let outcome = ops.perform(.move([desk.path + "/x"], to: disk.path)) { _ in Decision(.replace) }
+        #expect(outcome.failures.map(\.error) == [.diskFull])
+        #expect(try String(contentsOfFile: disk.path + "/x", encoding: .utf8) == "old")
+        #expect(Disk.exists(desk.path + "/x"))
+    }
+
+    @Test func cancellingMidwayLeavesNothing() async throws {
+        let disk = try TempDisk(megabytes: 400), desk = try TempFolder(), ops = try ops(disk, desk)
+        try shell(["/bin/dd", "if=/dev/urandom", "of=" + desk.path + "/big", "bs=1m", "count=300"])
+        let control = OperationControl(), source = desk.path + "/big", target = disk.path
+        let work = Task.detached { ops.perform(.move([source], to: target), control: control) }
+        while control.progress.done == 0 { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(!Disk.exists(target + "/big"))
+        control.cancel()
+        let outcome = await work.value
+        #expect(outcome.wasCancelled)
+        #expect(Disk.exists(source) && !Disk.exists(target + "/big"))
+        #expect(leftovers(target).isEmpty)
+        #expect(outcome.record.steps.isEmpty)
+    }
+
+    @Test func originalsThatCannotGoAreNotCopiedFirst() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        try desk.folder("dir")
+        try desk.file("dir/x", bytes: 5)
+        lchflags(desk.path + "/dir/x", UInt32(UF_IMMUTABLE))
+        #expect(ops.perform(.move([desk.path + "/dir"], to: disk.path)).failures.first?.error == .locked("x"))
+        #expect(!Disk.exists(disk.path + "/dir"))
+    }
+
+    @Test func fileChangedAfterCopyingIsKept() throws {
+        let disk = try TempDisk(), desk = try TempFolder()
+        try desk.folder("dir")
+        for name in ["1", "2"] { try Data(name.utf8).write(to: URL(filePath: desk.path + "/dir/" + name)) }
+        let copy = try TreeCopy(of: desk.path + "/dir", in: disk.path, control: OperationControl())
+        try copy.verify()
+        try copy.commit(to: disk.path + "/dir")
+        try Data("edited late".utf8).write(to: URL(filePath: desk.path + "/dir/1"))
+        try Data("brand new".utf8).write(to: URL(filePath: desk.path + "/dir/3"))
+        #expect(throws: OperationError.originalKept("dir")) { try copy.removeOriginal() }
+        #expect(contents(desk.path + "/dir") == ["1=edited late", "3=brand new"])
+        #expect(contents(disk.path + "/dir") == ["1=1", "2=2"])
+    }
+
+    @Test func damagedCopyIsNoticed() throws {
+        let disk = try TempDisk(), desk = try TempFolder()
+        try Data("good".utf8).write(to: URL(filePath: desk.path + "/x"))
+        let copy = try TreeCopy(of: desk.path + "/x", in: disk.path, control: OperationControl())
+        try Data("bad!".utf8).write(to: URL(filePath: copy.temporary))
+        #expect(throws: OperationError.notVerified("x")) { try copy.verify() }
+        copy.discard()
+        #expect(leftovers(disk.path).isEmpty)
+    }
+
+    @Test(arguments: ["ExFAT", "MS-DOS"]) func simpleDisks(format: String) throws {
+        let disk = try TempDisk(megabytes: 40, format: format), desk = try TempFolder(), ops = try ops(disk, desk)
+        try desk.folder("dir")
+        try Data("one".utf8).write(to: URL(filePath: desk.path + "/dir/x.txt"))
+        setxattr(desk.path + "/dir/x.txt", "com.apple.metadata:_kMDItemUserTags", "tag", 3, 0, 0)
+        let move = ops.perform(.move([desk.path + "/dir"], to: disk.path))
+        #expect(move.failures.isEmpty)
+        #expect(try String(contentsOfFile: disk.path + "/dir/x.txt", encoding: .utf8) == "one")
+        #expect(!Disk.exists(desk.path + "/dir"))
+        // No overwriting here either.
+        try Data("two".utf8).write(to: URL(filePath: disk.path + "/dir/y.txt"))
+        #expect(ops.perform(.rename(disk.path + "/dir/y.txt", to: "x.txt")).failures.first?.error == .exists("x.txt"))
+        #expect(ops.perform(.rename(disk.path + "/dir/y.txt", to: "Y.txt")).failures.isEmpty)
+        #expect(try String(contentsOfFile: disk.path + "/dir/x.txt", encoding: .utf8) == "one")
+    }
+}
