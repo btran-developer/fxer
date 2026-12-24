@@ -51,3 +51,13 @@ All of it was drawn for FXer. Use nothing from any film, and nothing whose licen
 - Text at 4.5 to 1 or better on whatever is behind it, sidebar and toolbar included, in every weather, light and dark. The self-test measures it.
 - No slower: opening a folder, scrolling, resizing and idle CPU stay within the numbers from before. Draw the artwork once per size and
   appearance, then keep it.
+
+## While this branch lives beside main
+
+- Build, test and start copies only through the repository's scripts, never by opening a test build directly: earlier test starts changed the owner's real preferences.
+- The separate copy must share no preferences, saved session or undo history with the app in daily use. Check that its bundle identifier really separates all three.
+- Sign through `scripts/build.sh` with the existing certificate. Never recreate or change its keychain, or macOS asks for folder permissions again.
+- Leave `~/dev/fxer/build` and `~/dev/fxer/.build-release` alone: a swap to 0.5.0 may still be waiting there.
+- Quit copies only by the process id you started, never by name.
+- Benchmarks: 10,000 files under 150 ms, inside a project too. Run them when nothing else is building.
+- Some small spacings are still in the views. Moving them into `Theme.swift` goes in commits of its own, so that fixes from main merge easily.
