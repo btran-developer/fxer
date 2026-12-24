@@ -1,0 +1,81 @@
+import FXCore
+import SwiftUI
+
+/// What a folder without rows says, and the one step that helps.
+enum FolderState: Equatable {
+    case loading, empty
+    case onlyHidden(Int)
+    case failed(ListingError)
+}
+
+struct FolderStateView: View {
+    let state: FolderState
+    let folderName: String
+    let showHidden: () -> Void
+    let goToNearest: () -> Void
+    let retry: () -> Void
+
+    var body: some View {
+        Group {
+            switch state {
+            case .loading:
+                ProgressView("Reading \(folderName)…").controlSize(.small)
+            case .empty:
+                ContentUnavailableView("Nothing here yet", systemImage: "leaf",
+                                       description: Text("New files show up here by themselves."))
+            case .onlyHidden(let count):
+                ContentUnavailableView {
+                    Label("Only hidden items here", systemImage: "eye.slash")
+                } description: {
+                    Text(count == 1 ? "1 hidden item" : "\(count) hidden items")
+                } actions: {
+                    Button("Show Hidden Files", action: showHidden)
+                }
+            case .failed(let error): failure(error)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private func failure(_ error: ListingError) -> some View {
+        switch error {
+        case .notFound:
+            ContentUnavailableView {
+                Label("This folder is gone", systemImage: "questionmark.folder")
+            } description: {
+                Text("“\(folderName)” was moved, renamed or deleted.")
+            } actions: {
+                Button("Go to Nearest Folder", action: goToNearest)
+            }
+        case .noPermission(byPrivacySettings: true):
+            ContentUnavailableView {
+                Label("macOS is keeping this folder private", systemImage: "lock")
+            } description: {
+                Text("To see “\(folderName)”, allow FXer in System Settings › Privacy & Security.")
+            } actions: {
+                Button("Open Privacy Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
+                }
+                Button("Try Again", action: retry)
+            }
+        case .noPermission:
+            ContentUnavailableView {
+                Label("You can’t open this folder", systemImage: "lock")
+            } description: {
+                Text("Your account has no permission to read “\(folderName)”.")
+            } actions: {
+                Button("Try Again", action: retry)
+            }
+        case .notAFolder:
+            ContentUnavailableView("“\(folderName)” is not a folder", systemImage: "doc")
+        case .other:
+            ContentUnavailableView {
+                Label("Couldn’t read this folder", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(error.systemMessage)
+            } actions: {
+                Button("Try Again", action: retry)
+            }
+        }
+    }
+}

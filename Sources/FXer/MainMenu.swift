@@ -1,0 +1,121 @@
+import AppKit
+import FXCore
+
+/// Every action FXer has is in here, with its shortcut.
+enum MainMenu {
+    private typealias Browser = BrowserWindowController
+    private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+    private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+
+    static func make() -> NSMenu {
+        let main = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            menu.items = items
+            holder.submenu = menu
+            main.addItem(holder)
+            return menu
+        }
+
+        _ = add("FXer", [
+            item("About FXer", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            .separator(),
+            item("Hide FXer", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
+            .separator(),
+            item("Quit FXer", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+
+        // A menu item can show one shortcut. This twin gives Open its second one.
+        let openAgain = item("Open", #selector(Browser.openSelection), down)
+        openAgain.isHidden = true
+        openAgain.allowsKeyEquivalentWhenHidden = true
+        _ = add("File", [
+            item("New Window", #selector(AppDelegate.newBrowserWindow), "n"),
+            item("New Tab", #selector(AppDelegate.newBrowserTab), "t"),
+            .separator(),
+            item("Open", #selector(Browser.openSelection), "o"),
+            openAgain,
+            item("Quick Look", #selector(Browser.toggleQuickLook), "y"),
+            .separator(),
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+
+        _ = add("Edit", [
+            item("Undo", Selector(("undo:")), "z"),
+            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Copy Path", #selector(Browser.copyPath), "c", [.command, .shift]),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"),
+        ])
+
+        let sort = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
+        sort.submenu = NSMenu(title: "Sort By")
+        let columns: [(ItemOrder.Column, String)] = [(.name, "Name"), (.modified, "Date Modified"), (.size, "Size"), (.kind, "Kind")]
+        for (index, (column, title)) in columns.enumerated() {
+            let entry = item(title, #selector(Browser.sortByColumn), "\(index + 1)", [.command, .control])
+            entry.representedObject = column.rawValue
+            sort.submenu?.addItem(entry)
+        }
+        _ = add("View", [
+            item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
+            sort,
+            item("Refresh", #selector(Browser.refreshFolder), "r"),
+            .separator(),
+            item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+
+        let shortcuts: [String: (String, NSEvent.ModifierFlags)] = [
+            "Home": ("h", [.command, .shift]), "Desktop": ("d", [.command, .shift]),
+            "Documents": ("o", [.command, .shift]), "Downloads": ("l", [.command, .option]),
+            "Applications": ("a", [.command, .shift]),
+        ]
+        let places = SidebarViewController.favourites.filter { $0.name != "dev" || PathTools.isFolder($0.path) }.map { place in
+            let keys = shortcuts[place.name] ?? ("", [])
+            let entry = item(place.name, #selector(Browser.goToPlace), keys.0, keys.1)
+            entry.image = NSImage(systemSymbolName: place.symbol, accessibilityDescription: nil)
+            entry.representedObject = place.path
+            return entry
+        }
+        _ = add("Go", [
+            item("Back", #selector(Browser.goBack), "["),
+            item("Forward", #selector(Browser.goForward), "]"),
+            item("Enclosing Folder", #selector(Browser.goUp), up),
+            .separator(),
+        ] + places + [
+            .separator(),
+            item("Go to Folder…", #selector(Browser.goToFolder), "g", [.command, .shift]),
+        ])
+
+        NSApp.windowsMenu = add("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        ])
+        return main
+    }
+
+    static func context() -> NSMenu {
+        let menu = NSMenu()
+        menu.items = [
+            item("Open", #selector(Browser.openSelection)),
+            item("Quick Look", #selector(Browser.toggleQuickLook)),
+            .separator(),
+            item("Copy Path", #selector(Browser.copyPath)),
+        ]
+        return menu
+    }
+
+    private static func item(
+        _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        if !key.isEmpty { item.keyEquivalentModifierMask = modifiers }
+        return item
+    }
+}

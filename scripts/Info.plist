@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key><string>dev.btran.fxer</string>
+	<key>CFBundleName</key><string>FXer</string>
+	<key>CFBundleDisplayName</key><string>FXer</string>
+	<key>CFBundleExecutable</key><string>FXer</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSDesktopFolderUsageDescription</key><string>FXer shows the files on your Desktop when you open it.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>FXer shows the files in Documents when you open it.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>FXer shows the files in Downloads when you open it.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>FXer shows the files on external disks when you open them.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>FXer shows the files on network disks when you open them.</string>
+</dict>
+</plist>
