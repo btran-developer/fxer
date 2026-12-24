@@ -120,13 +120,16 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(label)
-        cell.textField = label
         var leading = label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2)
         switch rows[row] {
         case .header(let title):
+            // Not the cell's `textField`: AppKit would restyle it, too faint to read in dark mode.
             label.stringValue = title
+            label.font = .systemFont(ofSize: 11, weight: .semibold)
+            label.textColor = .secondaryLabelColor
         case .place(let name, let symbol, let path):
             label.stringValue = name
+            cell.textField = label
             cell.toolTip = path
             let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
             icon.setAccessibilityElement(false)
