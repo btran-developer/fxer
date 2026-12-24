@@ -23,8 +23,17 @@ public struct FileItem: Sendable, Hashable, Identifiable {
     /// Set for search results from subfolders: the folder it is in, relative to the one searched.
     public var location: String?
 
+    /// Set in What Changed, where one file can be listed twice: staged, and changed again since.
+    public var change: ChangedFile?
+
+    /// Listed, but no longer there.
+    public var isDeleted: Bool { change?.kind == .deleted }
+
     /// Tells the rows of one list apart.
-    public var key: String { location.map { $0 + "/" + name } ?? name }
+    public var key: String {
+        let path = location.map { $0 + "/" + name } ?? name
+        return change.map { "\($0.section.rawValue):" + path } ?? path
+    }
     public var id: String { path }
     public var url: URL { URL(filePath: path, directoryHint: isFolder || isPackage ? .isDirectory : .notDirectory) }
 

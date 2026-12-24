@@ -146,11 +146,6 @@ import Testing
 }
 
 @Suite struct GitTests {
-    /// Plain git, for setting things up.
-    @discardableResult private func git(_ folder: String, _ arguments: String...) throws -> (status: Int32, output: String) {
-        try shell([Git.executable!, "-C", folder, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"] + arguments)
-    }
-
     private func repository(remote: String? = "git@github.com:me/proj.git") throws -> TempFolder {
         let temp = try TempFolder()
         try git(temp.path, "init", "-q")

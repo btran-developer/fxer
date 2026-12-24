@@ -9,12 +9,15 @@ import Foundation
 public final class FolderWatcher: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.btran.fxer.watcher", qos: .utility)
     private let onChange: @Sendable () -> Void
+    /// Nil to report the folder's own rows only. Otherwise asked about every path below it.
+    private let isRelevant: (@Sendable (String) -> Bool)?
     // Both are only touched on `queue`.
     private var stream: FSEventStreamRef?
     private var root = ""
 
-    public init(path: String, latency: Double = 0.2, onChange: @escaping @Sendable () -> Void) {
+    public init(path: String, latency: Double = 0.2, isRelevant: (@Sendable (String) -> Bool)? = nil, onChange: @escaping @Sendable () -> Void) {
         self.onChange = onChange
+        self.isRelevant = isRelevant
         // Resolving the path can touch a slow disk, so it happens off the caller's thread.
         queue.async { [weak self] in self?.start(path, latency: latency) }
     }
@@ -58,6 +61,7 @@ public final class FolderWatcher: @unchecked Sendable {
         let always = kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged
         if Int(flags) & always != 0 { return true }
         let changed = PathTools.normalize(path)
+        if let isRelevant { return isRelevant(PathFormats.relative(changed, to: root) ?? changed) }
         return changed == root || PathTools.parent(of: changed) == root
     }
 }

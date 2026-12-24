@@ -9,14 +9,37 @@ public struct Git: Sendable {
     public struct Output: Sendable, Equatable {
         public let status: Int32
         public let text: String
+        /// There was more than asked for, and git was stopped.
+        public var isTruncated = false
     }
 
     let folder: String
     private let timeout: TimeInterval
+    /// A repository's config can claim a working folder anywhere on the disk. This says which one is meant.
+    private let workTree: String?
+    private var overrides: [(key: String, value: String)] = []
 
-    public init(in folder: String, timeout: TimeInterval = 3) {
+    public init(in folder: String, timeout: TimeInterval = 5, workTree: String? = nil) {
         self.folder = folder
         self.timeout = timeout
+        self.workTree = workTree
+    }
+
+    /// Comparing files can send them through "filters", programs the config names. This switches off every one there is,
+    /// including Git LFS, which would in turn follow the repository's own settings. Nil when the config can't be read.
+    func withoutFilters() -> Git? {
+        // Status 1 means that there are none.
+        guard let found = run(["config", "--null", "--name-only", "--get-regexp", "^filter\\."]), found.status <= 1, !found.isTruncated else { return nil }
+        var copy = self
+        var drivers: Set<String> = []
+        for key in found.text.split(separator: "\0") {
+            guard let dot = key.lastIndex(of: ".") else { continue }
+            drivers.insert(String(key[..<dot]))
+        }
+        for driver in drivers.sorted() {
+            copy.overrides += [(driver + ".clean", ""), (driver + ".smudge", ""), (driver + ".process", ""), (driver + ".required", "false")]
+        }
+        return copy
     }
 
     /// Apple's `/usr/bin/git` offers to install developer tools when they are missing, so real ones only.
@@ -41,12 +64,20 @@ public struct Git: Sendable {
     ]
 
     /// Blocking, for at most `timeout`. Only for commands that read; nil when git is missing or too slow.
-    func run(_ arguments: [String]) -> Output? {
+    func run(_ arguments: [String], limit: Int = 64_000_000) -> Output? {
         guard let executable = Self.executable else { return nil }
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(filePath: executable)
         process.arguments = Self.safety + arguments
-        process.environment = Self.environment
+        var environment = Self.environment
+        if let workTree { environment["GIT_WORK_TREE"] = workTree }
+        // Not as `-c key=value`: a name with an equals sign in it would be read wrongly.
+        for (index, override) in overrides.enumerated() {
+            environment["GIT_CONFIG_KEY_\(index)"] = override.key
+            environment["GIT_CONFIG_VALUE_\(index)"] = override.value
+        }
+        if !overrides.isEmpty { environment["GIT_CONFIG_COUNT"] = "\(overrides.count)" }
+        process.environment = environment
         process.currentDirectoryURL = URL(filePath: folder, directoryHint: .isDirectory)
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
@@ -55,7 +86,9 @@ public struct Git: Sendable {
         let sink = Sink()
         pipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil; sink.done.signal() } else { sink.data.withLock { $0.append(data) } }
+            if data.isEmpty { handle.readabilityHandler = nil; sink.done.signal(); return }
+            let isFull = sink.data.withLock { $0.append(data); return $0.count > limit }
+            if isFull, sink.isFull.withLock({ was in defer { was = true }; return !was }) { kill(process.processIdentifier, SIGKILL) }
         }
         process.terminationHandler = { _ in sink.exited.signal() }
         do { try process.run() } catch {
@@ -68,11 +101,13 @@ public struct Git: Sendable {
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
             return nil
         }
-        return Output(status: process.terminationStatus, text: String(decoding: sink.data.withLock { $0 }, as: UTF8.self))
+        return Output(status: process.terminationStatus, text: String(decoding: sink.data.withLock { $0 }, as: UTF8.self),
+                      isTruncated: sink.isFull.withLock { $0 })
     }
 
     private final class Sink: Sendable {
         let data = Mutex(Data())
+        let isFull = Mutex(false)
         let done = DispatchSemaphore(value: 0), exited = DispatchSemaphore(value: 0)
     }
 

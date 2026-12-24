@@ -180,7 +180,7 @@ public enum FolderReader {
         }
     }
 
-    private static func run<T: Sendable>(
+    static func run<T: Sendable>(
         _ work: @escaping @Sendable (_ isCancelled: () -> Bool) throws -> T
     ) async throws -> T {
         let job = Job<T>()

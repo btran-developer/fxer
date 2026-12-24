@@ -5,7 +5,11 @@ public enum PathFormats {
     /// Safe to paste into zsh or bash, whatever the name contains.
     public static func shell(_ path: String) -> String {
         // A leading dash would read as an option.
-        let path = path.hasPrefix("-") ? "./" + path : path
+        quote(path.hasPrefix("-") ? "./" + path : path)
+    }
+
+    /// Any text as exactly one word of a shell command.
+    public static func quote(_ path: String) -> String {
         guard !path.isEmpty else { return "''" }
         let isPlain = path.utf8.allSatisfy { byte in
             (byte | 32) &- 97 < 26 || byte &- 48 < 10 || "_@%+=:,./-".utf8.contains(byte)
