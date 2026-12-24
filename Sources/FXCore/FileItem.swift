@@ -1,0 +1,54 @@
+import Foundation
+
+/// One row in a folder. A plain value, so it can cross threads freely.
+public struct FileItem: Sendable, Hashable, Identifiable {
+    public enum Link: Sendable, Hashable {
+        case none
+        case valid(target: String)
+        case broken(target: String)
+    }
+
+    public let path: String
+    public let name: String
+    /// True for folders the user can step into: real folders and links to them, not packages.
+    public let isFolder: Bool
+    public let isPackage: Bool
+    public let isHidden: Bool
+    public let isExecutable: Bool
+    public let link: Link
+    /// Nil for folders and packages, whose size is not known without walking them.
+    public let size: Int64?
+    public let modified: Date
+    public let kind: String
+
+    public var id: String { path }
+    public var url: URL { URL(filePath: path, directoryHint: isFolder || isPackage ? .isDirectory : .notDirectory) }
+
+    public var isBrokenLink: Bool {
+        if case .broken = link { true } else { false }
+    }
+
+    public var linkTarget: String? {
+        switch link {
+        case .none: nil
+        case .valid(let target), .broken(let target): target
+        }
+    }
+
+    public init(
+        path: String, name: String, isFolder: Bool = false, isPackage: Bool = false,
+        isHidden: Bool = false, isExecutable: Bool = false, link: Link = .none,
+        size: Int64? = nil, modified: Date = .distantPast, kind: String = "Document"
+    ) {
+        self.path = path
+        self.name = name
+        self.isFolder = isFolder
+        self.isPackage = isPackage
+        self.isHidden = isHidden
+        self.isExecutable = isExecutable
+        self.link = link
+        self.size = size
+        self.modified = modified
+        self.kind = kind
+    }
+}
