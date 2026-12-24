@@ -6,10 +6,10 @@ scripts/build.sh --debug --out .build-ui
 DIR="$(mktemp -d /private/tmp/fxer-ui-test.XXXXXX)"
 # macOS should not take this copy for the FXer that other apps open.
 FORGET=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/FXer.app" > /dev/null 2>&1 || true' EXIT
+trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/$APP_NAME.app" > /dev/null 2>&1 || true' EXIT
 # Through `open`, because macOS only lets apps started that way come to the front.
 mkdir "$DIR/files"
-open -n -W --stdout "$DIR/log" --stderr "$DIR/log" .build-ui/FXer.app --args --self-test --folder "$DIR/files"
+open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files"
 cat "$DIR/log"
 # Another app took the keyboard: neither passed nor failed.
 if tail -1 "$DIR/log" | grep -q "^STOPPED"; then exit 2; fi

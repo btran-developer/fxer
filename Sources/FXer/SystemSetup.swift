@@ -4,6 +4,15 @@ import SwiftUI
 
 /// The two things FXer can set up outside itself. Both only when asked, and both can be taken back.
 enum SystemSetup {
+    /// A copy to try beside the FXer in daily use, whose choices outside itself it leaves alone. See scripts/identity.sh.
+    static let isTrial = Bundle.main.object(forInfoDictionaryKey: "FXerIsTrial") as? Bool == true
+
+    /// Where undo is kept, one for each identity.
+    static var supportFolder: String {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "FXer Debug"
+        return Bundle.main.bundleIdentifier?.hasSuffix(".debug") == true ? name + " Debug" : name
+    }
+
     static let viewer: FileViewerSetting = {
         let own = Bundle.main.bundleIdentifier ?? "dev.btran.fxer"
         guard Settings.isEphemeral else { return FileViewerSetting(own: own, notes: .standard) }
@@ -14,6 +23,8 @@ enum SystemSetup {
 
     static let command = ShellCommand(script: (Bundle.main.resourcePath ?? "") + "/fx")
 
+    static let trialNote = "Off in this trial copy, which leaves your everyday FXer’s choice alone."
+
     static func searchPath() async -> [String]? {
         guard let shell = Launcher.loginShell else { return nil }
         return await withCheckedContinuation { continuation in
@@ -23,7 +34,7 @@ enum SystemSetup {
 
     /// At launch: macOS updates and other apps can set it back, and then it should not look as if FXer had broken.
     static func checkViewer(in window: NSWindow?) {
-        guard viewer.wasReset, let window else { return }
+        guard !isTrial, viewer.wasReset, let window else { return }
         let alert = NSAlert()
         alert.messageText = "“Show in Finder” no longer leads to FXer."
         alert.informativeText = "macOS or another app has changed it. You can always change it in Settings."
@@ -59,8 +70,9 @@ struct ViewerToggle: View {
                 if wanted { failed = !SystemSetup.viewer.turnOn() } else { SystemSetup.viewer.turnOff(); failed = false }
                 isOn = SystemSetup.viewer.isOn
             }))
-            Text(failed ? "macOS did not accept the change." : "Some apps ignore this, and some notice it only after you log out and in again.")
-                .font(.callout).foregroundStyle(.secondary)
+            .disabled(SystemSetup.isTrial && !Settings.isEphemeral)
+            Text(SystemSetup.isTrial ? SystemSetup.trialNote : failed ? "macOS did not accept the change." : "Some apps ignore this, and some notice it only after you log out and in again.")
+                .font(.callout).foregroundStyle(Theme.quiet)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in isOn = SystemSetup.viewer.isOn }
     }
@@ -82,12 +94,13 @@ struct CommandInstaller: View {
                     Button("Cancel") { step = .unknown }
                     Button("Add Link") { finish(SystemSetup.command.install(at: link)) }.buttonStyle(.borderedProminent)
                 case .known(.installed(let link)): Button("Remove") { finish(SystemSetup.command.uninstall(link)) }
-                default: Button("Set Up…") { look() }
+                default: Button("Set Up…") { look() }.disabled(SystemSetup.isTrial)
                 }
             }
-            Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Text(text).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }
         .onAppear {
+            if SystemSetup.isTrial { return }
             // Without asking the shell: only whether it is there.
             let usual = [".local/bin", "bin", ".bin"].map { NSHomeDirectory() + "/" + $0 } + ["/usr/local/bin", "/opt/homebrew/bin"]
             if case .installed(let link) = SystemSetup.command.state(path: usual) { step = .known(.installed(link)) }
@@ -96,6 +109,7 @@ struct CommandInstaller: View {
 
     private var text: String {
         switch step {
+        case .unknown where SystemSetup.isTrial: SystemSetup.trialNote
         case .unknown: "fx opens the current folder here, and fx some/file shows that file."
         case .looking: "Asking your shell where it looks for commands…"
         case .known(.ready(let link)): "This adds one link, at \(tilde(link)), and changes nothing else."

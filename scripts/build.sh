@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds build/FXer.app.
+# Builds build/FXer.app, or whatever env.sh says it is called.
 #
 #   scripts/build.sh           release build
 #   scripts/build.sh --debug   debug build, with the developer launch options
 #   scripts/build.sh --open    also start it
-#   scripts/build.sh --out D   puts FXer.app in D instead of build
+#   scripts/build.sh --out D   puts the app in D instead of build
 source "$(dirname "$0")/env.sh"
 
 CONFIG=release
@@ -23,14 +23,21 @@ done
 swift build -c "$CONFIG" --product FXer "${SWIFT_FLAGS[@]}"
 BIN="$(swift build -c "$CONFIG" --show-bin-path "${SWIFT_FLAGS[@]}" 2>/dev/null)/FXer"
 
-APP="$OUT/FXer.app"
+APP="$OUT/$APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp scripts/AppIcon.icns scripts/fx "$APP/Contents/Resources/"
+mkdir "$APP/Contents/Resources/Fonts"
+cp Resources/Fonts/* "$APP/Contents/Resources/Fonts/"
 cp "$BIN" "$APP/Contents/MacOS/FXer"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
+PLIST="$APP/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string "$APP_ID" "$PLIST"
+plutil -replace CFBundleName -string "$APP_NAME" "$PLIST"
+plutil -replace CFBundleDisplayName -string "$APP_NAME" "$PLIST"
+if [[ "$APP_IS_TRIAL" == yes ]]; then plutil -replace FXerIsTrial -bool true "$PLIST"; fi
 # An identity of its own, so that a debug copy never shares preferences with the FXer in daily use, or gets its requests.
-if [[ "$CONFIG" == debug ]]; then plutil -replace CFBundleIdentifier -string dev.btran.fxer.debug "$APP/Contents/Info.plist"; fi
+if [[ "$CONFIG" == debug ]]; then plutil -replace CFBundleIdentifier -string "$APP_ID.debug" "$PLIST"; fi
 scripts/sign.sh "$APP"
 echo "built $APP ($CONFIG)"
 
