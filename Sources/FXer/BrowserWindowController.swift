@@ -258,9 +258,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(goBack): model.history.canGoBack
         case #selector(goForward): model.history.canGoForward
         case #selector(goUp): model.parentPath != nil
-        case #selector(openSelection), #selector(toggleQuickLook), #selector(duplicateSelection), #selector(trashSelection),
-             #selector(copy(_:)), #selector(cut(_:)): !list.selectedItems.isEmpty
-        case #selector(renameSelection): list.selectedItems.count == 1
+        case #selector(openSelection), #selector(toggleQuickLook): !list.selectedItems.isEmpty
+        // With the keyboard in the sidebar, Cmd-Delete must not hit files the user isn't looking at.
+        case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)):
+            window?.firstResponder === list.table && !list.selectedItems.isEmpty
+        case #selector(renameSelection): window?.firstResponder === list.table && list.selectedItems.count == 1
         case #selector(paste(_:)), #selector(pasteMoving): model.phase == .ready && FileClipboard.shared.hasFiles
         case #selector(newFolder), #selector(newItemByPath): model.phase == .ready
         default: true

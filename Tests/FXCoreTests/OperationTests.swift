@@ -216,6 +216,26 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(desk.read("b/x") == "new")
     }
 
+    @Test(arguments: [true, false]) func twoIncomingItemsOfOneNameBothSurvive(moves: Bool) throws {
+        let desk = try Desk()
+        for (path, text) in [("a/p/x", "first"), ("a/q/x", "second"), ("b/x", "old")] { try desk.write(path, text) }
+        let sources = [desk.a + "/p/x", desk.a + "/q/x"], before = desk.files()
+        let request: Request = moves ? .move(sources, to: desk.b) : .copy(sources, to: desk.b)
+        // Replace all: only what was there before goes.
+        let all = desk.ops.perform(request, resolve: desk.answer(.replace, all: true))
+        #expect(desk.tree("b") == ["x=first", "x 2=second"])
+        #expect(desk.ops.revert(all.record).failure == nil)
+        #expect(desk.files() == before)
+        // Replace, chosen each time: the second wins, and undo still finds the way back.
+        let each = desk.ops.perform(request, resolve: desk.answer(.replace))
+        #expect(desk.tree("b") == ["x=second"])
+        let undone = desk.ops.revert(each.record)
+        #expect(undone.failure == nil)
+        #expect(desk.files() == before)
+        #expect(desk.ops.revert(undone.reverted).failure == nil)
+        #expect(desk.tree("b") == ["x=second"])
+    }
+
     @Test func skipAndCancel() throws {
         let desk = try Desk()
         for name in ["1", "2", "3"] { try desk.write("a/" + name, "new"); try desk.write("b/" + name, "old") }
@@ -487,6 +507,55 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(ledger.undo.count == 1)
     }
 
+    /// Random operations with random answers. Whatever happens, every file's contents must
+    /// still be somewhere, and undoing everything must lead back to the start.
+    @Test func nothingIsEverLost() throws {
+        for seed in 0..<150 {
+            var random = SortTests.SplitMix(state: UInt64(seed))
+            let desk = try Desk()
+            let names = ["x", "y.txt", "d", "e"]
+            var texts: Set<String> = []
+            for i in 0..<10 {
+                let depth = Int.random(in: 0...2, using: &random)
+                let folders = (0..<depth).map { _ in ["d", "e"].randomElement(using: &random)! }
+                let path = ([["a", "b"].randomElement(using: &random)!] + folders + [["x", "y.txt", "z"].randomElement(using: &random)!]).joined(separator: "/")
+                if desk.read(path) == nil { try desk.write(path, "\(seed)-\(i)"); texts.insert("\(seed)-\(i)") }
+            }
+            let start = desk.files()
+            var ledger = UndoLedger()
+            for step in 0..<8 {
+                let everything = (FileManager.default.subpaths(atPath: desk.temp.path) ?? []).filter { !$0.hasPrefix("bin") && $0.contains("/") }.sorted()
+                let folders = (FileManager.default.subpaths(atPath: desk.temp.path) ?? []).filter {
+                    !$0.hasPrefix("bin") && PathTools.isFolder(desk.temp.path + "/" + $0)
+                }.sorted()
+                guard !everything.isEmpty, let folder = folders.randomElement(using: &random) else { break }
+                let picked = (0..<Int.random(in: 1...3, using: &random)).map { _ in desk.temp.path + "/" + everything.randomElement(using: &random)! }
+                let request: Request = switch Int.random(in: 0..<6, using: &random) {
+                case 0: .copy(picked, to: desk.temp.path + "/" + folder)
+                case 1, 2: .move(picked, to: desk.temp.path + "/" + folder)
+                case 3: .trash(picked)
+                case 4: .duplicate(picked)
+                default: .rename(picked[0], to: names.randomElement(using: &random)!)
+                }
+                let answers = (0..<20).map { _ in
+                    Decision([.merge, .merge, .keepBoth, .replace, .replace, .skip, .cancel].randomElement(using: &random)!, appliesToAll: Bool.random(using: &random))
+                }
+                let next = Mutex(0)
+                let outcome = desk.ops.perform(request) { _ in next.withLock { $0 += 1; return answers[$0 % 20] } }
+                ledger.add(outcome.record)
+                let left = Set(desk.tree().compactMap { $0.split(separator: "=").dropFirst().first.map(String.init) })
+                #expect(texts.isSubset(of: left), "seed \(seed), step \(step): \(request)")
+                #expect(leftovers(desk.temp.path).isEmpty)
+            }
+            while let record = ledger.takeUndo() {
+                let undone = desk.ops.revert(record)
+                #expect(undone.failure == nil, "seed \(seed): \(record)")
+                if undone.failure != nil { break }
+            }
+            #expect(desk.files() == start, "seed \(seed)")
+        }
+    }
+
     @Test func cancelledBeforeStarting() throws {
         let desk = try Desk()
         try desk.write("a/x", "1")
@@ -589,6 +658,32 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(throws: OperationError.originalKept("dir")) { try copy.removeOriginal() }
         #expect(contents(desk.path + "/dir") == ["1=edited late", "3=brand new"])
         #expect(contents(disk.path + "/dir") == ["1=1", "2=2"])
+    }
+
+    @Test func lockedCompressedFileStaysReadable() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        let text = String(repeating: "compress me ", count: 20_000)
+        try Data(text.utf8).write(to: URL(filePath: desk.path + "/plain"))
+        try shell(["/usr/bin/ditto", "--hfsCompression", desk.path + "/plain", desk.path + "/packed"])
+        #expect(Stamp(desk.path + "/packed")!.flags & UInt32(UF_COMPRESSED) != 0)
+        lchflags(desk.path + "/packed", Stamp(desk.path + "/packed")!.flags | UInt32(UF_IMMUTABLE))
+        #expect(ops.perform(.copy([desk.path + "/packed"], to: disk.path)).failures.isEmpty)
+        #expect(ops.perform(.duplicate([desk.path + "/packed"])).failures.isEmpty)
+        for copy in [disk.path + "/packed", desk.path + "/packed copy"] {
+            #expect(try String(contentsOfFile: copy, encoding: .utf8) == text)
+            #expect(Stamp(copy)?.isLocked == true)
+        }
+        lchflags(disk.path + "/packed", 0)
+    }
+
+    @Test func aMountedDiskIsNotAFolderToMove() throws {
+        let disk = try TempDisk(), desk = try TempFolder(), ops = try ops(disk, desk)
+        try Data("safe".utf8).write(to: URL(filePath: disk.path + "/x"))
+        let holder = PathTools.parent(of: disk.path)!
+        #expect(ops.perform(.move([disk.path], to: desk.path)).failures.first?.error == .isDisk("disk"))
+        #expect(ops.perform(.trash([disk.path])).failures.first?.error == .isDisk("disk"))
+        #expect(throws: OperationError.isDisk("disk")) { try TreeCopy.canRemove(holder) }
+        #expect(try String(contentsOfFile: disk.path + "/x", encoding: .utf8) == "safe")
     }
 
     @Test func damagedCopyIsNoticed() throws {

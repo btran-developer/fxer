@@ -5,6 +5,9 @@ import FXCore
 /// Launch options for checking the app without a person. Not in normal release builds.
 ///
 ///     FXer --snapshot out.png --folder /some/folder [--dark] [--select name]
+///     FXer --snapshot out.png --folder /some/folder --progress
+///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
+///     FXer --trash-check --folder /some/folder     one file through the real Trash and back
 ///     FXer --measure --folder /some/folder
 ///     FXer --self-test --folder /an/empty/temporary/folder
 enum DevTools {
@@ -16,7 +19,8 @@ enum DevTools {
         }
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
-        guard output != nil || isSelfTest || arguments.contains("--measure") else { return false }
+        let isTrashCheck = arguments.contains("--trash-check")
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure") else { return false }
         guard let folder = value("--folder") else { fail("--folder is missing") }
 
         Settings.isEphemeral = true
@@ -30,6 +34,9 @@ enum DevTools {
 
         Task {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
+            if isTrashCheck { trashCheck(folder) }
+            if arguments.contains("--progress") { OperationCenter.shared.addSample() }
+            if let output, let item = value("--conflict") { await snapshotConflict(folder, item, to: output) }
             if let output { await snapshot(folder, to: output, select: value("--select")) } else { await measure(folder) }
             exit(0)
         }
@@ -52,6 +59,29 @@ enum DevTools {
         guard let png = bitmap.representation(using: .png, properties: [:]) else { fail("no PNG") }
         do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
         print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+    }
+
+    private static func snapshotConflict(_ folder: String, _ item: String, to output: String) async {
+        let browser = AppDelegate.shared.openWindow(at: folder)
+        OperationCenter.shared.run(.copy([item], to: folder), in: browser.window)
+        try? await Task.sleep(for: .seconds(2))
+        guard let sheet = browser.window?.attachedSheet, let view = sheet.contentView?.superview ?? sheet.contentView,
+              let png = draw(view).representation(using: .png, properties: [:]) else { fail("no sheet") }
+        do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
+        print("wrote \(output)")
+        exit(0)
+    }
+
+    /// Whether macOS lets the app itself take things back out of the Trash.
+    private static func trashCheck(_ folder: String) -> Never {
+        let path = folder + "/FXer trash test - safe to delete.txt"
+        FileManager.default.createFile(atPath: path, contents: Data("hello".utf8))
+        let operations = FileOperations()
+        let outcome = operations.perform(.trash([path]))
+        print("to the Trash: \(outcome.failures.isEmpty && !FileManager.default.fileExists(atPath: path) ? "ok" : "FAILED \(outcome.failures)")")
+        let undone = operations.revert(outcome.record)
+        print("and back: \(undone.failure == nil && FileManager.default.fileExists(atPath: path) ? "ok" : "FAILED \(undone.failure?.message ?? "")")")
+        exit(0)
     }
 
     /// From asking for a folder to its rows laid out in the table, in the real window.

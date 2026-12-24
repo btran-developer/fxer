@@ -136,7 +136,9 @@ public struct FileOperations: Sendable {
                 case .trashed(let path, let inTrash, _):
                     try Disk.rename(inTrash, to: path)
                     run.note(.appeared(path: path, fingerprint: Disk.fingerprint(path)))
-                case .moved(let from, let to, _): try run.moveBack(to, to: from)
+                case .moved(let from, let to, let stamp):
+                    guard stamp.isSameItem(as: Stamp(to)) else { throw OperationError.changed(PathTools.name(of: to)) }
+                    try run.moveBack(to, to: from)
                 }
                 left.removeLast()
             } catch {
@@ -171,7 +173,8 @@ public struct FileOperations: Sendable {
             switch step {
             case .appeared(let path, let fingerprint):
                 // When earlier steps still have to empty or fill this folder, it is checked when its turn comes.
-                if !touched.contains(where: { $0.hasPrefix(path + "/") }) { try Self.requireUnchanged(path, fingerprint) }
+                // The same goes for what another step has yet to bring back to this name.
+                if !restored.contains(path), !touched.contains(where: { $0.hasPrefix(path + "/") }) { try Self.requireUnchanged(path, fingerprint) }
                 freed.insert(path)
                 touched.append(path)
             case .trashed(let path, let inTrash, let stamp):
@@ -180,7 +183,7 @@ public struct FileOperations: Sendable {
                 restored.append(path)
                 touched.append(path)
             case .moved(let from, let to, let stamp):
-                guard stamp.isSameItem(as: Stamp(to)) else { throw OperationError.changed(PathTools.name(of: to)) }
+                guard restored.contains(to) || stamp.isSameItem(as: Stamp(to)) else { throw OperationError.changed(PathTools.name(of: to)) }
                 try requireRoom(at: from, for: stamp)
                 freed.insert(to)
                 restored.append(from)
@@ -205,6 +208,8 @@ private final class Run {
     private let control: OperationControl
     private let resolve: FileOperations.Resolver
     private var remembered: [Conflict.Kind: Resolution] = [:]
+    /// Names this very operation has filled.
+    private var placed: Set<String> = []
 
     init(name: String, trash: any Trash, control: OperationControl, resolve: @escaping FileOperations.Resolver) {
         outcome = .init(record: OperationRecord(name: name, steps: []))
@@ -238,6 +243,7 @@ private final class Run {
     func trash(_ path: String) throws -> String {
         guard let stamp = Stamp(path) else { throw OperationError.vanished(PathTools.name(of: path)) }
         if stamp.isLocked { throw OperationError.locked(PathTools.name(of: path)) }
+        if Disk.isMountPoint(path, stamp) { throw OperationError.isDisk(PathTools.name(of: path)) }
         let inTrash = try trashCan.trash(path)
         note(.trashed(path: path, inTrash: inTrash, stamp: Stamp(inTrash) ?? stamp))
         return inTrash
@@ -352,6 +358,7 @@ private final class Run {
         guard let destination = Stamp(folder, followingLink: true) else { throw OperationError.vanished(PathTools.name(of: folder)) }
         let isAtHome = PathTools.parent(of: source).map { destination.isSameItem(as: Stamp($0, followingLink: true)) } ?? false
         if isAtHome, mode == .move { return outcome.results.append(source) }
+        if mode == .move, Disk.isMountPoint(source, stamp) { throw OperationError.isDisk(PathTools.name(of: source)) }
         if stamp.isFolder, Disk.isInside(folder, stamp) { throw OperationError.intoItself(PathTools.name(of: source)) }
 
         let isPlainFolder = stamp.isFolder && !Self.isPackage(source)
@@ -400,6 +407,7 @@ private final class Run {
                 continue // Something took the name meanwhile, or changed there. Ask (again).
             }
 
+            placed.insert(target)
             if mode == .copy {
                 appeared(target)
             } else {
@@ -478,7 +486,10 @@ private final class Run {
         )
         // Merging a folder means merging the folders in it.
         if isMerging, conflict.kind == .folders { return .merge }
-        if let known = remembered[conflict.kind] { return known }
+        if let known = remembered[conflict.kind] {
+            // "Replace all" was about what was here before, not about two incoming items of one name.
+            return known == .replace && placed.contains(target) ? .keepBoth : known
+        }
         let decision = resolve(conflict)
         // A disk full of folders must not be "merged" into a file by a mistaken answer.
         let resolution = decision.resolution == .merge && !conflict.canMerge ? .keepBoth : decision.resolution

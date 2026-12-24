@@ -13,6 +13,7 @@ public enum OperationError: Error, Equatable, Sendable {
     case diskFull
     case vanished(String)
     case unsupported(String)
+    case isDisk(String)
     case notVerified(String)
     case changed(String)
     case noTrash(String)
@@ -52,6 +53,7 @@ public enum OperationError: Error, Equatable, Sendable {
         case .diskFull: "There is not enough space on the disk. Nothing incomplete was left behind."
         case .vanished(let name): "“\(name)” is no longer there."
         case .unsupported(let name): "“\(name)” is a special system file that can’t be copied."
+        case .isDisk(let name): "“\(name)” is a disk or system folder, so it can’t be moved or put in the Trash."
         case .notVerified(let name): "The copy of “\(name)” did not match, so the original was kept."
         case .changed(let name): "“\(name)” has changed since, so FXer left everything as it is."
         case .noTrash(let name): "“\(name)” can’t be moved to the Trash on this disk."

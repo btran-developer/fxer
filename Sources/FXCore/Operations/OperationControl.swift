@@ -24,6 +24,9 @@ public final class OperationControl: Sendable {
     public var isCancelled: Bool { state.withLock { $0.isCancelled } }
     public func cancel() { state.withLock { $0.isCancelled = true } }
 
+    /// Pretends to be halfway, for a picture.
+    public func showSample() { update { $0.total = 3_400_000_000; $0.done = 1_300_000_000 } }
+
     func update(_ change: (inout Progress) -> Void) { state.withLock { change(&$0.progress) } }
     func checkCancelled() throws { if isCancelled { throw OperationError.cancelled } }
 }

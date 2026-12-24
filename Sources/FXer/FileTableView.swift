@@ -54,6 +54,7 @@ final class FileTableView: NSTableView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
+        window?.makeFirstResponder(self)
         let row = row(at: convert(event.locationInWindow, from: nil))
         if row < 0 {
             deselectAll(nil)

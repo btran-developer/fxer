@@ -101,6 +101,14 @@ final class OperationCenter {
         }
     }
 
+    #if DEBUG || FXER_TOOLS
+    /// For a picture of the progress strip.
+    func addSample() {
+        let sample = begin("Copying “photos”")
+        sample.control.showSample()
+    }
+    #endif
+
     // MARK: Asking
 
     /// Called on the operation's own thread, which waits there for the answer.

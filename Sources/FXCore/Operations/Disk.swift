@@ -86,6 +86,12 @@ enum Disk {
         }
     }
 
+    static func isMountPoint(_ path: String, _ stamp: Stamp) -> Bool {
+        guard stamp.isFolder else { return false }
+        guard let parent = PathTools.parent(of: path) else { return true }
+        return Stamp(parent, followingLink: true)?.device != stamp.device
+    }
+
     /// Two spellings of one name on a disk that ignores case.
     static func isSameEntry(_ a: String, _ b: String) -> Bool {
         guard let folder = PathTools.parent(of: a), folder == PathTools.parent(of: b),

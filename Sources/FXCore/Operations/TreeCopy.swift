@@ -34,11 +34,13 @@ final class TreeCopy {
         guard entries.first?.stamp.type != S_IFIFO else { return }
         // These two can forbid renaming, so the item itself gets them last.
         copyfile(source, target, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_NOFOLLOW))
-        if let flags = entries.first?.stamp.flags, flags & Self.lockFlags != 0 { lchflags(target, flags & Self.settableFlags) }
+        // Only the lock: the other flags describe how this copy is stored, not how the original was.
+        if let lock = entries.first.map({ $0.stamp.flags & Self.lockFlags }), lock != 0, let made = Stamp(target) {
+            lchflags(target, made.flags | lock)
+        }
     }
 
     private static let lockFlags = UInt32(UF_IMMUTABLE | UF_APPEND)
-    private static let settableFlags = UInt32(UF_SETTABLE)
 
     private func original(_ relative: String) -> String { source + relative }
     private func copied(_ relative: String) -> String { temporary + relative }
@@ -70,7 +72,7 @@ final class TreeCopy {
 
         copyCreationDate(from, to)
         if isTop {
-            if stamp.flags & Self.lockFlags != 0 { lchflags(to, stamp.flags & Self.settableFlags & ~Self.lockFlags) }
+            if let made = Stamp(to), made.flags & Self.lockFlags != 0 { lchflags(to, made.flags & ~Self.lockFlags) }
         } else {
             copyfile(from, to, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_NOFOLLOW))
         }
@@ -171,7 +173,8 @@ final class TreeCopy {
         let used = listxattr(path, &buffer, length, XATTR_NOFOLLOW)
         guard used > 0 else { return [] }
         let names = buffer.prefix(used).split(separator: 0).map { String(decoding: $0.map(UInt8.init(bitPattern:)), as: UTF8.self) }
-        return Set(names.filter { !["com.apple.provenance", "com.apple.quarantine", "com.apple.lastuseddate#PS"].contains($0) })
+        let travelling = names.filter { !["com.apple.provenance", "com.apple.quarantine", "com.apple.lastuseddate#PS"].contains($0) }
+        return Set(travelling.map { "\($0) \(getxattr(path, $0, nil, 0, 0, XATTR_NOFOLLOW))" })
     }
 
     private static func sameBytes(_ a: String, _ b: String, _ control: OperationControl) throws -> Bool {
@@ -206,6 +209,8 @@ final class TreeCopy {
     /// True when nothing stands in the way of removing the original. Checked before anything is removed.
     static func canRemove(_ path: String) throws {
         guard let stamp = Stamp(path) else { throw OperationError.vanished(PathTools.name(of: path)) }
+        // Emptying another disk is not what moving a folder means.
+        if Disk.isMountPoint(path, stamp) { throw OperationError.isDisk(PathTools.name(of: path)) }
         if stamp.isLocked { throw OperationError.locked(PathTools.name(of: path)) }
         guard let parent = PathTools.parent(of: path), access(parent, W_OK) == 0 else {
             throw OperationError(errno: errno == EROFS ? EROFS : EACCES, path: path)
