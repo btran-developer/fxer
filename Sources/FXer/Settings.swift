@@ -20,6 +20,15 @@ enum Settings {
         set { if !isEphemeral { UserDefaults.standard.set(newValue, forKey: "lastFolder") } }
     }
 
+    /// Folding away what tools make, and showing useful dotfiles, inside projects.
+    static var quietFolders: Bool = UserDefaults.standard.object(forKey: "quietFolders") as? Bool ?? true {
+        didSet { if !isEphemeral { UserDefaults.standard.set(quietFolders, forKey: "quietFolders") } }
+    }
+
+    static var showsPreview: Bool = UserDefaults.standard.bool(forKey: "showsPreview") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(showsPreview, forKey: "showsPreview") } }
+    }
+
     /// Bundle identifiers. Nil means the best one installed.
     static var editor: String? = UserDefaults.standard.string(forKey: "editor") {
         didSet { if !isEphemeral { UserDefaults.standard.set(editor, forKey: "editor") } }

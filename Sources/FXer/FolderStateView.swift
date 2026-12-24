@@ -7,6 +7,7 @@ enum FolderState: Equatable {
     case onlyHidden(Int)
     case noMatches(String, canWiden: Bool)
     case failed(ListingError)
+    case clean, noCommits, nothingRecent
 }
 
 struct FolderStateView: View {
@@ -41,6 +42,12 @@ struct FolderStateView: View {
                 } actions: {
                     if canWiden { Button("Search Subfolders", action: widen) }
                 }
+            case .clean:
+                ContentUnavailableView("All clean", systemImage: "checkmark.seal", description: Text("Nothing changed since your last commit."))
+            case .noCommits:
+                ContentUnavailableView("Nothing to compare yet", systemImage: "leaf", description: Text("There are no commits, and no files either."))
+            case .nothingRecent:
+                ContentUnavailableView("Quiet in here", systemImage: "moon.zzz", description: Text("No file was modified in that time."))
             case .failed(let error): failure(error)
             }
         }

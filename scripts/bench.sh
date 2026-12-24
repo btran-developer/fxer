@@ -11,5 +11,16 @@ mkdir "$DIR/files"
 EXTENSIONS=(txt swift ts json png md log yml)
 for i in $(seq 1 "${COUNT:-10000}"); do : > "$DIR/files/File $i.${EXTENSIONS[$((i % 8))]}"; done
 "$BIN" --measure --folder "$DIR/files"
+# The same in a repository with a project in it, some changes and a generated folder.
+mkdir "$DIR/project"
+cp -R "$DIR/files" "$DIR/project/repo"
+cd "$DIR/project/repo"
+echo '{"scripts": {"dev": "x"}}' > package.json
+git init -q && git add -A && git -c user.name=T -c user.email=t@example.com -c commit.gpgsign=false commit -qm x
+mkdir node_modules
+for i in $(seq 1 50); do echo x > "File $i.txt"; echo x > "node_modules/$i.js"; done
+cd "$OLDPWD"
+"$BIN" --measure --folder "$DIR/project/repo"
+"$BIN" --measure-git --folder "$DIR/project/repo"
 mkdir "$DIR/empty"
 "$BIN" --measure-palette "${NAMES:-100000}" --folder "$DIR/empty"

@@ -1,0 +1,82 @@
+import FXCore
+import Foundation
+
+/// One repository's git status, shared by all tabs that show some of it, and kept up to date while any does.
+final class Repository {
+    static let didChange = Notification.Name("Repository.didChange")
+    private static var known: [String: Repository] = [:]
+
+    static func at(_ project: ProjectInfo) -> Repository? {
+        guard project.isRepository else { return nil }
+        if let known = known[project.root] { return known }
+        // A few that are not on show stay, so coming back shows their marks at once.
+        if known.count >= 12, let idle = known.first(where: { $0.value.users == 0 }) { known[idle.key] = nil }
+        let new = Repository(project.root)
+        known[project.root] = new
+        return new
+    }
+
+    let root: String
+    /// The last answer. Nil until git has spoken, or when it can't.
+    private(set) var status: GitStatus?
+    private var users = 0
+    /// For the self-test: it must stop growing when nothing happens.
+    private(set) static var readings = 0
+    private var watchers: [FolderWatcher] = []
+    private var work: Task<Void, Never>?
+    private var needsAnother = false
+
+    private init(_ root: String) { self.root = root }
+
+    func attach(_ project: ProjectInfo) {
+        users += 1
+        guard users == 1 else { return }
+        // Starting to watch takes a moment, and the rows should not wait for it.
+        Task { if users > 0, watchers.isEmpty { watch(project) } }
+    }
+
+    private func watch(_ project: ProjectInfo) {
+        let changed: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.refresh() } }
+        watchers = [FolderWatcher(path: root, isRelevant: Self.concerns, onChange: changed)]
+        // The state of worktrees and submodules is kept elsewhere.
+        for folder in project.gitFolders where PathFormats.relative(folder, to: root) == nil {
+            watchers.append(FolderWatcher(path: folder, isRelevant: { Self.concerns($0 == "." ? ".git" : ".git/" + $0) }, onChange: changed))
+        }
+        refresh()
+    }
+
+    func detach() {
+        users -= 1
+        guard users == 0 else { return }
+        watchers = []
+        needsAnother = false
+    }
+
+    /// Not every write is news: a build writes thousands of files that git ignores, and git's own objects and logs say nothing new.
+    private nonisolated static func concerns(_ path: String) -> Bool {
+        let parts = path.split(separator: "/")
+        if parts.first == ".git" { return parts.count == 1 || parts[1] == "refs" }
+        return !parts.contains { $0 == "node_modules" || ($0.hasPrefix(".") && QuietFolders.isKnown(String($0))) || $0 == "DerivedData" }
+    }
+
+    /// One reading at a time. What happens meanwhile is covered by one more, after a pause as long as the reading took.
+    func refresh() {
+        guard work == nil else { needsAnother = true; return }
+        let root = root
+        Self.readings += 1
+        work = Task {
+            let begin = ContinuousClock.now
+            let new = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitStatus.load(root)) }
+            }
+            let took = ContinuousClock.now - begin
+            if new != status {
+                status = new
+                NotificationCenter.default.post(name: Self.didChange, object: self)
+            }
+            try? await Task.sleep(for: max(.milliseconds(250), took * 2))
+            work = nil
+            if needsAnother, users > 0 { needsAnother = false; refresh() }
+        }
+    }
+}

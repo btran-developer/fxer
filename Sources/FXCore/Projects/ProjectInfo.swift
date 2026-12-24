@@ -30,10 +30,11 @@ public struct ProjectInfo: Sendable, Equatable {
         guard !candidates.contains(where: { PathTools.name(of: $0) == ".git" }) else { return nil }
 
         let repository = candidates.first { isRepository($0) }
-        var package: (path: String, stacks: [Stack])?
+        // Read once, for a folder can hold very many files.
+        var package: (path: String, stacks: [Stack], names: Set<String>)?
         for path in candidates {
-            let stacks = Stack.detect(at: path)
-            if !stacks.isEmpty { package = (path, stacks); break }
+            let names = TreeWalker.entries(of: path).map(\.name), stacks = Stack.detect(in: names)
+            if !stacks.isEmpty { package = (path, stacks, Set(names)); break }
             if path == repository { break }
         }
         guard let root = repository ?? package?.path else { return nil }
@@ -41,13 +42,15 @@ public struct ProjectInfo: Sendable, Equatable {
         var stacks = package?.stacks ?? []
         // In a monorepo the lockfile is at the top.
         if let index = stacks.firstIndex(where: { $0.family == .node }), stacks[index].tool == nil {
-            let tool = repository.flatMap { top in Stack.detect(in: TreeWalker.entries(of: top).map(\.name) + ["package.json"]).first { $0.family == .node }?.tool }
+            let tool = repository.flatMap { top in
+                top == package?.path ? nil : Stack.lockfiles.first { Disk.exists(top + "/" + $0.0) }?.1
+            }
             stacks[index] = Stack(.node, tool: tool ?? "npm")
         }
         return ProjectInfo(
             root: root, package: package?.path ?? root, isRepository: repository != nil,
             checkout: repository.map(checkout) ?? .ordinary, stacks: stacks,
-            commands: package.map { RunCommand.all(in: $0.path, stacks: stacks) } ?? []
+            commands: package.map { RunCommand.all(in: $0.path, names: $0.names, stacks: stacks) } ?? []
         )
     }
 

@@ -51,6 +51,31 @@ final class Launcher {
         }
     }
 
+    enum RunResult: Equatable { case started, copyInstead, failed(String) }
+
+    /// The shell of this user's own account, whatever the environment says.
+    private static let loginShell = getpwuid(getuid()).flatMap { $0.pointee.pw_shell.map { String(cString: $0) } }
+
+    /// Only ever called for a command somebody picked.
+    func run(_ command: RunCommand, in app: App) async -> RunResult {
+        guard app.known.runPlan != .copyInstead, let shell = RunPlan.shell(Self.loginShell),
+              let script = RunPlan.script(for: command, shell: shell) else { return .copyInstead }
+        do {
+            let path = try RunPlan.write(script)
+            let plan: LaunchPlan = switch app.known.runPlan {
+            case .run(let tool, let before): .run(executable: app.path + "/" + tool, arguments: before + [path])
+            default: .open(paths: [path], app: app.path)
+            }
+            if let scripted { scripted(plan); return .started }
+            switch plan {
+            case .open(let paths, _): return await open(paths, app.path).map(RunResult.failed) ?? .started
+            case .run(let executable, let arguments): return await Self.run(executable, arguments) ? .started : .copyInstead
+            }
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
     private func open(_ paths: [String], _ app: String) async -> String? {
         do {
             _ = try await NSWorkspace.shared.open(paths.map { URL(filePath: $0) }, withApplicationAt: URL(filePath: app), configuration: .init())

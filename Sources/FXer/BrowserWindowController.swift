@@ -12,11 +12,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     let palette = Palette()
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
+    let sidePreview = PreviewView()
+    private let sidePreviewItem: NSSplitViewItem
+    let previewPanel = PreviewPanel()
 
     init(path: String) {
         model = BrowserModel(path: path)
         list = FileListViewController(model: model)
 
+        let holder = NSViewController()
+        holder.view = sidePreview
+        sidePreviewItem = NSSplitViewItem(viewController: holder)
         let split = NSSplitViewController()
         let side = NSSplitViewItem(sidebarWithViewController: sidebar)
         side.minimumThickness = 184
@@ -25,6 +31,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let content = NSSplitViewItem(viewController: list)
         content.minimumThickness = 380
         split.addSplitViewItem(content)
+        sidePreviewItem.minimumThickness = 280
+        sidePreviewItem.preferredThicknessFraction = 0.4
+        sidePreviewItem.canCollapse = true
+        sidePreviewItem.holdingPriority = .init(260)
+        sidePreviewItem.isCollapsed = !Settings.showsPreview
+        split.addSplitViewItem(sidePreviewItem)
 
         let window = NSWindow(contentViewController: split)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
@@ -42,6 +54,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.toolbar = toolbar
         window.toolbarStyle = .unified
         window.initialFirstResponder = list.table
+        // Otherwise AppKit works out the Tab order anew for every row it makes, a third of the time a folder takes to show.
+        window.autorecalculatesKeyViewLoop = false
+        window.recalculateKeyViewLoop()
 
         sidebar.onPick = { [weak self] in self?.go(to: $0) }
         sidebar.onDrop = { [weak self] request, place in
@@ -55,9 +70,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         list.pathBar.onPick = { [weak self] in self?.go(to: $0) }
         list.table.onOpen = { [weak self] in self?.openSelection(nil) }
-        list.table.onQuickLook = { [weak self] in self?.toggleQuickLook(nil) }
+        list.table.onQuickLook = { [weak self] in self?.togglePreview(nil) }
+        list.onTrashQuiet = { [weak self] in self?.trashGenerated(nil) }
         list.table.onRename = { [weak self] in self?.renameSelection(nil) }
         list.table.onCancel = { [weak self] in
+            if self?.previewPanel.isVisible == true { self?.previewPanel.close(); return true }
             defer { FileClipboard.shared.endCut() }
             return FileClipboard.shared.isCut || self?.list.endFilter() == true
         }
@@ -66,6 +83,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             guard let action = item.action else { return }
             self?.window?.makeKey()
             NSApp.sendAction(action, to: item.target, from: item)
+        }
+        list.projectBar.onRoot = { [weak self] in self?.goToProject(nil) }
+        list.projectBar.onPackage = { [weak self] in if let package = self?.model.project?.package { self?.go(to: package) } }
+        list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
+        list.projectBar.runMenu = { [weak self] in
+            let menu = NSMenu()
+            menu.items = MainMenu.runItems(for: self)
+            return menu
         }
         list.onSettled = { [weak self] in
             guard let self else { return }
@@ -103,6 +128,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Actions
 
     @objc func openSelection(_ sender: Any?) {
+        if list.toggleQuietIfSelected() { return }
         let items = list.selectedItems
         if items.count == 1, items[0].isFolder { return go(to: items[0].path) }
         // Several folders cannot all open in place, so each gets a tab.
@@ -157,6 +183,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         // Commands are about the files, so the list gets the keyboard back from the filter first.
         if isInFilter { window.makeFirstResponder(list.table) }
         findProject()
+        MainMenu.fillRun(for: self)
         palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands())
         checkGitHub { [weak self] in
             guard let self, palette.isVisible else { return }
@@ -217,6 +244,70 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             if folder == model.path { project = (folder, root) }
         }
     }
+
+    @objc func goToProject(_ sender: Any?) {
+        guard let root = model.project?.root else { return }
+        if model.path == root { _ = model.changes.map { _ in model.endChanges() } } else { go(to: root) }
+    }
+
+    @objc func toggleChanges(_ sender: Any?) {
+        guard let project = model.project else { return }
+        if model.changes != nil { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
+        window?.makeFirstResponder(list.table)
+    }
+
+    /// The item carries the command, which its title shows in full.
+    @objc func runCommand(_ sender: NSMenuItem) {
+        guard let command = sender.representedObject as? RunCommand, let app = Launcher.shared.preferred(.terminal) else { return }
+        Task {
+            switch await Launcher.shared.run(command, in: app) {
+            case .started: list.pathBar.flash("Started in \(app.known.name)")
+            case .failed(let problem): report("\(app.known.name) could not be opened.", detail: problem)
+            case .copyInstead:
+                FileClipboard.shared.put(text: command.line)
+                list.pathBar.flash("Command copied. Paste it in \(app.known.name)")
+                launch([FileLocation(path: command.folder)], in: app)
+            }
+        }
+    }
+
+    @objc func showRunMenu(_ sender: Any?) { list.projectBar.run.performClick(nil) }
+
+    /// Offers all generated folders on show, with their sizes, before anything moves.
+    @objc func trashGenerated(_ sender: Any?) {
+        let folders = model.quiet
+        guard !folders.isEmpty, let window else { return }
+        let project = model.project
+        Task {
+            // Asked afresh: this is no place for an old answer.
+            let tracked: Int? = await withCheckedContinuation { continuation in
+                let root = project?.root ?? "", isRepository = project?.isRepository == true
+                let paths = folders.compactMap { PathFormats.relative($0.path, to: root) }
+                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: isRepository ? GitStatus.trackedFiles(under: paths, in: root) : 0) }
+            }
+            let lines = folders.map { folder in
+                let size = QuietSizes.shared.size(of: folder.path)
+                return "\(SmallFile.displayable(folder.name)):  " + (size.map { $0.bytes.formatted(.byteCount(style: .file)) + ($0.isFinal ? "" : " or more") } ?? "size not known yet")
+            }
+            var warning = ""
+            if tracked == nil { warning = "\n\nGit could not be asked whether any of these files are tracked." }
+            if let tracked, tracked > 0 { warning = "\n\nCareful: git tracks \(tracked == 1 ? "1 file" : "\(tracked.formatted()) files") in there. Git will list them as deleted." }
+            let text = lines.joined(separator: "\n") + "\n\nInstalling or building makes them again. Undo brings them back." + warning
+            if let scriptedTrash {
+                if scriptedTrash(text) { run(.trash(folders.map(\.path))) }
+                return
+            }
+            let alert = NSAlert()
+            alert.messageText = folders.count == 1 ? "Move 1 generated folder to the Trash?" : "Move \(folders.count) generated folders to the Trash?"
+            alert.informativeText = text
+            alert.addButton(withTitle: "Move to Trash")
+            alert.addButton(withTitle: "Cancel")
+            if await alert.beginSheetModal(for: window) == .alertFirstButtonReturn { run(.trash(folders.map(\.path))) }
+        }
+    }
+
+    /// Answers for a person in the self-test.
+    var scriptedTrash: ((String) -> Bool)?
 
     // MARK: Opening in other apps
 
@@ -327,7 +418,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
     }
 
-    private var selectedPaths: [String] { list.selectedItems.map(\.path) }
+    /// A file can be listed twice in What Changed.
+    private var selectedPaths: [String] {
+        var seen: Set<String> = []
+        return list.selectedItems.map(\.path).filter { seen.insert($0).inserted }
+    }
 
     @objc func newFolder(_ sender: Any?) {
         // It would hide the new folder.
@@ -379,7 +474,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if let editor = textEditor { editor.undoManager?.redo() } else { OperationCenter.shared.redo(in: window) }
     }
 
-    private var textEditor: NSTextView? { NSApp.keyWindow?.firstResponder as? NSTextView }
+    /// Not the preview's text, which can only be read.
+    private var textEditor: NSTextView? { (NSApp.keyWindow?.firstResponder as? NSTextView).flatMap { $0.isEditable || $0.isFieldEditor ? $0 : nil } }
 
     @objc func sortByColumn(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let column = ItemOrder.Column(rawValue: raw) { list.sort(by: column) }
@@ -398,6 +494,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let reason = obstacle(to: item.action)
         switch item.action {
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
+        case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "What Changed"
+        case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
         case #selector(openInTerminal): item.title = "Open in \(Launcher.shared.preferred(.terminal)?.known.name ?? "Terminal")"
         default: break
@@ -419,10 +517,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// These make sense while typing in the filter, where the files are still in view.
     private static let whileFiltering: Set<Selector> = [
-        #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook),
+        #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
+        #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
         #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace),
+    ]
+
+    private static let onExistingFiles: Set<Selector> = [
+        #selector(openSelection), #selector(toggleQuickLook), #selector(openInEditor), #selector(renameSelection),
+        #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)),
     ]
 
     /// Why an action can't run now, in words for the user, or nil when it can.
@@ -439,16 +543,22 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case .loading: "Still reading this folder"
         case .failed: "This folder can’t be read"
         }
+        if Self.onExistingFiles.contains(action), selected.contains(where: \.isDeleted) { return "This file was deleted" }
+        if model.changes != nil, [#selector(newFolder), #selector(newItemByPath), #selector(paste(_:)), #selector(pasteMoving)].contains(action) { return "Go back to the folder first" }
         switch action {
+        case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
+        case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
+        case #selector(runCommand): return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : nil
+        case #selector(trashGenerated): return model.quiet.isEmpty ? "No generated folders here" : nil
         case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty ? "Nothing to undo" : nil
         case #selector(redoLast): return center.isReverting ? "Busy undoing" : center.ledger.redo.isEmpty ? "Nothing to redo" : nil
         case #selector(goBack): return model.history.canGoBack ? nil : "No earlier folder"
         case #selector(goForward): return model.history.canGoForward ? nil : "No later folder"
         case #selector(goUp): return model.parentPath != nil ? nil : "Already at the top"
-        case #selector(openSelection), #selector(toggleQuickLook): return selected.isEmpty ? "Nothing selected" : nil
+        case #selector(openSelection), #selector(toggleQuickLook), #selector(togglePreview): return selected.isEmpty ? "Nothing selected" : nil
         case #selector(revealSelection):
             guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
-            return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering ? "Already in its folder" : nil
+            return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering && model.changes == nil ? "Already in its folder" : nil
         // With the keyboard in the sidebar, Cmd-Delete must not hit files the user isn't looking at.
         case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)):
             return selected.isEmpty ? "Nothing selected" : window?.firstResponder === list.table ? nil : "Click the file list first"
@@ -517,6 +627,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func windowWillClose(_ notification: Notification) {
         palette.close()
+        previewPanel.close()
+        sidePreview.stop()
+        model.stop()
         AppDelegate.shared.forget(self)
     }
 
@@ -528,6 +641,41 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         default: super.otherMouseDown(with: event)
         }
     }
+
+    // MARK: Preview
+
+    @objc func togglePreview(_ sender: Any?) {
+        if previewPanel.isVisible { return previewPanel.close() }
+        if list.toggleQuietIfSelected() { return }
+        guard let window, !list.selectedItems.isEmpty else { return }
+        previewPanel.show(over: window)
+        updatePreviews()
+    }
+
+    @objc func toggleSidePreview(_ sender: Any?) {
+        sidePreviewItem.isCollapsed.toggle()
+        Settings.showsPreview = !sidePreviewItem.isCollapsed
+        if !sidePreviewItem.isCollapsed { widenSidePreview() }
+        if sidePreviewItem.isCollapsed { sidePreview.stop() }
+        updatePreviews()
+    }
+
+    /// Enough for code, as far as the list can spare it.
+    private func widenSidePreview() {
+        guard let split = (window?.contentViewController as? NSSplitViewController)?.splitView else { return }
+        split.layoutSubtreeIfNeeded()
+        split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 1)
+    }
+
+    private func updatePreviews() {
+        let selected = list.selectedItems
+        for (view, isShown) in [(previewPanel.preview, previewPanel.isVisible), (sidePreview, !sidePreviewItem.isCollapsed)] where isShown {
+            view.show(selected.first, in: model.project?.root, count: selected.count)
+        }
+    }
+
+    /// Another tab came to the front.
+    func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
 
     // MARK: Quick Look
 
@@ -542,6 +690,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     private func selectionDidChange() {
+        updatePreviews()
         guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
               panel.isVisible, panel.dataSource === self else { return }
         previewed = list.selectedItems

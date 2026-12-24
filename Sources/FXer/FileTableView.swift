@@ -11,6 +11,8 @@ final class FileTableView: NSTableView {
     /// Whether a point is on the visible name of a row.
     var isOnName: ((NSPoint, Int) -> Bool)?
     var onDragEnd: (() -> Void)?
+    /// Right and left arrow. Returns false when they mean nothing here.
+    var onFold: ((Bool) -> Bool)?
 
     private var slowClick: Task<Void, Never>?
 
@@ -49,6 +51,8 @@ final class FileTableView: NSTableView {
         case "\r" where modifiers.isEmpty, "\u{3}" where modifiers.isEmpty: Settings.returnRenames ? onRename?() : onOpen?()
         case "\u{1b}" where modifiers.isEmpty: if onCancel?() != true { super.keyDown(with: event) }
         case " " where modifiers.isEmpty: onQuickLook?()
+        case "\u{F703}" where modifiers.isEmpty: if onFold?(true) != true { super.keyDown(with: event) }
+        case "\u{F702}" where modifiers.isEmpty: if onFold?(false) != true { super.keyDown(with: event) }
         default: super.keyDown(with: event)
         }
     }
@@ -71,9 +75,28 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
     private let target = NSTextField(labelWithString: "")
+    /// Made for the few rows that need it.
+    private lazy var stack: StackPill = {
+        let made = StackPill()
+        line.insertArrangedSubview(made, at: 2)
+        NSLayoutConstraint.activate([made.widthAnchor.constraint(equalToConstant: 22), made.heightAnchor.constraint(equalToConstant: 14)])
+        hasStack = true
+        return made
+    }()
+    private var hasStack = false
+    private let line = NSStackView()
+    /// `M`, or a dot when something inside has changed.
+    private let mark = NSTextField(labelWithString: "")
     private var shownPath = ""
     private var editor: NSTextField?
     private var onEdited: ((String?) -> Void)?
+
+    struct Decoration: Equatable {
+        var change: ChangeKind?
+        var hasChangesInside = false
+        var isIgnored = false
+        var mayHaveStack = false
+    }
 
     init() {
         super.init(frame: .zero)
@@ -86,35 +109,62 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         target.textColor = .tertiaryLabelColor
         title.setContentCompressionResistancePriority(.init(400), for: .horizontal)
         target.setContentCompressionResistancePriority(.init(300), for: .horizontal)
-        let stack = NSStackView(views: [icon, title, target])
-        stack.spacing = 7
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
+        mark.font = .monospacedSystemFont(ofSize: 11, weight: .bold)
+        mark.alignment = .center
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(mark)
+        line.setViews([icon, title, target], in: .leading)
+        line.spacing = 7
+        line.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(line)
         NSLayoutConstraint.activate([
             icon.widthAnchor.constraint(equalToConstant: 18),
             icon.heightAnchor.constraint(equalToConstant: 18),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -2),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
+            line.trailingAnchor.constraint(lessThanOrEqualTo: mark.leadingAnchor, constant: -4),
+            line.centerYAnchor.constraint(equalTo: centerYAnchor),
+            mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            mark.widthAnchor.constraint(equalToConstant: 14),
+            mark.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ item: FileItem) {
+    func show(_ item: FileItem, _ decoration: Decoration) {
         shownPath = item.path
         title.stringValue = item.name
-        title.textColor = item.isBrokenLink ? .secondaryLabelColor : .labelColor
+        title.textColor = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? .secondaryLabelColor : .labelColor
+        if item.isDeleted {
+            title.attributedStringValue = NSAttributedString(string: item.name, attributes: [
+                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: NSColor.secondaryLabelColor, .font: title.font!,
+            ])
+        }
+        mark.stringValue = decoration.change?.letter ?? (decoration.hasChangesInside ? "•" : "")
+        mark.textColor = decoration.change.map(ProjectStyle.colour) ?? ProjectStyle.orange
+        mark.toolTip = decoration.change?.word ?? (decoration.hasChangesInside ? "Something inside has changed" : nil)
+        mark.setAccessibilityElement(false)
+        showStack([])
+        if decoration.mayHaveStack {
+            showStack(StackMarks.shared.stacks(of: item) { [weak self] stacks in
+                if self?.shownPath == item.path { self?.showStack(stacks) }
+            })
+        }
+        let original = item.change?.original.map { old in
+            // In the same folder, its old name says it all.
+            "was " + (PathTools.parent(of: "/" + old) == PathTools.parent(of: "/" + (item.change?.path ?? "")) ? PathTools.name(of: old) : old)
+        }
         let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
-        target.stringValue = [item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
+        target.stringValue = [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
+        target.lineBreakMode = original == nil ? .byTruncatingMiddle : .byTruncatingTail
         target.textColor = item.location == nil ? .tertiaryLabelColor : .secondaryLabelColor
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
         toolTip = item.key
         let isCut = FileClipboard.shared.isCut(item.path)
         alphaValue = isCut ? 0.45 : 1
-        icon.alphaValue = item.isHidden || item.isBrokenLink ? 0.5 : 1
+        icon.alphaValue = item.isBrokenLink || item.isDeleted ? 0.4 : decoration.isIgnored || (item.isHidden && !QuietFolders.isUsefulHidden(item.name)) ? 0.55 : 1
 
         var spoken = item.name
         if item.isBrokenLink { spoken += ", broken link to \(item.linkTarget!)" }
@@ -122,11 +172,26 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         if let location = item.location { spoken += ", in \(location)" }
         if item.isHidden { spoken += ", hidden" }
         if isCut { spoken += ", cut" }
+        if let change = decoration.change { spoken += ", " + change.word }
+        if decoration.hasChangesInside { spoken += ", something inside has changed" }
+        if decoration.isIgnored { spoken += ", ignored by git" }
         title.setAccessibilityLabel(spoken)
 
         icon.image = IconProvider.shared.icon(for: item) { [weak self] image in
             if self?.shownPath == item.path { self?.icon.image = image }
         }
+    }
+
+    private func showStack(_ stacks: [Stack]) {
+        let first = stacks.first { $0.mark != nil }
+        guard let first else {
+            if hasStack { stack.isHidden = true }
+            return
+        }
+        stack.isHidden = false
+        stack.show(first.mark!, ProjectStyle.colour(of: first.family))
+        stack.toolTip = stacks.map(\.title).joined(separator: ", ")
+        stack.setAccessibilityLabel(first.title + " project")
     }
 
     // MARK: Renaming

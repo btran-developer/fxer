@@ -31,8 +31,7 @@ public struct RunCommand: Sendable, Hashable {
         } && !(arguments.last ?? "-").hasPrefix("-")
     }
 
-    static func all(in folder: String, stacks: [Stack]) -> [RunCommand] {
-        let names = Set(TreeWalker.entries(of: folder).map(\.name))
+    static func all(in folder: String, names: Set<String>, stacks: [Stack]) -> [RunCommand] {
         func usual(_ lines: [String], _ source: String) -> [RunCommand] {
             lines.map { RunCommand($0.split(separator: " ").map(String.init), in: folder, source: source) }
         }

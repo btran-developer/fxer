@@ -8,6 +8,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
+///     FXer --snapshot out.png --folder /some/project [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
+///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
 ///     FXer --snapshot out.png --folder /some/folder --progress
 ///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
@@ -24,7 +26,7 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure") else { return false }
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--measure") else { return false }
         guard let folder = value("--folder") else { fail("--folder is missing") }
 
         Settings.isEphemeral = true
@@ -32,6 +34,8 @@ enum DevTools {
         Settings.order = ItemOrder()
         Settings.returnRenames = false
         Settings.habits = FolderHabits()
+        Settings.quietFolders = !arguments.contains("--no-quiet")
+        Settings.showsPreview = arguments.contains("--side-preview")
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.
@@ -48,6 +52,7 @@ enum DevTools {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
             if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
+            if arguments.contains("--measure-git") { await measureGit(folder) }
             if arguments.contains("--progress") { OperationCenter.shared.addSample() }
             if let output, let item = value("--conflict") { await snapshotConflict(folder, item, to: output) }
             if let output { await snapshot(folder, to: output, select: value("--select")) } else { await measure(folder) }
@@ -65,6 +70,16 @@ enum DevTools {
         let arguments = CommandLine.arguments
         func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
         var frame = browser.window?.contentView?.superview
+        if let width = value("--width").flatMap({ Double($0) }), let window = browser.window { window.setContentSize(NSSize(width: width, height: 640)) }
+        if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
+        if arguments.contains("--expand") { browser.list.toggleQuiet() }
+        if arguments.contains("--changes") {
+            browser.model.showChanges(arguments.contains("--recent") ? .lastHour : .sinceCommit)
+            try? await Task.sleep(for: .seconds(1))
+            if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
+        }
+        if arguments.contains("--panel") { browser.togglePreview(nil); frame = browser.previewPanel.preview }
+        try? await Task.sleep(for: .seconds(1))
         if let text = value("--filter") {
             browser.showFilter(nil)
             browser.list.filterBar.field.stringValue = text
@@ -90,7 +105,7 @@ enum DevTools {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if arguments.contains("--shortcuts") {
+            if arguments.contains("--shortcuts") || arguments.contains("--panel") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 draw(frame).draw(in: frame.bounds)
@@ -159,6 +174,25 @@ enum DevTools {
         let sorted = times.dropFirst().sorted()
         print(String(format: "rows: %d, first: %.1f ms, then median: %.1f ms, slowest: %.1f ms",
                      browser.model.items.count, times[0], sorted[sorted.count / 2], sorted.last!))
+    }
+
+    /// From opening a repository to its rows, and to git's answer showing in the header.
+    private static func measureGit(_ folder: String) async -> Never {
+        let parent = PathTools.parent(of: folder) ?? "/"
+        let browser = AppDelegate.shared.openWindow(at: parent)
+        try? await Task.sleep(for: .seconds(1))
+        let begin = ContinuousClock.now
+        await withCheckedContinuation { continuation in
+            browser.list.onArrival = { browser.list.onArrival = nil; continuation.resume() }
+            browser.model.open(folder)
+        }
+        browser.window?.contentView?.layoutSubtreeIfNeeded()
+        let rows = (ContinuousClock.now - begin) / .milliseconds(1)
+        while browser.model.status == nil { try? await Task.sleep(for: .milliseconds(1)) }
+        browser.window?.contentView?.layoutSubtreeIfNeeded()
+        print(String(format: "repository: rows after %.1f ms, git status on show after %.1f ms (%d changes, header %@)", rows, (ContinuousClock.now - begin) / .milliseconds(1),
+                     browser.model.status!.changeCount, browser.list.projectBar.isHidden ? "missing" : "shown"))
+        exit(0)
     }
 
     /// From each letter to its rows laid out in the real palette, over made-up names. Also the longest the letter itself held up typing.

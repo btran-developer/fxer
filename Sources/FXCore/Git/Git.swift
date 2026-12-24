@@ -43,7 +43,7 @@ public struct Git: Sendable {
     }
 
     /// Apple's `/usr/bin/git` offers to install developer tools when they are missing, so real ones only.
-    static let executable: String? = [
+    public static let executable: String? = [
         "/Library/Developer/CommandLineTools/usr/bin/git", "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
         "/opt/homebrew/bin/git", "/usr/local/bin/git",
     ].first { access($0, X_OK) == 0 }

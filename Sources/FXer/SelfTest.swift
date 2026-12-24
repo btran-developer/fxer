@@ -1,7 +1,6 @@
 #if DEBUG || FXER_TOOLS
 import AppKit
 import FXCore
-import Quartz
 
 /// Drives the real window with real key events. Writes only inside the folder it is given.
 enum SelfTest {
@@ -45,6 +44,11 @@ enum SelfTest {
             model.items.prefix(6).map(\.name) == ["alpha", "beta", "doomed", "nothing", "file1.txt", "file2.txt"]
         }
 
+        await check("Tab leads from the list to the sidebar and back") {
+            var view = table.nextValidKeyView, seen = 0
+            while let next = view, next !== table, next !== browser.sidebar.table, seen < 50 { view = next.nextValidKeyView; seen += 1 }
+            return view === browser.sidebar.table
+        }
         await press("b")
         await check("typing selects") { names() == ["beta"] }
         await press("\r")
@@ -95,11 +99,12 @@ enum SelfTest {
 
         select("file1.txt")
         await press(" ")
-        await check("Space opens Quick Look") { QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
-        await check("with the selected file") { QLPreviewPanel.shared().currentPreviewItem?.previewItemURL?.lastPathComponent == "file1.txt" }
-        QLPreviewPanel.shared().orderOut(nil)
-        browser.window?.makeKeyAndOrderFront(nil)
-        await check("the list has the keyboard again") { browser.window?.isKeyWindow == true }
+        await check("Space opens the preview") { browser.previewPanel.isVisible && browser.previewPanel.preview.title.stringValue == "file1.txt" }
+        await check("which shows the text") { browser.previewPanel.preview.code.text.string == "x" }
+        await press(down)
+        await check("arrow keys move on, and the preview follows") { names() == ["file2.txt"] && browser.previewPanel.preview.title.stringValue == "file2.txt" }
+        await press(" ")
+        await check("Space closes it, and the list has the keyboard") { !browser.previewPanel.isVisible && browser.window?.isKeyWindow == true }
 
         await press("g", [.command, .shift])
         await check("Cmd-Shift-G asks for a path") { browser.palette.isVisible && NSApp.keyWindow?.firstResponder is NSTextView }
@@ -130,6 +135,7 @@ enum SelfTest {
         browser.window?.makeKeyAndOrderFront(nil)
         await operations(browser, root, bin)
         await flow(browser, root)
+        await projects(browser, root)
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -504,6 +510,209 @@ enum SelfTest {
         Launcher.shared.scripted = nil
     }
 
+    // MARK: Projects
+
+    private static func projects(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, table = list.table, bar = list.projectBar
+        let base = root + "/repos", app = base + "/app"
+        func write(_ path: String, _ text: String) {
+            try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: base + "/" + path, contents: Data(text.utf8))
+        }
+        func git(_ arguments: String...) async {
+            let process = Process()
+            process.executableURL = URL(filePath: Git.executable!)
+            process.arguments = ["-C", app, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"] + arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            await withCheckedContinuation { continuation in
+                process.terminationHandler = { _ in continuation.resume() }
+                try? process.run()
+            }
+        }
+        func names() -> [String] { model.items.map(\.name) }
+        func selected() -> [String] { list.selectedItems.map(\.name) }
+        func shownText() -> String { browser.previewPanel.preview.code.text.string }
+        func quietRow() -> Int? { list.rowKeys.firstIndex(of: ListRow.quiet.key) }
+
+        write("app/package.json", #"{"scripts": {"dev": "vite", "a;touch RAN": "x", "-rf": "y"}}"#)
+        write("app/yarn.lock", "")
+        write("app/src/main.ts", "let a = 1\nlet b = 2\n")
+        write("app/src/gone.ts", "old\n")
+        write("app/build/kept.txt", "tracked\n")
+        write("app/README.md", "# Hello\n\n![pic](https://example.com/x.png) [site](https://example.com) [file](file:///etc/hosts)\n")
+        write("app/.gitignore", "node_modules\ndist\n.env\n.DS_Store\n")
+        await git("init", "-q")
+        await git("add", "-A")
+        await git("commit", "-qm", "x")
+        write("app/node_modules/p/index.js", String(repeating: "x", count: 200_000))
+        write("app/dist/main.js", "x")
+        write("app/.env", "A=1")
+        write("app/.DS_Store", "x")
+        write("plain/build/a.txt", "x")
+        write("loose/Cargo.toml", "")
+        write("loose/src/main.rs", "fn main() {}")
+
+        // Header.
+        model.open(base + "/plain")
+        await check("no header in an ordinary folder, nor folding") { model.path == base + "/plain" && model.phase == .ready && bar.isHidden && names() == ["build"] && quietRow() == nil }
+        model.open(app)
+        await check("a header in a project") {
+            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "Clean" && !bar.run.isHidden
+        }
+        model.open(app + "/src")
+        await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && bar.name.title == "app" }
+        await press(up, [.command, .shift])
+        await check("Shift-Cmd-Up goes to its root") { model.path == app && model.phase == .ready }
+
+        // Quiet folders and dotfiles.
+        await check("generated folders fold away, a tracked one stays") { model.quiet.map(\.name) == ["dist", "node_modules"] && names().contains("build") && !names().contains("dist") }
+        await check("useful dotfiles show, others stay hidden") { names().contains(".env") && names().contains(".gitignore") && !names().contains(".git") && !names().contains(".DS_Store") }
+        await check("the ignored one is dimmed") { model.items.first { $0.name == ".env" }.map { model.gitMark(for: $0).isIgnored } == true && model.items.first { $0.name == ".gitignore" }.map { model.gitMark(for: $0).isIgnored } == false }
+        await check("the folded row is last") { quietRow() == table.numberOfRows - 1 }
+        await check("sizes arrive") { model.quiet.allSatisfy { QuietSizes.shared.size(of: $0.path)?.isFinal == true } && (QuietSizes.shared.size(of: app + "/node_modules")?.bytes ?? 0) > 200_000 }
+        browser.window?.makeFirstResponder(table)
+        if let row = quietRow() { table.selectRowIndexes([row], byExtendingSelection: false) }
+        await press(right)
+        await check("the right arrow unfolds it") { table.numberOfRows == names().count + 3 }
+        await press(left)
+        await check("the left arrow folds it") { table.numberOfRows == names().count + 1 }
+        await press("\r")
+        await check("Return works too") { table.numberOfRows == names().count + 3 }
+        await press("\r")
+        AppDelegate.shared.toggleQuietFolders(nil)
+        await check("the View menu turns it off") { quietRow() == nil && names().contains("dist") && !names().contains(".env") }
+        AppDelegate.shared.toggleQuietFolders(nil)
+        await check("and on again") { quietRow() != nil }
+
+        var asked = ""
+        browser.scriptedTrash = { asked = $0; return false }
+        browser.trashGenerated(nil)
+        await check("moving them to the Trash asks first, with sizes") { asked.contains("dist:") && asked.contains("node_modules:") && !asked.contains("tracks") }
+        await check("No leaves them") { files.fileExists(atPath: app + "/dist/main.js") }
+        await git("add", "-f", "dist/main.js")
+        asked = ""
+        browser.trashGenerated(nil)
+        await check("and warns when git tracks some") { asked.contains("git tracks 1 file") || (asked != "" && model.quiet.map(\.name) == ["node_modules"]) }
+        await check("a folder with tracked files unfolds by itself") { model.quiet.map(\.name) == ["node_modules"] && names().contains("dist") }
+        await git("rm", "-q", "--cached", "dist/main.js")
+        await check("and folds again") { model.quiet.map(\.name) == ["dist", "node_modules"] }
+        browser.scriptedTrash = { _ in true }
+        browser.trashGenerated(nil)
+        await check("Yes moves them") { !files.fileExists(atPath: app + "/dist") && !files.fileExists(atPath: app + "/node_modules") && quietRow() == nil && OperationCenter.shared.active.isEmpty }
+        await press("z", .command)
+        await check("and Cmd-Z brings them back") { files.fileExists(atPath: app + "/node_modules/p/index.js") && files.fileExists(atPath: app + "/dist/main.js") && quietRow() != nil }
+
+        // Run. Nothing is started: the launcher only writes down what it would do.
+        var plans: [LaunchPlan] = []
+        Launcher.shared.scripted = { plans.append($0) }
+        let items = MainMenu.runItems(for: browser).filter { $0.representedObject is RunCommand }
+        await check("Run shows exact commands") { items.map(\.title) == ["yarn run dev", "yarn run 'a;touch RAN'", "yarn run -rf"] && items[0].subtitle == "vite" }
+        await check("and refuses names that are options") { items.last?.action == nil && items[1].action != nil }
+        await check("nothing runs by itself") { plans.isEmpty }
+        if items.count == 3 { browser.runCommand(items[1]) }
+        await check("choosing one hands the terminal a script of our own") {
+            guard case .open(let paths, let app)? = plans.first, let path = paths.first, let script = files.contents(atPath: path) else { return false }
+            let text = String(decoding: script, as: UTF8.self)
+            return app == "/Applications/Ghostty.app" && path.hasSuffix("/run.command") && !path.contains("touch") && text.contains("\nyarn run 'a;touch RAN'\n")
+        }
+        if case .open(let paths, _)? = plans.first, let folder = paths.first.flatMap(PathTools.parent) , folder.contains("fxer-run-") { try? files.removeItem(atPath: folder) }
+        let known = Launcher.shared.apps
+        Launcher.shared.apps = KnownApp.all.filter { $0.id == "dev.warp.Warp-Stable" }.map { Launcher.App(known: $0, path: "/Applications/Warp.app", executable: nil) }
+        plans = []
+        if let first = items.first { browser.runCommand(first) }
+        await check("a terminal that can't be told gets the folder, and the command is copied") {
+            FileClipboard.shared.pasteboard.string(forType: .string) == "yarn run dev" && plans.count == 1
+        }
+        Launcher.shared.apps = known
+        Launcher.shared.scripted = nil
+
+        // Marks, by themselves as files change.
+        write("app/src/main.ts", "let a = 1\nlet b = 3\n")
+        try? files.removeItem(atPath: app + "/src/gone.ts")
+        write("app/new.txt", "fresh\n")
+        await check("marks appear by themselves") {
+            let marks = Dictionary(uniqueKeysWithValues: model.items.map { ($0.name, model.gitMark(for: $0)) })
+            return marks["new.txt"]?.kind == .untracked && marks["src"]?.hasChangesInside == true && marks["README.md"]?.kind == nil && bar.changes.title == "3 changes"
+        }
+
+        // What changed.
+        await press("g", .command)
+        await check("Cmd-G lists what changed, in groups") {
+            model.changes?.isRunning == false && names() == ["gone.ts", "main.ts", "new.txt"] && list.rowKeys.first == "/heading/Not Staged" && !list.changesBar.isHidden
+        }
+        await check("the first is selected, and a deleted file can't be opened or trashed") {
+            selected() == ["gone.ts"] && browser.obstacle(to: #selector(BrowserWindowController.openSelection)) == "This file was deleted"
+                && browser.obstacle(to: #selector(BrowserWindowController.trashSelection)) != nil
+        }
+        await press(" ")
+        await check("Space shows what was in it") { browser.previewPanel.isVisible && shownText().hasSuffix("old") }
+        await press(down)
+        await check("and the difference for the next") { selected() == ["main.ts"] && shownText().contains("let b = 2\nlet b = 3") && browser.previewPanel.preview.detail.stringValue.contains("+1  −1") }
+        await git("add", "src/main.ts")
+        await check("staging elsewhere moves it to its group") { list.rowKeys.contains("/heading/Staged") && model.items.first { $0.name == "main.ts" }?.change?.section == .staged }
+        await press("\u{1b}")
+        await check("Escape closes the preview first") { !browser.previewPanel.isVisible && model.changes != nil }
+        await press("\u{1b}")
+        await check("and then goes back to the folder") { model.changes == nil && names().contains("package.json") && list.changesBar.isHidden }
+        await git("add", "-A")
+        await git("commit", "-qm", "y")
+        await press("g", .command)
+        await check("a commit makes it clean") { model.changes?.isRunning == false && model.items.isEmpty && bar.changes.title == "Clean" }
+        await press("g", .command)
+        await check("Cmd-G goes back") { model.changes == nil }
+
+        // Preview.
+        func preview(_ name: String) { list.selectForTest(name) }
+        preview("README.md")
+        await press(" ")
+        await check("Markdown is rendered") {
+            guard case .markdown? = browser.previewPanel.preview.content, let text = browser.previewPanel.preview.prose.textStorage else { return false }
+            var links: [String] = [], attachments = 0
+            text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, _ in
+                if let link = attributes[.link] as? URL { links.append(link.absoluteString) }
+                if attributes[.attachment] != nil { attachments += 1 }
+            }
+            return text.string.hasPrefix("Hello\n") && links == ["https://example.com"] && attachments == 0
+        }
+        preview("package.json")
+        await check("JSON is laid out") { shownText().hasPrefix("{\n  \"scripts\": {") }
+        write("app/blob.dat", "\0\0\0")
+        await check("a binary file appears") { names().contains("blob.dat") }
+        preview("blob.dat")
+        await check("and is left to Quick Look") { if case .quickLook? = browser.previewPanel.preview.content { true } else { false } }
+        write("app/large.log", String(repeating: "line of text\n", count: 400_000))
+        await check("a large file appears") { names().contains("large.log") }
+        preview("large.log")
+        await check("and is cut, saying so") { browser.previewPanel.preview.detail.stringValue.contains("The first 1 MB of 5.2 MB") }
+        await press(" ")
+        await press("p", [.command, .shift])
+        await check("Shift-Cmd-P shows the preview beside the list") { browser.sidePreview.superview != nil && browser.sidePreview.title.stringValue == "large.log" && browser.sidePreview.frame.width >= 280 }
+        await press("p", [.command, .shift])
+
+        // Without git.
+        model.open(base + "/loose")
+        await check("a project without git") { model.path == base + "/loose" && model.phase == .ready && bar.stack.stringValue == "Rust" && bar.branch.isHidden && bar.changes.title == "Recent files" }
+        await press("g", .command)
+        await check("lists recently modified files") { model.changes?.scope == .lastHour && Set(names()) == ["Cargo.toml", "main.rs"] && !list.changesBar.scopes.isHidden }
+        await press("\u{1b}")
+
+        // Stack marks and rest.
+        model.open(base)
+        await check("folders with projects are recognised") { StackMarks.shared.known(base + "/app") == "JS" && StackMarks.shared.known(base + "/loose") == "Rs" && StackMarks.shared.known(base + "/plain") == nil }
+        model.open(app)
+        await check("back in the project") { model.path == app && model.status != nil }
+        try? await Task.sleep(for: .seconds(1.5))
+        let count = Repository.readings
+        try? await Task.sleep(for: .seconds(2))
+        await check("git comes to rest when nothing happens") { Repository.readings == count }
+        await check("no lock is left") { !files.fileExists(atPath: app + "/.git/index.lock") }
+
+        // No two items may share a shortcut.
+        let keys = MenuCommands.all().map(\.keys).filter { !$0.isEmpty }
+        await check("no shortcut is used twice, still") { Set(keys).count == keys.count }
+    }
+
     /// Files held over the window, as AppKit would describe them.
     private final class StandInDrag: NSObject, NSDraggingInfo {
         let draggingPasteboard = NSPasteboard.withUniqueName()
@@ -536,10 +745,12 @@ enum SelfTest {
 
     // MARK: Helpers
 
+    private static let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+    private static let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "]": 30, ".": 47,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47,
     ]
 
     private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) async {

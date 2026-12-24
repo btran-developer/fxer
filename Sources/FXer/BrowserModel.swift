@@ -6,6 +6,8 @@ protocol BrowserModelDelegate: AnyObject {
     func currentViewState() -> NavigationHistory.ViewState
     func locationDidChange()
     func contentDidChange(_ change: BrowserModel.Change)
+    /// The same rows, but git or the project have news.
+    func projectDidChange()
 }
 
 /// What one tab shows. Owns navigation, loading and live updates; knows nothing about views.
@@ -47,10 +49,29 @@ final class BrowserModel {
         var isTruncated = false
     }
 
+    // MARK: Project state
+
+    nonisolated enum ChangeScope { case sinceCommit, lastHour, lastDay }
+
+    private(set) var project: ProjectInfo?
+    private(set) var repository: Repository?
+    /// Generated folders, folded into one row at the end.
+    private(set) var quiet: [FileItem] = []
+    /// Not nil while the rows are what changed in the project, and not the folder.
+    private(set) var changes: ChangeState?
+    struct ChangeState {
+        var scope: ChangeScope
+        var items: [FileItem] = []
+        var isRunning = true
+    }
+    private var changeTask: Task<Void, Never>?
+    var status: GitStatus? { repository?.status }
+
     /// Rows there would be without a filter.
     private(set) var unfilteredCount = 0
 
     private var allItems: [FileItem] = []
+    private var shownProject: ProjectInfo?
     private var subfolders: SubfolderSearch?
     private var searchTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
@@ -61,7 +82,19 @@ final class BrowserModel {
     var path: String { history.current.path }
     var parentPath: String? { PathTools.parent(of: path) }
 
-    init(path: String) { history = NavigationHistory(path) }
+    init(path: String) {
+        history = NavigationHistory(path)
+        NotificationCenter.default.addObserver(self, selector: #selector(repositoryDidChange), name: Repository.didChange, object: nil)
+    }
+
+    /// The tab is closing.
+    func stop() {
+        loadTask?.cancel()
+        watcher = nil
+        stopSearch()
+        changeTask?.cancel()
+        setProject(nil)
+    }
 
     // MARK: Navigation
 
@@ -106,6 +139,7 @@ final class BrowserModel {
         filterText = ""
         includesSubfolders = false
         stopSearch()
+        stopChanges()
         let path = path
         watcher = FolderWatcher(path: path) { [weak self] in
             Task { @MainActor in self?.folderDidChange(path) }
@@ -118,6 +152,8 @@ final class BrowserModel {
 
     func refresh() {
         searchAgain()
+        repository?.refresh()
+        if changes != nil { loadChanges() }
         if phase == .loading { needsUpdate = true } else { load(arriving: false) }
     }
 
@@ -131,6 +167,7 @@ final class BrowserModel {
     private func folderDidChange(_ changed: String) {
         guard changed == path else { return }
         searchAgain()
+        if let scope = changes?.scope, scope != .sinceCommit { loadChanges() }
         // One read at a time; changes during it are picked up by one more.
         if loadTask != nil { needsUpdate = true } else { load(arriving: false) }
     }
@@ -145,23 +182,29 @@ final class BrowserModel {
             } : nil
             defer { patience?.cancel() }
 
+            // Beside the reading, so that the header is there with the first rows and nothing jumps.
+            let detection = Task { try await ProjectInfo.find(at: path) }
             let result: Result<[FileItem], ListingError>
             do {
                 result = .success(try await FolderReader.load(path, order: order))
             } catch let error as ListingError {
                 result = .failure(error)
             } catch {
+                detection.cancel()
                 return // Cancelled: whoever did that has started another load.
             }
+            let found = await withTaskCancellationHandler { try? await detection.value } onCancel: { detection.cancel() }
             guard !Task.isCancelled else { return }
             patience?.cancel()
             loadTask = nil
+            if case .success = result { setProject(found) } else { setProject(nil) }
             finish(result, arriving: arriving, view: view)
         }
     }
 
     private func finish(_ result: Result<[FileItem], ListingError>, arriving: Bool, view: NavigationHistory.ViewState) {
-        let previous = phase
+        let previous = phase, hadProject = shownProject
+        shownProject = project
         switch result {
         case .success(let loaded):
             let unchanged = !arriving && previous == .ready && loaded == allItems
@@ -172,6 +215,9 @@ final class BrowserModel {
                 allItems = loaded
                 applyFilter()
                 delegate?.contentDidChange(arriving ? .arrived(view) : .updated(selecting: wanted))
+            } else if hadProject != project {
+                applyFilter()
+                delegate?.contentDidChange(.updated(selecting: nil))
             }
         case .failure(let error):
             phase = .failed(error)
@@ -186,12 +232,133 @@ final class BrowserModel {
     }
 
     private func applyFilter() {
-        let visible = allItems.filter { !$0.isHidden }
-        hiddenCount = allItems.count - visible.count
-        let shown = Settings.showsHidden ? allItems : visible
-        unfilteredCount = shown.count
         let filter = NameFilter(filterText)
-        items = search?.items ?? (filter.isEmpty ? shown : shown.filter { filter.matches($0.name) })
+        if let changes {
+            quiet = []
+            hiddenCount = 0
+            unfilteredCount = changes.items.count
+            items = filter.isEmpty ? changes.items : changes.items.filter { filter.matches($0.name) }
+            return
+        }
+        let quietNames = quietNames()
+        let isCalm = project != nil && Settings.quietFolders
+        let shown = allItems.filter {
+            Settings.showsHidden || !$0.isHidden || (isCalm && (quietNames.contains($0.name) || QuietFolders.isUsefulHidden($0.name)))
+        }
+        hiddenCount = allItems.count - shown.count
+        unfilteredCount = shown.count
+        if !filter.isEmpty {
+            // Someone who types a name wants it found, folded away or not.
+            quiet = []
+            items = search?.items ?? shown.filter { filter.matches($0.name) }
+        } else {
+            quiet = quietNames.isEmpty ? [] : shown.filter { quietNames.contains($0.name) }
+            items = quietNames.isEmpty ? shown : shown.filter { !quietNames.contains($0.name) }
+        }
+    }
+
+    // MARK: Project
+
+    private func setProject(_ new: ProjectInfo?) {
+        let old = repository
+        project = new
+        let next = new.flatMap(Repository.at)
+        guard next !== old else { return }
+        if let new { next?.attach(new) }
+        repository = next
+        old?.detach()
+    }
+
+    /// `src/` for a folder in the repository, empty at its top.
+    private var prefix: String {
+        guard let project, let inside = PathFormats.relative(path, to: project.root), inside != "." else { return "" }
+        return inside + "/"
+    }
+
+    private func quietNames() -> Set<String> {
+        guard let project, Settings.quietFolders else { return [] }
+        let folders = allItems.lazy.filter { $0.isFolder && $0.link == .none && QuietFolders.isKnown($0.name) }.map(\.name)
+        guard !folders.isEmpty else { return [] }
+        return QuietFolders.find(in: Array(folders), stacks: Stack.detect(in: allItems.lazy.map(\.name)), prefix: prefix, git: project.isRepository ? status : nil)
+    }
+
+    @objc private func repositoryDidChange(_ notification: Notification) {
+        guard notification.object as AnyObject? === repository, phase == .ready else { return }
+        if changes != nil { return loadChanges() }
+        let before = quiet.map(\.name)
+        applyFilter()
+        if quiet.map(\.name) != before { delegate?.contentDidChange(.updated(selecting: nil)) } else { delegate?.projectDidChange() }
+    }
+
+    func quietSettingDidChange() {
+        guard phase == .ready else { return }
+        applyFilter()
+        delegate?.contentDidChange(.updated(selecting: nil))
+    }
+
+    /// What git says about a row. A folder has no letter of its own, but may have changes inside.
+    func gitMark(for item: FileItem) -> (kind: ChangeKind?, hasChangesInside: Bool, isIgnored: Bool) {
+        if let change = item.change { return (change.section == .recent ? nil : change.kind, false, false) }
+        guard let project, let status, let path = PathFormats.relative(item.path, to: project.root) else { return (nil, false, false) }
+        return (status.mark(path), item.isFolder && status.hasChanges(below: path), status.isIgnored(path))
+    }
+
+    // MARK: What changed
+
+    func showChanges(_ scope: ChangeScope) {
+        guard project != nil else { return }
+        filterText = ""
+        includesSubfolders = false
+        stopSearch()
+        changes = ChangeState(scope: scope)
+        applyFilter()
+        delegate?.contentDidChange(.filtered)
+        loadChanges()
+    }
+
+    func endChanges() {
+        guard changes != nil else { return }
+        stopChanges()
+        filterText = ""
+        applyFilter()
+        delegate?.contentDidChange(.filtered)
+    }
+
+    private func stopChanges() {
+        changeTask?.cancel()
+        changeTask = nil
+        changes = nil
+    }
+
+    private func loadChanges() {
+        guard let project, let scope = changes?.scope else { return }
+        if scope == .sinceCommit, status == nil { return } // Git is still reading, and tells when it is done.
+        changeTask?.cancel()
+        let root = project.root, order = order
+        let listed = (status?.changes ?? []).prefix(5_000)
+        changeTask = Task {
+            let stop = Flag()
+            let items = await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        guard scope == .sinceCommit else {
+                            let since = Date.now - (scope == .lastHour ? 3_600 : 86_400)
+                            let found = RecentFiles.find(in: root, since: since, isCancelled: { stop.isSet })
+                            return continuation.resume(returning: found.map { $0.item(in: root) })
+                        }
+                        let sorted = order.sorted(listed.map { $0.item(in: root) })
+                        // By group, and within each in the order of the list.
+                        continuation.resume(returning: ChangeSection.allCases.flatMap { section in sorted.filter { $0.change?.section == section } })
+                    }
+                }
+            } onCancel: { stop.set() }
+            guard !Task.isCancelled, changes != nil else { return }
+            let isFirst = changes?.isRunning == true
+            changes?.items = items
+            changes?.isRunning = false
+            applyFilter()
+            delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: nil))
+        }
     }
 
     // MARK: Filtering
@@ -201,6 +368,7 @@ final class BrowserModel {
     func setFilter(_ text: String, subfolders wanted: Bool) {
         guard text != filterText || wanted != includesSubfolders else { return }
         filterText = text
+        let wanted = wanted && changes == nil // Those come from everywhere already.
         includesSubfolders = wanted
         if wanted, isFiltering {
             // The rows of the last search stay until the first new ones are there.
@@ -268,6 +436,7 @@ final class BrowserModel {
         order = new
         Settings.order = new
         if search != nil { startSearch(after: .zero) }
+        if changes != nil { loadChanges() }
         // A running load would come back in the old order.
         if loadTask != nil { return load(arriving: phase == .loading) }
         guard phase == .ready else { return }

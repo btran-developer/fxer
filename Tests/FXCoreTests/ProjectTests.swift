@@ -374,3 +374,12 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         #expect(gone.isDeleted && gone.location == "a" && gone.key == "1:a/b.txt")
     }
 }
+
+@Suite struct DiffColourTests {
+    @Test func eachLineByItself() {
+        let diff = Diff.parse("@@ -1,2 +1,2 @@ func f\n-/* open\n+let a = 1\n same\n")
+        let text = Array(diff.lines.map(\.shown).joined(separator: "\n").utf16)
+        let found = Highlighter.spans(in: diff, language: .of(fileName: "a.swift")).map { "\($0.kind) " + String(decoding: text[$0.range], as: UTF16.self) }
+        #expect(found == ["comment ⋯ func f", "comment /* open", "keyword let", "number 1"])
+    }
+}

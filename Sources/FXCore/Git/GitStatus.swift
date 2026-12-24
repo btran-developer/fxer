@@ -106,6 +106,12 @@ public struct GitStatus: Sendable, Equatable {
         return status
     }
 
+    /// Blocking. How many files under these folders git tracks, or nil when it can't say.
+    public static func trackedFiles(under folders: [String], in root: String) -> Int? {
+        guard let output = Git(in: root, timeout: 10, workTree: root).run(["ls-files", "-z", "--"] + folders), output.status == 0 else { return nil }
+        return output.text.utf8.count { $0 == 0 }
+    }
+
     /// The first generated folder on the way to each tracked file.
     static func generated(in listing: String) -> Set<String> {
         var found: Set<String> = [], last = ""

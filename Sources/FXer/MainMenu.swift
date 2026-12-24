@@ -47,6 +47,7 @@ enum MainMenu {
             .separator(),
             item("Open", #selector(Browser.openSelection), "o"),
             openAgain,
+            item("Preview", #selector(Browser.togglePreview)),
             item("Quick Look", #selector(Browser.toggleQuickLook), "y"),
             item("Show in Enclosing Folder", #selector(Browser.revealSelection), "\r"),
             .separator(),
@@ -85,9 +86,11 @@ enum MainMenu {
         }
         _ = add("View", [
             item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
+            item("Quiet Folders in Projects", #selector(AppDelegate.toggleQuietFolders)),
             sort,
             item("Refresh", #selector(Browser.refreshFolder), "r"),
             .separator(),
+            item("Show Preview Beside the List", #selector(Browser.toggleSidePreview), "p", [.command, .shift]),
             item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
@@ -115,6 +118,19 @@ enum MainMenu {
             palette("Go to Folder…", "g", [.command, .shift]),
         ])
 
+        let run = NSMenuItem(title: "Run", action: nil, keyEquivalent: "")
+        run.submenu = runMenu
+        runMenu.delegate = runDelegate
+        _ = add("Project", [
+            item("What Changed", #selector(Browser.toggleChanges), "g"),
+            item("Go to Project Root", #selector(Browser.goToProject), up, [.command, .shift]),
+            .separator(),
+            item("Choose a Command to Run…", #selector(Browser.showRunMenu), "r", [.command, .option]),
+            run,
+            .separator(),
+            item("Move Generated Folders to Trash…", #selector(Browser.trashGenerated)),
+        ])
+
         NSApp.windowsMenu = add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
@@ -130,6 +146,38 @@ enum MainMenu {
     }
 
     // MARK: Submenus
+
+    private static let runMenu = NSMenu(title: "Run")
+    private static let runDelegate = RunDelegate()
+
+    /// The project's own commands, as they are when the menu opens.
+    private final class RunDelegate: NSObject, NSMenuDelegate {
+        func menuNeedsUpdate(_ menu: NSMenu) { fillRun(for: NSApp.mainWindow?.windowController as? Browser) }
+    }
+
+    static func fillRun(for browser: BrowserWindowController?) { runMenu.items = runItems(for: browser) }
+
+    /// Each shows exactly what it will run, and below that what it stands for.
+    static func runItems(for browser: BrowserWindowController?) -> [NSMenuItem] {
+        let commands = browser?.model.project?.commands ?? []
+        var items: [NSMenuItem] = [], source: String?
+        for command in commands {
+            if command.source != source {
+                items.append(.sectionHeader(title: command.source))
+                source = command.source
+            }
+            let entry = item(command.title, #selector(Browser.runCommand))
+            entry.representedObject = command
+            entry.subtitle = command.detail.isEmpty || command.detail == command.line ? nil : command.detail
+            if !command.isSafe {
+                entry.action = nil
+                entry.subtitle = "Not run: its name could be taken for something else"
+            }
+            items.append(entry)
+        }
+        if items.isEmpty { items = [NSMenuItem(title: "No commands found", action: nil, keyEquivalent: "")] }
+        return items
+    }
 
     private static let copyAsDelegate = CopyAsDelegate()
 
@@ -195,7 +243,7 @@ enum MainMenu {
         let menu = NSMenu()
         menu.items = [
             item("Open", #selector(Browser.openSelection)),
-            item("Quick Look", #selector(Browser.toggleQuickLook)),
+            item("Preview", #selector(Browser.togglePreview)),
             item("Open in Editor", #selector(Browser.openInEditor)),
             item("Open in Terminal", #selector(Browser.openInTerminal)),
             openIn(),

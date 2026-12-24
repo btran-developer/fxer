@@ -7,6 +7,8 @@ public struct Diff: Sendable, Equatable {
         public let old: Int?
         public let new: Int?
         public let text: String
+        /// With something to see where lines were left out.
+        public var shown: String { kind == .hunk ? (text.isEmpty ? "⋯" : "⋯ " + text) : text }
     }
 
     public internal(set) var lines: [Line] = []
@@ -20,8 +22,8 @@ public struct Diff: Sendable, Equatable {
 
     /// Blocking. Nil when git could not say.
     public static func load(_ file: ChangedFile, in root: String) -> Diff? {
-        if file.section == .untracked || file.section == .recent {
-            return nil // Nothing to compare with: the whole file is the news.
+        if file.section == .untracked || file.section == .recent || file.section == .conflicted {
+            return nil // Nothing to compare with, or two things: the file as it is says more.
         }
         guard let git = Git(in: root, workTree: root).withoutFilters() else { return nil }
         // Programs named in the repository's config must not run here either.

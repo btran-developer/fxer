@@ -23,7 +23,7 @@ public enum RunPlan: Sendable, Equatable {
         guard command.isSafe, !command.folder.contains("\0") else { return nil }
         return """
         #!\(shell) -li
-        rm -f -- "$0"
+        rm -f -- "$0"; rmdir -- "${0%/*}"
         cd -- \(PathFormats.quote(command.folder)) || exit 1
         printf '\\n\\033[1m%s\\033[0m\\n\\n' \(PathFormats.quote("$ " + command.line))
         \(command.line)

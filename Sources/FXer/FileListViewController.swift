@@ -7,7 +7,10 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     let model: BrowserModel
     let table = FileTableView()
     let pathBar = PathBar()
+    let projectBar = ProjectBar()
+    let changesBar = ChangesBar()
     let filterBar = FilterBar()
+    private let bars = NSStackView()
     private let progress = ProgressStrip()
     var onLocationChange: (() -> Void)?
     var onSelectionChange: (() -> Void)?
@@ -18,14 +21,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var onArrival: (() -> Void)?
     /// A folder was read, or could not be.
     var onSettled: (() -> Void)?
+    var onTrashQuiet: (() -> Void)?
 
     private let scroll = NSScrollView()
     private var stateView: NSView?
     private var shownState: FolderState?
-    private var topWithoutFilter: NSLayoutConstraint!
-    private var topWithFilter: NSLayoutConstraint!
+    private var topWithoutBars: NSLayoutConstraint!
+    private var topWithBars: NSLayoutConstraint!
     /// Rows as the table last saw them, which is what names an anchor after a change.
-    private var rows: [FileItem] = []
+    private var rows: [ListRow] = []
+    private var isQuietExpanded = false
     private var isRestoringSelection = false
     private var renaming: NameCell?
     private var hasDeferredUpdate = false
@@ -49,13 +54,14 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    var selectedItems: [FileItem] { table.selectedRowIndexes.filter { $0 < rows.count }.map { rows[$0] } }
+    var selectedItems: [FileItem] { table.selectedRowIndexes.filter { $0 < rows.count }.compactMap { rows[$0].item } }
 
     // MARK: Views
 
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 520))
 
+        table.floatsGroupRows = false
         table.style = .inset
         table.rowHeight = 26
         table.allowsMultipleSelection = true
@@ -64,6 +70,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.delegate = self
         table.target = self
         table.doubleAction = #selector(doubleClicked)
+        table.action = #selector(clicked)
         table.registerForDraggedTypes([.fileURL])
         table.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
         table.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: false)
@@ -88,26 +95,37 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        filterBar.isHidden = true
+        for bar in [projectBar, changesBar, filterBar] {
+            bar.isHidden = true
+            bars.addArrangedSubview(bar)
+            bar.widthAnchor.constraint(equalTo: bars.widthAnchor).isActive = true
+        }
+        bars.orientation = .vertical
+        bars.spacing = 0
+        bars.setHuggingPriority(.required, for: .vertical)
+        changesBar.onClose = { [weak self] in _ = self?.endFilter() }
+        changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
+        table.onFold = { [weak self] in self?.setQuietExpanded($0) ?? false }
+        NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
         filterBar.onChange = { [weak self] in self?.model.setFilter($0, subfolders: $1) }
         filterBar.onClose = { [weak self] in _ = self?.endFilter() }
         filterBar.onOpen = { [weak self] in self?.table.onOpen?() }
         filterBar.onMoveDown = { [weak self] in
             guard let self else { return }
             view.window?.makeFirstResponder(table)
-            if table.selectedRow < 0, !rows.isEmpty { table.selectRowIndexes([0], byExtendingSelection: false) }
+            if table.selectedRow < 0 { selectFirst() }
         }
-        topWithoutFilter = scroll.topAnchor.constraint(equalTo: view.topAnchor)
-        topWithFilter = scroll.topAnchor.constraint(equalTo: filterBar.bottomAnchor)
-        for child in [scroll, filterBar, progress, pathBar] {
+        topWithoutBars = scroll.topAnchor.constraint(equalTo: view.topAnchor)
+        topWithBars = scroll.topAnchor.constraint(equalTo: bars.bottomAnchor)
+        for child in [scroll, bars, progress, pathBar] {
             child.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(child)
         }
         NSLayoutConstraint.activate([
-            topWithoutFilter,
-            filterBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            filterBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            filterBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            topWithoutBars,
+            bars.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            bars.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bars.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: progress.topAnchor),
@@ -146,7 +164,12 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     /// Returns false when there was no filter to end.
     func endFilter() -> Bool {
-        guard !filterBar.isHidden else { return false }
+        if filterBar.isHidden {
+            guard model.changes != nil else { return false }
+            model.endChanges()
+            view.window?.makeFirstResponder(table)
+            return true
+        }
         model.setFilter("", subfolders: false)
         showFilterBar(false)
         // What was found stays selected, now among its neighbours.
@@ -158,19 +181,43 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         let hadFocus = filterBar.field.currentEditor() != nil
         filterBar.reset()
         filterBar.isHidden = !isShown
-        topWithoutFilter.isActive = false
-        topWithFilter.isActive = false
-        (isShown ? topWithFilter : topWithoutFilter).isActive = true
-        view.layoutSubtreeIfNeeded()
+        filterBar.subfolders.isHidden = model.changes != nil
+        layoutBars()
         if hadFocus, !isShown { view.window?.makeFirstResponder(table) }
         updateFilterStatus()
     }
 
+    private func layoutBars() {
+        let hasBars = [projectBar, changesBar, filterBar].contains { !$0.isHidden }
+        guard hasBars != topWithBars.isActive || view.needsLayout else { return view.layoutSubtreeIfNeeded() }
+        (hasBars ? topWithoutBars : topWithBars).isActive = false
+        (hasBars ? topWithBars : topWithoutBars).isActive = true
+        view.layoutSubtreeIfNeeded()
+        view.window?.recalculateKeyViewLoop()
+    }
+
+    private func updateBars() {
+        projectBar.isHidden = model.project == nil
+        changesBar.isHidden = model.changes == nil
+        // Where each file is says more there, and needs the room.
+        let kind = table.tableColumn(withIdentifier: .init(ItemOrder.Column.kind.rawValue))
+        if kind?.isHidden != (model.changes != nil) {
+            kind?.isHidden = model.changes != nil
+            table.sizeToFit()
+        }
+        if let project = model.project { projectBar.show(project, status: model.status, showsChanges: model.changes != nil) }
+        if let changes = model.changes {
+            let count = Set(changes.items.map(\.path)).count
+            changesBar.show(changes.scope, status: changes.isRunning ? "Looking…" : count == 0 ? "" : model.status?.isTruncated == true ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files")
+        }
+        layoutBars()
+    }
+
     private func updateFilterStatus() {
         guard !filterBar.isHidden, model.isFiltering, model.phase == .ready else { return filterBar.show("", isBusy: false) }
-        let count = rows.count.formatted()
+        let matches = model.items.count, count = matches.formatted()
         guard let search = model.search else { return filterBar.show("\(count) of \(model.unfilteredCount.formatted())", isBusy: false) }
-        var text = rows.count == 1 ? "1 match" : "\(count) matches"
+        var text = matches == 1 ? "1 match" : "\(count) matches"
         if search.isRunning { text = "Searching…" }
         if search.isTruncated { text = "The first \(count) matches" }
         if !search.skipped.isEmpty {
@@ -184,6 +231,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     func locationDidChange() {
         if !filterBar.isHidden { showFilterBar(false) }
+        isQuietExpanded = false
         pathBar.show(path: model.path)
         table.setAccessibilityLabel("Files in \(PathTools.name(of: model.path))")
         onLocationChange?()
@@ -201,11 +249,15 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         switch change {
         case .slow:
             replaceRows([], selecting: [])
+            updateBars()
             show(.loading)
             pathBar.show(counts: "")
             return
         case .arrived(let state):
-            replaceRows(model.items, selecting: state.selection)
+            // Coming up out of a generated folder, it should be there to see.
+            if model.quiet.contains(where: { state.selection.contains($0.key) }) { isQuietExpanded = true }
+            updateBars()
+            replaceRows(makeRows(), selecting: state.selection)
             table.layoutSubtreeIfNeeded()
             if let offset = state.scrollOffset {
                 scrollTo(offset)
@@ -214,13 +266,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
                 if let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
             }
         case .filtered:
-            let kept = Set(selectedItems.map(\.key))
-            replaceRows(model.items, selecting: kept)
-            if table.selectedRow < 0, !rows.isEmpty, model.isFiltering { table.selectRowIndexes([0], byExtendingSelection: false) }
+            if model.changes != nil, model.filterText.isEmpty, !filterBar.isHidden { showFilterBar(false) }
+            updateBars()
+            replaceRows(makeRows(), selecting: selectedKeys)
+            if table.selectedRow < 0, model.isFiltering || model.changes != nil { selectFirst() }
             scrollTo(topOffset)
         case .updated(let wanted):
             let anchor = scrollAnchor()
-            replaceRows(model.items, selecting: wanted ?? Set(selectedItems.map(\.key)))
+            updateBars()
+            if let wanted, model.quiet.contains(where: { wanted.contains($0.key) }) { isQuietExpanded = true }
+            replaceRows(makeRows(), selecting: wanted ?? selectedKeys)
             restore(anchor)
             if wanted != nil, let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
         }
@@ -235,7 +290,35 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
-    private func replaceRows(_ new: [FileItem], selecting names: Set<String>) {
+    private var selectedKeys: Set<String> { Set(table.selectedRowIndexes.filter { $0 < rows.count }.map { rows[$0].key }) }
+
+    private func selectFirst() {
+        if let row = rows.firstIndex(where: { $0.item != nil }) { table.selectRowIndexes([row], byExtendingSelection: false) }
+    }
+
+    #if DEBUG || FXER_TOOLS
+    func selectForTest(_ key: String) {
+        if let row = rows.firstIndex(where: { $0.key == key }) { table.selectRowIndexes([row], byExtendingSelection: false) }
+    }
+    var rowKeys: [String] { rows.map(\.key) }
+    #endif
+
+    private func makeRows() -> [ListRow] {
+        guard model.changes != nil else {
+            QuietSizes.shared.measure(model.quiet.map(\.path))
+            guard !model.quiet.isEmpty else { return model.items.map(ListRow.item) }
+            return model.items.map(ListRow.item) + [.quiet] + (isQuietExpanded ? model.quiet.map(ListRow.item) : [])
+        }
+        var made: [ListRow] = []
+        for section in ChangeSection.allCases {
+            let items = model.items.filter { $0.change?.section == section }
+            // One group needs no telling apart, unless its name is news.
+            if !items.isEmpty { made += (section == .recent ? [] : [.heading(section.title, count: items.count)]) + items.map(ListRow.item) }
+        }
+        return made
+    }
+
+    private func replaceRows(_ new: [ListRow], selecting names: Set<String>) {
         isRestoringSelection = true
         defer { isRestoringSelection = false }
         rows = new
@@ -244,10 +327,82 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.selectRowIndexes(selection, byExtendingSelection: false)
     }
 
+    // MARK: Projects
+
+    func projectDidChange() {
+        updateBars()
+        showDecorations()
+    }
+
+    private func showDecorations() {
+        table.enumerateAvailableRowViews { _, row in
+            if rows.indices.contains(row), let item = rows[row].item { nameCell(row)?.show(item, decoration(for: item)) }
+        }
+    }
+
+    private func decoration(for item: FileItem) -> NameCell.Decoration {
+        let git = model.gitMark(for: item)
+        let isQuiet = model.quiet.contains { $0.key == item.key }
+        return .init(change: git.kind, hasChangesInside: git.hasChangesInside, isIgnored: git.isIgnored || isQuiet, mayHaveStack: !isQuiet && item.change == nil)
+    }
+
+    private var isQuietSelected: Bool {
+        table.selectedRow >= 0 && table.selectedRow < rows.count && rows[table.selectedRow].key == ListRow.quiet.key && table.selectedRowIndexes.count == 1
+    }
+
+    /// Right and left arrow, as in an outline. False when another row is selected.
+    private func setQuietExpanded(_ isExpanded: Bool) -> Bool {
+        guard isQuietSelected else { return false }
+        if isExpanded != isQuietExpanded { toggleQuiet() }
+        return true
+    }
+
+    func toggleQuietIfSelected() -> Bool {
+        guard isQuietSelected else { return false }
+        toggleQuiet()
+        return true
+    }
+
+    func toggleQuiet() {
+        isQuietExpanded.toggle()
+        replaceRows(makeRows(), selecting: selectedKeys)
+        if isQuietExpanded, let row = rows.firstIndex(where: { $0.key == ListRow.quiet.key }) {
+            table.scrollRowToVisible(min(rows.count - 1, row + 4))
+        }
+        updateCounts()
+    }
+
+    private func quietText() -> String {
+        let folders = model.quiet, sizes = folders.map { QuietSizes.shared.size(of: $0.path) }
+        let total = sizes.compactMap { $0?.bytes }.reduce(0, +), isFinal = sizes.allSatisfy { $0?.isFinal == true }
+        let name = folders.count == 1 ? "1 generated folder" : "\(folders.count) generated folders"
+        return name + (isFinal ? " · " : " · measuring… ") + (isFinal || total > 0 ? total.formatted(.byteCount(style: .file)) : "")
+    }
+
+    @objc private func sizesDidChange() {
+        guard !model.quiet.isEmpty else { return }
+        for (row, entry) in rows.enumerated().suffix(model.quiet.count + 1) {
+            if case .quiet = entry { (table.view(atColumn: -1, row: row, makeIfNecessary: false) as? QuietCell ?? quietCells.object(forKey: table)).map(fill) }
+            else if let item = entry.item, let cell = table.view(atColumn: table.column(withIdentifier: .init("size")), row: row, makeIfNecessary: false) as? DetailCell { cell.show(sizeText(item)) }
+        }
+    }
+
+    private let quietCells = NSMapTable<NSTableView, QuietCell>.weakToWeakObjects()
+
+    private func fill(_ cell: QuietCell) {
+        cell.show(quietText(), names: model.quiet.map(\.name).joined(separator: ", "), isExpanded: isQuietExpanded)
+    }
+
+    private func sizeText(_ item: FileItem) -> String {
+        if let size = item.size { return size.formatted(.byteCount(style: .file)) }
+        if item.isFolder, let known = QuietSizes.shared.size(of: item.path), known.isFinal { return known.bytes.formatted(.byteCount(style: .file)) }
+        return "--"
+    }
+
     // MARK: Renaming
 
     private func nameCell(_ row: Int) -> NameCell? {
-        guard rows.indices.contains(row) else { return nil }
+        guard rows.indices.contains(row), rows[row].item != nil else { return nil }
         return table.view(atColumn: table.column(withIdentifier: .init(ItemOrder.Column.name.rawValue)), row: row, makeIfNecessary: true) as? NameCell
     }
 
@@ -273,7 +428,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     @objc private func cutDidChange() {
         table.enumerateAvailableRowViews { _, row in
-            if rows.indices.contains(row) { (nameCell(row))?.show(rows[row]) }
+            if rows.indices.contains(row), let item = rows[row].item { nameCell(row)?.show(item, decoration(for: item)) }
         }
     }
 
@@ -317,7 +472,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private func showStateIfNeeded() {
         switch model.phase {
         case .failed(let error): show(.failed(error))
-        case .ready where rows.isEmpty && model.search?.isRunning == true: show(nil)
+        case .ready where rows.isEmpty && (model.search?.isRunning == true || model.changes?.isRunning == true): show(nil)
+        case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:
+            show(model.changes?.scope != .sinceCommit ? .nothingRecent : model.status?.commit == nil ? .noCommits : .clean)
         case .ready where rows.isEmpty && model.isFiltering: show(.noMatches(model.filterText, canWiden: !model.includesSubfolders))
         case .ready where rows.isEmpty: show(model.hiddenCount > 0 ? .onlyHidden(model.hiddenCount) : .empty)
         default: show(nil)
@@ -347,10 +504,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
                 model.setFilter(filterBar.field.stringValue, subfolders: true)
             }
         ))
+        hosted.safeAreaRegions = [] // The bars above are already kept clear of.
         hosted.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(hosted)
         NSLayoutConstraint.activate([
-            hosted.topAnchor.constraint(equalTo: filterBar.isHidden ? view.safeAreaLayoutGuide.topAnchor : filterBar.bottomAnchor),
+            hosted.topAnchor.constraint(equalTo: topWithBars.isActive ? bars.bottomAnchor : view.safeAreaLayoutGuide.topAnchor),
             hosted.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             hosted.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             hosted.bottomAnchor.constraint(equalTo: pathBar.topAnchor),
@@ -360,8 +518,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     private func updateCounts() {
         guard model.phase == .ready else { return pathBar.show(counts: "") }
-        let selected = table.selectedRowIndexes.count
-        let total = rows.count
+        let selected = selectedItems.count
+        let total = model.changes == nil ? model.items.count + model.quiet.count : Set(model.items.map(\.path)).count
         if selected > 0 {
             let size = selectedItems.compactMap(\.size).reduce(0, +)
             let suffix = size > 0 ? " · " + size.formatted(.byteCount(style: .file)) : ""
@@ -373,34 +531,64 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     // MARK: Table
 
+    /// The folded row opens with a single click, anywhere on it.
+    @objc private func clicked() {
+        guard table.clickedRow >= 0, table.clickedRow < rows.count, case .quiet = rows[table.clickedRow] else { return }
+        toggleQuiet()
+    }
+
     @objc private func doubleClicked() {
-        if table.clickedRow >= 0 { table.onOpen?() }
+        if table.clickedRow >= 0, rows[table.clickedRow].item != nil { table.onOpen?() }
     }
 
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        guard let column, let kind = ItemOrder.Column(rawValue: column.identifier.rawValue) else { return nil }
-        let item = rows[row]
+        guard let column, let kind = ItemOrder.Column(rawValue: column.identifier.rawValue) else { return wideCell(row) }
+        guard let item = rows[row].item else { return nil }
         if kind == .name {
             let cell = tableView.makeView(withIdentifier: NameCell.id, owner: nil) as? NameCell ?? NameCell()
-            cell.show(item)
+            cell.show(item, decoration(for: item))
             return cell
         }
         let id = NSUserInterfaceItemIdentifier("cell." + column.identifier.rawValue)
         let cell = tableView.makeView(withIdentifier: id, owner: nil) as? DetailCell
             ?? DetailCell(id: id, alignment: kind == .size ? .right : .left)
         let text = switch kind {
-        case .modified: Self.dates.string(from: item.modified)
-        case .size: item.size?.formatted(.byteCount(style: .file)) ?? "--"
+        case .modified: item.isDeleted ? "--" : Self.dates.string(from: item.modified)
+        case .size: sizeText(item)
         default: item.kind
         }
         cell.show(text)
         return cell
     }
 
+    /// For rows that are not files.
+    private func wideCell(_ row: Int) -> NSView? {
+        switch rows[row] {
+        case .item: return nil
+        case .heading(let title, let count):
+            let cell = table.makeView(withIdentifier: HeadingCell.id, owner: nil) as? HeadingCell ?? HeadingCell()
+            cell.show(title, count: count)
+            return cell
+        case .quiet:
+            let cell = table.makeView(withIdentifier: QuietCell.id, owner: nil) as? QuietCell ?? QuietCell()
+            cell.onToggle = { [weak self] in self?.toggleQuiet() }
+            cell.onTrash = { [weak self] in self?.onTrashQuiet?() }
+            quietCells.setObject(cell, forKey: table)
+            fill(cell)
+            return cell
+        }
+    }
+
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { rows.indices.contains(row) && rows[row].item == nil }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        if case .heading = rows[row] { false } else { true }
+    }
+
     func tableView(_ tableView: NSTableView, typeSelectStringFor column: NSTableColumn?, row: Int) -> String? {
-        column?.identifier.rawValue == ItemOrder.Column.name.rawValue ? rows[row].name : nil
+        column?.identifier.rawValue == ItemOrder.Column.name.rawValue ? rows[row].item?.name : nil
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange old: [NSSortDescriptor]) {
@@ -419,11 +607,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     // MARK: Drag and drop
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
-        rows[row].url as NSURL
+        rows[row].item.flatMap { $0.isDeleted ? nil : $0.url as NSURL }
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
-        guard model.phase == .ready else { return [] }
+        guard model.phase == .ready, model.changes == nil else { return [] }
         let folder = dropFolder(row, operation)
         if folder == model.path { table.setDropRow(-1, dropOperation: .on) }
         return drops.validate(info, onto: folder, springs: folder != model.path)
@@ -437,7 +625,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     /// The folder under the pointer, or else the one on show.
     private func dropFolder(_ row: Int, _ operation: NSTableView.DropOperation) -> String {
-        operation == .on && rows.indices.contains(row) && rows[row].isFolder ? rows[row].path : model.path
+        if operation == .on, rows.indices.contains(row), let item = rows[row].item, item.isFolder { item.path } else { model.path }
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

@@ -131,7 +131,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         controllers.forEach { $0.model.hiddenSettingDidChange() }
     }
 
+    @objc func toggleQuietFolders(_ sender: Any?) {
+        Settings.quietFolders.toggle()
+        controllers.forEach { $0.model.quietSettingDidChange() }
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleQuietFolders) { item.state = Settings.quietFolders ? .on : .off }
         if item.action == #selector(toggleHiddenFiles) { item.title = Settings.showsHidden ? "Hide Hidden Files" : "Show Hidden Files" }
         return true
     }

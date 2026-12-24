@@ -15,6 +15,17 @@ public enum Highlighter {
         return scanner.spans
     }
 
+    /// Each line by itself: something left open in one must not colour the rest.
+    public static func spans(in diff: Diff, language: Language) -> [Span] {
+        var start = 0
+        return diff.lines.flatMap { line -> [Span] in
+            let from = start
+            start += line.shown.utf16.count + 1
+            if line.kind == .hunk || line.kind == .note { return [Span(range: from..<start - 1, kind: .comment)] }
+            return spans(in: line.text, language: language).map { Span(range: $0.range.lowerBound + from..<$0.range.upperBound + from, kind: $0.kind) }
+        }
+    }
+
     private struct Scanner {
         let text: [UInt16]
         let language: Language
