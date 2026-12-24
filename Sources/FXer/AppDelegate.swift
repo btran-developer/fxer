@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
-        OperationCenter.shared.restore(from: UndoStore(path: NSHomeDirectory() + "/Library/Application Support/\(Bundle.main.bundleIdentifier == "dev.btran.fxer" ? "FXer" : "FXer Debug")/undo.json"))
+        OperationCenter.shared.restore(from: UndoStore(path: NSHomeDirectory() + "/Library/Application Support/\(SystemSetup.supportFolder)/undo.json"))
         Task {
             await reopenSession()
             isReady = true
@@ -171,6 +171,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
     @objc func showWelcome(_ sender: Any?) { WelcomeWindow.show() }
+    @objc func chooseScenery(_ sender: NSMenuItem) {
+        if let new = (sender.representedObject as? String).flatMap(Scenery.init) { Settings.scenery = new }
+    }
+
     @objc func showShortcuts(_ sender: Any?) { ShortcutsWindow.toggle() }
 
     /// Catches what live updates can miss, such as changes on network disks.
@@ -254,6 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(chooseScenery) { item.state = item.representedObject as? String == Settings.scenery.rawValue ? .on : .off }
         if item.action == #selector(toggleQuietFolders) { item.state = Settings.quietFolders ? .on : .off }
         if item.action == #selector(toggleHiddenFiles) { item.title = Settings.showsHidden ? "Hide Hidden Files" : "Show Hidden Files" }
         return true

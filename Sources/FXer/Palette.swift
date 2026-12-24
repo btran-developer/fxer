@@ -114,8 +114,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         }
         status.lineBreakMode = .byTruncatingMiddle
         status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
-        let top = NSBox(), bottom = NSBox()
-        for line in [top, bottom] { line.boxType = .separator }
+        let top = LineView(), bottom = LineView()
         for view in [glass, field, top, scroll, bottom, status, hints] {
             view.translatesAutoresizingMaskIntoConstraints = false
             back.addSubview(view)
@@ -376,6 +375,14 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool { isSelectable(row) }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        if let known = tableView.makeView(withIdentifier: SelectedRowView.id, owner: nil) as? SelectedRowView { return known }
+        let made = SelectedRowView()
+        made.identifier = SelectedRowView.id
+        made.isAlwaysEmphasized = true
+        return made
+    }
+
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         switch rows[row] {
         case .header(let title):
@@ -402,8 +409,7 @@ private final class PaletteBackground: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 16, yRadius: 16)
-        // The label colour is a little transparent, and the list must not shine through.
-        Theme.panel.blended(withFraction: 0.04, of: Theme.text)?.withAlphaComponent(1).setFill()
+        Theme.panel.setFill()
         shape.fill()
         Theme.line.setStroke()
         shape.stroke()
@@ -476,14 +482,23 @@ private final class PaletteCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    private var isEnabled = true
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }
+
+    private func showColours() {
+        let isChosen = backgroundStyle == .emphasized
+        title.textColor = isChosen ? Theme.onAccent : isEnabled ? Theme.text : Theme.tertiary
+        for label in [detail, trailing] { label.textColor = isChosen ? Theme.onAccentSecondary : isEnabled ? Theme.secondary : Theme.tertiary }
+        icon.contentTintColor = isChosen ? Theme.onAccent : Theme.secondary
+    }
+
     func show(_ entry: Palette.Entry) {
         title.stringValue = entry.title
         detail.stringValue = entry.detail
         trailing.stringValue = entry.trailing
-        title.textColor = entry.isEnabled ? Theme.text : Theme.tertiary
-        trailing.textColor = entry.isEnabled ? Theme.secondary : Theme.tertiary
+        isEnabled = entry.isEnabled
+        showColours()
         icon.alphaValue = entry.isEnabled ? 1 : 0.4
-        icon.contentTintColor = Theme.secondary
         title.setAccessibilityLabel([entry.title, entry.detail, entry.trailing].filter { !$0.isEmpty }.joined(separator: ", "))
         switch entry.action {
         case .place(let place):

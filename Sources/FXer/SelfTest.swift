@@ -138,6 +138,9 @@ enum SelfTest {
         await projects(browser, root)
         await columns(browser, root)
         await daily(browser, root)
+        await SkyCheck.run(browser, in: root)
+        checks += SkyCheck.checks
+        failures += SkyCheck.failures
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -560,7 +563,7 @@ enum SelfTest {
         await check("no header in an ordinary folder, nor folding") { model.path == base + "/plain" && model.phase == .ready && bar.isHidden && names() == ["build"] && quietRow() == nil }
         model.open(app)
         await check("a header in a project") {
-            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "Clean" && !bar.run.isHidden
+            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
         }
         model.open(app + "/src")
         await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && bar.name.title == "app" }
@@ -671,7 +674,7 @@ enum SelfTest {
         await git("add", "-A")
         await git("commit", "-qm", "y")
         await press("g", .command)
-        await check("a commit makes it clean") { model.changes?.isRunning == false && model.items.isEmpty && bar.changes.title == "Clean" }
+        await check("a commit makes it clean") { model.changes?.isRunning == false && model.items.isEmpty && bar.changes.title == "All clean" }
         await press("g", .command)
         await check("Cmd-G goes back") { model.changes == nil }
 
@@ -986,7 +989,6 @@ enum SelfTest {
         await press("\u{1b}")
         await check("everything that can be used has a name") { nameless.isEmpty }
         nameless.forEach { print("      no name: \($0)") }
-        contrast()
     }
 
     private static var nameless: [String] = []
@@ -1011,31 +1013,6 @@ enum SelfTest {
         if let window { walk(window, 0) }
         checks += 1
         if seen > 5 { print("ok    looked at \(seen) elements of \(place)") } else { failures += 1; print("FAIL  only \(seen) elements in \(place)") }
-    }
-
-    /// WCAG asks for 4.5 to 1 for small text.
-    private static func contrast() {
-        func parts(_ colour: NSColor, on back: NSColor? = nil) -> [Double] {
-            let made = colour.usingColorSpace(.sRGB)!, alpha = Double(made.alphaComponent)
-            let own = [made.redComponent, made.greenComponent, made.blueComponent].map(Double.init)
-            guard let back, alpha < 1 else { return own }
-            return zip(own, parts(back)).map { $0 * alpha + $1 * (1 - alpha) }
-        }
-        func light(_ parts: [Double]) -> Double { zip(parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).map(*).reduce(0, +) }
-        var weak: [String] = []
-        for name in [NSAppearance.Name.aqua, .darkAqua] {
-            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
-                let back = NSColor.textBackgroundColor
-                for (what, colour) in [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red),
-                                       ("purple", Theme.purple), ("pink", Theme.pink), ("secondary", .secondaryLabelColor)] {
-                    let a = light(parts(colour, on: back)), b = light(parts(back)), ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
-                    if ratio < 4.5 { weak.append("\(what) in \(name == .aqua ? "light" : "dark"): \(String(format: "%.1f", ratio))") }
-                }
-            }
-        }
-        print("note  colours below 4.5 to 1: \(weak)")
-        checks += 1
-        if weak.contains(where: { !$0.hasPrefix("secondary") }) { failures += 1; print("FAIL  our own colours can be read") } else { print("ok    our own colours can be read") }
     }
 
     /// Files held over the window, as AppKit would describe them.

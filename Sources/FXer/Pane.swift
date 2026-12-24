@@ -53,6 +53,10 @@ final class Pane: NSView, BrowserModelDelegate {
                 note.centerXAnchor.constraint(equalTo: scroll.centerXAnchor), note.topAnchor.constraint(equalTo: topAnchor, constant: 28),
             ])
         }
+        scroll.contentView.postsFrameChangedNotifications = true
+        for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(viewDidMove), name: name, object: scroll.contentView)
+        }
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -62,6 +66,16 @@ final class Pane: NSView, BrowserModelDelegate {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    private var rightEdge: CGFloat = 0
+    /// Chosen rows end where the list does.
+    @objc private func viewDidMove() {
+        let edge = scroll.contentView.bounds.maxX
+        guard edge != rightEdge else { return }
+        rightEdge = edge
+        guard table.selectedRow >= 0 else { return }
+        table.enumerateAvailableRowViews { row, _ in if row.isSelected { row.needsDisplay = true } }
+    }
 
     // MARK: Models
 
@@ -135,7 +149,7 @@ final class ColumnDivider: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        (isHovered ? Theme.accent : Theme.line).setFill()
+        (isHovered ? Theme.accentLine : Theme.line).setFill()
         let thickness: CGFloat = isHovered ? 2 : 1
         NSRect(x: bounds.maxX - (isHovered ? 5.5 : 5), y: 0, width: thickness, height: bounds.height).fill()
     }
@@ -171,6 +185,7 @@ final class ColumnsView: NSScrollView {
         super.init(frame: .zero)
         automaticallyAdjustsContentInsets = false
         documentView = strip
+        backgroundColor = Theme.page
         hasHorizontalScroller = true
         autohidesScrollers = true
         horizontalScrollElasticity = .allowed

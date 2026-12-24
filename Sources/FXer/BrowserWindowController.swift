@@ -15,6 +15,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     let sidePreview = PreviewView()
     private let sidePreviewItem: NSSplitViewItem
     let previewPanel = PreviewPanel()
+    let scene: WindowScene
 
     init(path: String, columns: Bool = Settings.showsColumns, view: NavigationHistory.ViewState = .init()) {
         model = BrowserModel(path: path, view: view)
@@ -23,22 +24,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let holder = NSViewController()
         holder.view = sidePreview
         sidePreviewItem = NSSplitViewItem(viewController: holder)
-        let split = NSSplitViewController()
-        let side = NSSplitViewItem(sidebarWithViewController: sidebar)
-        side.minimumThickness = 184
-        side.maximumThickness = 320
-        split.addSplitViewItem(side)
         let content = NSSplitViewItem(viewController: list)
         content.minimumThickness = 380
-        split.addSplitViewItem(content)
         sidePreviewItem.minimumThickness = 280
         sidePreviewItem.preferredThicknessFraction = 0.4
         sidePreviewItem.canCollapse = true
         sidePreviewItem.holdingPriority = .init(260)
         sidePreviewItem.isCollapsed = !Settings.showsPreview
-        split.addSplitViewItem(sidePreviewItem)
+        let sheet = SheetViewController([content, sidePreviewItem])
+        scene = WindowScene(sidebar: sidebar, sheet: sheet)
 
-        let window = NSWindow(contentViewController: split)
+        let window = NSWindow(contentViewController: scene)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.setContentSize(NSSize(width: 980, height: 600))
         window.minSize = NSSize(width: 580, height: 320)
@@ -53,6 +49,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
         window.toolbarStyle = .unified
+        // The sky goes on behind the toolbar, and the title is on it, in its own font.
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.backgroundColor = Theme.plainSky
         window.initialFirstResponder = list.table
         // Otherwise AppKit works out the Tab order anew for every row it makes, a third of the time a folder takes to show.
         window.autorecalculatesKeyViewLoop = false
@@ -108,6 +108,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onRenamed = { [weak self] item, name in self?.run(.rename(item.path, to: name)) }
         list.onShowHidden = { NSApp.sendAction(#selector(AppDelegate.toggleHiddenFiles), to: nil, from: nil) }
         list.onLocationChange = { [weak self] in self?.locationDidChange() }
+        list.onWeather = { [weak self] in self?.scene.show($0) }
         list.onSelectionChange = { [weak self] in self?.selectionDidChange() }
         model.start()
     }
@@ -116,7 +117,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     required init?(coder: NSCoder) { fatalError() }
 
     private func locationDidChange() {
-        window?.title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
+        let title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
+        window?.title = title
+        scene.name.stringValue = title
+        scene.name.toolTip = model.path
         sidebar.highlight(model.path)
         AppDelegate.shared.sessionDidChange()
         findProject()
@@ -441,7 +445,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         OperationCenter.shared.run(request, in: window) { [weak self] outcome in
             self?.model.refresh(selecting: outcome.results)
             // Quick ones are seen in the list. After a longer one, a word that it is done.
-            if ContinuousClock.now - begin > .seconds(1), outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash("✓ \(outcome.record.name) finished") }
+            if ContinuousClock.now - begin > .seconds(1), outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash("\(outcome.record.name) finished", isGood: true) }
             done?(outcome)
         }
     }
@@ -631,10 +635,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         static let forward = NSToolbarItem.Identifier("forward")
         static let up = NSToolbarItem.Identifier("up")
         static let views = NSToolbarItem.Identifier("views")
+        static let places = NSToolbarItem.Identifier("places")
+        static let title = NSToolbarItem.Identifier("title")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, Tool.back, Tool.forward, Tool.up, .flexibleSpace, Tool.views]
+        [.toggleSidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace, Tool.views]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -647,8 +653,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", #selector(goForward))
         case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", #selector(goUp))
         case Tool.views: viewTool()
+        case Tool.places: NSTrackingSeparatorToolbarItem(identifier: id, splitView: scene.splitView, dividerIndex: 0)
+        case Tool.title: titleTool()
         default: nil
         }
+    }
+
+    private func titleTool() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: Tool.title)
+        item.view = scene.name
+        item.label = "Folder"
+        item.isBordered = false
+        item.visibilityPriority = .low
+        return item
     }
 
     private func viewTool() -> NSToolbarItem {
@@ -667,7 +684,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         item.toolTip = "\(label) (\(keys))"
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         item.isBordered = true
-        item.isNavigational = true
         item.target = self
         item.action = action
         return item
@@ -720,9 +736,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Enough for code, as far as the list can spare it.
     private func widenSidePreview() {
-        guard let split = (window?.contentViewController as? NSSplitViewController)?.splitView else { return }
+        let split = scene.sheet.split.splitView
         split.layoutSubtreeIfNeeded()
-        split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 1)
+        split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 0)
     }
 
     private func updatePreviews() {

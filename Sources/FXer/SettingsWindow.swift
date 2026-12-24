@@ -15,7 +15,7 @@ struct HabitPickers: View {
                 Text("Renames it, as in Finder").tag(true)
             }
             .pickerStyle(.radioGroup)
-            Text("F2 always renames, and ⌘O and ⌘↓ always open.").font(.callout).foregroundStyle(.secondary)
+            Text("F2 always renames, and ⌘O and ⌘↓ always open.").font(.callout).foregroundStyle(Theme.quiet)
             picker("Editor", .editor, "⇧⌘E", $editor).padding(.top, 6)
             picker("Terminal", .terminal, "⇧⌘T", $terminal)
         }
@@ -34,27 +34,55 @@ struct HabitPickers: View {
     }
 }
 
+/// How much of the painted sky there is.
+struct SceneryPicker: View {
+    @State private var scenery = Settings.scenery
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Picker("Scenery", selection: $scenery) {
+                Text("Full").tag(Scenery.full)
+                Text("Soft").tag(Scenery.soft)
+                Text("Off").tag(Scenery.off)
+            }
+            .pickerStyle(.segmented)
+            .fixedSize()
+            Text(Settings.shownScenery == .off && scenery != .off
+                ? "Off for now, because this Mac is set to increase contrast or to reduce transparency."
+                : "The sky behind the window. It rains while a project has changes to commit, and clears up when it has none.")
+                .font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+        }
+        .onChange(of: scenery) { Settings.scenery = scenery }
+        // The menu has it, too.
+        .onReceive(NotificationCenter.default.publisher(for: Settings.sceneryDidChange)) { _ in if scenery != Settings.scenery { scenery = Settings.scenery } }
+    }
+}
+
 private struct SettingsView: View {
     @State private var rememberedFolders = !Settings.habits.ranked().isEmpty
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            SceneryPicker()
+            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             HabitPickers()
-            Divider()
+            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             ViewerToggle()
             CommandInstaller()
-            Divider()
+            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text("Recent folders")
                     Spacer()
                     Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders)
                 }
-                Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(.secondary)
+                Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(Theme.quiet)
             }
         }
         .padding(24)
         .frame(width: 500)
+        .tint(Color(nsColor: Theme.accent))
+        .background(Color(nsColor: Theme.page))
     }
 }
 
@@ -67,6 +95,8 @@ enum SettingsWindow {
             let made = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
             made.title = "Settings"
             made.styleMask = [.titled, .closable]
+            made.titlebarAppearsTransparent = true
+            made.backgroundColor = Theme.page
             made.isReleasedWhenClosed = false
             made.tabbingMode = .disallowed
             made.center()

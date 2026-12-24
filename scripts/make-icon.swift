@@ -1,48 +1,22 @@
-// Draws the app icon and writes scripts/AppIcon.icns.
+// Draws the app icon from scripts/app-icon.svg and writes scripts/AppIcon.icns.
 //   SDKROOT=... swift scripts/make-icon.swift
 import AppKit
 
-/// On Apple's 1024-point grid: a folder whose label is a prompt, waiting for you.
+guard let art = NSImage(contentsOfFile: "scripts/app-icon.svg") else { fatalError("scripts/app-icon.svg can't be read") }
+
+/// On Apple's 1024-point grid. In the drawing, the plate is 140 of 150 units wide, 5 from each edge, with corners of 33.
 func draw() {
-    let plate = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 186, yRadius: 186)
+    let unit = 824.0 / 140, plate = NSRect(x: 100, y: 100, width: 824, height: 824)
     NSGraphicsContext.saveGraphicsState()
     let shadow = NSShadow()
     shadow.shadowColor = .black.withAlphaComponent(0.3)
     shadow.shadowBlurRadius = 24
     shadow.shadowOffset = NSSize(width: 0, height: -12)
     shadow.set()
-    NSColor.black.setFill()
-    plate.fill()
+    NSColor(srgbRed: 0x1D / 255, green: 0x5F / 255, blue: 0x9B / 255, alpha: 1).setFill()
+    NSBezierPath(roundedRect: plate.insetBy(dx: 1, dy: 1), xRadius: 33 * unit, yRadius: 33 * unit).fill()
     NSGraphicsContext.restoreGraphicsState()
-    NSGradient(colors: [NSColor(srgbRed: 0.36, green: 0.33, blue: 0.96, alpha: 1), NSColor(srgbRed: 0.13, green: 0.68, blue: 0.93, alpha: 1)])!
-        .draw(in: plate, angle: 60)
-
-    let back = NSBezierPath()
-    back.appendRoundedRect(NSRect(x: 236, y: 300, width: 552, height: 380), xRadius: 52, yRadius: 52)
-    back.appendRoundedRect(NSRect(x: 236, y: 560, width: 250, height: 186), xRadius: 48, yRadius: 48)
-    back.windingRule = .nonZero
-    NSColor.white.withAlphaComponent(0.55).setFill()
-    back.fill()
-    let front = NSBezierPath(roundedRect: NSRect(x: 236, y: 276, width: 552, height: 344), xRadius: 56, yRadius: 56)
-    NSColor.white.setFill()
-    front.fill()
-
-    let ink = NSColor(srgbRed: 0.2, green: 0.24, blue: 0.62, alpha: 1)
-    ink.setStroke()
-    let chevron = NSBezierPath()
-    chevron.move(to: NSPoint(x: 372, y: 530))
-    chevron.line(to: NSPoint(x: 460, y: 448))
-    chevron.line(to: NSPoint(x: 372, y: 366))
-    chevron.lineWidth = 50
-    chevron.lineCapStyle = .round
-    chevron.lineJoinStyle = .round
-    chevron.stroke()
-    let cursor = NSBezierPath()
-    cursor.move(to: NSPoint(x: 536, y: 366))
-    cursor.line(to: NSPoint(x: 650, y: 366))
-    cursor.lineWidth = 50
-    cursor.lineCapStyle = .round
-    cursor.stroke()
+    art.draw(in: plate.insetBy(dx: -5 * unit, dy: -5 * unit))
 }
 
 let set = FileManager.default.temporaryDirectory.appending(path: "FXer-\(UUID().uuidString).iconset")

@@ -18,10 +18,14 @@ final class IconProvider {
 
         let key = "\(item.path)|\(item.modified.timeIntervalSince1970)" as NSString
         if let cached = own.object(forKey: key) { return cached }
-        let path = item.path
+        let path = item.path, isFolder = item.isFolder, plain = Handover(image: Pictures.folder)
         Task {
             let made = await withCheckedContinuation { continuation in
-                queue.async { continuation.resume(returning: Handover(image: NSWorkspace.shared.icon(forFile: path))) }
+                queue.async {
+                    let image = NSWorkspace.shared.icon(forFile: path)
+                    // Only the plain ones are ours. Downloads, a folder with a picture or a colour, and apps keep theirs.
+                    continuation.resume(returning: Handover(image: isFolder && Self.isPlain(image) ? plain.image : image))
+                }
             }
             own.setObject(made.image, forKey: key)
             whenReady(made.image)
@@ -29,13 +33,27 @@ final class IconProvider {
         return genericIcon(for: item)
     }
 
+    /// Compared by what they look like: macOS does not say where an icon comes from.
+    private nonisolated static func isPlain(_ image: NSImage) -> Bool { pixels(image) == plainPixels }
+    private nonisolated static let plainPixels = pixels(NSWorkspace.shared.icon(for: .folder))
+
+    private nonisolated static func pixels(_ image: NSImage) -> Data? {
+        let side = 32
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        var area = NSRect(x: 0, y: 0, width: side, height: side)
+        guard let picture = image.cgImage(forProposedRect: &area, context: nil, hints: nil) else { return nil }
+        context.draw(picture, in: area)
+        return context.data.map { Data(bytes: $0, count: side * side * 4) }
+    }
+
     private func genericIcon(for item: FileItem) -> NSImage {
         let ext = (item.name as NSString).pathExtension.lowercased()
         let key = item.isFolder ? "/folder" : item.isPackage ? "/package" : item.isBrokenLink ? "/broken"
             : ext.isEmpty && item.isExecutable ? "/executable" : ext
         if let cached = generic[key] { return cached }
+        if key == "/folder" { return Pictures.folder }
         let type: UTType = switch key {
-        case "/folder": .folder
         case "/package": ext == "app" ? .application : .package
         case "/executable": .unixExecutable
         case "", "/broken": .data

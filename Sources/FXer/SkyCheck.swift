@@ -1,0 +1,194 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+
+/// Checks the look: that the weather tells the truth, that text can be read on it, and that nothing moves by itself.
+/// Needs no keyboard, so it also runs alone: `--sky-check --folder /an/empty/temporary/folder`.
+enum SkyCheck {
+    private(set) static var checks = 0, failures = 0
+
+    static func run(_ browser: BrowserWindowController, in root: String) async {
+        let before = Settings.scenery, appearance = NSApp.appearance
+        Settings.scenery = .full
+        await weather(browser, root + "/sky")
+        await setting(browser)
+        await contrast(browser)
+        NSApp.appearance = appearance
+        Settings.scenery = before
+        colours()
+    }
+
+    private static func report(_ what: String, _ isRight: Bool, _ detail: String = "") {
+        checks += 1
+        if !isRight { failures += 1 }
+        print((isRight ? "ok    " : "FAIL  ") + what + (isRight || detail.isEmpty ? "" : ": " + detail))
+    }
+
+    private static func check(_ what: String, _ detail: () -> String = { "" }, _ condition: () -> Bool) async {
+        for _ in 0..<80 where !condition() { try? await Task.sleep(for: .milliseconds(50)) }
+        report(what, condition(), detail())
+    }
+
+    // MARK: Weather
+
+    private static func weather(_ browser: BrowserWindowController, _ base: String) async {
+        let files = FileManager.default, repo = base + "/repo", model = browser.model, sky = browser.scene.sky, pill = browser.list.projectBar.changes
+        func write(_ name: String, _ text: String) { files.createFile(atPath: repo + "/" + name, contents: Data(text.utf8)) }
+        func git(_ arguments: String...) async {
+            let process = Process()
+            process.executableURL = URL(filePath: Git.executable!)
+            process.arguments = ["-C", repo, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"] + arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            await withCheckedContinuation { continuation in
+                process.terminationHandler = { _ in continuation.resume() }
+                do { try process.run() } catch { continuation.resume() }
+            }
+        }
+        func now() -> String { "\(sky.weather), “\(pill.title)”" }
+        for folder in [repo, base + "/plain"] { try? files.createDirectory(atPath: folder, withIntermediateDirectories: true) }
+        write("a.txt", "1\n")
+        write("b.txt", "1\n")
+        await git("init", "-q")
+        await git("add", "-A")
+        await git("commit", "-qm", "one")
+
+        model.open(repo)
+        await check("the sky is clear with nothing to commit", now) { sky.weather == .clear && pill.title == "All clean" }
+        write("a.txt", "2\n")
+        await check("it rains when a file is changed", now) { sky.weather == .rain && pill.title == "1 change" }
+        await git("commit", "-qam", "two")
+        await check("and clears up after the commit", now) { sky.weather == .clear && pill.title == "All clean" }
+        await git("checkout", "-qb", "side", "HEAD~1")
+        for name in ["a.txt", "b.txt"] { write(name, "3\n") }
+        await git("commit", "-qam", "three")
+        await git("merge", "-q", "main")
+        await check("a conflict brings a storm", now) { sky.weather == .storm && pill.title == "1 conflict" }
+        report("in which the window is dark, and the sheet as before",
+               browser.window?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua && browser.scene.sheet.view.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (SkyView.isNight ? .darkAqua : .aqua))
+        model.open(base + "/plain")
+        await check("it is still outside a project", now) { sky.weather == .still && model.project == nil }
+        report("and the window is as before", browser.window?.appearance == nil)
+        await check("nothing in the sky moves once it has changed") { !sky.isMoving }
+        let picture = sky.picture()?.tiffRepresentation
+        try? await Task.sleep(for: .seconds(1))
+        report("and a second later it is the same picture", !sky.isMoving && picture != nil && sky.picture()?.tiffRepresentation == picture)
+    }
+
+    // MARK: Setting
+
+    private static func setting(_ browser: BrowserWindowController) async {
+        let scene = browser.scene, sky = scene.sky
+        /// How much the sky differs from left to right, which plain colours don't.
+        func painted() -> Double {
+            guard let picture = sky.picture() else { return -1 }
+            var most = 0.0
+            for y in stride(from: 20, to: picture.pixelsHigh, by: 40) {
+                let row = stride(from: 10, to: picture.pixelsWide, by: 24).compactMap { light(picture, $0, y) }
+                most = max(most, (row.max() ?? 0) - (row.min() ?? 0))
+            }
+            return most
+        }
+        scene.show(.rain)
+        await check("the rain has come") { !sky.isMoving }
+        let full = painted()
+        Settings.scenery = .soft
+        let soft = painted()
+        Settings.scenery = .off
+        let off = painted()
+        report("Scenery: Soft shows less than Full, and Off nothing", full > 0.1 && soft < full * 0.8 && soft > 0.01 && off >= 0 && off < 0.005, "\(full), \(soft), \(off)")
+        scene.show(.storm)
+        report("with it off, a storm does not darken the window", browser.window?.appearance == nil)
+        report("nor does anything move", !sky.isMoving)
+        Settings.scenery = .full
+        report("and with it on, it does", SkyView.isNight || browser.window?.appearance != nil)
+    }
+
+    // MARK: Contrast
+
+    /// Every text on the sky against the lightest and the darkest point of the picture around it, in every weather, by day and by night.
+    private static func contrast(_ browser: BrowserWindowController) async {
+        let scene = browser.scene, sky = scene.sky, frame = browser.window!.frame
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            NSApp.appearance = NSAppearance(named: name)
+            try? await Task.sleep(for: .milliseconds(200))
+            for scenery in Scenery.allCases {
+                Settings.scenery = scenery
+                for weather in Weather.allCases {
+                    scene.show(weather)
+                    var worst = (ratio: 99.0, what: "nothing"), seen = 0
+                    for size in [NSSize(width: 980, height: 600), NSSize(width: 620, height: 400), NSSize(width: 1500, height: 900)] {
+                        browser.window?.setFrame(NSRect(origin: frame.origin, size: size), display: true)
+                        browser.window?.contentView?.layoutSubtreeIfNeeded()
+                        guard let picture = sky.picture() else { continue }
+                        for label in labels(in: browser.sidebar.view) + [scene.name] where label.window != nil {
+                            // Only as much as the words take, and only what shows.
+                            var area = label.convert(label.bounds, to: nil)
+                            area.size.width = min(area.width, label.intrinsicContentSize.width)
+                            if label !== scene.name, let clip = browser.sidebar.table.enclosingScrollView { area = area.intersection(clip.convert(clip.bounds, to: nil)) }
+                            area = sky.convert(area, from: nil).intersection(sky.bounds)
+                            guard area.width > 4, area.height > 4 else { continue }
+                            seen += 1
+                            var ink = 0.0
+                            label.effectiveAppearance.performAsCurrentDrawingAppearance { ink = light(label.textColor!) }
+                            for y in stride(from: Int(area.minY * 2), to: Int(area.maxY * 2), by: 3) {
+                                for x in stride(from: Int(area.minX * 2), to: Int(area.maxX * 2), by: 3) {
+                                    guard let back = light(picture, x, y) else { continue }
+                                    let ratio = ratio(ink, back)
+                                    if ratio < worst.ratio { worst = (ratio, "“\(label.stringValue)” at \(Int(size.width)) × \(Int(size.height))") }
+                                }
+                            }
+                        }
+                    }
+                    report("text on the sky: \(weather), \(name == .aqua ? "day" : "night"), \(scenery): \(String(format: "%.1f", worst.ratio)) to 1", worst.ratio >= 4.5 && seen > 20, "\(worst.what), \(seen) texts")
+                }
+            }
+        }
+        browser.window?.setFrame(frame, display: true)
+        scene.show(Weather(browser.model.status))
+    }
+
+    private static func labels(in view: NSView) -> [NSTextField] {
+        view.subviews.flatMap { labels(in: $0) + (($0 as? NSTextField).map { [$0] } ?? []) }
+    }
+
+    private static func light(_ picture: NSBitmapImageRep, _ x: Int, _ y: Int) -> Double? {
+        guard x >= 0, y >= 0, x < picture.pixelsWide, y < picture.pixelsHigh, let data = picture.bitmapData else { return nil }
+        let start = data + y * picture.bytesPerRow + x * picture.samplesPerPixel
+        return light((0..<3).map { Double(start[$0]) / 255 })
+    }
+
+    private static func light(_ parts: [Double]) -> Double {
+        zip(parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).map(*).reduce(0, +)
+    }
+
+    private static func light(_ colour: NSColor) -> Double {
+        let made = colour.usingColorSpace(.sRGB)!
+        return light([made.redComponent, made.greenComponent, made.blueComponent].map(Double.init))
+    }
+
+    private static func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+
+    /// WCAG asks for 4.5 to 1 for small text. Each colour on everything that it is used on.
+    private static func colours() {
+        let words = [("text", Theme.text), ("secondary", Theme.secondary)]
+        let signs = [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red), ("purple", Theme.purple), ("pink", Theme.pink)]
+        let pairs: [(String, NSColor, [(String, NSColor)])] = [
+            ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary)]), ("a panel", Theme.panel, words + [("tertiary", Theme.tertiary)]),
+            ("a row chosen without the keyboard", Theme.chosen, words + signs), ("a chosen row", Theme.accent, [("onAccent", Theme.onAccent), ("onAccentSecondary", Theme.onAccentSecondary)]),
+            ("a button", Theme.wash, words), ("code", Theme.code, words + signs), ("added lines", Theme.added, words + signs), ("removed lines", Theme.removed, words + signs),
+        ]
+        var weak: [String] = []
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                for (place, back, inks) in pairs {
+                    for (what, ink) in inks where ratio(light(ink), light(back)) < 4.5 {
+                        weak.append("\(what) on \(place), \(name == .aqua ? "light" : "dark"): \(String(format: "%.2f", ratio(light(ink), light(back))))")
+                    }
+                }
+            }
+        }
+        report("every colour of text can be read where it is used", weak.isEmpty, weak.joined(separator: "; "))
+    }
+}
+#endif

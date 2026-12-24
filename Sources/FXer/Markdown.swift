@@ -33,7 +33,7 @@ enum Markdown {
             var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
             attributes[.font] = font(block, intent)
-            if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.text.withAlphaComponent(0.07) }
+            if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.code }
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if let link = run.link {
                 // Others would open files or apps, or lead nowhere.
@@ -99,6 +99,7 @@ enum Markdown {
         let sizes: [CGFloat] = [13.5, 24, 19, 16, 14.5, 13.5, 13.5]
         let size = sizes[min(block.heading, 6)]
         if block.isCode || intent.contains(.code) { return .monospacedSystemFont(ofSize: block.isCode ? 12 : size - 1.5, weight: block.heading > 0 ? .semibold : .regular) }
+        if block.heading > 0 { return Theme.title(size) }
         let base = Theme.font(size, block.heading > 0 || block.isTableHeader || intent.contains(.stronglyEmphasized) ? .semibold : .regular)
         return intent.contains(.emphasized) ? NSFontManager.shared.convert(base, toHaveTrait: .italicFontMask) : base
     }
@@ -124,7 +125,7 @@ enum Markdown {
             return made
         }
         if block.isCode {
-            style.textBlocks = [box(Theme.text.withAlphaComponent(0.05), padding: 10)]
+            style.textBlocks = [box(Theme.code, padding: 10)]
             style.lineSpacing = 2
             style.paragraphSpacing = 0
         } else if block.isRule {
@@ -152,7 +153,7 @@ enum Markdown {
             box.setWidth(6, type: .absoluteValueType, for: .padding)
             box.setWidth(1, type: .absoluteValueType, for: .border)
             box.setBorderColor(Theme.line)
-            if block.isTableHeader { box.backgroundColor = Theme.text.withAlphaComponent(0.05) }
+            if block.isTableHeader { box.backgroundColor = Theme.code }
             style.textBlocks = [box]
             style.paragraphSpacing = 0
         }

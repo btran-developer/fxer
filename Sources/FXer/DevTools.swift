@@ -10,6 +10,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
+///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
+///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -17,6 +19,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
 ///     FXer --trash-check --folder /some/folder     one file through the real Trash and back
 ///     FXer --measure --folder /some/folder
+///     FXer --sky-check --folder /an/empty/temporary/folder      the weather and contrast part, without the keyboard
 ///     FXer --self-test --folder /an/empty/temporary/folder
 enum DevTools {
     static func runIfAsked() -> Bool {
@@ -28,7 +31,7 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--measure") else {
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--sky-check") || arguments.contains("--measure") else {
             // A mistyped option must not start the real thing, with its real preferences.
             if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) { fail("unknown option \(unknown)") }
             return false
@@ -43,6 +46,7 @@ enum DevTools {
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
         Settings.showsColumns = arguments.contains("--columns")
+        Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.
@@ -58,6 +62,11 @@ enum DevTools {
         Task {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
+            if arguments.contains("--sky-check") {
+                await SkyCheck.run(AppDelegate.shared.openWindow(at: folder), in: PathTools.realPath(folder) ?? folder)
+                print("\(SkyCheck.checks - SkyCheck.failures) of \(SkyCheck.checks) checks passed")
+                exit(SkyCheck.failures == 0 ? 0 : 1)
+            }
             if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
             if let seconds = value("--soak").flatMap({ Int($0) }) { await soak(folder, seconds) }
             if arguments.contains("--measure-git") { await measureGit(folder) }
@@ -78,7 +87,13 @@ enum DevTools {
         let arguments = CommandLine.arguments
         func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
         var frame = browser.window?.contentView?.superview
-        if let width = value("--width").flatMap({ Double($0) }), let window = browser.window { window.setContentSize(NSSize(width: width, height: 640)) }
+        let width = value("--width").flatMap { Double($0) }, height = value("--height").flatMap { Double($0) }
+        if width != nil || height != nil, let window = browser.window { window.setContentSize(NSSize(width: width ?? 980, height: height ?? 640)) }
+        if arguments.contains("--no-sidebar") { NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: browser.scene.children[0], from: nil) }
+        if arguments.contains("--tabs") {
+            AppDelegate.shared.openTab(at: PathTools.parent(of: folder) ?? "/", beside: browser.window)
+            browser.window?.makeKeyAndOrderFront(nil)
+        }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
@@ -112,6 +127,16 @@ enum DevTools {
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
             try? await Task.sleep(for: .seconds(1.5))
         }
+        if arguments.contains("--real") {
+            guard let window = arguments.contains("--panel") ? browser.previewPanel : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
+            // Movements have to be over.
+            try? await Task.sleep(for: .seconds(1.2))
+            guard let image = realPicture(of: window) else { fail("the window server gave no picture") }
+            let bitmap = NSBitmapImageRep(cgImage: image)
+            do { try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: output)) } catch { fail("\(error)") }
+            print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+            return
+        }
         guard let frame else { fail("nothing to draw") }
         let bitmap = draw(frame)
         let context = NSGraphicsContext(bitmapImageRep: bitmap)!
@@ -136,6 +161,14 @@ enum DevTools {
         guard let png = bitmap.representation(using: .png, properties: [:]) else { fail("no PNG") }
         do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
         print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+    }
+
+    /// One of our own windows, which macOS allows without asking. The function is no longer in the SDK, so it is looked up by name.
+    private static func realPicture(of window: NSWindow) -> CGImage? {
+        typealias Function = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        // Only this window, without its shadow, at full resolution.
+        return unsafeBitCast(symbol, to: Function.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
     }
 
     private static func snapshotConflict(_ folder: String, _ item: String, to output: String) async {

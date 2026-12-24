@@ -85,6 +85,13 @@ enum MainMenu {
             entry.representedObject = column.rawValue
             sort.submenu?.addItem(entry)
         }
+        let scenery = NSMenuItem(title: "Scenery", action: nil, keyEquivalent: "")
+        scenery.submenu = NSMenu(title: "Scenery")
+        for (title, value) in [("Full", Scenery.full), ("Soft", .soft), ("Off", .off)] {
+            let entry = item(title, #selector(AppDelegate.chooseScenery))
+            entry.representedObject = value.rawValue
+            scenery.submenu?.addItem(entry)
+        }
         _ = add("View", [
             item("As List", #selector(Browser.showAsList), "2"),
             item("As Columns", #selector(Browser.showAsColumns), "3"),
@@ -96,6 +103,7 @@ enum MainMenu {
             .separator(),
             item("Show Preview Beside the List", #selector(Browser.toggleSidePreview), "p", [.command, .shift]),
             item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            scenery,
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
 

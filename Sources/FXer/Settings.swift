@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import FXCore
 
 /// The few choices FXer remembers between launches.
@@ -23,6 +23,21 @@ enum Settings {
     /// Folding away what tools make, and showing useful dotfiles, inside projects.
     static var quietFolders: Bool = UserDefaults.standard.object(forKey: "quietFolders") as? Bool ?? true {
         didSet { if !isEphemeral { UserDefaults.standard.set(quietFolders, forKey: "quietFolders") } }
+    }
+
+    /// How much of the painted sky there is.
+    static var scenery: Scenery = UserDefaults.standard.string(forKey: "scenery").flatMap(Scenery.init) ?? .full {
+        didSet {
+            if !isEphemeral { UserDefaults.standard.set(scenery.rawValue, forKey: "scenery") }
+            NotificationCenter.default.post(name: sceneryDidChange, object: nil)
+        }
+    }
+    static let sceneryDidChange = Notification.Name("Settings.sceneryDidChange")
+
+    /// Contrast and transparency settings of the Mac come first.
+    static var shownScenery: Scenery {
+        let mac = NSWorkspace.shared
+        return isEphemeral ? scenery : mac.accessibilityDisplayShouldIncreaseContrast || mac.accessibilityDisplayShouldReduceTransparency ? .off : scenery
     }
 
     static var showsPreview: Bool = UserDefaults.standard.bool(forKey: "showsPreview") {

@@ -48,8 +48,7 @@ final class PreviewView: NSView {
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let bar = NSStackView(views: [title, detail, gap, mode])
         bar.spacing = 8
-        let line = NSBox()
-        line.boxType = .separator
+        let line = LineView()
 
         prose.isEditable = false
         prose.textContainerInset = NSSize(width: 18, height: 16)
@@ -176,7 +175,7 @@ final class PreviewView: NSView {
             let lines = diff.lines.map { line in
                 CodeView.Line(
                     old: line.old.map(String.init), number: line.new.map(String.init),
-                    tint: line.kind == .added ? Theme.green.withAlphaComponent(0.13) : line.kind == .removed ? Theme.red.withAlphaComponent(0.12)
+                    tint: line.kind == .added ? Theme.added : line.kind == .removed ? Theme.removed
                         : line.kind == .hunk ? Theme.wash : nil,
                     sign: line.kind == .added ? "+" : line.kind == .removed ? "−" : nil
                 )

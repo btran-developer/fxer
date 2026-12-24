@@ -106,7 +106,20 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     private var hasArrow = false
     private var markEnd: NSLayoutConstraint!
     private var markColour = Theme.text
-    /// `M`, or a dot when something inside has changed.
+    private var titleColour = Theme.text, targetColour = Theme.tertiary
+    /// Something inside has changed.
+    private lazy var drop: NSImageView = {
+        let made = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.drop, accessibilityDescription: nil)!)
+        made.symbolConfiguration = .init(pointSize: 8.5, weight: .regular)
+        made.setAccessibilityElement(false)
+        made.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(made)
+        NSLayoutConstraint.activate([made.centerXAnchor.constraint(equalTo: mark.centerXAnchor), made.centerYAnchor.constraint(equalTo: centerYAnchor)])
+        hasDrop = true
+        return made
+    }()
+    private var hasDrop = false
+    /// The letter git gives it, such as `M`.
     private let mark = NSTextField(labelWithString: "")
     private var shownPath = ""
     private var editor: NSTextField?
@@ -159,18 +172,18 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     func show(_ item: FileItem, _ decoration: Decoration) {
         shownPath = item.path
         title.stringValue = item.name
-        title.textColor = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? Theme.secondary : Theme.text
-        if item.isDeleted {
-            title.attributedStringValue = NSAttributedString(string: item.name, attributes: [
-                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Theme.secondary, .font: title.font!,
-            ])
+        titleColour = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? Theme.secondary : Theme.text
+        isStruck = item.isDeleted
+        mark.stringValue = decoration.change?.letter ?? ""
+        markColour = decoration.change.map(Theme.colour) ?? Theme.mark
+        let showsDrop = decoration.change == nil && decoration.hasChangesInside
+        if showsDrop || hasDrop {
+            drop.isHidden = !showsDrop
+            drop.toolTip = "Something inside has changed"
         }
-        mark.stringValue = decoration.change?.letter ?? (decoration.hasChangesInside ? "•" : "")
-        markColour = decoration.change.map(Theme.colour) ?? Theme.orange
         if decoration.leadsOn || hasArrow { arrow.isHidden = !decoration.leadsOn }
         markEnd.constant = decoration.leadsOn ? -12 : -2
-        showMarkColour()
-        mark.toolTip = decoration.change?.word ?? (decoration.hasChangesInside ? "Something inside has changed" : nil)
+        mark.toolTip = decoration.change?.word
         mark.setAccessibilityElement(false)
         showStack([])
         if decoration.mayHaveStack {
@@ -185,7 +198,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
         target.stringValue = [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
         target.lineBreakMode = original == nil ? .byTruncatingMiddle : .byTruncatingTail
-        target.textColor = item.location == nil ? Theme.tertiary : Theme.secondary
+        targetColour = item.location == nil ? Theme.tertiary : Theme.secondary
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
         toolTip = item.key
@@ -205,15 +218,30 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         title.setAccessibilityLabel(spoken)
 
         icon.image = IconProvider.shared.icon(for: item) { [weak self] image in
-            if self?.shownPath == item.path { self?.icon.image = image }
+            guard let self, shownPath == item.path else { return }
+            icon.image = image
+            showColours()
         }
+        showColours()
     }
 
     /// White on the blue of a selected row, where no other colour can be read.
-    override var backgroundStyle: NSView.BackgroundStyle { didSet { showMarkColour() } }
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }
 
-    private func showMarkColour() {
+    private var isStruck = false
+
+    private func showColours() {
         let isOnBlue = backgroundStyle == .emphasized
+        title.textColor = isOnBlue ? Theme.onAccent : titleColour
+        target.textColor = isOnBlue ? Theme.onAccentSecondary : targetColour
+        if isStruck {
+            title.attributedStringValue = NSAttributedString(string: title.stringValue, attributes: [
+                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: title.textColor!, .font: title.font!,
+            ])
+        }
+        if hasDrop { drop.contentTintColor = isOnBlue ? Theme.onAccent : Theme.mark }
+        if isOnBlue, icon.image === Pictures.folder { icon.image = Pictures.chosenFolder }
+        if !isOnBlue, icon.image === Pictures.chosenFolder { icon.image = Pictures.folder }
         mark.textColor = isOnBlue ? Theme.onAccent : markColour
         if hasStack { stack.isOnBlue = isOnBlue }
         if hasArrow { arrow.contentTintColor = isOnBlue ? Theme.onAccent : Theme.secondary }
@@ -311,6 +339,8 @@ final class DetailCell: NSTableCellView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { label.textColor = backgroundStyle == .emphasized ? Theme.onAccentSecondary : Theme.secondary } }
 
     func show(_ text: String) { label.stringValue = text }
 }
