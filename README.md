@@ -26,8 +26,21 @@ other generated folders are left out, and it says so.
 
 ![Filtering, with subfolders](docs/screenshots/filter.png)
 
+**⌘3 shows columns**, as wide as their names need, with the preview at the end. ⌘2 is the list again.
+
+![Columns](docs/screenshots/columns.png)
+
+**It picks up where you left off.** Windows, tabs and selection come back, and what you did before quitting can still be
+undone, until the Mac restarts. FXer asks first, and touches nothing that has changed since.
+
 **Copy As** gives you the path in the project, a path that is safe for the shell, a Markdown link or a
 GitHub link. **Open In** knows the editors and terminals on your Mac; choose yours in Settings.
+
+**It works with the rest of the Mac**, if you want it to. Settings can make “Show in Finder” in other apps open FXer, and
+add an `fx` command for the terminal: `fx`, `fx src`, `fx src/main.ts`. Both are off until you choose them, and leave no trace when removed.
+
+[Everything FXer does](docs/features.md) is listed with its shortcut and limits.
+What a person still has to try by hand is in the [daily use checklist](docs/daily-use-checklist.md).
 
 ## Build and run
 
@@ -63,6 +76,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Undo, redo | ⌘Z ⇧⌘Z |
 | Enclosing folder | ⌘↑ |
 | Back, forward | ⌘[ ⌘] |
+| List, columns | ⌘2 ⌘3 |
 | Preview, Quick Look | Space, ⌘Y |
 | Preview beside the list | ⇧⌘P |
 | What changed in the project | ⌘G |

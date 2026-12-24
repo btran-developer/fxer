@@ -9,7 +9,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
   fails, Swift Testing is off the search path, and the SDK must be pinned to macOS 26.
 - Look at the app without screen recording (debug build):
   `build/FXer.app/Contents/MacOS/FXer --snapshot out.png --folder DIR [--dark] [--select NAME] [--hidden]`.
-  See `DevTools.swift` for the others.
+  See `DevTools.swift` for the others, such as `--soak`. An unknown option is refused, so that no test starts with the real preferences.
   Glass surfaces are painted flat there, because only the window server can draw them.
 
 ## Layout
@@ -21,7 +21,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`. `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
-- `Sources/FXer`: the app. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
+- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fx` link), `RevealPlan`.
+- `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `DevTools.swift` and `SelfTest.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
@@ -32,6 +33,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
   move across disks (`TreeCopy.removeOriginal`, item by item). Everything else goes through `Trash`.
 - Every change adds a step to the `OperationRecord`, so it can be undone. Undo checks before it touches anything.
 - `copyfile` callbacks must quit on `COPYFILE_ERR`: "continue" retries forever on a full disk.
+- `UndoStore` keeps the ledger across launches, tied to this start of the Mac, because disks can be numbered anew after a restart.
+  Undoing something from an earlier launch asks first. `Disk.fingerprint` must therefore stay the same from one launch to the next.
 - After changing this code, run `scripts/test.sh`; `nothingIsEverLost` tries random histories.
 
 ## Rules for running other programs
@@ -44,6 +47,13 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - A project's commands run only when somebody picks one. Nothing in a project runs by itself, ever.
 - Never show or copy a remote's address: it can hold a password. `GitHubLink.repository` keeps the owner and name only.
 
+## Rules for settings outside FXer
+
+- `NSFileViewer` and the `fx` link change only when somebody clicks. Never overwrite what is there; put back what was.
+- A debug build is `dev.btran.fxer.debug`, with preferences of its own. Never start a release build to try something: it uses the real ones, and setting HOME does not change that.
+- Tests use a preferences domain and a home of their own. Never set the real `NSFileViewer` from a test or a script.
+- FXer's own Show in Finder uses Finder's service, which does not look at `NSFileViewer`, so it can't lead back here.
+
 ## Conventions
 
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
@@ -54,5 +64,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - Never touch the disk on the main thread. Reading goes through `FolderReader`, which can be cancelled.
 - Every action is in the menu bar with its shortcut.
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.
+- Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. The self-test measures contrast.
+- `docs/features.md` lists every feature. Change it with the app.
+- Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
 - Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.
