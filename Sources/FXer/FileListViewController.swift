@@ -24,8 +24,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private var renaming: NameCell?
     private var hasDeferredUpdate = false
     private var renameWhenShown: String?
-    private var disks: [String: Int32] = [:]
-    private var spring: (path: String, task: Task<Void, Never>)?
+    private let drops = DropHandler()
 
     private static let dates: DateFormatter = {
         let formatter = DateFormatter()
@@ -67,7 +66,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             guard let self, let cell = nameCell(row) else { return false }
             return cell.isOnName(cell.convert(point, from: table))
         }
-        table.onDragEnd = { [weak self] in self?.endSpring() }
+        table.onDragEnd = { [weak self] in self?.drops.end() }
+        drops.onSpring = { [weak self] in self?.model.open($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(cutDidChange), name: FileClipboard.didChange, object: nil)
         addColumn(.name, "Name", width: 330, min: 160)
         addColumn(.modified, "Date Modified", width: 170, min: 90)
@@ -338,69 +338,21 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
+        guard model.phase == .ready else { return [] }
         let folder = dropFolder(row, operation)
         if folder == model.path { table.setDropRow(-1, dropOperation: .on) }
-        guard let action = dropAction(info, onto: folder) else { endSpring(); return [] }
-        if folder == model.path { endSpring() } else { startSpring(folder) }
-        return action == .move ? .move : .copy
+        return drops.validate(info, onto: folder, springs: folder != model.path)
     }
 
     func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation operation: NSTableView.DropOperation) -> Bool {
-        endSpring()
-        let folder = dropFolder(row, operation), paths = Self.paths(in: info)
-        guard let action = dropAction(info, onto: folder) else { return false }
-        disks = [:]
-        onDrop?(action == .move ? .move(paths, to: folder) : .copy(paths, to: folder))
+        guard model.phase == .ready, let request = drops.accept(info, onto: dropFolder(row, operation)) else { return false }
+        onDrop?(request)
         return true
     }
 
     /// The folder under the pointer, or else the one on show.
     private func dropFolder(_ row: Int, _ operation: NSTableView.DropOperation) -> String {
         operation == .on && rows.indices.contains(row) && rows[row].isFolder ? rows[row].path : model.path
-    }
-
-    private static func paths(in info: any NSDraggingInfo) -> [String] {
-        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        return (urls ?? []).map(\.standardizedPath)
-    }
-
-    private func dropAction(_ info: any NSDraggingInfo, onto folder: String) -> DropRule.Action? {
-        guard model.phase == .ready else { return nil }
-        let paths = Self.paths(in: info), mask = info.draggingSourceOperationMask
-        let target = disk(of: folder), sources = paths.map(disk(of:))
-        let isKnown = target != nil && !sources.contains(nil)
-        return DropRule.action(
-            for: paths, onto: folder, canCopy: mask.contains(.copy),
-            canMove: mask.contains(.move) || (mask.contains(.generic) && !mask.contains(.copy)),
-            sameDisk: isKnown ? sources.allSatisfy { $0 == target } : nil
-        )
-    }
-
-    /// Nil at first: the answer is fetched off the main thread and is there for the next mouse move.
-    private func disk(of path: String) -> Int32? {
-        if let known = disks[path] { return known }
-        Task {
-            let found = await Task.detached { PathTools.disk(of: path) }.value
-            if let found { disks[path] = found }
-        }
-        return nil
-    }
-
-    /// Holding files over a folder opens it.
-    private func startSpring(_ path: String) {
-        guard spring?.path != path else { return }
-        spring?.task.cancel()
-        spring = (path, Task {
-            try? await Task.sleep(for: .seconds(0.9))
-            guard !Task.isCancelled else { return }
-            spring = nil
-            model.open(path)
-        })
-    }
-
-    private func endSpring() {
-        spring?.task.cancel()
-        spring = nil
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

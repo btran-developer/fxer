@@ -1,6 +1,21 @@
 import AppKit
 import FXCore
 
+/// Tells when files held over it have left.
+final class PlacesTableView: NSTableView {
+    var onDragEnd: (() -> Void)?
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+        super.draggingExited(sender)
+        onDragEnd?()
+    }
+
+    override func draggingEnded(_ sender: any NSDraggingInfo) {
+        super.draggingEnded(sender)
+        onDragEnd?()
+    }
+}
+
 final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     enum Row: Equatable {
         case header(String)
@@ -11,8 +26,11 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     /// Replaced by the snapshot tool, so pictures show no personal names.
     static var fixedRows: [Row]?
 
-    private let table = NSTableView()
-    private var rows: [Row] = []
+    var onDrop: ((Request, _ place: String) -> Void)?
+
+    let table = PlacesTableView()
+    private let drops = DropHandler()
+    private(set) var rows: [Row] = []
     private var currentPath = ""
 
     static let favourites: [(name: String, symbol: String, path: String)] = {
@@ -38,6 +56,10 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         table.target = self
         table.action = #selector(clicked)
         table.setAccessibilityLabel("Places")
+        table.registerForDraggedTypes([.fileURL])
+        table.draggingDestinationFeedbackStyle = .sourceList
+        table.onDragEnd = { [weak self] in self?.drops.end() }
+        drops.onSpring = { [weak self] in self?.onPick?($0) }
         let scroll = NSScrollView()
         scroll.documentView = table
         scroll.drawsBackground = false
@@ -54,7 +76,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         reload()
     }
 
-    @objc private func reload() {
+    @objc func reload() {
         if let fixed = Self.fixedRows { return show(fixed) }
         let favourites = Self.favourites
         Task {
@@ -112,6 +134,23 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         guard NSApp.currentEvent?.type == .keyDown, view.window?.firstResponder === table,
               rows.indices.contains(row), case .place(_, _, let path) = rows[row], path != currentPath else { return }
         onPick?(path)
+    }
+
+    // MARK: Drops
+
+    func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
+        // Near the edge of a row AppKit offers the gap between two. Places have no order to change, so take the row itself.
+        let row = operation == .on ? row : table.row(at: table.convert(info.draggingLocation, from: nil))
+        guard rows.indices.contains(row), case .place(_, _, let path) = rows[row] else { drops.end(); return [] }
+        table.setDropRow(row, dropOperation: .on)
+        return drops.validate(info, onto: path, springs: path != currentPath)
+    }
+
+    func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation operation: NSTableView.DropOperation) -> Bool {
+        guard rows.indices.contains(row), case .place(let name, _, let path) = rows[row],
+              let request = drops.accept(info, onto: path) else { return false }
+        onDrop?(request, name)
+        return true
     }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {

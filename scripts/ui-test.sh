@@ -9,4 +9,6 @@ trap 'rm -rf "$DIR"' EXIT
 mkdir "$DIR/files"
 open -n -W --stdout "$DIR/log" --stderr "$DIR/log" .build-ui/FXer.app --args --self-test --folder "$DIR/files"
 cat "$DIR/log"
+# Another app took the keyboard: neither passed nor failed.
+if tail -1 "$DIR/log" | grep -q "^STOPPED"; then exit 2; fi
 tail -1 "$DIR/log" | awk '$1 != $3 || !/checks passed/ { exit 1 }'

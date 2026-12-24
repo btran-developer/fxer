@@ -45,32 +45,32 @@ enum SelfTest {
             model.items.prefix(6).map(\.name) == ["alpha", "beta", "doomed", "nothing", "file1.txt", "file2.txt"]
         }
 
-        press("b")
+        await press("b")
         await check("typing selects") { names() == ["beta"] }
-        press("\r")
+        await press("\r")
         await check("Return opens a folder") { model.path == root + "/beta" && model.items.map(\.name) == ["inner"] }
-        press(up, .command)
+        await press(up, .command)
         await check("Cmd-Up goes up and selects where we were") { model.path == root && names() == ["beta"] }
-        press(down, .command)
+        await press(down, .command)
         await check("Cmd-Down opens") { model.path == root + "/beta" && model.phase == .ready }
-        press("[", .command)
+        await press("[", .command)
         await check("Cmd-[ goes back") { model.path == root && model.phase == .ready }
-        press("]", .command)
+        await press("]", .command)
         await check("Cmd-] goes forward") { model.path == root + "/beta" && model.phase == .ready }
-        press("[", .command)
+        await press("[", .command)
         await check("back restores the selection") { model.path == root && names() == ["beta"] }
-        press("o", .command)
+        await press("o", .command)
         await check("Cmd-O opens") { model.path == root + "/beta" && model.phase == .ready }
-        press("[", .command)
+        await press("[", .command)
         await check("back again") { model.path == root && model.phase == .ready }
 
-        press(".", [.command, .shift])
+        await press(".", [.command, .shift])
         await check("Cmd-Shift-. shows hidden files") { model.items.contains { $0.name == ".secret" } }
-        press(".", [.command, .shift])
+        await press(".", [.command, .shift])
         await check("and hides them again") { !model.items.contains { $0.name == ".secret" } }
 
         select("beta")
-        press("c", [.command, .shift])
+        await press("c", [.command, .shift])
         await check("Cmd-Shift-C copies the path") { FileClipboard.shared.pasteboard.string(forType: .string) == root + "/beta" }
 
         // Live updates, scrolled to the middle with something selected.
@@ -94,17 +94,17 @@ enum SelfTest {
         await check("and back to name") { model.order == ItemOrder() && model.items.first?.name == "alpha" }
 
         select("file1.txt")
-        press(" ")
+        await press(" ")
         await check("Space opens Quick Look") { QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible }
         await check("with the selected file") { QLPreviewPanel.shared().currentPreviewItem?.previewItemURL?.lastPathComponent == "file1.txt" }
         QLPreviewPanel.shared().orderOut(nil)
         browser.window?.makeKeyAndOrderFront(nil)
         await check("the list has the keyboard again") { browser.window?.isKeyWindow == true }
 
-        press("g", [.command, .shift])
+        await press("g", [.command, .shift])
         await check("Cmd-Shift-G asks for a path") { NSApp.keyWindow?.sheetParent === browser.window && NSApp.keyWindow?.firstResponder is NSTextView }
         type("alpha/../nothing")
-        press("\r")
+        await press("\r")
         await check("and goes there") { browser.window?.attachedSheet == nil && model.path == root + "/nothing" && model.phase == .ready }
 
         model.open(root + "/doomed")
@@ -114,14 +114,14 @@ enum SelfTest {
         model.open(root)
 
         let windows = NSApp.windows.count { $0.windowController is BrowserWindowController }
-        press("t", .command)
+        await press("t", .command)
         await check("Cmd-T adds a tab here") {
             browser.window?.tabbedWindows?.count == 2
                 && (NSApp.keyWindow?.windowController as? BrowserWindowController)?.model.path == root
         }
-        press("w", .command)
+        await press("w", .command)
         await check("Cmd-W closes it") { (browser.window?.tabbedWindows?.count ?? 1) == 1 && browser.window?.isVisible == true }
-        press("n", .command)
+        await press("n", .command)
         await check("Cmd-N opens a separate window") {
             NSApp.windows.count { $0.windowController is BrowserWindowController && $0.isVisible } == windows + 1
                 && (browser.window?.tabbedWindows?.count ?? 1) == 1
@@ -168,102 +168,102 @@ enum SelfTest {
         await go(work)
 
         await select("one.txt")
-        press("c", .command)
-        press("v", .command)
+        await press("c", .command)
+        await press("v", .command)
         await check("Cmd-C, Cmd-V here makes a copy and selects it") { read("one copy.txt") == "1" && selected() == ["one copy.txt"] }
         await check("the menu names it") { undoTitle() == "Undo Copy of “one.txt”" }
-        press("z", .command)
+        await press("z", .command)
         await check("Cmd-Z takes it back") { !has("one copy.txt") && read("one.txt") == "1" }
-        press("z", [.command, .shift])
+        await press("z", [.command, .shift])
         await check("Shift-Cmd-Z does it again") { read("one copy.txt") == "1" }
 
         await select("one copy.txt", "two.txt")
-        press("x", .command)
+        await press("x", .command)
         await check("Cmd-X dims, and moves nothing yet") { FileClipboard.shared.isCut(work + "/two.txt") && has("two.txt") }
-        press("\u{1b}")
+        await press("\u{1b}")
         await check("Escape cancels the cut") { !FileClipboard.shared.isCut && !FileClipboard.shared.hasFiles && has("two.txt") }
-        press("x", .command)
+        await press("x", .command)
         await go(work + "/target")
-        press("v", .command)
+        await press("v", .command)
         await check("Cmd-V moves what was cut") { read("target/two.txt") == "2" && has("target/one copy.txt") && !has("two.txt") && !has("one copy.txt") }
         await check("and the cut is over") { !FileClipboard.shared.isCut && !FileClipboard.shared.hasFiles }
-        press("z", .command)
+        await press("z", .command)
         await check("undo moves them back") { read("two.txt") == "2" && !has("target/two.txt") }
 
         await go(work)
         await select("two.txt")
-        press("c", .command)
+        await press("c", .command)
         await go(work + "/target")
-        press("v", [.command, .option])
+        await press("v", [.command, .option])
         await check("Opt-Cmd-V moves what was copied") { read("target/two.txt") == "2" && !has("two.txt") }
-        press("z", .command)
+        await press("z", .command)
         await check("undone") { has("two.txt") }
 
         await go(work)
         await select("one.txt")
-        press("d", .command)
+        await press("d", .command)
         await check("Cmd-D duplicates") { has("one copy 2.txt") }
         await select("one copy 2.txt")
-        press("\u{8}", .command)
+        await press("\u{8}", .command)
         await check("Cmd-Delete moves to the Trash") { !has("one copy 2.txt") && files.fileExists(atPath: bin + "/one copy 2.txt") }
-        press("z", .command)
+        await press("z", .command)
         await check("and undo brings it back") { read("one copy 2.txt") == "1" }
 
         // Renaming.
         await select("two.txt")
-        press("F2")
+        await press("F2")
         await check("F2 edits the name without the extension") {
             isEditing() && (browser.window?.firstResponder as? NSTextView)?.selectedRange().length == 3
         }
         type("zwei")
-        press("\r")
+        await press("\r")
         await check("Return renames") { read("zwei.txt") == "2" && !has("two.txt") && selected() == ["zwei.txt"] && !isEditing() }
-        press("F2")
+        await press("F2")
         await check("editing again") { isEditing() }
         type("never")
-        press("\u{1b}")
+        await press("\u{1b}")
         await check("Escape keeps the old name") { !isEditing() && has("zwei.txt") && !has("never.txt") }
-        press("F2")
+        await press("F2")
         await check("and again") { isEditing() }
-        press("\u{8}", .command)
+        await press("\u{8}", .command)
         await check("Cmd-Delete while typing leaves the file alone") { has("zwei.txt") && isEditing() }
         write("meanwhile.txt", "m")
         try? await Task.sleep(for: .milliseconds(700))
         await check("live updates do not interrupt typing") { isEditing() }
-        press("\u{1b}")
+        await press("\u{1b}")
         await check("and catch up afterwards") { model.items.contains { $0.name == "meanwhile.txt" } && table.numberOfRows == model.items.count }
         var problems: [String] = []
         center.scriptedReport = { problems.append($0) }
         await select("zwei.txt")
-        press("F2")
+        await press("F2")
         await check("once more") { isEditing() }
         (browser.window?.firstResponder as? NSTextView)?.selectAll(nil)
         type("one.txt")
-        press("\r")
+        await press("\r")
         await check("a taken name is refused") { problems.count == 1 && read("one.txt") == "1" && read("zwei.txt") == "2" }
 
         Settings.returnRenames = true
         await select("zwei.txt")
-        press("\r")
+        await press("\r")
         await check("Return renames when set so") { isEditing() }
-        press("\u{1b}")
+        await press("\u{1b}")
         Settings.returnRenames = false
 
-        press("n", [.command, .shift])
+        await press("n", [.command, .shift])
         await check("Shift-Cmd-N makes a folder and asks its name") { has("untitled folder") && isEditing() }
         type("fresh")
-        press("\r")
+        await press("\r")
         await check("which it gets") { has("fresh") && !has("untitled folder") }
 
-        press("n", [.command, .option])
+        await press("n", [.command, .option])
         await check("Opt-Cmd-N asks for a path") { NSApp.keyWindow?.sheetParent === browser.window && NSApp.keyWindow?.firstResponder is NSTextView }
         type("../escape.txt")
-        press("\r")
+        await press("\r")
         try? await Task.sleep(for: .milliseconds(300))
         await check("refuses to leave the folder") { browser.window?.attachedSheet != nil && !files.fileExists(atPath: root + "/escape.txt") }
         (NSApp.keyWindow?.firstResponder as? NSTextView)?.selectAll(nil)
         type("src/utils/date.ts")
-        press("\r")
+        await press("\r")
         await check("and makes the missing folders") { read("src/utils/date.ts") == "" && browser.window?.attachedSheet == nil && selected() == ["src"] }
         await check("the window has the keyboard back") { browser.window?.isKeyWindow == true }
 
@@ -274,9 +274,9 @@ enum SelfTest {
             center.scriptedAnswer = { _ in asked += 1; return Decision(resolution) }
             await go(work)
             await select("one.txt")
-            press("c", .command)
+            await press("c", .command)
             await go(work + "/target")
-            press("v", .command)
+            await press("v", .command)
         }
         await paste(.skip)
         await check("a conflict asks, and Skip changes nothing") { asked == 1 && center.active.isEmpty && read("target/one.txt") == "existing" }
@@ -286,18 +286,18 @@ enum SelfTest {
         await check("Replace sends the old one to the Trash") {
             read("target/one.txt") == "1" && files.contents(atPath: bin + "/one.txt") == Data("existing".utf8)
         }
-        press("z", .command)
+        await press("z", .command)
         await check("and undo restores it") { read("target/one.txt") == "existing" }
 
         // Undo refuses when the file is no longer what FXer made.
         await go(work)
         await select("one.txt")
-        press("d", .command)
+        await press("d", .command)
         await check("one more copy") { center.active.isEmpty && selected().first?.hasPrefix("one copy") == true }
         let copy = selected().first ?? ""
         write(copy, "precious edits")
         problems = []
-        press("z", .command)
+        await press("z", .command)
         await check("undo refuses to throw away edits") { problems.count == 1 && read(copy) == "precious edits" }
 
         // Drag and drop, with a stand-in for the mouse.
@@ -327,6 +327,33 @@ enum SelfTest {
             _ = browser.list.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
         }
         await check("hovering over a folder opens it") { model.path == work + "/target" }
+
+        // The same onto the sidebar.
+        await go(work)
+        let sidebar = browser.sidebar
+        SidebarViewController.fixedRows = [.header("Favourites"), .place(name: "Fresh", symbol: "folder", path: work + "/fresh")]
+        sidebar.reload()
+        func dropOnPlace(_ name: String, _ mask: NSDragOperation, row: Int = 1) async -> NSDragOperation {
+            let drag = StandInDrag(paths: [work + "/" + name], mask: mask)
+            var answer = NSDragOperation()
+            for _ in 0..<5 {
+                answer = sidebar.tableView(sidebar.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            if answer != [] { _ = sidebar.tableView(sidebar.table, acceptDrop: drag, row: row, dropOperation: .on) }
+            return answer
+        }
+        write("side.txt", "s")
+        _ = await dropOnPlace("side.txt", everything)
+        await check("dropping on a sidebar folder moves") { read("fresh/side.txt") == "s" && !has("side.txt") && center.active.isEmpty }
+        await press("z", .command)
+        await check("and Cmd-Z brings it back") { has("side.txt") && !has("fresh/side.txt") && center.active.isEmpty }
+        write("fresh/side.txt", "older")
+        center.scriptedAnswer = { _ in Decision(.keepBoth) }
+        _ = await dropOnPlace("side.txt", .copy)
+        await check("with Option it copies, and conflicts ask") { read("fresh/side.txt") == "older" && read("fresh/side 2.txt") == "s" && has("side.txt") }
+        let onHeader = await dropOnPlace("side.txt", everything, row: 0)
+        await check("a heading takes no drops") { onHeader == [] }
 
         await check("nothing half-finished is left") {
             !(files.subpaths(atPath: root) ?? []).contains { $0.contains(".fxer-partial") } && center.active.isEmpty
@@ -373,7 +400,8 @@ enum SelfTest {
         up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "]": 30, ".": 47,
     ]
 
-    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) {
+    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) async {
+        await keyboard()
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
@@ -386,11 +414,31 @@ enum SelfTest {
         (NSApp.keyWindow?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
-    /// Waits up to three seconds for something to become true.
+    /// Key events sent while another app is in front go nowhere, and every later check would then fail for no fault of
+    /// FXer's. So wait for the keyboard, ask for it once, and if someone else keeps it, end the run and say why.
+    private static func keyboard() async {
+        func isOurs() -> Bool { NSApp.isActive && NSApp.keyWindow != nil }
+        guard !isOurs() else { return }
+        let begin = ContinuousClock.now
+        for tick in 0..<600 {
+            if tick == 40 { NSApp.activate() }
+            try? await Task.sleep(for: .milliseconds(50))
+            if isOurs() {
+                print("note  another app had the keyboard for \(Int((ContinuousClock.now - begin) / .milliseconds(1))) ms; waited")
+                return
+            }
+        }
+        print("STOPPED after \(checks) checks, \(failures) failed: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "another app")",
+              "took the keyboard and kept it. Run the test again without using the Mac for a minute.")
+        exit(2)
+    }
+
+    /// Waits up to three seconds for something to become true, not counting time without the keyboard.
     @discardableResult
     private static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
         if !quiet { checks += 1 }
         for _ in 0..<60 {
+            await keyboard()
             if condition() {
                 if !quiet { print("ok    \(what)") }
                 return true

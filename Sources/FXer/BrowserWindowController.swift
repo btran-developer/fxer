@@ -8,7 +8,7 @@ import Quartz
 final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
     let model: BrowserModel
     let list: FileListViewController
-    private let sidebar = SidebarViewController()
+    let sidebar = SidebarViewController()
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
 
@@ -43,6 +43,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.initialFirstResponder = list.table
 
         sidebar.onPick = { [weak self] in self?.go(to: $0) }
+        sidebar.onDrop = { [weak self] request, place in
+            self?.run(request) { [weak self] outcome in
+                // The result is out of sight, so say where it went.
+                let count = outcome.results.count
+                guard count > 0, outcome.failures.isEmpty else { return }
+                let verb = if case .move = request { "Moved" } else { "Copied" }
+                self?.list.pathBar.flash("\(verb) \(count == 1 ? PathTools.name(of: outcome.results[0]) : "\(count) items") to \(place)")
+            }
+        }
         list.pathBar.onPick = { [weak self] in self?.go(to: $0) }
         list.table.onOpen = { [weak self] in self?.openSelection(nil) }
         list.table.onQuickLook = { [weak self] in self?.toggleQuickLook(nil) }
