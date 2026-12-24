@@ -25,7 +25,8 @@ BIN="$(swift build -c "$CONFIG" --show-bin-path "${SWIFT_FLAGS[@]}" 2>/dev/null)
 
 APP="$OUT/FXer.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp scripts/AppIcon.icns "$APP/Contents/Resources/"
 cp "$BIN" "$APP/Contents/MacOS/FXer"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 scripts/sign.sh "$APP"
