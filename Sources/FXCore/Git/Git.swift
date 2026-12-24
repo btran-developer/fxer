@@ -18,6 +18,8 @@ public struct Git: Sendable {
     /// A repository's config can claim a working folder anywhere on the disk. This says which one is meant.
     private let workTree: String?
     private var overrides: [(key: String, value: String)] = []
+    /// The names of the filters that were switched off.
+    private(set) var drivers: Set<String> = []
 
     public init(in folder: String, timeout: TimeInterval = 5, workTree: String? = nil) {
         self.folder = folder
@@ -36,6 +38,7 @@ public struct Git: Sendable {
             guard let dot = key.lastIndex(of: ".") else { continue }
             drivers.insert(String(key[..<dot]))
         }
+        copy.drivers = Set(drivers.map { String($0.dropFirst("filter.".count)) })
         for driver in drivers.sorted() {
             copy.overrides += [(driver + ".clean", ""), (driver + ".smudge", ""), (driver + ".process", ""), (driver + ".required", "false")]
         }
@@ -64,7 +67,7 @@ public struct Git: Sendable {
     ]
 
     /// Blocking, for at most `timeout`. Only for commands that read; nil when git is missing or too slow.
-    func run(_ arguments: [String], limit: Int = 64_000_000) -> Output? {
+    func run(_ arguments: [String], input: Data? = nil, limit: Int = 64_000_000) -> Output? {
         guard let executable = Self.executable else { return nil }
         let process = Process(), pipe = Pipe()
         process.executableURL = URL(filePath: executable)
@@ -79,7 +82,8 @@ public struct Git: Sendable {
         if !overrides.isEmpty { environment["GIT_CONFIG_COUNT"] = "\(overrides.count)" }
         process.environment = environment
         process.currentDirectoryURL = URL(filePath: folder, directoryHint: .isDirectory)
-        process.standardInput = FileHandle.nullDevice
+        let feed = input.map { _ in Pipe() }
+        process.standardInput = feed ?? FileHandle.nullDevice
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
 
@@ -94,6 +98,23 @@ public struct Git: Sendable {
         do { try process.run() } catch {
             pipe.fileHandleForReading.readabilityHandler = nil
             return nil
+        }
+        if let feed, let input {
+            // On a thread of its own: git may not read on before its answers are taken.
+            let fd = dup(feed.fileHandleForWriting.fileDescriptor)
+            try? feed.fileHandleForWriting.close()
+            _ = fcntl(fd, F_SETNOSIGPIPE, 1)
+            DispatchQueue.global(qos: .userInitiated).async {
+                input.withUnsafeBytes { bytes in
+                    var done = 0
+                    while done < bytes.count {
+                        let count = write(fd, bytes.baseAddress! + done, bytes.count - done)
+                        if count <= 0 { break }
+                        done += count
+                    }
+                }
+                close(fd)
+            }
         }
         let deadline = DispatchTime.now() + timeout
         guard sink.exited.wait(timeout: deadline) == .success, sink.done.wait(timeout: deadline) == .success else {

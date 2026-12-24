@@ -103,7 +103,9 @@ final class ProjectBar: NSView {
             sync.toolTip = "\(status.ahead) to push, \(status.behind) to pull, as of the last fetch"
             sync.setAccessibilityLabel(sync.toolTip)
             let count = status.changeCount
-            if count == 0 {
+            if count == 0, status.unsureCount > 0 {
+                changes.set("\(status.unsureCount.formatted()) unclear", symbol: "questionmark", colour: .secondaryLabelColor)
+            } else if count == 0 {
                 changes.set("Clean", symbol: "checkmark", colour: .secondaryLabelColor)
             } else {
                 changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", symbol: "circle.fill", colour: ProjectStyle.orange)

@@ -22,6 +22,10 @@ final class Repository {
     private var users = 0
     /// For the self-test: it must stop growing when nothing happens.
     private(set) static var readings = 0
+    #if DEBUG || FXER_TOOLS
+    /// Why each of the last readings happened.
+    private(set) static var reasons: [String] = []
+    #endif
     private var watchers: [FolderWatcher] = []
     private var work: Task<Void, Never>?
     private var needsAnother = false
@@ -36,13 +40,13 @@ final class Repository {
     }
 
     private func watch(_ project: ProjectInfo) {
-        let changed: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.refresh() } }
+        let changed: @Sendable (String) -> Void = { [weak self] path in Task { @MainActor in self?.refresh(because: "event in " + path) } }
         watchers = [FolderWatcher(path: root, isRelevant: Self.concerns, onChange: changed)]
         // The state of worktrees and submodules is kept elsewhere.
         for folder in project.gitFolders where PathFormats.relative(folder, to: root) == nil {
             watchers.append(FolderWatcher(path: folder, isRelevant: { Self.concerns($0 == "." ? ".git" : ".git/" + $0) }, onChange: changed))
         }
-        refresh()
+        refresh(because: "came on show")
     }
 
     func detach() {
@@ -60,10 +64,13 @@ final class Repository {
     }
 
     /// One reading at a time. What happens meanwhile is covered by one more, after a pause as long as the reading took.
-    func refresh() {
+    func refresh(because reason: String) {
         guard work == nil else { needsAnother = true; return }
         let root = root
         Self.readings += 1
+        #if DEBUG || FXER_TOOLS
+        Self.reasons = Self.reasons.suffix(200) + [reason]
+        #endif
         work = Task {
             let begin = ContinuousClock.now
             let new = await withCheckedContinuation { continuation in
@@ -76,7 +83,7 @@ final class Repository {
             }
             try? await Task.sleep(for: max(.milliseconds(250), took * 2))
             work = nil
-            if needsAnother, users > 0 { needsAnother = false; refresh() }
+            if needsAnother, users > 0 { needsAnother = false; refresh(because: "changed while reading") }
         }
     }
 }

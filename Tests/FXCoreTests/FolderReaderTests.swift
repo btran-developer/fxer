@@ -116,7 +116,7 @@ import Testing
         let temp = try TempFolder()
         try temp.folder("one/two/three")
         let hits = Mutex(0)
-        let watcher = FolderWatcher(path: temp.path, latency: 0.05) { hits.withLock { $0 += 1 } }
+        let watcher = FolderWatcher(path: temp.path, latency: 0.05) { _ in hits.withLock { $0 += 1 } }
         // Let the stream start and any events from the setup above drain.
         try await Task.sleep(for: .seconds(1))
         hits.withLock { $0 = 0 }

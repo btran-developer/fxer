@@ -715,13 +715,14 @@ enum SelfTest {
         await check("back in the project") { model.path == app && model.status != nil }
         // A file event can still arrive late. Were reading to cause events, there would be a reading about every half second.
         var count = Repository.readings, history: [Int] = [], calm = 0
+        let explained = Repository.reasons.count
         for _ in 0..<16 where calm < 8 {
             try? await Task.sleep(for: .milliseconds(500))
             history.append(Repository.readings - count)
             calm = Repository.readings == count ? calm + 1 : 0
             count = Repository.readings
         }
-        print("note  git readings in each half second at rest: \(history)")
+        print("note  git readings in each half second at rest: \(history), because: \(Repository.reasons.dropFirst(explained).map { $0.replacingOccurrences(of: root, with: "~") })")
         await check("git comes to rest when nothing happens") { calm >= 8 }
         await check("no lock is left") { !files.fileExists(atPath: app + "/.git/index.lock") }
 

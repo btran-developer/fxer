@@ -258,10 +258,40 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         try write(temp, "edit me.txt", "again\n")
 
         let status = try #require(GitStatus.load(temp.path))
-        #expect(status.mark("edit me.txt") == .modified && status.mark("keep.txt") == nil)
+        // Its filter is never run, so nobody can say.
+        #expect(status.mark("edit me.txt") == .unsure && status.mark("keep.txt") == nil && status.changes.first { $0.path == "edit me.txt" }?.section == .unsure)
         for change in status.changes { _ = Diff.load(change, in: temp.path) }
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")
-        #expect(status.changes.first { $0.path == "edit me.txt" }.flatMap { Diff.load($0, in: temp.path) }?.added == 1)
+    }
+
+    /// Large files kept by Git LFS: told apart by their checksum, with the filter named but never run.
+    @Test func largeFilesWithoutTheirFilter() throws {
+        let temp = try TempFolder(), outside = try TempFolder(), mark = outside.path + "/RAN"
+        try git(temp.path, "init", "-q")
+        let content = String(repeating: "pixels", count: 1000)
+        try write(temp, "same.bin", content)
+        let sum = try shell(["/usr/bin/shasum", "-a", "256", temp.path + "/same.bin"]).output.prefix(64)
+        let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:\(sum)\nsize \(content.utf8.count)\n"
+        try write(temp, ".gitattributes", "*.bin filter=lfs diff=lfs merge=lfs -text\n*.odd filter=other\n")
+        // As a real clone has it: pointers in git, contents on disk.
+        for name in ["same.bin", "ed ited\n.bin", "resized.bin", "asis.bin", "x.odd"] { try write(temp, name, pointer) }
+        try git(temp.path, "add", ".")
+        try git(temp.path, "commit", "-qm", "x")
+        for key in ["clean", "smudge", "process"] {
+            for driver in ["lfs", "other"] { try git(temp.path, "config", "filter.\(driver).\(key)", "echo ran >> '\(mark)'; cat") }
+        }
+        try write(temp, "same.bin", content)
+        try write(temp, "ed ited\n.bin", "P" + content.dropFirst())
+        try write(temp, "resized.bin", content + "x")
+        try write(temp, "x.odd", content)
+        let status = try #require(GitStatus.load(temp.path))
+        #expect(status.mark("same.bin") == nil && status.mark("asis.bin") == nil)
+        #expect(status.mark("ed ited\n.bin") == .modified && status.mark("resized.bin") == .modified && status.mark("x.odd") == .unsure)
+        #expect(status.changeCount == 2 && status.unsureCount == 1 && !Disk.exists(mark))
+        // Known by now, and noticed when it changes.
+        try write(temp, "same.bin", "Q" + content.dropFirst())
+        #expect(GitStatus.load(temp.path)?.mark("same.bin") == .modified)
+        #expect(LFSPointer("version https://git-lfs.github.com/spec/v1\noid sha256:12\nsize 1") == nil && LFSPointer("hello") == nil)
     }
 
     /// `core.worktree` could point at the home folder and have it listed.

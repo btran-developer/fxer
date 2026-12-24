@@ -22,7 +22,7 @@ public struct Diff: Sendable, Equatable {
 
     /// Blocking. Nil when git could not say.
     public static func load(_ file: ChangedFile, in root: String) -> Diff? {
-        if file.section == .untracked || file.section == .recent || file.section == .conflicted {
+        if file.section == .untracked || file.section == .recent || file.section == .unsure || file.section == .conflicted {
             return nil // Nothing to compare with, or two things: the file as it is says more.
         }
         guard let git = Git(in: root, workTree: root).withoutFilters() else { return nil }

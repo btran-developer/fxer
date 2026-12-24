@@ -8,14 +8,15 @@ import Foundation
 /// can alter that subfolder's modified date.
 public final class FolderWatcher: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.btran.fxer.watcher", qos: .utility)
-    private let onChange: @Sendable () -> Void
+    private let onChange: @Sendable (String) -> Void
     /// Nil to report the folder's own rows only. Otherwise asked about every path below it.
     private let isRelevant: (@Sendable (String) -> Bool)?
     // Both are only touched on `queue`.
     private var stream: FSEventStreamRef?
     private var root = ""
 
-    public init(path: String, latency: Double = 0.2, isRelevant: (@Sendable (String) -> Bool)? = nil, onChange: @escaping @Sendable () -> Void) {
+    /// - Parameter onChange: called once for each batch of events, with the first path that matters.
+    public init(path: String, latency: Double = 0.2, isRelevant: (@Sendable (String) -> Bool)? = nil, onChange: @escaping @Sendable (String) -> Void) {
         self.onChange = onChange
         self.isRelevant = isRelevant
         // Resolving the path can touch a slow disk, so it happens off the caller's thread.
@@ -44,7 +45,7 @@ public final class FolderWatcher: @unchecked Sendable {
             guard let info, let watcher = Unmanaged<Weak>.fromOpaque(info).takeUnretainedValue().watcher else { return }
             let paths = rawPaths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
             for i in 0..<count where watcher.concerns(String(cString: paths[i]), flags: flags[i]) {
-                watcher.onChange()
+                watcher.onChange(String(cString: paths[i]))
                 return
             }
         }

@@ -2,6 +2,8 @@ import Foundation
 
 public enum ChangeKind: Sendable, Hashable {
     case modified, added, deleted, renamed, untracked, conflicted
+    /// It goes through a program that the repository names, which FXer never runs. So git can't tell here.
+    case unsure
 
     /// So that colour is not the only cue.
     public var letter: String {
@@ -12,6 +14,7 @@ public enum ChangeKind: Sendable, Hashable {
         case .renamed: "R"
         case .untracked: "U"
         case .conflicted: "!"
+        case .unsure: "?"
         }
     }
 
@@ -23,12 +26,13 @@ public enum ChangeKind: Sendable, Hashable {
         case .renamed: "renamed"
         case .untracked: "new, not tracked"
         case .conflicted: "in conflict"
+        case .unsure: "may have changed: git compares it with the help of a program, which FXer doesn’t run"
         }
     }
 }
 
 public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
-    case conflicted, staged, notStaged, untracked, recent
+    case conflicted, staged, notStaged, untracked, unsure, recent
 
     public var title: String {
         switch self {
@@ -36,6 +40,7 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
         case .staged: "Staged"
         case .notStaged: "Not Staged"
         case .untracked: "Untracked"
+        case .unsure: "Can’t Tell"
         case .recent: "Recently Modified"
         }
     }
@@ -70,9 +75,12 @@ public struct GitStatus: Sendable, Equatable {
     private var ignored: Set<String> = []
     private var marks: [String: ChangeKind] = [:]
     private var changedFolders: Set<String> = []
+    /// Changed in the working folder, and what git holds in its place. Only files whose mode is the same.
+    private var suspects: [String: String] = [:]
 
     /// Files, not entries: one that is staged and then changed again counts once.
-    public var changeCount: Int { marks.count }
+    public var changeCount: Int { marks.count - unsureCount }
+    public var unsureCount: Int { marks.values.count { $0 == .unsure } }
 
     public func mark(_ path: String) -> ChangeKind? { marks[path] }
     public func hasChanges(below folder: String) -> Bool { changedFolders.contains(folder) }
@@ -102,6 +110,7 @@ public struct GitStatus: Sendable, Equatable {
         guard let git, let output = git.run(arguments), output.status == 0 || output.isTruncated else { return nil }
         var status = parse(output.text)
         status.isTruncated = output.isTruncated
+        status.clearSuspects(git, root)
         if let files = git.run(["ls-files", "-z"]), files.status == 0 { status.trackedGenerated = generated(in: files.text) }
         return status
     }
@@ -157,10 +166,16 @@ public struct GitStatus: Sendable, Equatable {
                 default: break
                 }
             case "1":
-                if let parts = fields(record, 9) { status.add(parts[8], codes: parts[1], original: nil) }
+                if let parts = fields(record, 9) {
+                    status.add(parts[8], codes: parts[1], original: nil)
+                    if parts[1].last == "M", parts[4] == parts[5] { status.suspects[parts[8]] = parts[7] }
+                }
             case "2":
                 let original = records.next().map { String(Substring($0)) }
-                if let parts = fields(record, 10) { status.add(parts[9], codes: parts[1], original: original) }
+                if let parts = fields(record, 10) {
+                    status.add(parts[9], codes: parts[1], original: original)
+                    if parts[1].last == "M", parts[4] == parts[5] { status.suspects[parts[9]] = parts[7] }
+                }
             case "u":
                 if let parts = fields(record, 11) { status.add(ChangedFile(path: parts[10], original: nil, kind: .conflicted, section: .conflicted)) }
             case "?": status.add(ChangedFile(path: name(record), original: nil, kind: .untracked, section: .untracked))
@@ -169,6 +184,57 @@ public struct GitStatus: Sendable, Equatable {
             }
         }
         return status
+    }
+
+    /// With filters switched off, git compares a filtered file as it is on disk with what it stores, and so calls it modified.
+    /// For Git LFS the stored pointer says what the file should be. For any other filter there is no telling.
+    private mutating func clearSuspects(_ git: Git, _ root: String) {
+        guard !git.drivers.isEmpty, !suspects.isEmpty else { return }
+        var filters: [String: String] = [:]
+        let paths = suspects.keys.sorted()
+        guard let answer = git.run(["check-attr", "-z", "--stdin", "filter"], input: Data(paths.joined(separator: "\0").utf8 + [0])), answer.status == 0 else { return }
+        let parts = answer.text.utf8.split(separator: 0, omittingEmptySubsequences: false).map { String(Substring($0)) }
+        for index in stride(from: 0, to: parts.count - 2, by: 3) where git.drivers.contains(parts[index + 2]) { filters[parts[index]] = parts[index + 2] }
+        guard !filters.isEmpty else { return }
+
+        let pointers = Self.pointers(filters.filter { $0.value == "lfs" }.keys.compactMap { suspects[$0] }, git)
+        var budget = LFSPointer.Budget(), same: Set<String> = [], unsure: Set<String> = []
+        for path in filters.keys.sorted() {
+            let isSame = filters[path] != "lfs" ? nil : suspects[path].flatMap { pointers[$0] }.flatMap { $0.matches(Disk.join(root, path), budget: &budget) }
+            if isSame == true { same.insert(path) }
+            if isSame == nil { unsure.insert(path) }
+        }
+        let before = changes
+        changes = []
+        marks = [:]
+        changedFolders = []
+        for file in before {
+            guard file.section == .notStaged, same.contains(file.path) || unsure.contains(file.path) else { add(file); continue }
+            if unsure.contains(file.path) { add(ChangedFile(path: file.path, original: nil, kind: .unsure, section: .unsure)) }
+        }
+    }
+
+    /// The stored contents that are LFS pointers. Anything large is none, and is not read.
+    private static func pointers(_ objects: [String], _ git: Git) -> [String: LFSPointer] {
+        func ask(_ mode: String, _ names: [String]) -> String? {
+            guard !names.isEmpty, let answer = git.run(["cat-file", mode], input: Data((names.joined(separator: "\n") + "\n").utf8)), answer.status == 0 else { return nil }
+            return answer.text
+        }
+        let small = (ask("--batch-check", Set(objects).sorted()) ?? "").split(separator: "\n").compactMap { line -> String? in
+            let parts = line.split(separator: " ")
+            return parts.count == 3 && parts[1] == "blob" && (Int(parts[2]) ?? .max) <= 1_024 ? String(parts[0]) : nil
+        }
+        var found: [String: LFSPointer] = [:]
+        // One after another: a header line, that many bytes, a line end.
+        var rest = Substring(ask("--batch", small) ?? "").utf8
+        while let end = rest.firstIndex(of: 10) {
+            let header = String(Substring(rest[..<end])).split(separator: " ")
+            rest = rest[rest.index(after: end)...]
+            guard header.count == 3, let size = Int(header[2]), rest.count > size else { break }
+            found[String(header[0])] = LFSPointer(String(decoding: rest.prefix(size), as: UTF8.self))
+            rest = rest.dropFirst(size + 1)
+        }
+        return found
     }
 
     private mutating func add(_ path: String, codes: String, original: String?) {
@@ -189,7 +255,8 @@ public struct GitStatus: Sendable, Equatable {
     private mutating func add(_ file: ChangedFile) {
         changes.append(file)
         // Added and then edited is still new; deleted wins over what came before.
-        if marks[file.path] == nil || file.kind == .deleted || file.kind == .conflicted { marks[file.path] = file.kind }
+        if marks[file.path] == nil || marks[file.path] == .unsure || file.kind == .deleted || file.kind == .conflicted { marks[file.path] = file.kind }
+        if file.kind == .unsure { return }
         var folder = Substring(file.path)
         while let slash = folder.lastIndex(of: "/") {
             folder = folder[..<slash]

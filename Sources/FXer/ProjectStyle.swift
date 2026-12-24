@@ -25,6 +25,7 @@ enum ProjectStyle {
         case .untracked: teal
         case .renamed: blue
         case .deleted, .conflicted: red
+        case .unsure: .secondaryLabelColor
         }
     }
 

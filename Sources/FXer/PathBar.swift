@@ -11,7 +11,10 @@ final class PathBar: NSView {
 
     private let control = NSPathControl()
     private let status = NSTextField(labelWithString: "")
+    private var crumbs: [PathTools.Crumb] = []
+    /// What each part on show leads to.
     private var paths: [String] = []
+    private var shownCount = 0
     private var messageTask: Task<Void, Never>?
     private var countText = ""
 
@@ -31,6 +34,8 @@ final class PathBar: NSView {
         status.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         status.textColor = .secondaryLabelColor
         status.setContentHuggingPriority(.required, for: .horizontal)
+        status.setContentCompressionResistancePriority(.required, for: .horizontal)
+        control.clipsToBounds = true
 
         let line = NSBox()
         line.boxType = .separator
@@ -55,14 +60,38 @@ final class PathBar: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(path: String) {
-        let crumbs = PathTools.crumbs(for: path)
-        paths = crumbs.map(\.path)
-        control.pathItems = crumbs.map { crumb in
+        crumbs = PathTools.crumbs(for: path)
+        shownCount = 0
+        fit()
+    }
+
+    override func layout() {
+        super.layout()
+        fit()
+    }
+
+    /// The control shortens names down to their icons, and then runs over its edge. Before that, leave out the first folders.
+    private func fit() {
+        guard !crumbs.isEmpty else { return }
+        let icon: CGFloat = 32, last = (crumbs.last!.name as NSString).size(withAttributes: [.font: control.font!]).width
+        let room = control.bounds.width - min(last, 160) - 12
+        let count = control.bounds.width == 0 ? crumbs.count : min(crumbs.count, max(1, Int(room / icon)))
+        guard count != shownCount else { return }
+        shownCount = count
+        let shown = crumbs.suffix(count)
+        var items = shown.map { crumb in
             let item = NSPathControlItem()
             item.title = crumb.name
             item.image = crumb.path == "/" ? Self.diskIcon : Self.folderIcon
             return item
         }
+        paths = shown.map(\.path)
+        if count < crumbs.count, count > 1 {
+            // The first part on show stands for those before it, and leads to the nearest of them.
+            items[0].title = "…"
+            items[0].image = nil
+        }
+        control.pathItems = items
     }
 
     func show(counts text: String) {

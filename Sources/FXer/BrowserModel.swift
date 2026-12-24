@@ -141,7 +141,7 @@ final class BrowserModel {
         stopSearch()
         stopChanges()
         let path = path
-        watcher = FolderWatcher(path: path) { [weak self] in
+        watcher = FolderWatcher(path: path) { [weak self] _ in
             Task { @MainActor in self?.folderDidChange(path) }
         }
         delegate?.locationDidChange()
@@ -152,7 +152,7 @@ final class BrowserModel {
 
     func refresh() {
         searchAgain()
-        repository?.refresh()
+        repository?.refresh(because: "asked to, or FXer came to the front")
         if changes != nil { loadChanges() }
         if phase == .loading { needsUpdate = true } else { load(arriving: false) }
     }
