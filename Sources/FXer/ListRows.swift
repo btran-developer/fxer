@@ -40,8 +40,8 @@ final class HeadingCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ title: String, count: Int) {
-        let text = NSMutableAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor.secondaryLabelColor])
-        text.append(NSAttributedString(string: "  \(count.formatted())", attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]))
+        let text = NSMutableAttributedString(string: title, attributes: [.font: Theme.font(11, .semibold), .foregroundColor: Theme.secondary])
+        text.append(NSAttributedString(string: "  \(count.formatted())", attributes: [.font: Theme.digits(11), .foregroundColor: Theme.secondary]))
         label.attributedStringValue = text
     }
 }
@@ -62,14 +62,14 @@ final class QuietCell: NSTableCellView {
         arrow.isBordered = false
         arrow.target = self
         arrow.action = #selector(toggle)
-        arrow.contentTintColor = .secondaryLabelColor
-        label.font = .systemFont(ofSize: 12.5)
-        label.textColor = .secondaryLabelColor
+        arrow.contentTintColor = Theme.secondary
+        label.font = Theme.font(12.5)
+        label.textColor = Theme.secondary
         label.lineBreakMode = .byTruncatingTail
         label.setContentCompressionResistancePriority(.init(300), for: .horizontal)
         trash.isBordered = false
-        trash.font = .systemFont(ofSize: 11.5)
-        trash.contentTintColor = ProjectStyle.blue
+        trash.font = Theme.font(11.5)
+        trash.contentTintColor = Theme.blue
         trash.target = self
         trash.action = #selector(moveToTrash)
         trash.toolTip = "They can be made again by building or installing"
@@ -100,7 +100,7 @@ final class QuietCell: NSTableCellView {
         trash.isHidden = !isExpanded || isNarrow
         trashPlace.forEach { $0.isActive = !trash.isHidden }
         toolTip = names
-        arrow.image = NSImage(systemSymbolName: isExpanded ? "chevron.down" : "chevron.right", accessibilityDescription: isExpanded ? "Fold" : "Unfold")?
+        arrow.image = NSImage(systemSymbolName: isExpanded ? Theme.Icon.unfolded : Theme.Icon.next, accessibilityDescription: isExpanded ? "Fold" : "Unfold")?
             .withSymbolConfiguration(.init(pointSize: 9.5, weight: .semibold))
         label.setAccessibilityLabel("\(text), \(isExpanded ? "unfolded" : "folded"): \(names)")
     }

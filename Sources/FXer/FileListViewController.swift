@@ -148,7 +148,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         let table = pane.table
         table.floatsGroupRows = false
         table.style = .inset
-        table.rowHeight = 26
+        table.rowHeight = Theme.rowHeight
         table.allowsMultipleSelection = true
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.dataSource = self

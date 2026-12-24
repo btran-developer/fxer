@@ -16,11 +16,11 @@ final class PathSheet: NSObject, NSTextFieldDelegate {
         let title = NSTextField(labelWithString: text)
         title.font = .boldSystemFont(ofSize: 13)
         field.placeholderString = placeholder
-        field.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        field.font = Theme.code(13)
         field.delegate = self
         field.setAccessibilityLabel("Path")
-        message.textColor = .secondaryLabelColor
-        message.font = .systemFont(ofSize: 11)
+        message.textColor = Theme.secondary
+        message.font = Theme.font(11)
         message.lineBreakMode = .byTruncatingMiddle
         message.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(close))

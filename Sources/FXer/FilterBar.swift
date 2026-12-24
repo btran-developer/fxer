@@ -21,10 +21,10 @@ final class FilterBar: NSView, NSSearchFieldDelegate {
         subfolders.target = self
         subfolders.action = #selector(changed)
         subfolders.controlSize = .small
-        subfolders.font = .systemFont(ofSize: 11)
+        subfolders.font = Theme.font(11)
         subfolders.toolTip = "Also look inside the folders below this one"
-        status.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        status.textColor = .secondaryLabelColor
+        status.font = Theme.digits(11)
+        status.textColor = Theme.secondary
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         spinner.style = .spinning

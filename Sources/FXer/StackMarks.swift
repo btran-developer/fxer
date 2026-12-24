@@ -1,47 +1,6 @@
 import AppKit
 import FXCore
 
-/// Colours for git and stacks, dark enough to read on white and light enough on black.
-enum ProjectStyle {
-    static func colour(_ light: UInt32, _ dark: UInt32) -> NSColor {
-        func make(_ hex: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
-        return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? make(dark) : make(light) }
-    }
-
-    static let orange = colour(0xA85500, 0xF0A35E)
-    static let green = colour(0x1E7A34, 0x6CCB7F)
-    static let teal = colour(0x0B6E7F, 0x62C3D3)
-    static let blue = colour(0x2459B8, 0x82AEF5)
-    static let red = colour(0xBC2424, 0xF58787)
-    static let purple = colour(0x7A3DB8, 0xC59CF2)
-    static let pink = colour(0xA32C6B, 0xF08FBE)
-
-    static func colour(of kind: ChangeKind) -> NSColor {
-        switch kind {
-        case .modified: orange
-        case .added: green
-        case .untracked: teal
-        case .renamed: blue
-        case .deleted, .conflicted: red
-        case .unsure: .secondaryLabelColor
-        }
-    }
-
-    static func colour(of family: Stack.Family) -> NSColor {
-        switch family {
-        case .swift, .java: orange
-        case .rust, .ruby: red
-        case .go, .docker: teal
-        case .node: green
-        case .python: blue
-        case .dotnet: purple
-        case .make, .just: .secondaryLabelColor
-        }
-    }
-}
-
 /// Which stacks the folders on screen are made with. Asked for one row at a time, answered in the background.
 final class StackMarks {
     static let shared = StackMarks()
@@ -77,7 +36,7 @@ final class StackMarks {
 
 /// `JS` in a small rounded box.
 final class StackPill: NSView {
-    private var text = "", colour = NSColor.secondaryLabelColor
+    private var text = "", colour = Theme.secondary
     var isOnBlue = false { didSet { if isOnBlue != oldValue { needsDisplay = true } } }
 
     func show(_ text: String, _ colour: NSColor) {
@@ -89,10 +48,10 @@ final class StackPill: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let colour = isOnBlue ? NSColor.alternateSelectedControlTextColor : colour
+        let colour = isOnBlue ? Theme.onAccent : colour
         colour.withAlphaComponent(isOnBlue ? 0.25 : 0.15).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
-        let font = NSFont.systemFont(ofSize: 9.5, weight: .bold)
+        NSBezierPath(roundedRect: bounds, xRadius: Theme.pillCorner, yRadius: Theme.pillCorner).fill()
+        let font = Theme.font(9.5, .bold)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colour]
         // Centred by the height of its capitals, and not of the whole line.
         let width = text.size(withAttributes: attributes).width

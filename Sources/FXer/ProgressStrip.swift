@@ -11,14 +11,14 @@ final class ProgressStrip: NSView {
 
     init() {
         super.init(frame: .zero)
-        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        label.font = Theme.digits(11)
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         bar.style = .bar
         bar.controlSize = .small
         bar.minValue = 0
         bar.maxValue = 1
-        stop.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Cancel")
+        stop.image = NSImage(systemSymbolName: Theme.Icon.stop, accessibilityDescription: "Cancel")
         stop.isBordered = false
         stop.toolTip = "Cancel"
         stop.target = self

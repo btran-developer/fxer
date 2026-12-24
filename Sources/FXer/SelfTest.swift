@@ -768,12 +768,12 @@ enum SelfTest {
         await press(down)
         await check("down in between") { model.path == base + "/a" && selected() == ["a name long enough to need a wider column than the others do.txt"] && shown() == ["columns", "a"] }
         await check("dividers have a strip of their own") { view.panes.allSatisfy { $0.divider.frame.minX >= $0.scroll.frame.maxX && $0.divider.frame.width >= 8 } }
-        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == Pane.widths.lowerBound && view.panes[1].frame.width == Pane.widths.upperBound }
+        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == Theme.columnWidths.lowerBound && view.panes[1].frame.width == Theme.columnWidths.upperBound }
         if view.panes.count == 2 {
             view.panes[1].divider.onDrag?(-100)
-            await check("dragging a divider sets the width") { view.panes[1].frame.width == Pane.widths.upperBound - 100 }
+            await check("dragging a divider sets the width") { view.panes[1].frame.width == Theme.columnWidths.upperBound - 100 }
             view.panes[1].divider.onFit?()
-            await check("a double click fits it again") { view.panes[1].frame.width == Pane.widths.upperBound }
+            await check("a double click fits it again") { view.panes[1].frame.width == Theme.columnWidths.upperBound }
         }
 
         // Another column by click, and changes on the disk.
@@ -1026,8 +1026,8 @@ enum SelfTest {
         for name in [NSAppearance.Name.aqua, .darkAqua] {
             NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
                 let back = NSColor.textBackgroundColor
-                for (what, colour) in [("orange", ProjectStyle.orange), ("green", ProjectStyle.green), ("teal", ProjectStyle.teal), ("blue", ProjectStyle.blue), ("red", ProjectStyle.red),
-                                       ("purple", ProjectStyle.purple), ("pink", ProjectStyle.pink), ("secondary", .secondaryLabelColor)] {
+                for (what, colour) in [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red),
+                                       ("purple", Theme.purple), ("pink", Theme.pink), ("secondary", .secondaryLabelColor)] {
                     let a = light(parts(colour, on: back)), b = light(parts(back)), ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
                     if ratio < 4.5 { weak.append("\(what) in \(name == .aqua ? "light" : "dark"): \(String(format: "%.1f", ratio))") }
                 }

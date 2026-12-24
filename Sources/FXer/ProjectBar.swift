@@ -12,33 +12,33 @@ final class ProjectBar: NSView {
     let name = BarButton(), package = BarButton(), changes = BarButton(), run = BarButton()
     let stack = NSTextField(labelWithString: "")
     let branch = NSTextField(labelWithString: "")
-    private let branchIcon = NSImageView(image: NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: nil)!)
+    private let branchIcon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.branch, accessibilityDescription: nil)!)
     private let sync = NSTextField(labelWithString: "")
     private let row = NSStackView()
     private var shown: (root: String, count: Int)?
 
     init() {
         super.init(frame: .zero)
-        name.font = .systemFont(ofSize: 13, weight: .semibold)
+        name.font = Theme.font(13, .semibold)
         name.onClick = { [weak self] in self?.onRoot?() }
         // The size of the name, so that both stand on one line.
-        package.font = .systemFont(ofSize: 13)
+        package.font = Theme.font(13)
         package.onClick = { [weak self] in self?.onPackage?() }
         changes.onClick = { [weak self] in self?.onChanges?() }
         run.onClick = { [weak self] in
             guard let self, let menu = runMenu?() else { return }
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: run.isFlipped ? run.bounds.maxY + 5 : -5), in: run)
         }
-        run.set("Run", symbol: "play.fill", colour: .controlAccentColor)
+        run.set("Run", symbol: Theme.Icon.run, colour: Theme.accent)
         for label in [stack, branch, sync] {
-            label.font = .systemFont(ofSize: 11.5)
-            label.textColor = .secondaryLabelColor
+            label.font = Theme.font(11.5)
+            label.textColor = Theme.secondary
             label.lineBreakMode = .byTruncatingMiddle
         }
         stack.lineBreakMode = .byTruncatingTail
-        sync.font = .monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
+        sync.font = Theme.digits(11.5, .medium)
         branchIcon.symbolConfiguration = .init(pointSize: 10.5, weight: .medium)
-        branchIcon.contentTintColor = .secondaryLabelColor
+        branchIcon.contentTintColor = Theme.secondary
 
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -81,7 +81,7 @@ final class ProjectBar: NSView {
         package.isHidden = project.packagePath == nil
         // Both buttons have room at their sides, which would tear the path apart.
         row.setCustomSpacing(package.isHidden ? 2 : -5, after: name)
-        package.set("› " + SmallFile.displayable(project.packagePath ?? ""), colour: .secondaryLabelColor)
+        package.set("› " + SmallFile.displayable(project.packagePath ?? ""), colour: Theme.secondary)
         package.toolTip = "Go to \(project.package)"
         stack.stringValue = project.stacks.prefix(2).map(\.title).joined(separator: "  +  ")
         stack.toolTip = project.stacks.map(\.title).joined(separator: ", ")
@@ -108,14 +108,14 @@ final class ProjectBar: NSView {
             if count == 0, shown?.root == project.root, (shown?.count ?? 0) > 0 { Motion.pop(changes) }
             shown = (project.root, count)
             if count == 0, status.unsureCount > 0 {
-                changes.set("\(status.unsureCount.formatted()) unclear", symbol: "questionmark", colour: .secondaryLabelColor)
+                changes.set("\(status.unsureCount.formatted()) unclear", symbol: Theme.Icon.unclear, colour: Theme.secondary)
             } else if count == 0 {
-                changes.set("Clean", symbol: "checkmark", colour: .secondaryLabelColor)
+                changes.set("Clean", symbol: Theme.Icon.clean, colour: Theme.secondary)
             } else {
-                changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", symbol: "circle.fill", colour: ProjectStyle.orange)
+                changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", symbol: Theme.Icon.dot, colour: Theme.orange)
             }
         } else {
-            changes.set("Recent files", symbol: "clock", colour: .secondaryLabelColor)
+            changes.set("Recent files", symbol: Theme.Icon.recent, colour: Theme.secondary)
         }
         changes.toolTip = "What changed (⌘G)"
         changes.isOn = showsChanges
@@ -134,8 +134,8 @@ final class BarButton: NSButton {
         super.init(frame: .zero)
         isBordered = false
         wantsLayer = true
-        layer?.cornerRadius = 6
-        font = .systemFont(ofSize: 11.5, weight: .medium)
+        layer?.cornerRadius = Theme.buttonCorner
+        font = Theme.font(11.5, .medium)
         imagePosition = .imageLeading
         imageHugsTitle = true
         lineBreakMode = .byTruncatingMiddle
@@ -147,12 +147,12 @@ final class BarButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func set(_ text: String, symbol: String? = nil, colour: NSColor = .labelColor) {
+    func set(_ text: String, symbol: String? = nil, colour: NSColor = Theme.text) {
         title = text
         setAccessibilityLabel(text)
-        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour == .secondaryLabelColor ? NSColor.secondaryLabelColor : .labelColor])
+        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour == Theme.secondary ? Theme.secondary : Theme.text])
         guard let symbol else { return }
-        let size: CGFloat = symbol == "circle.fill" ? 6.5 : 9.5
+        let size: CGFloat = symbol == Theme.Icon.dot ? 6.5 : 9.5
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: size, weight: .bold))
         contentTintColor = colour
     }
@@ -165,7 +165,7 @@ final class BarButton: NSButton {
     override var wantsUpdateLayer: Bool { false }
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (isOn ? NSColor.controlAccentColor.withAlphaComponent(0.18) : isHovered ? NSColor.labelColor.withAlphaComponent(0.08) : .clear).cgColor
+            layer?.backgroundColor = (isOn ? Theme.accent.withAlphaComponent(0.18) : isHovered ? Theme.text.withAlphaComponent(0.08) : .clear).cgColor
         }
     }
 
@@ -185,9 +185,9 @@ final class ChangesBar: NSView {
 
     init() {
         super.init(frame: .zero)
-        title.font = .systemFont(ofSize: 12, weight: .semibold)
-        status.font = .systemFont(ofSize: 11.5)
-        status.textColor = .secondaryLabelColor
+        title.font = Theme.font(12, .semibold)
+        status.font = Theme.font(11.5)
+        status.textColor = Theme.secondary
         status.lineBreakMode = .byTruncatingTail
         status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         scopes.controlSize = .small

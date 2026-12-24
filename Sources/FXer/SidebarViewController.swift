@@ -36,12 +36,12 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     static let favourites: [(name: String, symbol: String, path: String)] = {
         let home = NSHomeDirectory()
         return [
-            ("Home", "house", home),
-            ("Desktop", "menubar.dock.rectangle", home + "/Desktop"),
-            ("Documents", "doc", home + "/Documents"),
-            ("Downloads", "arrow.down.circle", home + "/Downloads"),
-            ("dev", "hammer", home + "/dev"),
-            ("Applications", "square.grid.2x2", "/Applications"),
+            ("Home", Theme.Icon.home, home),
+            ("Desktop", Theme.Icon.desktop, home + "/Desktop"),
+            ("Documents", Theme.Icon.document, home + "/Documents"),
+            ("Downloads", Theme.Icon.downloads, home + "/Downloads"),
+            ("dev", Theme.Icon.development, home + "/dev"),
+            ("Applications", Theme.Icon.applications, "/Applications"),
         ]
     }()
 
@@ -92,7 +92,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                     let values = try? url.resourceValues(forKeys: Set(keys))
                     let path = PathTools.normalize(url.path(percentEncoded: false))
                     rows.append(.place(name: values?.volumeName ?? PathTools.name(of: path),
-                                       symbol: values?.volumeIsInternal == true ? "internaldrive" : "externaldrive", path: path))
+                                       symbol: values?.volumeIsInternal == true ? Theme.Icon.internalDisk : Theme.Icon.externalDisk, path: path))
                 }
                 return rows
             }.value
@@ -164,8 +164,8 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         case .header(let title):
             // Not the cell's `textField`: AppKit would restyle it, too faint to read in dark mode.
             label.stringValue = title
-            label.font = .systemFont(ofSize: 11, weight: .semibold)
-            label.textColor = .secondaryLabelColor
+            label.font = Theme.font(11, .semibold)
+            label.textColor = Theme.secondary
         case .place(let name, let symbol, let path):
             label.stringValue = name
             cell.textField = label

@@ -13,7 +13,7 @@ final class CodeView: NSView {
 
     static let lineHeight: CGFloat = 18
     private static let inset: CGFloat = 8
-    static let font = NSFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+    static let font = Theme.code(12)
     let text = CodeTextView(usingTextLayoutManager: false)
     private let scroll = NSScrollView()
     private let gutter = Gutter()
@@ -24,7 +24,7 @@ final class CodeView: NSView {
         text.isEditable = false
         text.isRichText = false
         text.drawsBackground = true
-        text.backgroundColor = .textBackgroundColor
+        text.backgroundColor = Theme.page
         text.textContainerInset = NSSize(width: 6, height: Self.inset)
         text.isHorizontallyResizable = true
         text.isVerticallyResizable = true
@@ -67,11 +67,11 @@ final class CodeView: NSView {
         style.maximumLineHeight = Self.lineHeight
         style.lineBreakMode = .byClipping
         let styled = NSMutableAttributedString(string: source, attributes: [
-            .font: Self.font, .foregroundColor: NSColor.labelColor, .paragraphStyle: style, .baselineOffset: 2,
+            .font: Self.font, .foregroundColor: Theme.text, .paragraphStyle: style, .baselineOffset: 2,
         ])
         styled.beginEditing()
         for span in spans where span.range.upperBound <= styled.length {
-            styled.addAttribute(.foregroundColor, value: Self.colour(of: span.kind), range: NSRange(span.range))
+            styled.addAttribute(.foregroundColor, value: Theme.colour(of: span.kind), range: NSRange(span.range))
         }
         styled.endEditing()
         text.lines = lines
@@ -87,18 +87,6 @@ final class CodeView: NSView {
         text.needsDisplay = true
     }
 
-    static func colour(of kind: Highlighter.Kind) -> NSColor {
-        switch kind {
-        case .comment: .secondaryLabelColor
-        case .string: ProjectStyle.green
-        case .keyword: ProjectStyle.pink
-        case .number: ProjectStyle.orange
-        case .type: ProjectStyle.teal
-        case .key: ProjectStyle.blue
-        case .sign: ProjectStyle.purple
-        }
-    }
-
     fileprivate static func rows(in rect: NSRect, count: Int) -> Range<Int> {
         let first = max(0, Int((rect.minY - inset) / lineHeight)), last = min(count, Int((rect.maxY - inset) / lineHeight) + 1)
         return first..<max(first, last)
@@ -112,11 +100,11 @@ final class CodeView: NSView {
         override var isFlipped: Bool { true }
 
         override func draw(_ dirtyRect: NSRect) {
-            NSColor.textBackgroundColor.setFill()
+            Theme.page.setFill()
             bounds.fill()
             guard let code else { return }
             let offset = code.scroll.contentView.bounds.minY
-            let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .regular), .foregroundColor: NSColor.secondaryLabelColor]
+            let attributes: [NSAttributedString.Key: Any] = [.font: Theme.digits(10.5), .foregroundColor: Theme.secondary]
             for row in CodeView.rows(in: bounds.offsetBy(dx: 0, dy: offset), count: lines.count) {
                 let line = lines[row], y = CodeView.top(of: row) - offset
                 if let tint = line.tint { tint.setFill(); NSRect(x: 0, y: y, width: bounds.width, height: CodeView.lineHeight).fill() }
@@ -127,7 +115,7 @@ final class CodeView: NSView {
                 }
                 if hasOld { put(line.old, endingAt: column, attributes) }
                 put(line.number, endingAt: hasOld ? column * 2 : column, attributes)
-                put(line.sign, endingAt: bounds.width - 4, [.font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold), .foregroundColor: line.sign == "+" ? ProjectStyle.green : ProjectStyle.red])
+                put(line.sign, endingAt: bounds.width - 4, [.font: Theme.code(12, .bold), .foregroundColor: line.sign == "+" ? Theme.green : Theme.red])
             }
         }
     }

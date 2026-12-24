@@ -23,7 +23,7 @@ final class PathBar: NSView {
         control.pathStyle = .standard
         control.isEditable = false
         control.controlSize = .small
-        control.font = .systemFont(ofSize: 11)
+        control.font = Theme.font(11)
         control.backgroundColor = .clear
         control.focusRingType = .none
         control.target = self
@@ -31,8 +31,8 @@ final class PathBar: NSView {
         control.setAccessibilityLabel("Path")
         control.setContentHuggingPriority(.init(1), for: .horizontal)
         control.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        status.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
-        status.textColor = .secondaryLabelColor
+        status.font = Theme.digits(11)
+        status.textColor = Theme.secondary
         status.setContentHuggingPriority(.required, for: .horizontal)
         status.setContentCompressionResistancePriority(.required, for: .horizontal)
         control.clipsToBounds = true

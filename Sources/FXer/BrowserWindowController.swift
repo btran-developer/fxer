@@ -643,16 +643,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
         switch id {
-        case Tool.back: tool(id, "Back", "chevron.left", "⌘[", #selector(goBack))
-        case Tool.forward: tool(id, "Forward", "chevron.right", "⌘]", #selector(goForward))
-        case Tool.up: tool(id, "Enclosing Folder", "arrow.up", "⌘↑", #selector(goUp))
+        case Tool.back: tool(id, "Back", Theme.Icon.back, "⌘[", #selector(goBack))
+        case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", #selector(goForward))
+        case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", #selector(goUp))
         case Tool.views: viewTool()
         default: nil
         }
     }
 
     private func viewTool() -> NSToolbarItem {
-        let images = [("list.bullet", "List"), ("rectangle.split.3x1", "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
+        let images = [(Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
         let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["List", "Columns"], target: self, action: #selector(viewPicked))
         group.label = "View"
         group.toolTip = "List (⌘2) or columns (⌘3)"

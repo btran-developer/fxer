@@ -30,14 +30,14 @@ enum Markdown {
             // Tables have no room below them of their own.
             if isNew { followsTable = wasTable && block.table == nil; wasTable = block.table != nil }
             if followsTable { style.paragraphSpacingBefore = 14 }
-            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote ? NSColor.secondaryLabelColor : .labelColor]
+            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
             attributes[.font] = font(block, intent)
-            if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = NSColor.labelColor.withAlphaComponent(0.07) }
+            if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.text.withAlphaComponent(0.07) }
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if let link = run.link {
                 // Others would open files or apps, or lead nowhere.
-                attributes[.foregroundColor] = ProjectStyle.blue
+                attributes[.foregroundColor] = Theme.blue
                 if ["http", "https"].contains(link.scheme?.lowercased()) { attributes[.link] = link; attributes[.toolTip] = link.absoluteString }
             }
             if isNew, var marker = block.marker {
@@ -48,7 +48,7 @@ enum Markdown {
                 var plain = attributes
                 plain[.link] = nil
                 plain[.backgroundColor] = nil
-                plain[.foregroundColor] = NSColor.secondaryLabelColor
+                plain[.foregroundColor] = Theme.secondary
                 // A second paragraph of the same item has no marker of its own.
                 result.append(NSAttributedString(string: "\t" + (lastItem == block.item ? "" : marker) + "\t", attributes: plain))
                 lastItem = block.item
@@ -99,7 +99,7 @@ enum Markdown {
         let sizes: [CGFloat] = [13.5, 24, 19, 16, 14.5, 13.5, 13.5]
         let size = sizes[min(block.heading, 6)]
         if block.isCode || intent.contains(.code) { return .monospacedSystemFont(ofSize: block.isCode ? 12 : size - 1.5, weight: block.heading > 0 ? .semibold : .regular) }
-        let base = NSFont.systemFont(ofSize: size, weight: block.heading > 0 || block.isTableHeader || intent.contains(.stronglyEmphasized) ? .semibold : .regular)
+        let base = Theme.font(size, block.heading > 0 || block.isTableHeader || intent.contains(.stronglyEmphasized) ? .semibold : .regular)
         return intent.contains(.emphasized) ? NSFontManager.shared.convert(base, toHaveTrait: .italicFontMask) : base
     }
 
@@ -124,20 +124,20 @@ enum Markdown {
             return made
         }
         if block.isCode {
-            style.textBlocks = [box(NSColor.labelColor.withAlphaComponent(0.05), padding: 10)]
+            style.textBlocks = [box(Theme.text.withAlphaComponent(0.05), padding: 10)]
             style.lineSpacing = 2
             style.paragraphSpacing = 0
         } else if block.isRule {
             let rule = NSTextBlock()
             rule.setWidth(1, type: .absoluteValueType, for: .border, edge: .minY)
-            rule.setBorderColor(.separatorColor)
+            rule.setBorderColor(Theme.line)
             rule.setContentWidth(100, type: .percentageValueType)
             style.textBlocks = [rule]
         } else if block.isQuote {
             let quote = box(nil, padding: 0)
             quote.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
             quote.setWidth(3, type: .absoluteValueType, for: .border, edge: .minX)
-            quote.setBorderColor(.separatorColor)
+            quote.setBorderColor(Theme.line)
             style.paragraphSpacing = 0
             style.textBlocks = [quote]
         } else if let place = block.table, let cell = block.cell {
@@ -151,8 +151,8 @@ enum Markdown {
             let box = NSTextTableBlock(table: table, startingRow: cell.row, rowSpan: 1, startingColumn: cell.column, columnSpan: 1)
             box.setWidth(6, type: .absoluteValueType, for: .padding)
             box.setWidth(1, type: .absoluteValueType, for: .border)
-            box.setBorderColor(.separatorColor)
-            if block.isTableHeader { box.backgroundColor = NSColor.labelColor.withAlphaComponent(0.05) }
+            box.setBorderColor(Theme.line)
+            if block.isTableHeader { box.backgroundColor = Theme.text.withAlphaComponent(0.05) }
             style.textBlocks = [box]
             style.paragraphSpacing = 0
         }

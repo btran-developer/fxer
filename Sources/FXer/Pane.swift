@@ -25,8 +25,6 @@ final class Pane: NSView, BrowserModelDelegate {
     private let note = NSTextField(labelWithString: "")
     let divider = ColumnDivider()
 
-    static let widths: ClosedRange<CGFloat> = 150...340
-
     init(_ model: BrowserModel, isColumn: Bool) {
         self.model = model
         self.isColumn = isColumn
@@ -44,8 +42,8 @@ final class Pane: NSView, BrowserModelDelegate {
             scroll.drawsBackground = false
             divider.translatesAutoresizingMaskIntoConstraints = false
             addSubview(divider)
-            note.textColor = .secondaryLabelColor
-            note.font = .systemFont(ofSize: 12)
+            note.textColor = Theme.secondary
+            note.font = Theme.font(12)
             note.isHidden = true
             note.translatesAutoresizingMaskIntoConstraints = false
             addSubview(note)
@@ -110,10 +108,10 @@ final class Pane: NSView, BrowserModelDelegate {
     /// Wide enough for the names, within limits. Measuring the longest few is enough, and quick in a folder of thousands.
     var fittingWidth: CGFloat {
         let longest = rows.compactMap(\.item).sorted { $0.name.utf16.count > $1.name.utf16.count }.prefix(20)
-        let font = NSFont.systemFont(ofSize: 13)
+        let font = Theme.font(13)
         let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width }.max() ?? 120
         // Icon, gaps, the mark, the arrow and the table's own margins.
-        return min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Self.widths.lowerBound), Self.widths.upperBound)
+        return min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Theme.columnWidths.lowerBound), Theme.columnWidths.upperBound)
     }
 }
 
@@ -137,7 +135,7 @@ final class ColumnDivider: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        (isHovered ? NSColor.controlAccentColor : .separatorColor).setFill()
+        (isHovered ? Theme.accent : Theme.line).setFill()
         let thickness: CGFloat = isHovered ? 2 : 1
         NSRect(x: bounds.maxX - (isHovered ? 5.5 : 5), y: 0, width: thickness, height: bounds.height).fill()
     }

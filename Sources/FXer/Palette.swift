@@ -75,14 +75,14 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         panel.setAccessibilityTitle("Go to anything")
 
         let back = PaletteBackground()
-        let glass = NSImageView(image: NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)!)
-        glass.contentTintColor = .secondaryLabelColor
+        let glass = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.search, accessibilityDescription: nil)!)
+        glass.contentTintColor = Theme.secondary
         glass.symbolConfiguration = .init(pointSize: 16, weight: .medium)
         glass.setAccessibilityElement(false)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 18)
+        field.font = Theme.font(18)
         field.placeholderString = "Folder, file, command or path"
         field.setAccessibilityLabel("Folder, file, command or path")
         field.cell?.isScrollable = true
@@ -109,8 +109,8 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
 
         let hints = NSTextField(labelWithString: "↩ Open    ⌘↩ Show in Folder    esc Close")
         for label in [status, hints] {
-            label.font = .systemFont(ofSize: 11)
-            label.textColor = .secondaryLabelColor
+            label.font = Theme.font(11)
+            label.textColor = Theme.secondary
         }
         status.lineBreakMode = .byTruncatingMiddle
         status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
@@ -403,9 +403,9 @@ private final class PaletteBackground: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 16, yRadius: 16)
         // The label colour is a little transparent, and the list must not shine through.
-        NSColor.controlBackgroundColor.blended(withFraction: 0.04, of: .labelColor)?.withAlphaComponent(1).setFill()
+        Theme.panel.blended(withFraction: 0.04, of: Theme.text)?.withAlphaComponent(1).setFill()
         shape.fill()
-        NSColor.separatorColor.setStroke()
+        Theme.line.setStroke()
         shape.stroke()
     }
 }
@@ -417,8 +417,8 @@ private final class PaletteHeaderCell: NSTableCellView {
     init() {
         super.init(frame: .zero)
         identifier = Self.id
-        label.font = .systemFont(ofSize: 11, weight: .semibold)
-        label.textColor = .secondaryLabelColor
+        label.font = Theme.font(11, .semibold)
+        label.textColor = Theme.secondary
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
@@ -444,15 +444,15 @@ private final class PaletteCell: NSTableCellView {
         identifier = Self.id
         textField = title
         icon.setAccessibilityElement(false)
-        title.font = .systemFont(ofSize: 13)
+        title.font = Theme.font(13)
         title.lineBreakMode = .byTruncatingMiddle
         title.setContentCompressionResistancePriority(.init(400), for: .horizontal)
-        detail.font = .systemFont(ofSize: 12)
-        detail.textColor = .secondaryLabelColor
+        detail.font = Theme.font(12)
+        detail.textColor = Theme.secondary
         detail.lineBreakMode = .byTruncatingMiddle
         detail.setContentCompressionResistancePriority(.init(300), for: .horizontal)
-        trailing.font = .systemFont(ofSize: 12)
-        trailing.textColor = .secondaryLabelColor
+        trailing.font = Theme.font(12)
+        trailing.textColor = Theme.secondary
         trailing.setContentHuggingPriority(.required, for: .horizontal)
         for view in [icon, title, detail, trailing] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -480,10 +480,10 @@ private final class PaletteCell: NSTableCellView {
         title.stringValue = entry.title
         detail.stringValue = entry.detail
         trailing.stringValue = entry.trailing
-        title.textColor = entry.isEnabled ? .labelColor : .tertiaryLabelColor
-        trailing.textColor = entry.isEnabled ? .secondaryLabelColor : .tertiaryLabelColor
+        title.textColor = entry.isEnabled ? Theme.text : Theme.tertiary
+        trailing.textColor = entry.isEnabled ? Theme.secondary : Theme.tertiary
         icon.alphaValue = entry.isEnabled ? 1 : 0.4
-        icon.contentTintColor = .secondaryLabelColor
+        icon.contentTintColor = Theme.secondary
         title.setAccessibilityLabel([entry.title, entry.detail, entry.trailing].filter { !$0.isEmpty }.joined(separator: ", "))
         switch entry.action {
         case .place(let place):
@@ -495,10 +495,10 @@ private final class PaletteCell: NSTableCellView {
             }
         case .command(let command):
             shown = ""
-            icon.image = command.item.image?.isTemplate == true ? command.item.image : NSImage(systemSymbolName: "command", accessibilityDescription: nil)
+            icon.image = command.item.image?.isTemplate == true ? command.item.image : NSImage(systemSymbolName: Theme.Icon.command, accessibilityDescription: nil)
         case .nothing:
             shown = ""
-            icon.image = NSImage(systemSymbolName: "questionmark.circle", accessibilityDescription: nil)
+            icon.image = NSImage(systemSymbolName: Theme.Icon.unknown, accessibilityDescription: nil)
         }
     }
 }

@@ -26,11 +26,11 @@ struct FolderStateView: View {
             case .loading:
                 ProgressView("Reading \(folderName)…").controlSize(.small)
             case .empty:
-                ContentUnavailableView("Nothing here yet", systemImage: "leaf",
+                ContentUnavailableView("Nothing here yet", systemImage: Theme.Icon.empty,
                                        description: Text("New files show up here by themselves."))
             case .onlyHidden(let count):
                 ContentUnavailableView {
-                    Label("Only hidden items here", systemImage: "eye.slash")
+                    Label("Only hidden items here", systemImage: Theme.Icon.hidden)
                 } description: {
                     Text(count == 1 ? "1 hidden item" : "\(count) hidden items")
                 } actions: {
@@ -38,7 +38,7 @@ struct FolderStateView: View {
                 }
             case .noMatches(let text, let canWiden):
                 ContentUnavailableView {
-                    Label("No name contains “\(text)”", systemImage: "line.3.horizontal.decrease")
+                    Label("No name contains “\(text)”", systemImage: Theme.Icon.filter)
                 } description: {
                     Text(canWiden ? "Only this folder was searched." : "Subfolders were searched too.")
                 } actions: {
@@ -46,15 +46,15 @@ struct FolderStateView: View {
                 }
             case .clean:
                 ContentUnavailableView {
-                    Label("All clean", systemImage: "checkmark.seal").symbolEffect(.bounce, value: hasAppeared)
+                    Label("All clean", systemImage: Theme.Icon.allClean).symbolEffect(.bounce, value: hasAppeared)
                 } description: {
                     Text("Nothing changed since your last commit. Good time for a coffee.")
                 }
                 .onAppear { if !reduceMotion { hasAppeared = true } }
             case .noCommits:
-                ContentUnavailableView("Nothing to compare yet", systemImage: "leaf", description: Text("There are no commits, and no files either."))
+                ContentUnavailableView("Nothing to compare yet", systemImage: Theme.Icon.empty, description: Text("There are no commits, and no files either."))
             case .nothingRecent:
-                ContentUnavailableView("Quiet in here", systemImage: "moon.zzz", description: Text("No file was modified in that time."))
+                ContentUnavailableView("Quiet in here", systemImage: Theme.Icon.quiet, description: Text("No file was modified in that time."))
             case .failed(let error): failure(error)
             }
         }
@@ -65,7 +65,7 @@ struct FolderStateView: View {
         switch error {
         case .notFound:
             ContentUnavailableView {
-                Label("This folder is gone", systemImage: "questionmark.folder")
+                Label("This folder is gone", systemImage: Theme.Icon.missingFolder)
             } description: {
                 Text("“\(folderName)” was moved, renamed or deleted.")
             } actions: {
@@ -73,7 +73,7 @@ struct FolderStateView: View {
             }
         case .noPermission(byPrivacySettings: true):
             ContentUnavailableView {
-                Label("macOS is keeping this folder private", systemImage: "lock")
+                Label("macOS is keeping this folder private", systemImage: Theme.Icon.locked)
             } description: {
                 Text("To see “\(folderName)”, allow FXer in System Settings › Privacy & Security.")
             } actions: {
@@ -84,17 +84,17 @@ struct FolderStateView: View {
             }
         case .noPermission:
             ContentUnavailableView {
-                Label("You can’t open this folder", systemImage: "lock")
+                Label("You can’t open this folder", systemImage: Theme.Icon.locked)
             } description: {
                 Text("Your account has no permission to read “\(folderName)”.")
             } actions: {
                 Button("Try Again", action: retry)
             }
         case .notAFolder:
-            ContentUnavailableView("“\(folderName)” is not a folder", systemImage: "doc")
+            ContentUnavailableView("“\(folderName)” is not a folder", systemImage: Theme.Icon.document)
         case .other:
             ContentUnavailableView {
-                Label("Couldn’t read this folder", systemImage: "exclamationmark.triangle")
+                Label("Couldn’t read this folder", systemImage: Theme.Icon.problem)
             } description: {
                 Text(error.systemMessage)
             } actions: {

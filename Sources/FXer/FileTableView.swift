@@ -94,7 +94,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     private var hasStack = false
     private let line = NSStackView()
     private lazy var arrow: NSImageView = {
-        let made = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)!)
+        let made = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.next, accessibilityDescription: nil)!)
         made.symbolConfiguration = .init(pointSize: 8.5, weight: .semibold)
         made.setAccessibilityElement(false)
         made.translatesAutoresizingMaskIntoConstraints = false
@@ -105,7 +105,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     }()
     private var hasArrow = false
     private var markEnd: NSLayoutConstraint!
-    private var markColour = NSColor.labelColor
+    private var markColour = Theme.text
     /// `M`, or a dot when something inside has changed.
     private let mark = NSTextField(labelWithString: "")
     private var shownPath = ""
@@ -129,21 +129,21 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         icon.setAccessibilityElement(false)
         title.lineBreakMode = .byTruncatingMiddle
         target.lineBreakMode = .byTruncatingMiddle
-        target.textColor = .tertiaryLabelColor
+        target.textColor = Theme.tertiary
         title.setContentCompressionResistancePriority(.init(400), for: .horizontal)
         target.setContentCompressionResistancePriority(.init(300), for: .horizontal)
-        mark.font = .monospacedSystemFont(ofSize: 11, weight: .bold)
+        mark.font = Theme.code(11, .bold)
         mark.alignment = .center
         mark.translatesAutoresizingMaskIntoConstraints = false
         addSubview(mark)
         line.setViews([icon, title, target], in: .leading)
-        line.spacing = 7
+        line.spacing = Theme.rowGap
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
         markEnd = mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
         NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: 18),
-            icon.heightAnchor.constraint(equalToConstant: 18),
+            icon.widthAnchor.constraint(equalToConstant: Theme.rowIcon),
+            icon.heightAnchor.constraint(equalToConstant: Theme.rowIcon),
             line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
             line.trailingAnchor.constraint(lessThanOrEqualTo: mark.leadingAnchor, constant: -4),
             line.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -159,14 +159,14 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     func show(_ item: FileItem, _ decoration: Decoration) {
         shownPath = item.path
         title.stringValue = item.name
-        title.textColor = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? .secondaryLabelColor : .labelColor
+        title.textColor = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? Theme.secondary : Theme.text
         if item.isDeleted {
             title.attributedStringValue = NSAttributedString(string: item.name, attributes: [
-                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: NSColor.secondaryLabelColor, .font: title.font!,
+                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: Theme.secondary, .font: title.font!,
             ])
         }
         mark.stringValue = decoration.change?.letter ?? (decoration.hasChangesInside ? "•" : "")
-        markColour = decoration.change.map(ProjectStyle.colour) ?? ProjectStyle.orange
+        markColour = decoration.change.map(Theme.colour) ?? Theme.orange
         if decoration.leadsOn || hasArrow { arrow.isHidden = !decoration.leadsOn }
         markEnd.constant = decoration.leadsOn ? -12 : -2
         showMarkColour()
@@ -185,7 +185,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
         target.stringValue = [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
         target.lineBreakMode = original == nil ? .byTruncatingMiddle : .byTruncatingTail
-        target.textColor = item.location == nil ? .tertiaryLabelColor : .secondaryLabelColor
+        target.textColor = item.location == nil ? Theme.tertiary : Theme.secondary
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
         toolTip = item.key
@@ -214,9 +214,9 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
 
     private func showMarkColour() {
         let isOnBlue = backgroundStyle == .emphasized
-        mark.textColor = isOnBlue ? .alternateSelectedControlTextColor : markColour
+        mark.textColor = isOnBlue ? Theme.onAccent : markColour
         if hasStack { stack.isOnBlue = isOnBlue }
-        if hasArrow { arrow.contentTintColor = isOnBlue ? .alternateSelectedControlTextColor : .secondaryLabelColor }
+        if hasArrow { arrow.contentTintColor = isOnBlue ? Theme.onAccent : Theme.secondary }
     }
 
     private func showStack(_ stacks: [Stack]) {
@@ -227,7 +227,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         }
         stack.isHidden = false
         stack.isOnBlue = backgroundStyle == .emphasized
-        stack.show(first.mark!, ProjectStyle.colour(of: first.family))
+        stack.show(first.mark!, Theme.colour(of: first.family))
         stack.toolTip = stacks.map(\.title).joined(separator: ", ")
         stack.setAccessibilityLabel(first.title + " project")
     }
@@ -296,8 +296,8 @@ final class DetailCell: NSTableCellView {
         super.init(frame: .zero)
         identifier = id
         textField = label
-        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        label.textColor = .secondaryLabelColor
+        label.font = Theme.digits(12)
+        label.textColor = Theme.secondary
         label.alignment = alignment
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false

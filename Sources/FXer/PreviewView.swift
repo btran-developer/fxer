@@ -33,11 +33,11 @@ final class PreviewView: NSView {
     /// - Parameter isColumn: it begins below the toolbar already.
     init(isPanel: Bool = false, isColumn: Bool = false) {
         super.init(frame: .zero)
-        title.font = .systemFont(ofSize: 12.5, weight: .semibold)
+        title.font = Theme.font(12.5, .semibold)
         title.lineBreakMode = .byTruncatingMiddle
         title.setContentCompressionResistancePriority(.init(400), for: .horizontal)
-        detail.font = .systemFont(ofSize: 11.5)
-        detail.textColor = .secondaryLabelColor
+        detail.font = Theme.font(11.5)
+        detail.textColor = Theme.secondary
         detail.lineBreakMode = .byTruncatingTail
         detail.setContentCompressionResistancePriority(.init(300), for: .horizontal)
         mode.controlSize = .small
@@ -53,11 +53,11 @@ final class PreviewView: NSView {
 
         prose.isEditable = false
         prose.textContainerInset = NSSize(width: 18, height: 16)
-        prose.backgroundColor = .textBackgroundColor
+        prose.backgroundColor = Theme.page
         prose.autoresizingMask = [.width]
         prose.isVerticallyResizable = true
         prose.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        prose.linkTextAttributes = [.foregroundColor: ProjectStyle.blue, .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
+        prose.linkTextAttributes = [.foregroundColor: Theme.blue, .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
         prose.setAccessibilityLabel("Preview")
         proseScroll.documentView = prose
         proseScroll.hasVerticalScroller = true
@@ -65,7 +65,7 @@ final class PreviewView: NSView {
         proseScroll.automaticallyAdjustsContentInsets = false
 
         symbol.symbolConfiguration = .init(pointSize: 28, weight: .light)
-        symbol.contentTintColor = .secondaryLabelColor
+        symbol.contentTintColor = Theme.secondary
         message.alignment = .center
         message.isSelectable = false
         messageBox.orientation = .vertical
@@ -94,7 +94,7 @@ final class PreviewView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.textBackgroundColor.setFill()
+        Theme.page.setFill()
         bounds.fill()
     }
 
@@ -115,7 +115,7 @@ final class PreviewView: NSView {
         guard let item, count == 1 else {
             shownKey = nil
             title.stringValue = ""
-            return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: "sidebar.trailing"), keepsPlace: false)
+            return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
         let isSame = shownKey == item.key + item.path
         shownKey = item.key + item.path
@@ -167,7 +167,7 @@ final class PreviewView: NSView {
             var lines = (1...source.lineCount).map { CodeView.Line(number: "\($0)") }
             if isConflicted {
                 for (index, line) in source.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
-                where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = ProjectStyle.red.withAlphaComponent(0.16) }
+                where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = Theme.red.withAlphaComponent(0.16) }
             }
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
             facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
@@ -176,8 +176,8 @@ final class PreviewView: NSView {
             let lines = diff.lines.map { line in
                 CodeView.Line(
                     old: line.old.map(String.init), number: line.new.map(String.init),
-                    tint: line.kind == .added ? ProjectStyle.green.withAlphaComponent(0.13) : line.kind == .removed ? ProjectStyle.red.withAlphaComponent(0.12)
-                        : line.kind == .hunk ? NSColor.quaternarySystemFill : nil,
+                    tint: line.kind == .added ? Theme.green.withAlphaComponent(0.13) : line.kind == .removed ? Theme.red.withAlphaComponent(0.12)
+                        : line.kind == .hunk ? Theme.wash : nil,
                     sign: line.kind == .added ? "+" : line.kind == .removed ? "−" : nil
                 )
             }
@@ -193,8 +193,8 @@ final class PreviewView: NSView {
             quickLook?.previewItem = url as NSURL
             shown = quickLook ?? messageBox
         case .message(let text, let more, let name):
-            let styled = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 13, weight: .medium), .foregroundColor: NSColor.secondaryLabelColor])
-            if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.secondaryLabelColor])) }
+            let styled = NSMutableAttributedString(string: text, attributes: [.font: Theme.font(13, .medium), .foregroundColor: Theme.secondary])
+            if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: Theme.font(12), .foregroundColor: Theme.secondary])) }
             message.attributedStringValue = styled
             message.alignment = .center
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
@@ -211,30 +211,30 @@ final class PreviewView: NSView {
     private nonisolated static func load(_ item: FileItem, root: String?) -> Content {
         let path = item.path
         if let change = item.change, let root, change.section == .staged || change.section == .notStaged {
-            guard let diff = Diff.load(change, in: root) else { return .message("No difference to show", detail: "Git gave no answer.", symbol: "questionmark.circle") }
+            guard let diff = Diff.load(change, in: root) else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
             if !diff.lines.isEmpty {
                 let language = Language.of(fileName: item.name)
                 let spans = diff.lines.count > 5_000 ? [] : Highlighter.spans(in: diff, language: language)
                 return .diff(diff, spans: spans, PreviewText.Kind(change.section))
             }
-            if let original = change.original { return .message("Moved, not changed", detail: "It was \(SmallFile.displayable(original)).", symbol: "arrow.right.doc.on.clipboard") }
-            if item.isDeleted { return .message("Deleted", detail: "It was not a text file.", symbol: "trash") }
-            if !diff.isBinary { return .message("Same content", detail: "Only its permissions or its kind changed, or it is new and empty.", symbol: "lock.doc") }
+            if let original = change.original { return .message("Moved, not changed", detail: "It was \(SmallFile.displayable(original)).", symbol: Theme.Icon.moved) }
+            if item.isDeleted { return .message("Deleted", detail: "It was not a text file.", symbol: Theme.Icon.trash) }
+            if !diff.isBinary { return .message("Same content", detail: "Only its permissions or its kind changed, or it is new and empty.", symbol: Theme.Icon.sameContent) }
         }
-        if item.isDeleted { return .message("Deleted", detail: "", symbol: "trash") }
-        if item.isBrokenLink { return .message("The link leads nowhere", detail: SmallFile.displayable(item.linkTarget ?? ""), symbol: "link") }
+        if item.isDeleted { return .message("Deleted", detail: "", symbol: Theme.Icon.trash) }
+        if item.isBrokenLink { return .message("The link leads nowhere", detail: SmallFile.displayable(item.linkTarget ?? ""), symbol: Theme.Icon.link) }
         var info = stat()
-        if stat(path, &info) != 0 { return .message("It is no longer there", detail: "", symbol: "questionmark.folder") }
-        if info.st_flags & UInt32(SF_DATALESS) != 0 { return .message("Only in iCloud", detail: "Open it to download it.", symbol: "icloud.and.arrow.down") }
+        if stat(path, &info) != 0 { return .message("It is no longer there", detail: "", symbol: Theme.Icon.missingFolder) }
+        if info.st_flags & UInt32(SF_DATALESS) != 0 { return .message("Only in iCloud", detail: "Open it to download it.", symbol: Theme.Icon.inCloud) }
         let kind = info.st_mode & S_IFMT
-        if kind != S_IFREG, kind != S_IFDIR { return .message("Not a file with content", detail: "", symbol: "gearshape") }
+        if kind != S_IFREG, kind != S_IFDIR { return .message("Not a file with content", detail: "", symbol: Theme.Icon.special) }
         let url = URL(filePath: path)
         guard kind == S_IFREG, isText(item.name) else { return .quickLook(url) }
         switch PreviewText.load(path) {
         case .success(let text):
             if text.language.name == "Markdown", text.notes.isEmpty, let parsed = Markdown.parse(text.text) { return .markdown(parsed, text) }
             return .text(text, isConflicted: item.change?.kind == .conflicted)
-        case .failure(.unreadable): return .message("It can’t be read", detail: "You may not have permission.", symbol: "lock")
+        case .failure(.unreadable): return .message("It can’t be read", detail: "You may not have permission.", symbol: Theme.Icon.locked)
         case .failure: return .quickLook(url)
         }
     }

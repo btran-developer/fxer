@@ -3,7 +3,6 @@ import AppKit
 /// Short movements that show where things went. Everything is in its final place at once, and only the drawing catches up,
 /// so nothing ever waits for them.
 enum Motion {
-    static let duration = 0.19
     static var isOn: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Rows glide from where they were to where they are after `change`, and new ones fade in.
@@ -42,7 +41,7 @@ enum Motion {
     }
 
     private static func add(_ animation: CABasicAnimation, to layer: CALayer, _ name: String) {
-        animation.duration = duration
+        animation.duration = Theme.glide
         animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
         layer.add(animation, forKey: name)
     }
@@ -55,7 +54,7 @@ enum Motion {
         grow.values = [1, 1.14, 1].map { (size: CGFloat) in
             NSValue(caTransform3D: CATransform3DTranslate(CATransform3DScale(CATransform3DMakeTranslation(middle.x, middle.y, 0), size, size, 1), -middle.x, -middle.y, 0))
         }
-        grow.duration = 0.32
+        grow.duration = Theme.pop
         grow.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         layer.add(grow, forKey: "pop")
     }
@@ -65,7 +64,7 @@ enum Motion {
         guard isOn, let layer = view.layer else { return }
         let fade = CATransition()
         fade.type = .fade
-        fade.duration = 0.15
+        fade.duration = Theme.textFade
         layer.add(fade, forKey: "text")
     }
 }
