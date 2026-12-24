@@ -77,6 +77,13 @@ public enum FolderReader {
         return items
     }
 
+    /// One row for a path found some other way, or nil when it is gone.
+    static func item(at path: String) -> FileItem? {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        return path.withCString { makeItem(name: PathTools.name(of: path), path: path, info: info, folder: AT_FDCWD, cName: $0) }
+    }
+
     private static func makeItem(
         name: String, path: String, info: stat, folder: Int32, cName: UnsafePointer<CChar>
     ) -> FileItem {
@@ -132,7 +139,7 @@ public enum FolderReader {
         )
     }
 
-    private static func isPackage(_ path: String, resolvingLink: Bool) -> Bool {
+    static func isPackage(_ path: String, resolvingLink: Bool = false) -> Bool {
         let real = resolvingLink ? (PathTools.realPath(path) ?? path) : path
         let values = try? URL(filePath: real, directoryHint: .isDirectory).resourceValues(forKeys: [.isPackageKey])
         return values?.isPackage ?? false
