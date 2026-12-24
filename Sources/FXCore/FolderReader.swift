@@ -102,6 +102,7 @@ public enum FolderReader {
                 link = .broken(target: target)
             }
         }
+        let isBroken = if case .broken = link { true } else { false }
 
         let isDirectory = type == S_IFDIR
         // Only a directory with an extension can be a package, so only those pay for the question.
@@ -125,7 +126,7 @@ public enum FolderReader {
             isHidden: name.utf8.first == UInt8(ascii: ".") || info.st_flags & UInt32(UF_HIDDEN) != 0,
             isExecutable: isExecutable,
             link: link,
-            size: isDirectory ? nil : size,
+            size: isDirectory || isBroken ? nil : size,
             modified: Date(timeIntervalSince1970: Double(time.tv_sec) + Double(time.tv_nsec) / 1e9),
             kind: kind
         )

@@ -99,6 +99,12 @@ import Testing
         #expect(throws: CancellationError.self) { try FolderReader.read(path, isCancelled: { true }) }
     }
 
+    @Test func typeScriptIsNotVideo() {
+        #expect(FileKind.describeFile(extension: "ts", isExecutable: false) == "TypeScript source")
+        #expect(FileKind.describeFile(extension: "zzqq", isExecutable: false) == "ZZQQ file")
+        #expect(FileKind.describeFile(extension: "", isExecutable: true) == "Unix executable")
+    }
+
     @Test func extensions() {
         #expect(FileKind.fileExtension(of: "a.TAR.GZ") == "gz")
         #expect(FileKind.fileExtension(of: ".gitignore") == "")
