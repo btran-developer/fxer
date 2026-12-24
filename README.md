@@ -4,7 +4,8 @@ A native macOS file manager for developers: the Finder that understands projects
 
 ![FXer in light mode](docs/screenshots/light.png)
 
-Step 1, **Browse**, is read-only: it opens and shows files, and never changes them.
+It browses, copies, moves, renames and creates. Every change can be undone, nothing is ever
+overwritten, and what gets replaced or removed goes to the Trash.
 
 ## Build and run
 
@@ -29,6 +30,14 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Action | Shortcut |
 | --- | --- |
 | Open | Return, ⌘O, ⌘↓ |
+| Rename | F2, or a slow second click on the name |
+| New folder | ⇧⌘N |
+| New file or folder by path, such as `src/utils/date.ts` | ⌥⌘N |
+| Copy, cut, paste | ⌘C ⌘X ⌘V |
+| Paste by moving | ⌥⌘V |
+| Duplicate | ⌘D |
+| Move to Trash | ⌘⌫ |
+| Undo, redo | ⌘Z ⇧⌘Z |
 | Enclosing folder | ⌘↑ |
 | Back, forward | ⌘[ ⌘] |
 | Quick Look | Space, ⌘Y |
@@ -37,3 +46,5 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Hidden files | ⇧⌘. |
 | Refresh | ⌘R |
 | New tab, new window | ⌘T ⌘N |
+
+Prefer Finder's Return-renames? Choose it in Settings (⌘,).
