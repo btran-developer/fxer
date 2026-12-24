@@ -5,6 +5,10 @@ import FXCore
 /// Launch options for checking the app without a person. Not in normal release builds.
 ///
 ///     FXer --snapshot out.png --folder /some/folder [--dark] [--select name]
+///     FXer --snapshot out.png --folder /some/folder --palette text
+///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
+///     FXer --snapshot out.png --folder /some/folder --shortcuts
+///     FXer --measure-palette 100000 --folder /some/folder
 ///     FXer --snapshot out.png --folder /some/folder --progress
 ///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
 ///     FXer --trash-check --folder /some/folder     one file through the real Trash and back
@@ -20,12 +24,20 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure") else { return false }
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure") else { return false }
         guard let folder = value("--folder") else { fail("--folder is missing") }
 
         Settings.isEphemeral = true
         Settings.showsHidden = arguments.contains("--hidden")
         Settings.order = ItemOrder()
+        Settings.returnRenames = false
+        Settings.habits = FolderHabits()
+        Settings.editor = nil
+        Settings.terminal = nil
+        // The same on every Mac.
+        Launcher.shared.apps = ["dev.zed.Zed", "com.microsoft.VSCode", "com.mitchellh.ghostty", "com.apple.Terminal"].compactMap { id in
+            KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
+        }
         // No personal places or disk names in pictures.
         SidebarViewController.fixedRows = [.header("Favourites")]
             + SidebarViewController.favourites.map { .place(name: $0.name, symbol: $0.symbol, path: $0.path) }
@@ -35,6 +47,7 @@ enum DevTools {
         Task {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
+            if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
             if arguments.contains("--progress") { OperationCenter.shared.addSample() }
             if let output, let item = value("--conflict") { await snapshotConflict(folder, item, to: output) }
             if let output { await snapshot(folder, to: output, select: value("--select")) } else { await measure(folder) }
@@ -49,12 +62,48 @@ enum DevTools {
         if let select { browser.model.open(folder, selecting: [select]) }
         // Long enough for icons, which arrive after the rows.
         try? await Task.sleep(for: .seconds(1))
-        guard let frame = browser.window?.contentView?.superview else { fail("nothing to draw") }
+        let arguments = CommandLine.arguments
+        func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+        var frame = browser.window?.contentView?.superview
+        if let text = value("--filter") {
+            browser.showFilter(nil)
+            browser.list.filterBar.field.stringValue = text
+            if arguments.contains("--subfolders") { browser.list.filterBar.subfolders.state = .on }
+            browser.list.filterBar.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            try? await Task.sleep(for: .seconds(1.5))
+        }
+        if arguments.contains("--shortcuts") {
+            ShortcutsWindow.toggle()
+            try? await Task.sleep(for: .seconds(1))
+            frame = ShortcutsWindow.window?.contentView
+        }
+        if let text = value("--palette") {
+            for path in ["website", "website/src", "website", "design notes"] { Settings.habits.visit((PathTools.parent(of: folder) ?? "") + "/" + path) }
+            browser.showPalette(nil)
+            browser.palette.field.stringValue = text
+            browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            try? await Task.sleep(for: .seconds(1.5))
+        }
+        guard let frame else { fail("nothing to draw") }
         let bitmap = draw(frame)
         let context = NSGraphicsContext(bitmapImageRep: bitmap)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
-        frame.effectiveAppearance.performAsCurrentDrawingAppearance { drawGlass(in: frame) }
+        frame.effectiveAppearance.performAsCurrentDrawingAppearance {
+            if arguments.contains("--shortcuts") {
+                NSColor.windowBackgroundColor.setFill()
+                frame.bounds.fill()
+                draw(frame).draw(in: frame.bounds)
+            } else {
+                drawGlass(in: frame)
+            }
+            if browser.palette.isVisible, let panel = browser.palette.contentView.window, let window = browser.window {
+                let view = browser.palette.contentView
+                draw(view).draw(in: NSRect(x: panel.frame.minX - window.frame.minX, y: panel.frame.minY - window.frame.minY,
+                                           width: view.bounds.width, height: view.bounds.height),
+                                from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
+        }
         NSGraphicsContext.restoreGraphicsState()
         guard let png = bitmap.representation(using: .png, properties: [:]) else { fail("no PNG") }
         do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
@@ -110,6 +159,40 @@ enum DevTools {
         let sorted = times.dropFirst().sorted()
         print(String(format: "rows: %d, first: %.1f ms, then median: %.1f ms, slowest: %.1f ms",
                      browser.model.items.count, times[0], sorted[sorted.count / 2], sorted.last!))
+    }
+
+    /// From each letter to its rows laid out in the real palette, over made-up names. Also the longest the letter itself held up typing.
+    private static func measurePalette(_ folder: String, _ count: Int) async -> Never {
+        let browser = AppDelegate.shared.openWindow(at: folder), palette = browser.palette
+        try? await Task.sleep(for: .seconds(1))
+        browser.showPalette(nil)
+        try? await Task.sleep(for: .milliseconds(500))
+        palette.stopIndexing()
+        let words = ["user", "date", "network", "Invoice", "search", "layout", "parser", "Window", "cache", "theme", "billing", "session"]
+        let kinds = ["Controller.swift", "View.tsx", "-helper.ts", "_test.go", ".module.css", "Service.kt", ".md", "Model.swift"]
+        let begin = ContinuousClock.now
+        let index = FileIndex(root: folder, found: (0..<count).map { i in
+            TreeWalker.Found(path: "packages/\(words[i % 12])/src/\(words[i / 12 % 12])/\(words[i / 144 % 12])\(words[(i / 7) % 12])\(i)\(kinds[i % 8])", isFolder: false)
+        })
+        let building = (ContinuousClock.now - begin) / .milliseconds(1)
+        palette.use(index)
+        var times: [Double] = [], blocked: [Double] = []
+        for query in ["userdatecontroller", "src/parser", "ntwrkview", "invoice 4242", "e", "zzzz", "window cache go", "new folder"] {
+            for length in 1...query.count {
+                let begin = ContinuousClock.now
+                await withCheckedContinuation { continuation in
+                    palette.onResults = { palette.onResults = nil; continuation.resume() }
+                    palette.field.stringValue = String(query.prefix(length))
+                    palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+                    blocked.append((ContinuousClock.now - begin) / .milliseconds(1))
+                }
+                times.append((ContinuousClock.now - begin) / .milliseconds(1))
+            }
+        }
+        times.sort()
+        print(String(format: "palette: %d names, %d keystrokes, median: %.1f ms, 95%%: %.1f ms, slowest: %.1f ms; typing held up at most %.1f ms; index made in %.0f ms",
+                     index.count, times.count, times[times.count / 2], times[times.count * 95 / 100], times.last!, blocked.max()!, building))
+        exit(0)
     }
 
     /// A view's own drawing at twice the size, whatever display is attached.

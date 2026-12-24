@@ -5,6 +5,11 @@ public struct PaletteSearch: Sendable {
     public struct Place: Sendable, Equatable {
         public let location: FileLocation
         public let isFolder: Bool
+
+        public init(location: FileLocation, isFolder: Bool) {
+            self.location = location
+            self.isFolder = isFolder
+        }
     }
 
     public struct Results: Sendable, Equatable {

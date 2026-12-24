@@ -17,6 +17,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore`: listing, order, paths, history, watching. No UI imports. Tested in `Tests/FXCoreTests`.
 - `Sources/FXCore/Operations`: everything that changes files. `FileOperations` performs and reverts,
   `TreeCopy` copies to a temporary name, `Disk` holds the system calls, `Trash` is swappable for tests.
+- `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
+- `Sources/FXCore/Git`: `Git` runs git; `GitHubLink`. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXer`: the app. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `DevTools.swift` and `SelfTest.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
@@ -30,7 +32,18 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `copyfile` callbacks must quit on `COPYFILE_ERR`: "continue" retries forever on a full disk.
 - After changing this code, run `scripts/test.sh`; `nothingIsEverLost` tries random histories.
 
+## Rules for running other programs
+
+- Git only through `Git.run`: it switches off fsmonitor, hooks, helpers and the network, so that looking at an
+  untrusted repository can't run its code. `aHostileRepositoryRunsNothing` guards this; extend it with any new git command.
+- Arguments always as an array. Never build a shell string.
+- Never show or copy a remote's address: it can hold a password. `GitHubLink.repository` keeps the owner and name only.
+
 ## Conventions
+
+- An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
+- The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both.
+- The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.
 
 - Never touch the disk on the main thread. Reading goes through `FolderReader`, which can be cancelled.
 - Every action is in the menu bar with its shortcut.

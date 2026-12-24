@@ -41,6 +41,10 @@ import Testing
         habits.visit("/new/other", at: now)
         #expect(habits.ranked(at: now) == ["/new/project", "/new/other", "/old/project"])
         #expect(habits.search("project", at: now) == ["/new/project", "/old/project"])
+        // Letters scattered over a whole path are not a match.
+        habits.visit("/private/tmp/ui-test.x/files/work", at: now)
+        #expect(habits.search("utils", at: now).isEmpty)
+        #expect(habits.search("work", at: now) == ["/private/tmp/ui-test.x/files/work"])
         for i in 0..<400 { habits.visit("/x/\(i)", at: now) }
         #expect(habits.habits.count <= 300 && habits.habits["/new/project"] != nil)
     }

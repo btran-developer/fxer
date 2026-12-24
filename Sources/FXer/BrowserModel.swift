@@ -21,6 +21,8 @@ final class BrowserModel {
         /// The same folder with different rows: keep what the user was looking at.
         /// `selecting` names what an operation just produced.
         case updated(selecting: Set<String>?)
+        /// Another filter: show the best place to go on from, which is the top.
+        case filtered
         /// Reading takes long enough that the old rows should make way for a spinner.
         case slow
     }
@@ -34,7 +36,23 @@ final class BrowserModel {
     private(set) var hiddenCount = 0
     private(set) var order = Settings.order
 
+    private(set) var filterText = ""
+    private(set) var includesSubfolders = false
+    /// Not nil while the rows come from subfolders too.
+    private(set) var search: SearchState?
+    struct SearchState {
+        var items: [FileItem] = []
+        var skipped: [String] = []
+        var isRunning = true
+        var isTruncated = false
+    }
+
+    /// Rows there would be without a filter.
+    private(set) var unfilteredCount = 0
+
     private var allItems: [FileItem] = []
+    private var subfolders: SubfolderSearch?
+    private var searchTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
     private var watcher: FolderWatcher?
     private var needsUpdate = false
@@ -85,6 +103,9 @@ final class BrowserModel {
         phase = .loading
         needsUpdate = false
         wantedSelection = nil
+        filterText = ""
+        includesSubfolders = false
+        stopSearch()
         let path = path
         watcher = FolderWatcher(path: path) { [weak self] in
             Task { @MainActor in self?.folderDidChange(path) }
@@ -96,6 +117,7 @@ final class BrowserModel {
     // MARK: Loading
 
     func refresh() {
+        searchAgain()
         if phase == .loading { needsUpdate = true } else { load(arriving: false) }
     }
 
@@ -108,6 +130,7 @@ final class BrowserModel {
 
     private func folderDidChange(_ changed: String) {
         guard changed == path else { return }
+        searchAgain()
         // One read at a time; changes during it are picked up by one more.
         if loadTask != nil { needsUpdate = true } else { load(arriving: false) }
     }
@@ -165,13 +188,77 @@ final class BrowserModel {
     private func applyFilter() {
         let visible = allItems.filter { !$0.isHidden }
         hiddenCount = allItems.count - visible.count
-        items = Settings.showsHidden ? allItems : visible
+        let shown = Settings.showsHidden ? allItems : visible
+        unfilteredCount = shown.count
+        let filter = NameFilter(filterText)
+        items = search?.items ?? (filter.isEmpty ? shown : shown.filter { filter.matches($0.name) })
+    }
+
+    // MARK: Filtering
+
+    var isFiltering: Bool { !NameFilter(filterText).isEmpty }
+
+    func setFilter(_ text: String, subfolders wanted: Bool) {
+        guard text != filterText || wanted != includesSubfolders else { return }
+        filterText = text
+        includesSubfolders = wanted
+        if wanted, isFiltering {
+            // The rows of the last search stay until the first new ones are there.
+            search = SearchState(items: search?.items ?? items)
+            startSearch(after: .milliseconds(80))
+        } else {
+            stopSearch()
+        }
+        applyFilter()
+        if phase == .ready { delegate?.contentDidChange(.filtered) }
+    }
+
+    private func stopSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        search = nil
+        if !includesSubfolders { subfolders = nil }
+    }
+
+    /// Something changed on the disk, so what was read before no longer counts.
+    private func searchAgain() {
+        guard search != nil else { return }
+        subfolders = nil
+        startSearch(after: .milliseconds(150))
+    }
+
+    private func startSearch(after delay: Duration) {
+        searchTask?.cancel()
+        search?.isRunning = true
+        let worker = subfolders ?? SubfolderSearch(root: path, includesHidden: Settings.showsHidden)
+        subfolders = worker
+        let filter = NameFilter(filterText), order = order
+        searchTask = Task {
+            // Letters typed in quick succession are one search.
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            let updates = AsyncStream<SubfolderSearch.Update> { continuation in
+                let stop = Flag()
+                continuation.onTermination = { _ in stop.set() }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    worker.run(filter, order: order, isCancelled: { stop.isSet }) { continuation.yield($0) }
+                    continuation.finish()
+                }
+            }
+            for await update in updates {
+                guard !Task.isCancelled, search != nil else { return }
+                search = SearchState(items: update.items, skipped: update.skipped, isRunning: !update.isFinished, isTruncated: update.isTruncated)
+                applyFilter()
+                delegate?.contentDidChange(.updated(selecting: nil))
+            }
+        }
     }
 
     // MARK: Presentation
 
     func hiddenSettingDidChange() {
         guard phase == .ready else { return }
+        searchAgain()
         applyFilter()
         delegate?.contentDidChange(.updated(selecting: nil))
     }
@@ -180,6 +267,7 @@ final class BrowserModel {
         guard new != order else { return }
         order = new
         Settings.order = new
+        if search != nil { startSearch(after: .zero) }
         // A running load would come back in the old order.
         if loadTask != nil { return load(arriving: phase == .loading) }
         guard phase == .ready else { return }

@@ -8,6 +8,11 @@ public struct TreeWalker: Sendable {
         /// Relative to the root: `src/utils/date.ts`.
         public let path: String
         public let isFolder: Bool
+
+        public init(path: String, isFolder: Bool) {
+            self.path = path
+            self.isFolder = isFolder
+        }
     }
 
     public struct Summary: Sendable, Equatable {

@@ -102,10 +102,10 @@ enum SelfTest {
         await check("the list has the keyboard again") { browser.window?.isKeyWindow == true }
 
         await press("g", [.command, .shift])
-        await check("Cmd-Shift-G asks for a path") { NSApp.keyWindow?.sheetParent === browser.window && NSApp.keyWindow?.firstResponder is NSTextView }
+        await check("Cmd-Shift-G asks for a path") { browser.palette.isVisible && NSApp.keyWindow?.firstResponder is NSTextView }
         type("alpha/../nothing")
         await press("\r")
-        await check("and goes there") { browser.window?.attachedSheet == nil && model.path == root + "/nothing" && model.phase == .ready }
+        await check("and goes there") { !browser.palette.isVisible && model.path == root + "/nothing" && model.phase == .ready }
 
         model.open(root + "/doomed")
         await check("opens the folder to delete") { model.phase == .ready && model.path.hasSuffix("doomed") }
@@ -129,6 +129,7 @@ enum SelfTest {
 
         browser.window?.makeKeyAndOrderFront(nil)
         await operations(browser, root, bin)
+        await flow(browser, root)
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -362,6 +363,147 @@ enum SelfTest {
         center.scriptedReport = nil
     }
 
+    // MARK: Palette, filter, Copy As, Open In
+
+    private static func flow(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, model = browser.model, table = browser.list.table, palette = browser.palette, bar = browser.list.filterBar
+        let project = root + "/project"
+        for folder in [".git", "src/utils", "node_modules/date", "it's here"] {
+            try? files.createDirectory(atPath: project + "/" + folder, withIntermediateDirectories: true)
+        }
+        for file in ["src/main.ts", "src/utils/date.ts", "src/utils/dates.test.ts", "node_modules/date/date.js", "date.md", "readme.md"] {
+            files.createFile(atPath: project + "/" + file, contents: Data("x".utf8))
+        }
+        var plans: [LaunchPlan] = []
+        Launcher.shared.scripted = { plans.append($0) }
+        func entries() -> [Palette.Entry] { palette.rows.compactMap { if case .entry(let entry) = $0 { entry } else { nil } } }
+        func headers() -> [String] { palette.rows.compactMap { if case .header(let title) = $0 { title } else { nil } } }
+        func selected() -> [String] { browser.list.selectedItems.map(\.name) }
+        func copied() -> String? { FileClipboard.shared.pasteboard.string(forType: .string) }
+        func focused(_ view: NSView) -> Bool { browser.window?.isKeyWindow == true && browser.window?.firstResponder === view }
+
+        model.open(project)
+        await check("opens a project") { model.path == project && model.phase == .ready }
+        table.deselectAll(nil)
+        browser.window?.makeFirstResponder(table)
+
+        await press("k", .command)
+        await check("Cmd-K opens with places and commands") {
+            palette.isVisible && headers() == ["Recent and Frequent", "Commands"] && entries().contains { $0.title == "New Tab" && $0.trailing == "⌘T" }
+        }
+        await check("what can't run is dimmed and says why") {
+            entries().contains { $0.title == "Rename" && !$0.isEnabled && $0.detail == "Nothing selected" }
+                && entries().contains { $0.title == "Copy As: GitHub Link" && !$0.isEnabled && $0.detail == "Not in a Git repository" }
+        }
+        await press("\u{1b}")
+        await check("Escape closes it and the list has the keyboard") { !palette.isVisible && focused(table) }
+
+        await press("k", .command)
+        type("utils")
+        await press("\r") // At once, before the rows for it can be there.
+        await check("Return right after typing opens the match") { model.path == project + "/src/utils" && !palette.isVisible && focused(table) }
+        model.open(project)
+        await check("back to the project") { model.path == project && model.phase == .ready }
+        await press("k", .command)
+        type("date.t")
+        await check("finds files of the project, not generated ones") {
+            entries().contains { $0.title == "date.ts" && $0.detail == "src/utils" } && !entries().contains { $0.title == "date.js" }
+        }
+        await press("\r", .command)
+        await check("Cmd-Return shows it in its folder") { model.path == project + "/src/utils" && selected() == ["date.ts"] }
+
+        await press("k", .command)
+        type("src/main.ts:12:5")
+        await press("\r")
+        await check("a path with a line opens there in the editor") {
+            plans == [.run(executable: "/Applications/Zed.app/Contents/MacOS/cli", arguments: [project + "/src/main.ts:12:5"])]
+        }
+        await press("k", .command)
+        type("\"" + project + "/it's here\"")
+        await press("\r")
+        await check("a quoted path works") { model.path == project + "/it's here" }
+        await press("k", .command)
+        type("/no/such/place")
+        await check("a wrong path says so") { entries().contains { $0.title == "Nothing there" && !$0.isEnabled } }
+        await press("\u{1b}")
+        await press("k", .command)
+        type("> new folder")
+        await press("\r")
+        await check("a command runs on the list") { files.fileExists(atPath: project + "/it's here/untitled folder") && browser.window?.firstResponder is NSTextView }
+        await press("\u{1b}")
+
+        // Filter.
+        model.open(project)
+        await check("in the project again") { model.path == project && model.phase == .ready }
+        await press("f", .command)
+        await check("Cmd-F shows the field") { !bar.isHidden && bar.field.currentEditor() != nil }
+        type("DATE")
+        await check("it filters as you type, with a count") { model.items.map(\.name) == ["date.md"] && bar.status.stringValue == "1 of 5" && selected() == ["date.md"] }
+        bar.subfolders.performClick(nil)
+        await check("subfolders too, with where each one is") {
+            Set(model.items.map(\.key)) == ["date.md", "src/utils/date.ts", "src/utils/dates.test.ts"] && model.items.contains { $0.location == "src/utils" }
+        }
+        await check("and says what it skipped") { bar.status.stringValue == "3 matches · Skipped .git, node_modules" }
+        files.createFile(atPath: project + "/src/date2.ts", contents: nil)
+        await press("k", .command)
+        await press("\u{1b}")
+        browser.refreshFolder(nil)
+        await check("a refresh searches again") { model.items.contains { $0.key == "src/date2.ts" } }
+        if let row = model.items.firstIndex(where: { $0.name == "dates.test.ts" }) { table.selectRowIndexes([row], byExtendingSelection: false) }
+        await press("d", .command)
+        await check("files are changed where they are") { files.fileExists(atPath: project + "/src/utils/dates.test copy.ts") }
+        await press("\r", .command)
+        await check("Cmd-Return shows a result in its folder") { model.path == project + "/src/utils" && selected() == ["dates.test.ts"] && bar.isHidden }
+        await press("f", .command)
+        type("nothing like this")
+        await check("no match") { model.items.isEmpty && bar.status.stringValue == "0 of 3" }
+        await press("\u{1b}")
+        await check("Escape clears the filter") { model.items.count == 3 && bar.isHidden && focused(table) }
+        await press("d")
+        await check("plain typing still selects") { selected() == ["date.ts"] }
+
+        // Copy As and Open In, through the menus.
+        func choose(_ menu: String, _ title: String) {
+            guard let command = MenuCommands.all().first(where: { $0.title == title && $0.menu == menu }), command.obstacle == nil, let action = command.item.action else { return }
+            NSApp.sendAction(action, to: command.item.target, from: command.item)
+        }
+        choose("Edit", "Copy As: Path in Project")
+        await check("copies the path in the project") { copied() == "src/utils/date.ts" }
+        choose("Edit", "Copy As: Markdown Link")
+        await check("copies a Markdown link") { copied() == "[date.ts](src/utils/date.ts)" }
+        choose("Edit", "Copy As: File Name")
+        await check("copies the name") { copied() == "date.ts" }
+        model.open(project + "/it's here")
+        await check("a name with a quote") { model.path.hasSuffix("it's here") && model.phase == .ready }
+        table.deselectAll(nil)
+        choose("Edit", "Copy As: Path for the Shell")
+        await check("copies it safe for the shell") { copied() == "'" + project + "/it'\\''s here'" }
+
+        plans = []
+        await press("e", [.command, .shift])
+        await check("Shift-Cmd-E opens the editor here") { plans == [.open(paths: [project + "/it's here"], app: "/Applications/Zed.app")] }
+        model.open(project, selecting: ["readme.md"])
+        await check("a file selected") { selected() == ["readme.md"] }
+        await press("t", [.command, .shift])
+        await check("Shift-Cmd-T opens the terminal in its folder") { plans.last == .open(paths: [project], app: "/Applications/Ghostty.app") }
+        choose("File", "Open In: Terminal")
+        await check("or any other one") { plans.last == .open(paths: [project], app: "/Applications/Terminal.app") }
+
+        await press("/", .command)
+        await check("Cmd-/ lists the shortcuts of the menus") {
+            let rows = ShortcutsView.current().flatMap(\.rows)
+            return ShortcutsWindow.window?.isKeyWindow == true && rows.contains { $0.title.hasPrefix("Filter") && $0.keys == "⌘F" }
+                && rows.contains { $0.title == "Rename" && $0.keys == "F2" } && rows.contains { $0.title == "Go to Anything…" && $0.keys == "⌘K" }
+        }
+        await press("/", .command)
+        await check("and again closes it") { ShortcutsWindow.window?.isVisible == false && browser.window?.isKeyWindow == true }
+
+        // No two items may share a shortcut.
+        let keys = MenuCommands.all().map(\.keys).filter { !$0.isEmpty }
+        await check("no shortcut is used twice") { Set(keys).count == keys.count }
+        Launcher.shared.scripted = nil
+    }
+
     /// Files held over the window, as AppKit would describe them.
     private final class StandInDrag: NSObject, NSDraggingInfo {
         let draggingPasteboard = NSPasteboard.withUniqueName()
@@ -397,7 +539,7 @@ enum SelfTest {
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "]": 30, ".": 47,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "]": 30, ".": 47,
     ]
 
     private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) async {

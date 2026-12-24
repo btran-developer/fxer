@@ -31,8 +31,10 @@ public struct FolderHabits: Codable, Sendable, Equatable {
 
     /// Folders whose name matches, favourites first among about equal matches.
     public func search(_ query: String, limit: Int = 5, at now: Date = .now) -> [String] {
-        let paths = ranked(at: now)
+        let paths = ranked(at: now), letters = query.utf8.count
         return FuzzyIndex(paths).search(query, limit: 40)
+            // These are listed above everything else, so a loose match would be in the way.
+            .filter { $0.score % FuzzyIndex.inName >= letters * 18 }
             .map { (paths[$0.index], Double($0.score) + 25 * log2(1 + weight(paths[$0.index], now))) }
             .sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
     }

@@ -7,6 +7,11 @@ enum MainMenu {
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
 
+    /// Marks the items made here, apart from those AppKit adds.
+    static let ours = NSUserInterfaceItemIdentifier("fxer")
+    /// The tag of the palette's own items, which it leaves out of its list.
+    static let isPalette = 7
+
     static func make() -> NSMenu {
         let main = NSMenu()
         func add(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -43,6 +48,11 @@ enum MainMenu {
             item("Open", #selector(Browser.openSelection), "o"),
             openAgain,
             item("Quick Look", #selector(Browser.toggleQuickLook), "y"),
+            item("Show in Enclosing Folder", #selector(Browser.revealSelection), "\r"),
+            .separator(),
+            item("Open in Editor", #selector(Browser.openInEditor), "e", [.command, .shift]),
+            item("Open in Terminal", #selector(Browser.openInTerminal), "t", [.command, .shift]),
+            openIn(),
             .separator(),
             item("Rename", #selector(Browser.renameSelection), String(UnicodeScalar(NSF2FunctionKey)!), []),
             item("Duplicate", #selector(Browser.duplicateSelection), "d"),
@@ -57,10 +67,12 @@ enum MainMenu {
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Copy Path", #selector(Browser.copyPath), "c", [.command, .shift]),
+            copyAs(withKeys: true),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Move Items Here", #selector(Browser.pasteMoving), "v", [.command, .option]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            item("Filter", #selector(Browser.showFilter), "f"),
         ])
 
         let sort = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
@@ -99,14 +111,84 @@ enum MainMenu {
             .separator(),
         ] + places + [
             .separator(),
-            item("Go to Folder…", #selector(Browser.goToFolder), "g", [.command, .shift]),
+            palette("Go to Anything…", "k"),
+            palette("Go to Folder…", "g", [.command, .shift]),
         ])
 
         NSApp.windowsMenu = add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
         ])
+        NSApp.helpMenu = add("Help", [item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/")])
         return main
+    }
+
+    private static func palette(_ title: String, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+        let entry = item(title, #selector(Browser.showPalette), key, modifiers)
+        entry.tag = isPalette
+        return entry
+    }
+
+    // MARK: Submenus
+
+    private static let copyAsDelegate = CopyAsDelegate()
+
+    private static func copyAs(withKeys: Bool) -> NSMenuItem {
+        let holder = NSMenuItem(title: "Copy As", action: nil, keyEquivalent: ""), menu = NSMenu(title: "Copy As")
+        menu.items = [
+            item("Full Path", #selector(Browser.copyPath), withKeys ? "c" : "", [.command, .shift]),
+            item("Path in Project", #selector(Browser.copyProjectPath)),
+            item("Path for the Shell", #selector(Browser.copyShellPath)),
+            item("File Name", #selector(Browser.copyName)),
+            item("Markdown Link", #selector(Browser.copyMarkdown)),
+            item("GitHub Link", #selector(Browser.copyGitHubLink)),
+        ]
+        menu.delegate = copyAsDelegate
+        holder.submenu = menu
+        return holder
+    }
+
+    /// Whether there is a GitHub link takes a moment to find out, so it is asked when the menu opens.
+    private final class CopyAsDelegate: NSObject, NSMenuDelegate {
+        func menuWillOpen(_ menu: NSMenu) { NSApp.sendAction(#selector(Browser.checkGitHubLink), to: nil, from: menu) }
+    }
+
+    private static let openInDelegate = OpenInDelegate()
+
+    private static func openIn() -> NSMenuItem {
+        let holder = NSMenuItem(title: "Open In", action: nil, keyEquivalent: ""), menu = NSMenu(title: "Open In")
+        holder.submenu = menu
+        openInDelegate.menus.append(menu)
+        openInDelegate.fill()
+        return holder
+    }
+
+    /// One item for each editor and terminal on this Mac.
+    private final class OpenInDelegate: NSObject {
+        var menus: [NSMenu] = []
+
+        override init() {
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(fill), name: Launcher.didChange, object: nil)
+        }
+
+        @objc func fill() {
+            func items(_ role: KnownApp.Role) -> [NSMenuItem] {
+                Launcher.shared.apps(role).map { app in
+                    let entry = item(app.known.name, #selector(Browser.openInApp))
+                    entry.representedObject = app.known.id
+                    let icon = NSWorkspace.shared.icon(forFile: app.path)
+                    icon.size = NSSize(width: 16, height: 16)
+                    entry.image = icon
+                    return entry
+                }
+            }
+            for menu in menus {
+                let editors = items(.editor), terminals = items(.terminal)
+                menu.items = editors + (editors.isEmpty || terminals.isEmpty ? [] : [.separator()]) + terminals
+                if menu.items.isEmpty { menu.addItem(NSMenuItem(title: "No editors or terminals found", action: nil, keyEquivalent: "")) }
+            }
+        }
     }
 
     static func context() -> NSMenu {
@@ -114,6 +196,9 @@ enum MainMenu {
         menu.items = [
             item("Open", #selector(Browser.openSelection)),
             item("Quick Look", #selector(Browser.toggleQuickLook)),
+            item("Open in Editor", #selector(Browser.openInEditor)),
+            item("Open in Terminal", #selector(Browser.openInTerminal)),
+            openIn(),
             .separator(),
             item("Rename", #selector(Browser.renameSelection)),
             item("Duplicate", #selector(Browser.duplicateSelection)),
@@ -122,7 +207,7 @@ enum MainMenu {
             item("Cut", #selector(NSText.cut(_:))),
             item("Copy", #selector(NSText.copy(_:))),
             item("Paste", #selector(NSText.paste(_:))),
-            item("Copy Path", #selector(Browser.copyPath)),
+            copyAs(withKeys: false),
             .separator(),
             item("New Folder", #selector(Browser.newFolder)),
         ]
@@ -133,6 +218,7 @@ enum MainMenu {
         _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.identifier = ours
         if !key.isEmpty { item.keyEquivalentModifierMask = modifiers }
         return item
     }

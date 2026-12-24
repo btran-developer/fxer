@@ -5,6 +5,7 @@ import SwiftUI
 enum FolderState: Equatable {
     case loading, empty
     case onlyHidden(Int)
+    case noMatches(String, canWiden: Bool)
     case failed(ListingError)
 }
 
@@ -14,6 +15,7 @@ struct FolderStateView: View {
     let showHidden: () -> Void
     let goToNearest: () -> Void
     let retry: () -> Void
+    let widen: () -> Void
 
     var body: some View {
         Group {
@@ -30,6 +32,14 @@ struct FolderStateView: View {
                     Text(count == 1 ? "1 hidden item" : "\(count) hidden items")
                 } actions: {
                     Button("Show Hidden Files", action: showHidden)
+                }
+            case .noMatches(let text, let canWiden):
+                ContentUnavailableView {
+                    Label("No name contains “\(text)”", systemImage: "line.3.horizontal.decrease")
+                } description: {
+                    Text(canWiden ? "Only this folder was searched." : "Subfolders were searched too.")
+                } actions: {
+                    if canWiden { Button("Search Subfolders", action: widen) }
                 }
             case .failed(let error): failure(error)
             }

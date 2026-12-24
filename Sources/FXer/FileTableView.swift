@@ -106,10 +106,12 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         shownPath = item.path
         title.stringValue = item.name
         title.textColor = item.isBrokenLink ? .secondaryLabelColor : .labelColor
-        target.stringValue = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 } ?? ""
-        target.isHidden = item.linkTarget == nil
+        let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
+        target.stringValue = [item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
+        target.textColor = item.location == nil ? .tertiaryLabelColor : .secondaryLabelColor
+        target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
-        toolTip = item.name
+        toolTip = item.key
         let isCut = FileClipboard.shared.isCut(item.path)
         alphaValue = isCut ? 0.45 : 1
         icon.alphaValue = item.isHidden || item.isBrokenLink ? 0.5 : 1
@@ -117,6 +119,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         var spoken = item.name
         if item.isBrokenLink { spoken += ", broken link to \(item.linkTarget!)" }
         else if let target = item.linkTarget { spoken += ", link to \(target)" }
+        if let location = item.location { spoken += ", in \(location)" }
         if item.isHidden { spoken += ", hidden" }
         if isCut { spoken += ", cut" }
         title.setAccessibilityLabel(spoken)

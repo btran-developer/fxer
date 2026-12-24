@@ -11,3 +11,5 @@ mkdir "$DIR/files"
 EXTENSIONS=(txt swift ts json png md log yml)
 for i in $(seq 1 "${COUNT:-10000}"); do : > "$DIR/files/File $i.${EXTENSIONS[$((i % 8))]}"; done
 "$BIN" --measure --folder "$DIR/files"
+mkdir "$DIR/empty"
+"$BIN" --measure-palette "${NAMES:-100000}" --folder "$DIR/empty"

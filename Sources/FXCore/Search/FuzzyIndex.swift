@@ -11,6 +11,9 @@ public struct FuzzyIndex: Sendable {
         public let score: Int
     }
 
+    /// Added when the last component matches, and not just the path to it.
+    static let inName = 10_000
+
     public let names: [String]
     private var bytes: [UInt8] = []
     /// 1 where a word begins: after a separator, or at a capital.
@@ -102,9 +105,9 @@ public struct FuzzyIndex: Sendable {
 
     private func score(_ term: [UInt8], _ index: Int, _ bytes: UnsafeBufferPointer<UInt8>, _ starts: UnsafeBufferPointer<UInt8>) -> Int? {
         let start = Int(offsets[index]), end = Int(offsets[index + 1]), base = start + Int(bases[index])
-        if !term.contains(UInt8(ascii: "/")), let score = Self.score(term, base, end, bytes, starts) { return score + 300 }
+        if !term.contains(UInt8(ascii: "/")), let score = Self.score(term, base, end, bytes, starts) { return score + Self.inName }
         // Letters strewn over a long path are a coincidence, not a match.
-        guard let score = Self.score(term, start, end, bytes, starts), score >= term.count * 12 else { return nil }
+        guard let score = Self.score(term, start, end, bytes, starts), score >= term.count * 18 else { return nil }
         return score
     }
 

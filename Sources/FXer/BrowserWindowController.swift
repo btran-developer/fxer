@@ -9,6 +9,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     let model: BrowserModel
     let list: FileListViewController
     let sidebar = SidebarViewController()
+    let palette = Palette()
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
 
@@ -56,9 +57,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.table.onOpen = { [weak self] in self?.openSelection(nil) }
         list.table.onQuickLook = { [weak self] in self?.toggleQuickLook(nil) }
         list.table.onRename = { [weak self] in self?.renameSelection(nil) }
-        list.table.onCancel = {
+        list.table.onCancel = { [weak self] in
             defer { FileClipboard.shared.endCut() }
-            return FileClipboard.shared.isCut
+            return FileClipboard.shared.isCut || self?.list.endFilter() == true
+        }
+        palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
+        palette.onCommand = { [weak self] item in
+            guard let action = item.action else { return }
+            self?.window?.makeKey()
+            NSApp.sendAction(action, to: item.target, from: item)
+        }
+        list.onSettled = { [weak self] in
+            guard let self else { return }
+            switch model.phase {
+            case .ready: Settings.habits.visit(model.path)
+            case .failed(.notFound): Settings.habits.forget(model.path)
+            default: break
+            }
         }
         list.table.menu = MainMenu.context()
         list.onDrop = { [weak self] in self?.run($0) }
@@ -76,6 +91,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window?.title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
         sidebar.highlight(model.path)
         Settings.lastFolder = model.path
+        findProject()
         window?.toolbar?.validateVisibleItems()
     }
 
@@ -133,28 +149,166 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if let path = sender.representedObject as? String { go(to: path) }
     }
 
-    @objc func goToFolder(_ sender: Any?) {
-        ask("Go to Folder", placeholder: "~/dev, ../other or a pasted path", button: "Go") { [weak self] text in
-            guard let self, let path = PathTools.parse(text, relativeTo: model.path) else { return "" }
-            guard let destination = await Self.find(path) else { return "Nothing at \(path)" }
-            switch destination {
-            case .folder(let path): model.open(path)
-            case .item(let folder, let name): model.open(folder, selecting: [name])
-            }
-            return nil
+    // MARK: Palette and filter
+
+    @objc func showPalette(_ sender: Any?) {
+        if palette.isVisible { return palette.close() }
+        guard let window else { return }
+        // Commands are about the files, so the list gets the keyboard back from the filter first.
+        if isInFilter { window.makeFirstResponder(list.table) }
+        findProject()
+        palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands())
+        checkGitHub { [weak self] in
+            guard let self, palette.isVisible else { return }
+            palette.update(obstacle: gitHubObstacle, to: #selector(copyGitHubLink))
         }
     }
 
-    private enum Destination: Sendable {
-        case folder(String)
-        case item(folder: String, name: String)
+    /// What works on files first, and what can run now before what can't. The app's own menu is last.
+    private func paletteCommands() -> [MenuCommands.Command] {
+        let all = MenuCommands.all(for: self).filter { $0.item.tag != MainMenu.isPalette }
+        let first = all.first?.menu
+        let sorted = all.filter { $0.menu != first } + all.filter { $0.menu == first }
+        return sorted.filter { $0.obstacle == nil } + sorted.filter { $0.obstacle != nil }
     }
 
-    @concurrent private static func find(_ path: String) async -> Destination? {
-        if PathTools.isFolder(path) { return .folder(path) }
-        var info = stat()
-        guard lstat(path, &info) == 0, let parent = PathTools.parent(of: path) else { return nil }
-        return .item(folder: parent, name: PathTools.name(of: path))
+    private func open(_ place: PaletteSearch.Place, reveal: Bool) {
+        let location = place.location
+        window?.makeFirstResponder(list.table)
+        if reveal, let parent = PathTools.parent(of: location.path) { return self.reveal(location.path, in: parent) }
+        if place.isFolder { return go(to: location.path) }
+        if location.line != nil, let editor = Launcher.shared.preferred(.editor) {
+            if !editor.known.opensAtLine { list.pathBar.flash("\(editor.known.name) can’t open at a line") }
+            return launch([location], in: editor)
+        }
+        Task {
+            guard let item = await Task.detached(operation: { FolderReader.item(at: location.path) }).value else {
+                return report("“\(PathTools.name(of: location.path))” is no longer there.", detail: location.path)
+            }
+            openFile(item)
+        }
+    }
+
+    private func reveal(_ path: String, in folder: String) {
+        let name = PathTools.name(of: path)
+        model.open(folder, selecting: [name])
+        window?.makeFirstResponder(list.table)
+        if name.hasPrefix("."), !Settings.showsHidden { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
+    }
+
+    @objc func revealSelection(_ sender: Any?) {
+        if let item = list.selectedItems.first, let parent = PathTools.parent(of: item.path) { reveal(item.path, in: parent) }
+    }
+
+    @objc func showFilter(_ sender: Any?) { list.beginFilter() }
+
+    private var isInFilter: Bool { list.filterBar.field.currentEditor() != nil }
+
+    // MARK: Project
+
+    private var project: (folder: String, root: String?)?
+    private var projectRoot: String? { project?.folder == model.path ? project?.root : nil }
+
+    private func findProject() {
+        let folder = model.path
+        guard project?.folder != folder else { return }
+        Task {
+            let root = await Task.detached { Project.root(of: folder) }.value
+            if folder == model.path { project = (folder, root) }
+        }
+    }
+
+    // MARK: Opening in other apps
+
+    /// What is selected, or else the folder on show.
+    private var subjects: [FileItem] {
+        let selected = list.selectedItems
+        return selected.isEmpty ? [FileItem(path: model.path, name: PathTools.name(of: model.path), isFolder: true)] : selected
+    }
+
+    @objc func openInEditor(_ sender: Any?) { if let app = Launcher.shared.preferred(.editor) { open(in: app) } }
+    @objc func openInTerminal(_ sender: Any?) { if let app = Launcher.shared.preferred(.terminal) { open(in: app) } }
+
+    @objc func openInApp(_ sender: NSMenuItem) {
+        if let app = Launcher.shared.apps.first(where: { $0.known.id == sender.representedObject as? String }) { open(in: app) }
+    }
+
+    private func open(in app: Launcher.App) {
+        var paths = subjects.map(\.path)
+        if app.known.role == .terminal {
+            // A terminal opens in a folder: the file's own, once each.
+            var seen: Set<String> = []
+            paths = subjects.map { $0.isFolder ? $0.path : PathTools.parent(of: $0.path) ?? "/" }.filter { seen.insert($0).inserted }
+        }
+        launch(paths.map { FileLocation(path: $0) }, in: app)
+    }
+
+    private func launch(_ locations: [FileLocation], in app: Launcher.App) {
+        Task {
+            if let problem = await Launcher.shared.open(locations, in: app) { report("\(app.known.name) could not be opened.", detail: problem) }
+        }
+    }
+
+    // MARK: Copy As
+
+    private func copyText(_ texts: [String], _ what: String, separator: String = "\n") {
+        FileClipboard.shared.put(text: texts.joined(separator: separator))
+        list.pathBar.flash(texts.count == 1 ? "\(what) copied" : "\(texts.count) copied")
+    }
+
+    @objc func copyPath(_ sender: Any?) { copyText(subjects.map(\.path), "Path") }
+    @objc func copyShellPath(_ sender: Any?) { copyText(subjects.map { PathFormats.shell($0.path) }, "Shell path", separator: " ") }
+    @objc func copyName(_ sender: Any?) { copyText(subjects.map(\.name), "Name") }
+
+    @objc func copyProjectPath(_ sender: Any?) {
+        guard let root = projectRoot else { return }
+        copyText(subjects.map { PathFormats.relative($0.path, to: root) ?? $0.path }, "Project path")
+    }
+
+    /// Relative to the project where there is one, so the link works in its README.
+    @objc func copyMarkdown(_ sender: Any?) {
+        copyText(subjects.map { item in
+            PathFormats.markdown(name: item.name, destination: projectRoot.flatMap { PathFormats.relative(item.path, to: $0) } ?? item.path)
+        }, "Markdown link")
+    }
+
+    @objc func copyGitHubLink(_ sender: Any?) {
+        checkGitHub { [weak self] in
+            guard let self else { return }
+            switch gitHub?.result {
+            case .success(let link): copyText([link], "GitHub link")
+            case .failure(let reason): list.pathBar.flash(reason.text)
+            case nil: break
+            }
+        }
+    }
+
+    private var gitHub: (path: String, result: Result<String, GitHubLink.Reason>)?
+
+    private var gitHubObstacle: String? {
+        guard subjects.count == 1 else { return "Select one item" }
+        if let gitHub, gitHub.path == subjects[0].path, case .failure(let reason) = gitHub.result { return reason.text }
+        return nil
+    }
+
+    /// Sent by the menu as it opens.
+    @objc func checkGitHubLink(_ sender: Any?) {
+        checkGitHub { (sender as? NSMenu)?.update() }
+    }
+
+    private func checkGitHub(then: @escaping () -> Void) {
+        guard subjects.count == 1, let item = subjects.first else { return then() }
+        Task {
+            let path = item.path, isFolder = item.isFolder
+            // May wait for git, so on a queue of its own and not among the threads all tasks share.
+            let result = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitHubLink.make(for: path, isFolder: isFolder)) }
+            }
+            // The selection may have moved on meanwhile.
+            guard subjects.map(\.path) == [path] else { return }
+            gitHub = (path, result)
+            then()
+        }
     }
 
     private func ask(_ title: String, placeholder: String, button: String, onSubmit: @escaping (String) async -> String?) {
@@ -176,6 +330,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private var selectedPaths: [String] { list.selectedItems.map(\.path) }
 
     @objc func newFolder(_ sender: Any?) {
+        // It would hide the new folder.
+        _ = list.endFilter()
         run(.newFolder(in: model.path)) { [weak self] outcome in
             // Straight to naming it, as in Finder.
             if let made = outcome.results.first { self?.list.renameOnceShown(PathTools.name(of: made)) }
@@ -225,12 +381,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private var textEditor: NSTextView? { NSApp.keyWindow?.firstResponder as? NSTextView }
 
-    @objc func copyPath(_ sender: Any?) {
-        let paths = list.selectedItems.isEmpty ? [model.path] : list.selectedItems.map(\.path)
-        FileClipboard.shared.put(text: paths.joined(separator: "\n"))
-        list.pathBar.flash(paths.count == 1 ? "Path copied" : "\(paths.count) paths copied")
-    }
-
     @objc func sortByColumn(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let column = ItemOrder.Column(rawValue: raw) { list.sort(by: column) }
     }
@@ -245,10 +395,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             item.state = item.representedObject as? String == model.order.column.rawValue ? .on : .off
         }
         if item.action == #selector(undoLast) || item.action == #selector(redoLast) { return validateUndo(item) }
-        return canPerform(item.action)
+        let reason = obstacle(to: item.action)
+        switch item.action {
+        case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
+        case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
+        case #selector(openInTerminal): item.title = "Open in \(Launcher.shared.preferred(.terminal)?.known.name ?? "Terminal")"
+        default: break
+        }
+        return reason == nil
     }
 
-    func validateToolbarItem(_ item: NSToolbarItem) -> Bool { canPerform(item.action) }
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool { obstacle(to: item.action) == nil }
 
     private func validateUndo(_ item: NSMenuItem) -> Bool {
         let isUndo = item.action == #selector(undoLast), verb = isUndo ? "Undo" : "Redo"
@@ -257,24 +414,58 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let center = OperationCenter.shared
         guard let next = isUndo ? center.ledger.undo.last : center.ledger.redo.last else { return false }
         item.title = "\(verb) \(next.name)"
-        return !center.isReverting && window?.attachedSheet == nil
+        return obstacle(to: item.action) == nil
     }
 
-    private func canPerform(_ action: Selector?) -> Bool {
-        // While typing, in a sheet or a name, keys such as Cmd-Up and Cmd-Delete belong to the text.
-        guard window?.attachedSheet == nil, textEditor == nil else { return false }
-        return switch action {
-        case #selector(goBack): model.history.canGoBack
-        case #selector(goForward): model.history.canGoForward
-        case #selector(goUp): model.parentPath != nil
-        case #selector(openSelection), #selector(toggleQuickLook): !list.selectedItems.isEmpty
+    /// These make sense while typing in the filter, where the files are still in view.
+    private static let whileFiltering: Set<Selector> = [
+        #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook),
+        #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
+        #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
+        #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace),
+    ]
+
+    /// Why an action can't run now, in words for the user, or nil when it can.
+    func obstacle(to action: Selector?) -> String? {
+        guard let action else { return nil }
+        let center = OperationCenter.shared
+        guard window?.attachedSheet == nil else { return "Finish the open question first" }
+        if action == #selector(showPalette), palette.isVisible { return nil }
+        // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
+        if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
+        let selected = list.selectedItems
+        let unreadable: String? = switch model.phase {
+        case .ready: nil
+        case .loading: "Still reading this folder"
+        case .failed: "This folder can’t be read"
+        }
+        switch action {
+        case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty ? "Nothing to undo" : nil
+        case #selector(redoLast): return center.isReverting ? "Busy undoing" : center.ledger.redo.isEmpty ? "Nothing to redo" : nil
+        case #selector(goBack): return model.history.canGoBack ? nil : "No earlier folder"
+        case #selector(goForward): return model.history.canGoForward ? nil : "No later folder"
+        case #selector(goUp): return model.parentPath != nil ? nil : "Already at the top"
+        case #selector(openSelection), #selector(toggleQuickLook): return selected.isEmpty ? "Nothing selected" : nil
+        case #selector(revealSelection):
+            guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
+            return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering ? "Already in its folder" : nil
         // With the keyboard in the sidebar, Cmd-Delete must not hit files the user isn't looking at.
         case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)):
-            window?.firstResponder === list.table && !list.selectedItems.isEmpty
-        case #selector(renameSelection): window?.firstResponder === list.table && list.selectedItems.count == 1
-        case #selector(paste(_:)), #selector(pasteMoving): model.phase == .ready && FileClipboard.shared.hasFiles
-        case #selector(newFolder), #selector(newItemByPath): model.phase == .ready
-        default: true
+            return selected.isEmpty ? "Nothing selected" : window?.firstResponder === list.table ? nil : "Click the file list first"
+        case #selector(renameSelection):
+            guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
+            return window?.firstResponder === list.table ? nil : "Click the file list first"
+        case #selector(paste(_:)), #selector(pasteMoving):
+            return unreadable ?? (FileClipboard.shared.hasFiles ? nil : "No files on the clipboard")
+        case #selector(newFolder), #selector(newItemByPath): return unreadable
+        // May come first: it applies as soon as the rows are there.
+        case #selector(showFilter): return model.phase == .loading ? nil : unreadable
+        case #selector(copyProjectPath): return projectRoot == nil ? "Not in a project" : nil
+        case #selector(copyGitHubLink):
+            return gitHubObstacle
+        case #selector(openInEditor): return Launcher.shared.preferred(.editor) == nil ? "No editor found" : nil
+        case #selector(openInTerminal): return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : nil
+        default: return nil
         }
     }
 
@@ -324,7 +515,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if let window, window.isVisible, !window.styleMask.contains(.fullScreen) { Settings.windowFrame = window.frame }
     }
 
-    func windowWillClose(_ notification: Notification) { AppDelegate.shared.forget(self) }
+    func windowWillClose(_ notification: Notification) {
+        palette.close()
+        AppDelegate.shared.forget(self)
+    }
 
     /// Finder users swipe or use the extra mouse buttons to go back.
     override func otherMouseDown(with event: NSEvent) {

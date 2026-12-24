@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #if DEBUG || FXER_TOOLS
         if DevTools.runIfAsked() { return }
         #endif
+        Launcher.shared.refresh()
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
@@ -66,9 +67,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func refreshAll() { controllers.forEach { $0.model.refresh() } }
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
+    @objc func showShortcuts(_ sender: Any?) { ShortcutsWindow.toggle() }
 
     /// Catches what live updates can miss, such as changes on network disks.
-    func applicationDidBecomeActive(_ notification: Notification) { controllers.forEach { $0.model.refresh() } }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        controllers.forEach { $0.model.refresh() }
+        // An editor may have been installed in the meantime.
+        if !Settings.isEphemeral { Launcher.shared.refresh() }
+    }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         if controllers.isEmpty { openWindow(at: NSHomeDirectory()) }

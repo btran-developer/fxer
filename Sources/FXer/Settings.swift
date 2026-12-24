@@ -20,6 +20,22 @@ enum Settings {
         set { if !isEphemeral { UserDefaults.standard.set(newValue, forKey: "lastFolder") } }
     }
 
+    /// Bundle identifiers. Nil means the best one installed.
+    static var editor: String? = UserDefaults.standard.string(forKey: "editor") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(editor, forKey: "editor") } }
+    }
+
+    static var terminal: String? = UserDefaults.standard.string(forKey: "terminal") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(terminal, forKey: "terminal") } }
+    }
+
+    /// Which folders you go to, for Cmd-K. Never leaves this Mac.
+    static var habits: FolderHabits = {
+        UserDefaults.standard.data(forKey: "folderHabits").flatMap { try? JSONDecoder().decode(FolderHabits.self, from: $0) } ?? FolderHabits()
+    }() {
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(habits), forKey: "folderHabits") } }
+    }
+
     static var windowFrame: NSRect? {
         get { isEphemeral ? nil : UserDefaults.standard.string(forKey: "windowFrame").map(NSRectFromString) }
         set { if !isEphemeral { UserDefaults.standard.set(newValue.map(NSStringFromRect), forKey: "windowFrame") } }
