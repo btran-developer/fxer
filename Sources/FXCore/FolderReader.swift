@@ -78,7 +78,7 @@ public enum FolderReader {
     }
 
     /// One row for a path found some other way, or nil when it is gone.
-    static func item(at path: String) -> FileItem? {
+    public static func item(at path: String) -> FileItem? {
         var info = stat()
         guard lstat(path, &info) == 0 else { return nil }
         return path.withCString { makeItem(name: PathTools.name(of: path), path: path, info: info, folder: AT_FDCWD, cName: $0) }

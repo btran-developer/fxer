@@ -20,7 +20,11 @@ public struct FileItem: Sendable, Hashable, Identifiable {
     public let size: Int64?
     public let modified: Date
     public let kind: String
+    /// Set for search results from subfolders: the folder it is in, relative to the one searched.
+    public var location: String?
 
+    /// Tells the rows of one list apart.
+    public var key: String { location.map { $0 + "/" + name } ?? name }
     public var id: String { path }
     public var url: URL { URL(filePath: path, directoryHint: isFolder || isPackage ? .isDirectory : .notDirectory) }
 

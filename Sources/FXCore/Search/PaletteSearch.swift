@@ -1,0 +1,98 @@
+import Foundation
+
+/// What Cmd-K finds for a text: places typed as paths, folders you use, files of the project, and commands.
+public struct PaletteSearch: Sendable {
+    public struct Place: Sendable, Equatable {
+        public let location: FileLocation
+        public let isFolder: Bool
+    }
+
+    public struct Results: Sendable, Equatable {
+        /// What the text says as a path, then what it could be completed to.
+        public var places: [Place] = []
+        /// The path that was typed, when nothing is there.
+        public var missing: String?
+        public var folders: [String] = []
+        public var files: [Place] = []
+        public var commands: [Int] = []
+        public init() {}
+    }
+
+    private let folder: String
+    private let habits: FolderHabits
+    private let index: FileIndex?
+    private let commands: FuzzyIndex
+    private let home: String
+
+    public init(folder: String, habits: FolderHabits, index: FileIndex?, commands: [String], home: String = NSHomeDirectory()) {
+        self.folder = folder
+        self.habits = habits
+        self.index = index
+        self.commands = FuzzyIndex(commands)
+        self.home = home
+    }
+
+    /// Blocking: may look at the disk.
+    public func run(_ text: String, isCancelled: @Sendable () -> Bool = { false }) -> Results {
+        var results = Results()
+        let query = text.trimmingCharacters(in: .whitespaces)
+        if query.isEmpty {
+            results.folders = Array(habits.ranked().filter { $0 != folder }.prefix(6))
+            results.commands = Array(commands.names.indices)
+            return results
+        }
+        // Commands only, a habit from code editors.
+        if query.hasPrefix(">") {
+            let rest = query.dropFirst().trimmingCharacters(in: .whitespaces)
+            results.commands = rest.isEmpty ? Array(commands.names.indices) : commands.search(rest, limit: 100).map(\.index)
+            return results
+        }
+
+        var fileQuery = query, line: Int?, column: Int?
+        if FileLocation.looksLikePath(query) {
+            // Compilers print paths from the project's root, whichever folder is on show.
+            let bases = [folder] + (index.map { [$0.root] } ?? []).filter { $0 != folder }
+            let readings = bases.flatMap { FileLocation.readings(of: query, relativeTo: $0, home: home) }
+            if let found = readings.first(where: { Disk.exists($0.path) }) { results.places = [place(found)] }
+            if isCancelled() { return results }
+            let known = Set(results.places.map(\.location.path))
+            results.places += completions(of: query).filter { !known.contains($0.location.path) }
+
+            let isAbsolute = "/~\"'".contains(query.first!) || query.lowercased().hasPrefix("file://")
+            if results.places.isEmpty { results.missing = readings.first { $0.line != nil }?.path ?? readings.first?.path }
+            if isAbsolute { return results }
+            if let match = query.wholeMatch(of: /(.+?):(\d{1,9})(?::(\d{1,9}))?:?/) {
+                fileQuery = String(match.1)
+                line = Int(match.2)
+                column = match.3.flatMap { Int($0) }
+            }
+        }
+
+        results.folders = habits.search(fileQuery, limit: 5).filter { $0 != folder }.prefix(4).map(\.self)
+        results.commands = commands.search(query, limit: 20).map(\.index)
+        let taken = Set(results.folders + results.places.map(\.location.path))
+        results.files = (index?.search(fileQuery, limit: 60, isCancelled: isCancelled) ?? []).lazy
+            .filter { !taken.contains($0.path) }.prefix(results.commands.isEmpty ? 40 : 8)
+            .map { Place(location: FileLocation(path: $0.path, line: $0.isFolder ? nil : line, column: $0.isFolder ? nil : column), isFolder: $0.isFolder) }
+        if !results.files.isEmpty { results.missing = nil }
+        return results
+    }
+
+    private func place(_ location: FileLocation) -> Place {
+        let isFolder = FolderReader.item(at: location.path)?.isFolder ?? (location.path == "/")
+        return Place(location: isFolder ? FileLocation(path: location.path) : location, isFolder: isFolder)
+    }
+
+    /// Like Tab in a shell: what begins with the last part of the path.
+    private func completions(of query: String) -> [Place] {
+        guard !query.hasPrefix("\""), !query.hasPrefix("'"), query != "~", query != "..",
+              let path = PathTools.parse(query, relativeTo: folder, home: home) else { return [] }
+        let isInside = query.hasSuffix("/")
+        guard let parent = isInside ? path : PathTools.parent(of: path) else { return [] }
+        let start = isInside ? "" : PathTools.name(of: path).lowercased()
+        return TreeWalker.entries(of: parent)
+            .filter { $0.name.lowercased().hasPrefix(start) && (start.hasPrefix(".") || !$0.name.hasPrefix(".")) }
+            .sorted { $0.isFolder != $1.isFolder ? $0.isFolder : NaturalOrder.compare(.init($0.name), .init($1.name)) == .orderedAscending }
+            .prefix(8).map { place(FileLocation(path: Disk.join(parent, $0.name))) }
+    }
+}

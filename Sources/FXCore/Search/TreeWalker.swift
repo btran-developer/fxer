@@ -85,7 +85,7 @@ public struct TreeWalker: Sendable {
         return name == "Library" || (skipsPersonal && Self.personal.contains(name))
     }
 
-    private static func entries(of folder: String) -> [(name: String, isFolder: Bool)] {
+    static func entries(of folder: String) -> [(name: String, isFolder: Bool)] {
         guard let dir = opendir(folder) else { return [] }
         defer { closedir(dir) }
         let offset = MemoryLayout<dirent>.offset(of: \.d_name)!
