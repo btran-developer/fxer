@@ -1,6 +1,8 @@
+import Foundation
+
 /// What an operation did, precisely enough to take it back.
-public struct OperationRecord: Sendable, Equatable {
-    enum Step: Sendable, Equatable {
+public struct OperationRecord: Sendable, Equatable, Codable {
+    enum Step: Sendable, Equatable, Codable {
         /// Something new is here. Taking it back means the Trash.
         case appeared(path: String, fingerprint: Int?)
         case trashed(path: String, inTrash: String, stamp: Stamp)
@@ -10,6 +12,16 @@ public struct OperationRecord: Sendable, Equatable {
     /// For the menu, after "Undo" or "Redo": `Move of 3 Items`.
     public let name: String
     var steps: [Step]
+    public private(set) var date = Date.now
+    /// Done before FXer was last quit.
+    public internal(set) var isEarlier = false
+
+    init(name: String, steps: [Step]) {
+        self.name = name
+        self.steps = steps
+    }
+
+    private enum CodingKeys: CodingKey { case name, steps, date }
 
     public var isEmpty: Bool { steps.isEmpty }
 }
@@ -20,6 +32,10 @@ public struct UndoLedger: Sendable {
     public private(set) var redo: [OperationRecord] = []
 
     public init() {}
+
+    init(earlier records: [OperationRecord]) {
+        undo = records.map { var record = $0; record.isEarlier = true; return record }
+    }
 
     public mutating func add(_ record: OperationRecord) {
         guard !record.steps.isEmpty else { return }

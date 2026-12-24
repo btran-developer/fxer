@@ -1,0 +1,133 @@
+import Foundation
+import Testing
+@testable import FXCore
+
+/// The setting is tried in a preferences domain of its own. The shared one, which all apps read, is never touched.
+@Suite struct FileViewerTests {
+    /// Kept in a temporary folder: preferences also go by a path.
+    private final class Domain {
+        let temp: TempFolder
+        var name: String { temp.path + "/shared" }
+        init() throws { temp = try TempFolder() }
+        var setting: FileViewerSetting { FileViewerSetting(own: "dev.btran.fxer", notes: UserDefaults(suiteName: temp.path + "/notes")!, domain: name) }
+        func set(_ value: Any?) {
+            CFPreferencesSetValue("NSFileViewer" as CFString, value as CFPropertyList?, name as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+            CFPreferencesSynchronize(name as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        }
+    }
+
+    @Test func onAndOffAgain() throws {
+        let domain = try Domain(), setting = domain.setting
+        #expect(!setting.isOn && setting.current == nil && !setting.wasReset)
+        #expect(setting.turnOn() && setting.isOn && !setting.wasReset)
+        #expect(domain.setting.isOn) // As another launch sees it.
+        setting.turnOff()
+        #expect(!setting.isOn && setting.current == nil && !setting.wasReset)
+    }
+
+    @Test func restoresAnotherApp() throws {
+        let domain = try Domain(), setting = domain.setting
+        domain.set("com.example.Commander")
+        setting.turnOn()
+        setting.turnOn() // Twice must not forget what was there first.
+        #expect(setting.isOn)
+        setting.turnOff()
+        #expect(setting.current == "com.example.Commander")
+    }
+
+    @Test func noticesAReset() throws {
+        let domain = try Domain(), setting = domain.setting
+        setting.turnOn()
+        domain.set("com.example.Commander")
+        #expect(setting.wasReset && !setting.isOn)
+        setting.turnOff() // Somebody else's choice by now.
+        #expect(setting.current == "com.example.Commander" && !setting.wasReset)
+        setting.turnOn()
+        domain.set(nil)
+        #expect(setting.wasReset)
+        setting.forget()
+        #expect(!setting.wasReset)
+    }
+}
+
+@Suite struct RevealTests {
+    @Test func foldersOpenAndFilesAreSelected() throws {
+        let temp = try TempFolder()
+        for name in ["a/b", "Tool.app/Contents"] { try temp.folder(name) }
+        for name in ["a/one", "a/two", "three"] { try temp.file(name) }
+        func plan(_ names: String...) -> [RevealPlan] { RevealPlan.make(for: names.map { temp.path + $0 }) }
+        #expect(plan("/a/one", "/three", "/a/two") == [.init(folder: temp.path + "/a", names: ["one", "two"]), .init(folder: temp.path, names: ["three"])])
+        #expect(plan("/a", "/gone") == [.init(folder: temp.path + "/a", names: [])])
+        #expect(plan("/Tool.app") == [.init(folder: temp.path, names: ["Tool.app"])])
+        #expect(RevealPlan.make(for: ["/"]) == [.init(folder: "/", names: [])])
+    }
+
+    @Test func sessions() throws {
+        let temp = try TempFolder()
+        try temp.folder("here")
+        let tab = SavedSession.Tab(path: temp.path + "/here", columns: true, selection: ["x"], scroll: 12), saved = SavedSession(windows: [.init(frame: "{{1, 2}, {3, 4}}", tabs: [tab], front: 0)])
+        #expect(try JSONDecoder().decode(SavedSession.self, from: JSONEncoder().encode(saved)) == saved)
+        #expect(SavedSession.place(for: tab) == tab)
+        #expect(SavedSession.place(for: .init(path: temp.path + "/gone/deep", columns: true, selection: ["x"], scroll: 1)) == .init(path: temp.path, columns: true, selection: [], scroll: nil))
+    }
+}
+
+@Suite struct ShellCommandTests {
+    private func place() throws -> (TempFolder, ShellCommand, [String]) {
+        let temp = try TempFolder()
+        for folder in [".local/bin", ".cargo/bin", "bin", "app/FXer.app/Contents/Resources"] { try temp.folder(folder) }
+        let script = temp.path + "/app/FXer.app/Contents/Resources/fx"
+        try FileManager.default.copyItem(atPath: #filePath.replacing("Tests/FXCoreTests/SystemTests.swift", with: "scripts/fx"), toPath: script)
+        return (temp, ShellCommand(script: script, home: temp.path), ["/usr/bin", temp.path + "/.cargo/bin", temp.path + "/bin", temp.path + "/.local/bin", temp.path + "/none"])
+    }
+
+    @Test func installAndRemove() throws {
+        let (temp, command, path) = try place(), link = temp.path + "/.local/bin/fx"
+        #expect(command.state(path: path) == .ready(link))
+        #expect(command.install(at: link) == nil && command.state(path: path) == .installed(link))
+        #expect(command.install(at: link) != nil) // Never over something.
+        #expect(command.uninstall(link) == nil && command.state(path: path) == .ready(link))
+        #expect(command.state(path: ["/usr/bin", temp.path + "/.cargo/bin"]) == .noFolder)
+    }
+
+    @Test func leavesOthersAlone() throws {
+        let (temp, command, path) = try place(), other = temp.path + "/bin/fx"
+        try temp.file("bin/fx", bytes: 3)
+        #expect(command.state(path: path) == .taken(other))
+        #expect(command.uninstall(other) != nil && Disk.exists(other) && command.install(at: other) != nil)
+        try FileManager.default.removeItem(atPath: other)
+        try temp.link("bin/fx", to: "/nowhere/fx")
+        #expect(command.state(path: path) == .taken(other) && command.uninstall(other) != nil && Disk.exists(other))
+    }
+
+    @Test func theScript() throws {
+        let (temp, command, _) = try place(), link = temp.path + "/bin/fx"
+        _ = command.install(at: link)
+        try temp.folder("work/a b")
+        try temp.file("work/-n")
+        try temp.file("work/it's $(x).txt")
+        func run(_ arguments: String...) throws -> (status: Int32, output: String) {
+            try shell(["/bin/sh", "-c", #"cd "$1" && shift && FX_OPEN="printf %s|" exec "$@""#, "sh", temp.path + "/work", link] + arguments)
+        }
+        let app = PathTools.realPath(temp.path + "/app/FXer.app")!
+        let start = "-a|\(app)|", here = PathTools.realPath(temp.path + "/work")!
+        func lines(_ output: String) -> String { output.replacing(here, with: "~").replacing(temp.path + "/work", with: "~") }
+        #expect(lines(try run().output) == start + "~|")
+        #expect(lines(try run(".").output) == start + "~|")
+        #expect(lines(try run("a b", "it's $(x).txt").output) == start + "~/a b|~/it's $(x).txt|")
+        #expect(lines(try run("--", "-n").output) == start + "~/-n|")
+        #expect(lines(try run("/usr").output) == start + "/usr|")
+        let missing = try run("nope")
+        #expect(missing.status == 1 && missing.output == "")
+        #expect(try run("nope", "a b").status == 1 && lines(try run("nope", "a b").output) == start + "~/a b|")
+    }
+
+    @Test func theShellsOwnPath() throws {
+        let temp = try TempFolder(), shell = temp.path + "/shell"
+        // A stand-in for a shell with a chatty start, so that nobody's own files run in a test.
+        try Data("#!/bin/sh\necho welcome\nPATH=/one:/two:\"$PATH\"; export PATH\neval \"$4\"\n".utf8).write(to: URL(filePath: shell))
+        chmod(shell, 0o755)
+        #expect(ShellCommand.searchPath(shell: shell)?.prefix(2) == ["/one", "/two"])
+        #expect(ShellCommand.searchPath(shell: "/usr/bin/true") == nil)
+    }
+}

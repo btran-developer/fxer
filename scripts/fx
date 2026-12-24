@@ -1,0 +1,33 @@
+#!/bin/sh
+# Opens folders in FXer, or shows files in theirs:   fx   fx .   fx src   fx src/main.ts
+case "${1:-}" in
+  -h|--help) echo "usage: fx [folder or file ...]   opens in FXer, the current folder by default"; exit 0 ;;
+  --) shift ;;
+esac
+
+# This script is inside the app, and usually reached through a link.
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case "$target" in /*) self=$target ;; *) self=$(dirname "$self")/$target ;; esac
+done
+app=$(cd "$(dirname "$self")/../.." && pwd -P) || exit 1
+
+[ $# -gt 0 ] || set -- .
+count=$# status=0
+while [ "$count" -gt 0 ]; do
+  item=$1
+  shift
+  count=$((count - 1))
+  if [ ! -e "$item" ] && [ ! -L "$item" ]; then
+    echo "fx: nothing at $item" >&2
+    status=1
+    continue
+  fi
+  # In full, so that no name can be taken for an option.
+  case "$item" in /*) ;; .) item=$PWD ;; *) item=$PWD/$item ;; esac
+  set -- "$@" "$item"
+done
+[ $# -gt 0 ] || exit "$status"
+${FX_OPEN:-/usr/bin/open} -a "$app" "$@" || exit 1
+exit "$status"

@@ -495,6 +495,60 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(desk.ops.revert(outcome.record).failure == nil)
     }
 
+    // MARK: After quitting
+
+    @Test func undoSurvivesQuitting() throws {
+        let desk = try Desk(), store = UndoStore(path: desk.temp.path + "/notes/undo.json")
+        try desk.write("a/x.txt", "one")
+        try desk.write("a/dir/y.txt", "two")
+        try desk.write("a/z.txt", "three")
+        let before = desk.tree("a")
+        var ledger = UndoLedger()
+        ledger.add(desk.ops.perform(.copy([desk.a + "/dir"], to: desk.b)).record)
+        ledger.add(desk.ops.perform(.move([desk.a + "/x.txt"], to: desk.b)).record)
+        ledger.add(desk.ops.perform(.trash([desk.a + "/z.txt"])).record)
+        store.save(ledger)
+        #expect(Stamp(desk.temp.path + "/notes/undo.json") != nil)
+        #expect(try shell(["/usr/bin/stat", "-f", "%Lp", desk.temp.path + "/notes/undo.json"]).output == "600\n")
+
+        var later = store.load()
+        #expect(later.undo.count == 3 && later.undo.allSatisfy(\.isEarlier) && later.undo.map(\.name) == ledger.undo.map(\.name))
+        // Changed since: refused, as always.
+        try desk.write("b/dir/y.txt", "edited")
+        let trashed = later.takeUndo(), moved = later.takeUndo(), copied = later.takeUndo()
+        #expect(desk.ops.revert(try #require(trashed)).failure == nil)
+        #expect(desk.ops.revert(try #require(moved)).failure == nil)
+        #expect(desk.tree("a") == before)
+        #expect(desk.ops.revert(try #require(copied)).failure != nil && desk.read("b/dir/y.txt") == "edited")
+        store.save(later)
+        #expect(!Disk.exists(desk.temp.path + "/notes/undo.json")) // Nothing left to keep.
+    }
+
+    @Test func undoNotesThatDoNotCount() throws {
+        let desk = try Desk(), path = desk.temp.path + "/undo.json"
+        try desk.write("a/x.txt", "one")
+        var ledger = UndoLedger()
+        ledger.add(desk.ops.perform(.rename(desk.a + "/x.txt", to: "y.txt")).record)
+        UndoStore(path: path, session: "before the restart").save(ledger)
+        #expect(UndoStore(path: path).load().undo.isEmpty)
+        #expect(UndoStore(path: path, session: "before the restart").load().undo.count == 1)
+        try Data("{\"version\":1".utf8).write(to: URL(filePath: path))
+        #expect(UndoStore(path: path).load().undo.isEmpty && UndoStore(path: desk.temp.path + "/none").load().undo.isEmpty)
+        #expect(UndoStore.bootSession == UndoStore.bootSession && UndoStore.bootSession.count > 30)
+    }
+
+    /// A summary must come out the same in the next launch, and differ when anything differs.
+    @Test func summaries() throws {
+        let desk = try Desk()
+        try desk.write("a/d/x", "1")
+        let first = try #require(Disk.fingerprint(desk.a))
+        #expect(Disk.fingerprint(desk.a) == first)
+        try desk.write("a/d/.DS_Store", "1")
+        #expect(Disk.fingerprint(desk.a) == first)
+        try FileManager.default.moveItem(atPath: desk.a + "/d/x", toPath: desk.a + "/d/y")
+        #expect(Disk.fingerprint(desk.a) != first)
+    }
+
     @Test func aNewOperationClearsRedo() {
         var ledger = UndoLedger()
         let record = OperationRecord(name: "A", steps: [.appeared(path: "/x", fingerprint: 1)])

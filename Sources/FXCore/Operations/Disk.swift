@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 
 /// What a path held at one moment. Links are never followed.
-struct Stamp: Equatable, Sendable {
+struct Stamp: Equatable, Sendable, Codable {
     let device: Int32
     let inode: UInt64
     let type: mode_t
@@ -110,27 +111,29 @@ enum Disk {
         }
     }
 
-    /// A summary of an item and everything in it, to notice later whether anything changed.
+    /// A summary of an item and everything in it, to notice later whether anything changed, also after FXer was quit and opened again.
     static func fingerprint(_ path: String) -> Int? {
-        var hasher = Hasher()
+        var hash = SHA256()
+        func combine(_ number: some FixedWidthInteger) { withUnsafeBytes(of: Int64(truncatingIfNeeded: number).littleEndian) { hash.update(bufferPointer: $0) } }
         func add(_ path: String, _ name: String) -> Bool {
             guard let stamp = Stamp(path) else { return false }
-            hasher.combine(name)
-            hasher.combine(stamp.device)
-            hasher.combine(stamp.inode)
-            hasher.combine(stamp.type)
+            combine(name.utf8.count)
+            hash.update(data: Data(name.utf8))
+            combine(stamp.device)
+            combine(stamp.inode)
+            combine(stamp.type)
             guard stamp.isFolder else {
-                hasher.combine(stamp.size)
-                hasher.combine(stamp.modified)
+                combine(stamp.size)
+                combine(stamp.modified)
                 return true
             }
             guard let names = try? children(of: path) else { return false }
             // Finder drops these in any folder it shows.
             let relevant = names.filter { $0 != ".DS_Store" }
-            hasher.combine(relevant.count)
+            combine(relevant.count)
             return relevant.allSatisfy { add(join(path, $0), $0) }
         }
-        return add(path, "") ? hasher.finalize() : nil
+        return add(path, "") ? hash.finalize().withUnsafeBytes { Int(truncatingIfNeeded: $0.loadUnaligned(as: Int64.self)) } : nil
     }
 
     /// Deletes something FXer itself made and nobody has seen: a temporary copy.
