@@ -29,6 +29,7 @@ final class Repository {
     private var watchers: [FolderWatcher] = []
     private var work: Task<Void, Never>?
     private var needsAnother = false
+    private var pace = Pace()
 
     private init(_ root: String) { self.root = root }
 
@@ -66,12 +67,14 @@ final class Repository {
     /// One reading at a time. What happens meanwhile is covered by one more, after a pause as long as the reading took.
     func refresh(because reason: String) {
         guard work == nil else { needsAnother = true; return }
-        let root = root
+        let root = root, wait = pace.wait()
         Self.readings += 1
         #if DEBUG || FXER_TOOLS
         Self.reasons = Self.reasons.suffix(200) + [reason]
         #endif
         work = Task {
+            // During a build, the marks can follow at their leisure.
+            if wait > .zero { try? await Task.sleep(for: wait) }
             let begin = ContinuousClock.now
             let new = await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitStatus.load(root)) }

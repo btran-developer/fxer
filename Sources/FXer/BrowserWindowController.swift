@@ -16,9 +16,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private let sidePreviewItem: NSSplitViewItem
     let previewPanel = PreviewPanel()
 
-    init(path: String) {
-        model = BrowserModel(path: path)
-        list = FileListViewController(model: model)
+    init(path: String, columns: Bool = Settings.showsColumns, view: NavigationHistory.ViewState = .init()) {
+        model = BrowserModel(path: path, view: view)
+        list = FileListViewController(model: model, columns: columns)
 
         let holder = NSViewController()
         holder.view = sidePreview
@@ -69,14 +69,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             }
         }
         list.pathBar.onPick = { [weak self] in self?.go(to: $0) }
-        list.table.onOpen = { [weak self] in self?.openSelection(nil) }
-        list.table.onQuickLook = { [weak self] in self?.togglePreview(nil) }
         list.onTrashQuiet = { [weak self] in self?.trashGenerated(nil) }
-        list.table.onRename = { [weak self] in self?.renameSelection(nil) }
-        list.table.onCancel = { [weak self] in
-            if self?.previewPanel.isVisible == true { self?.previewPanel.close(); return true }
-            defer { FileClipboard.shared.endCut() }
-            return FileClipboard.shared.isCut || self?.list.endFilter() == true
+        list.isPreviewed = { [weak self] in self?.sidePreviewItem.isCollapsed == false }
+        list.configure = { [weak self] table in
+            table.onOpen = { self?.openSelection(nil) }
+            table.onQuickLook = { self?.togglePreview(nil) }
+            table.onRename = { self?.renameSelection(nil) }
+            table.onCancel = {
+                if self?.previewPanel.isVisible == true { self?.previewPanel.close(); return true }
+                defer { FileClipboard.shared.endCut() }
+                return FileClipboard.shared.isCut || self?.list.endFilter() == true
+            }
+            table.menu = MainMenu.context()
         }
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
         palette.onCommand = { [weak self] item in
@@ -100,7 +104,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             default: break
             }
         }
-        list.table.menu = MainMenu.context()
         list.onDrop = { [weak self] in self?.run($0) }
         list.onRenamed = { [weak self] item, name in self?.run(.rename(item.path, to: name)) }
         list.onShowHidden = { NSApp.sendAction(#selector(AppDelegate.toggleHiddenFiles), to: nil, from: nil) }
@@ -115,7 +118,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func locationDidChange() {
         window?.title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
         sidebar.highlight(model.path)
-        Settings.lastFolder = model.path
+        AppDelegate.shared.sessionDidChange()
         findProject()
         window?.toolbar?.validateVisibleItems()
     }
@@ -229,6 +232,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     @objc func showFilter(_ sender: Any?) { list.beginFilter() }
 
+    private var isEditingName: Bool { textEditor != nil && !isInFilter }
     private var isInFilter: Bool { list.filterBar.field.currentEditor() != nil }
 
     // MARK: Project
@@ -309,7 +313,28 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Answers for a person in the self-test.
     var scriptedTrash: ((String) -> Bool)?
 
+    /// How this tab looks, to open it again.
+    var saved: SavedSession.Tab {
+        let view = model.phase == .ready ? list.currentViewState() : model.history.current.view
+        // What Changed and filters show other rows.
+        let isPlain = model.changes == nil && !model.isFiltering
+        return .init(path: model.path, columns: list.wantsColumns, selection: isPlain ? view.selection.sorted() : [], scroll: isPlain ? view.scrollOffset : nil)
+    }
+
+    /// Asked for by another app or the `fx` command.
+    func show(_ folder: String, selecting names: Set<String>) {
+        if names.isEmpty { return go(to: folder) }
+        model.open(folder, selecting: names)
+        window?.makeFirstResponder(list.table)
+        if !Settings.showsHidden, names.contains(where: { $0.hasPrefix(".") && !QuietFolders.isUsefulHidden($0) }) { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
+    }
+
     // MARK: Opening in other apps
+
+    @objc func showInFinder(_ sender: Any?) {
+        guard !SystemSetup.showInFinder(subjects.map(\.path)) else { return }
+        report("Finder did not answer.", detail: "Try again in a moment.")
+    }
 
     /// What is selected, or else the folder on show.
     private var subjects: [FileItem] {
@@ -412,8 +437,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Runs in the background and selects what comes out, if it landed in the folder on show.
     private func run(_ request: Request, done: ((FileOperations.Outcome) -> Void)? = nil) {
+        let begin = ContinuousClock.now
         OperationCenter.shared.run(request, in: window) { [weak self] outcome in
             self?.model.refresh(selecting: outcome.results)
+            // Quick ones are seen in the list. After a longer one, a word that it is done.
+            if ContinuousClock.now - begin > .seconds(1), outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash("✓ \(outcome.record.name) finished") }
             done?(outcome)
         }
     }
@@ -477,6 +505,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Not the preview's text, which can only be read.
     private var textEditor: NSTextView? { (NSApp.keyWindow?.firstResponder as? NSTextView).flatMap { $0.isEditable || $0.isFieldEditor ? $0 : nil } }
 
+    @objc func showAsList(_ sender: Any?) { setColumns(false) }
+    @objc func showAsColumns(_ sender: Any?) { setColumns(true) }
+    @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setColumns(sender.selectedIndex == 1) }
+
+    private func setColumns(_ wanted: Bool) {
+        list.setColumns(wanted)
+        viewPicker?.selectedIndex = wanted ? 1 : 0
+        if !isInFilter { window?.makeFirstResponder(list.table) }
+    }
+
+    private weak var viewPicker: NSToolbarItemGroup?
+
     @objc func sortByColumn(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let column = ItemOrder.Column(rawValue: raw) { list.sort(by: column) }
     }
@@ -493,6 +533,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if item.action == #selector(undoLast) || item.action == #selector(redoLast) { return validateUndo(item) }
         let reason = obstacle(to: item.action)
         switch item.action {
+        case #selector(showAsList): item.state = list.wantsColumns ? .off : .on
+        case #selector(showAsColumns): item.state = list.wantsColumns ? .on : .off
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "What Changed"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
@@ -511,21 +553,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if let manager = textEditor?.undoManager { return isUndo ? manager.canUndo : manager.canRedo }
         let center = OperationCenter.shared
         guard let next = isUndo ? center.ledger.undo.last : center.ledger.redo.last else { return false }
-        item.title = "\(verb) \(next.name)"
+        // It asks first when that was before FXer was last quit.
+        item.title = "\(verb) \(next.name)" + (next.isEarlier ? "…" : "")
         return obstacle(to: item.action) == nil
     }
 
     /// These make sense while typing in the filter, where the files are still in view.
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
+        #selector(showAsList), #selector(showAsColumns), #selector(viewPicked),
         #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
-        #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
+        #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace),
     ]
 
     private static let onExistingFiles: Set<Selector> = [
-        #selector(openSelection), #selector(toggleQuickLook), #selector(openInEditor), #selector(renameSelection),
+        #selector(openSelection), #selector(toggleQuickLook), #selector(openInEditor), #selector(showInFinder), #selector(renameSelection),
         #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)),
     ]
 
@@ -535,6 +579,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let center = OperationCenter.shared
         guard window?.attachedSheet == nil else { return "Finish the open question first" }
         if action == #selector(showPalette), palette.isVisible { return nil }
+        if [#selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
         let selected = list.selectedItems
@@ -585,10 +630,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         static let back = NSToolbarItem.Identifier("back")
         static let forward = NSToolbarItem.Identifier("forward")
         static let up = NSToolbarItem.Identifier("up")
+        static let views = NSToolbarItem.Identifier("views")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, Tool.back, Tool.forward, Tool.up]
+        [.toggleSidebar, .sidebarTrackingSeparator, Tool.back, Tool.forward, Tool.up, .flexibleSpace, Tool.views]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -600,8 +646,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case Tool.back: tool(id, "Back", "chevron.left", "⌘[", #selector(goBack))
         case Tool.forward: tool(id, "Forward", "chevron.right", "⌘]", #selector(goForward))
         case Tool.up: tool(id, "Enclosing Folder", "arrow.up", "⌘↑", #selector(goUp))
+        case Tool.views: viewTool()
         default: nil
         }
+    }
+
+    private func viewTool() -> NSToolbarItem {
+        let images = [("list.bullet", "List"), ("rectangle.split.3x1", "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
+        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["List", "Columns"], target: self, action: #selector(viewPicked))
+        group.label = "View"
+        group.toolTip = "List (⌘2) or columns (⌘3)"
+        group.selectedIndex = list.wantsColumns ? 1 : 0
+        viewPicker = group
+        return group
     }
 
     private func tool(_ id: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ keys: String, _ action: Selector) -> NSToolbarItem {
@@ -629,6 +686,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         palette.close()
         previewPanel.close()
         sidePreview.stop()
+        list.stop()
         model.stop()
         AppDelegate.shared.forget(self)
     }

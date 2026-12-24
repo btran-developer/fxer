@@ -76,14 +76,20 @@ final class BrowserModel {
     private var searchTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
     private var watcher: FolderWatcher?
+    private var pace = Pace()
+    private var pacedTask: Task<Void, Never>?
+    /// Something else keeps changing this folder.
+    var isBusy: Bool { pace.isBusy }
     private var needsUpdate = false
     private var wantedSelection: Set<String>?
 
     var path: String { history.current.path }
     var parentPath: String? { PathTools.parent(of: path) }
 
-    init(path: String) {
+    /// - Parameter view: what to put back once the folder is read.
+    init(path: String, view: NavigationHistory.ViewState = .init()) {
         history = NavigationHistory(path)
+        history.save(view)
         NotificationCenter.default.addObserver(self, selector: #selector(repositoryDidChange), name: Repository.didChange, object: nil)
     }
 
@@ -91,6 +97,8 @@ final class BrowserModel {
     func stop() {
         loadTask?.cancel()
         watcher = nil
+        pacedTask?.cancel()
+        pacedTask = nil
         stopSearch()
         changeTask?.cancel()
         setProject(nil)
@@ -135,6 +143,9 @@ final class BrowserModel {
         if let names { history.save(.init(selection: names)) }
         phase = .loading
         needsUpdate = false
+        pace = Pace()
+        pacedTask?.cancel()
+        pacedTask = nil
         wantedSelection = nil
         filterText = ""
         includesSubfolders = false
@@ -165,7 +176,19 @@ final class BrowserModel {
     }
 
     private func folderDidChange(_ changed: String) {
-        guard changed == path else { return }
+        guard changed == path, pacedTask == nil else { return }
+        let wait = pace.wait()
+        guard wait > .zero else { return follow() }
+        pacedTask = Task {
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled else { return }
+            pacedTask = nil
+            follow()
+        }
+    }
+
+    /// Catches up with what others changed.
+    private func follow() {
         searchAgain()
         if let scope = changes?.scope, scope != .sinceCommit { loadChanges() }
         // One read at a time; changes during it are picked up by one more.

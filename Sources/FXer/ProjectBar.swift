@@ -15,6 +15,7 @@ final class ProjectBar: NSView {
     private let branchIcon = NSImageView(image: NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: nil)!)
     private let sync = NSTextField(labelWithString: "")
     private let row = NSStackView()
+    private var shown: (root: String, count: Int)?
 
     init() {
         super.init(frame: .zero)
@@ -103,6 +104,9 @@ final class ProjectBar: NSView {
             sync.toolTip = "\(status.ahead) to push, \(status.behind) to pull, as of the last fetch"
             sync.setAccessibilityLabel(sync.toolTip)
             let count = status.changeCount
+            // A commit well done.
+            if count == 0, shown?.root == project.root, (shown?.count ?? 0) > 0 { Motion.pop(changes) }
+            shown = (project.root, count)
             if count == 0, status.unsureCount > 0 {
                 changes.set("\(status.unsureCount.formatted()) unclear", symbol: "questionmark", colour: .secondaryLabelColor)
             } else if count == 0 {

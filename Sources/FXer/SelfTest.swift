@@ -136,6 +136,8 @@ enum SelfTest {
         await operations(browser, root, bin)
         await flow(browser, root)
         await projects(browser, root)
+        await columns(browser, root)
+        await daily(browser, root)
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -427,7 +429,7 @@ enum SelfTest {
         await press("k", .command)
         type("\"" + project + "/it's here\"")
         await press("\r")
-        await check("a quoted path works") { model.path == project + "/it's here" }
+        await check("a quoted path works") { model.path == project + "/it's here" && model.phase == .ready }
         await press("k", .command)
         type("/no/such/place")
         await check("a wrong path says so") { entries().contains { $0.title == "Nothing there" && !$0.isEnabled } }
@@ -731,6 +733,311 @@ enum SelfTest {
         await check("no shortcut is used twice, still") { Set(keys).count == keys.count }
     }
 
+    // MARK: Columns
+
+    private static func columns(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, view = list.columns
+        let base = root + "/columns"
+        func write(_ path: String) {
+            try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: base + "/" + path, contents: Data("text\n".utf8))
+        }
+        func shown() -> [String] { view.panes.map { PathTools.name(of: $0.path) } }
+        func selected() -> [String] { list.selectedItems.map(\.name) }
+        func names(_ index: Int) -> [String] { view.panes.indices.contains(index) ? view.panes[index].rows.compactMap(\.item?.name) : [] }
+        func hasKeyboard() -> Bool { browser.window?.firstResponder === list.table }
+        for path in ["a/one/deep/x.txt", "a/one/y.txt", "a/two.txt", "b/package.json", "b/node_modules/p.js", "b/index.js", "c.txt", "a/a name long enough to need a wider column than the others do.txt"] { write(path) }
+        try? files.createDirectory(atPath: base + "/void", withIntermediateDirectories: true)
+
+        model.open(base, selecting: ["a"])
+        await check("a folder for columns") { model.path == base && model.phase == .ready && selected() == ["a"] }
+        browser.window?.makeFirstResponder(list.table)
+        await press("3", .command)
+        await check("Cmd-3 shows columns, with the selected folder's content beside it") {
+            !view.isHidden && shown() == ["columns", "a"] && names(1).first == "one" && selected() == ["a"] && hasKeyboard()
+        }
+        await press(right)
+        await check("the right arrow goes in, to the first item") { model.path == base + "/a" && selected() == ["one"] && shown() == ["columns", "a", "one"] && hasKeyboard() }
+        await press(right)
+        await press(right)
+        await check("and on, as fast as you type") { model.path == base + "/a/one/deep" && selected() == ["x.txt"] && model.phase == .ready }
+        await check("a file shows its preview at the end") { view.preview is PreviewView && (view.preview as? PreviewView)?.title.stringValue == "x.txt" && (view.preview?.frame.width ?? 0) >= 280 }
+        await press(left)
+        await check("the left arrow goes back, to the folder it came from") { model.path == base + "/a/one" && selected() == ["deep"] && shown() == ["columns", "a", "one", "deep"] }
+        await press(left)
+        await press(down)
+        await check("down in between") { model.path == base + "/a" && selected() == ["a name long enough to need a wider column than the others do.txt"] && shown() == ["columns", "a"] }
+        await check("dividers have a strip of their own") { view.panes.allSatisfy { $0.divider.frame.minX >= $0.scroll.frame.maxX && $0.divider.frame.width >= 8 } }
+        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == Pane.widths.lowerBound && view.panes[1].frame.width == Pane.widths.upperBound }
+        if view.panes.count == 2 {
+            view.panes[1].divider.onDrag?(-100)
+            await check("dragging a divider sets the width") { view.panes[1].frame.width == Pane.widths.upperBound - 100 }
+            view.panes[1].divider.onFit?()
+            await check("a double click fits it again") { view.panes[1].frame.width == Pane.widths.upperBound }
+        }
+
+        // Another column by click, and changes on the disk.
+        if let first = view.panes.first, let row = first.rows.firstIndex(where: { $0.item?.name == "b" }) {
+            browser.window?.makeFirstResponder(first.table)
+            first.table.selectRowIndexes([row], byExtendingSelection: false)
+        }
+        await check("a click in another column works there") { model.path == base && selected() == ["b"] && shown() == ["columns", "b"] }
+        await check("generated folders fold in every column") { view.panes.last?.rows.last?.key == ListRow.quiet.key && !names(1).contains("node_modules") }
+        write("b/new.txt")
+        await check("changes show in a column beside") { names(1).contains("new.txt") && selected() == ["b"] }
+        write("d.txt")
+        await check("and in the one in use") { names(0).contains("d.txt") && selected() == ["b"] && shown() == ["columns", "b"] }
+
+        // The same operations.
+        await press(right)
+        await check("into the project") { model.path == base + "/b" && selected() == ["index.js"] }
+        await press("d", .command)
+        await check("Cmd-D duplicates in a column") { files.fileExists(atPath: base + "/b/index copy.js") && selected() == ["index copy.js"] }
+        await press("F2")
+        await check("F2 renames there") { browser.window?.firstResponder is NSTextView }
+        type("other")
+        await press("\r")
+        await check("and it is renamed") { files.fileExists(atPath: base + "/b/other.js") && selected() == ["other.js"] && hasKeyboard() }
+        await press("z", .command)
+        await check("Cmd-Z takes the name back") { files.fileExists(atPath: base + "/b/index copy.js") && OperationCenter.shared.active.isEmpty }
+        await press("z", .command)
+        await check("Cmd-Z twice takes both back") { !files.fileExists(atPath: base + "/b/other.js") && !files.fileExists(atPath: base + "/b/index copy.js") && OperationCenter.shared.active.isEmpty }
+        let drag = StandInDrag(paths: [base + "/c.txt"], mask: [.copy, .move, .link, .generic]), target = view.panes.first
+        if let target, let row = target.rows.firstIndex(where: { $0.item?.name == "a" }) {
+            var answer: NSDragOperation = []
+            for _ in 0..<5 {
+                answer = list.tableView(target.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            if answer != [] { _ = list.tableView(target.table, acceptDrop: drag, row: row, dropOperation: .on) }
+        }
+        await check("dropping onto another column moves there") { files.fileExists(atPath: base + "/a/c.txt") && !files.fileExists(atPath: base + "/c.txt") && OperationCenter.shared.active.isEmpty }
+        await press("f", .command)
+        type("new")
+        await check("the filter works on the column in use") { names(1) == ["new.txt"] && model.path == base + "/b" }
+        await press("\u{1b}")
+        await check("and ends") { names(1).count > 1 }
+        browser.window?.makeFirstResponder(list.table)
+        await press("g", .command)
+        await check("What Changed is a list") { view.isHidden && model.changes != nil }
+        await press("g", .command)
+        await check("and then the columns are back") { !view.isHidden && model.changes == nil && shown().first == "columns" && list.table.superview != nil }
+        await press("[", .command)
+        await check("Cmd-[ goes back through columns") { model.path == base && model.phase == .ready }
+        model.open(base, selecting: ["void"])
+        await press(right)
+        await check("an empty folder") { model.path == base + "/void" && model.phase == .ready && hasKeyboard() }
+        await press(left)
+        await check("can be left again") { model.path == base && selected() == ["void"] }
+        await press(left)
+        await check("left of the first column is the enclosing folder") { model.path == root && selected() == ["columns"] && shown() == [PathTools.name(of: root), "columns"] }
+        model.open(base + "/a/one/deep", selecting: ["x.txt"])
+        await check("going deep fills in the way") { shown().suffix(4) == ["columns", "a", "one", "deep"] && view.panes.dropLast().allSatisfy { $0.selectedItems.count == 1 } && selected() == ["x.txt"] }
+        await press("2", .command)
+        await check("Cmd-2 is a list again, in the same place") { view.isHidden && model.path == base + "/a/one/deep" && selected() == ["x.txt"] && hasKeyboard() && view.panes.isEmpty }
+    }
+
+    // MARK: Daily use
+
+    private static func daily(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, app = AppDelegate.shared, center = OperationCenter.shared, table = browser.list.table
+        let base = root + "/daily"
+        func write(_ path: String) {
+            try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: base + "/" + path, contents: Data(path.utf8))
+        }
+        for path in ["a.txt", "b.txt", "c/d.txt", "c/e.txt", "Tool.app/Contents/Info.plist"] { write(path) }
+        func front() -> BrowserWindowController? { NSApp.mainWindow?.windowController as? BrowserWindowController }
+        func all() -> [BrowserWindowController] { NSApp.windows.filter(\.isVisible).compactMap { $0.windowController as? BrowserWindowController } }
+
+        // Asked by other apps.
+        browser.model.open(base)
+        await check("a folder for daily use") { browser.model.path == base && browser.model.phase == .ready }
+        app.show([base + "/b.txt"])
+        await check("a file asked for by another app is selected, in the tab that shows its folder") { front() === browser && browser.list.selectedItems.map(\.name) == ["b.txt"] }
+        app.show([base + "/c/d.txt", base + "/c/e.txt"])
+        await check("two in another folder open it in one new tab") { front() !== browser && front()?.model.path == base + "/c" && front()?.list.selectedItems.count == 2 && (browser.window?.tabbedWindows?.count ?? 1) == 2 }
+        app.show([base + "/Tool.app"])
+        await check("an app is selected, not opened") { front() === browser && browser.list.selectedItems.map(\.name) == ["Tool.app"] }
+        app.show([base + "/c"])
+        await check("a folder opens") { front()?.model.path == base + "/c" }
+        app.show([base + "/gone"])
+        await check("nothing happens for what is not there") { front()?.model.path == base + "/c" && (browser.window?.tabbedWindows?.count ?? 1) == 2 }
+
+        // Tabs come back.
+        front()?.list.setColumns(true)
+        await check("columns in one tab only") { front()?.list.wantsColumns == true && !browser.list.wantsColumns }
+        Settings.showsColumns = false
+        browser.list.selectForTest("a.txt")
+        let session = app.session()
+        await check("windows and tabs are noted") {
+            session.windows.contains { $0.tabs.map(\.path) == [base, base + "/c"] && $0.tabs.map(\.columns) == [false, true] && $0.front == 1 && $0.tabs[0].selection == ["a.txt"] }
+        }
+        front()?.window?.close()
+        let known = all()
+        try? files.removeItem(atPath: base + "/c")
+        await app.reopen(SavedSession(windows: session.windows.filter { $0.tabs.first?.path == base }))
+        let new = all().filter { made in !known.contains { $0 === made } }
+        await check("and come back, with view and selection, a deleted folder as the nearest one") {
+            let tabs = (front()?.window?.tabbedWindows ?? []).compactMap { $0.windowController as? BrowserWindowController }
+            return tabs.count == 2 && tabs[0].model.path == base && tabs[0].list.selectedItems.map(\.name) == ["a.txt"] && tabs[1].model.path == base && tabs[1].list.wantsColumns && front() === tabs[1]
+        }
+        for controller in (front()?.window?.tabbedWindows ?? []).compactMap({ $0.windowController as? BrowserWindowController }) + new { controller.window?.close() }
+        browser.window?.makeKeyAndOrderFront(nil)
+        browser.window?.makeFirstResponder(browser.list.table)
+        await check("the first window is in front again") { front() === browser && browser.window?.isKeyWindow == true }
+
+        // Undo after quitting.
+        center.store = UndoStore(path: (PathTools.parent(of: root) ?? root) + "/notes/undo.json")
+        browser.list.selectForTest("b.txt")
+        await press("\u{8}", .command)
+        await check("something to undo later") { !files.fileExists(atPath: base + "/b.txt") && center.active.isEmpty }
+        center.startOver()
+        var asked: [String] = [], answer = false
+        center.scriptedConfirmation = { asked.append($0.name); return answer }
+        await check("undo is there after quitting") { center.ledger.undo.last?.isEarlier == true && center.ledger.undo.last?.name == "Move of “b.txt” to Trash" }
+        await press("z", .command)
+        await check("it asks first, and No changes nothing") { asked.count == 1 && !files.fileExists(atPath: base + "/b.txt") && center.ledger.undo.last?.isEarlier == true && !center.isReverting }
+        answer = true
+        await press("z", .command)
+        await check("Yes brings the file back") { files.fileExists(atPath: base + "/b.txt") && center.active.isEmpty }
+        await check("what comes after needs no question") { center.ledger.redo.last?.isEarlier == false }
+        center.store = nil
+        center.scriptedConfirmation = nil
+
+        // Quitting while a question is open.
+        write("e/a.txt")
+        browser.list.selectForTest("a.txt")
+        await press("c", .command)
+        browser.model.open(base + "/e")
+        await check("a folder with the same name in it") { browser.model.path == base + "/e" && browser.model.phase == .ready }
+        await press("v", .command)
+        await check("the question is a sheet") { browser.window?.attachedSheet != nil && center.active.count == 1 }
+        await app.stopWorking()
+        await check("quitting answers it with Cancel, and nothing changed") {
+            center.active.isEmpty && browser.window?.attachedSheet == nil && files.contents(atPath: base + "/e/a.txt") == Data("e/a.txt".utf8) && (try? files.contentsOfDirectory(atPath: base + "/e").count) == 1
+        }
+
+        // The menu bar: no two items share keys, and each reaches something.
+        browser.model.open(root + "/repos/app", selecting: ["README.md"])
+        await check("a project for the menus") { browser.model.path == root + "/repos/app" && browser.model.status != nil }
+        browser.window?.makeFirstResponder(browser.list.table)
+        var keys: [String: [String]] = [:], dead: [String] = []
+        func look(_ menu: NSMenu) {
+            for item in menu.items {
+                if let submenu = item.submenu { look(submenu); continue }
+                // AppKit adds a few of its own, some of them twice.
+                guard let action = item.action, item.identifier == MainMenu.ours else { continue }
+                if NSApp.target(forAction: action, to: item.target, from: item) == nil { dead.append(item.title) }
+                if !item.keyEquivalent.isEmpty { keys["\(item.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control]).rawValue) \(item.keyEquivalent.unicodeScalars.map(\.value))", default: []].append(item.title) }
+            }
+        }
+        if let menu = NSApp.mainMenu { look(menu) }
+        let clashing = keys.values.filter { $0.count > 1 }
+        if !dead.isEmpty || !clashing.isEmpty { print("      dead: \(dead), clashing: \(clashing)") }
+        await check("no menu item is dead, and no shortcut is taken twice") { keys.count > 40 && dead.isEmpty && clashing.isEmpty }
+
+        // Motion.
+        if Motion.isOn {
+            browser.model.open(root)
+            await check("a folder with many files") { browser.model.path == root && browser.model.phase == .ready && table.numberOfRows > 200 }
+            var moved = 0
+            browser.list.sort(by: .modified)
+            await check("rows glide to their new places") {
+                table.enumerateAvailableRowViews { row, _ in if row.layer?.animationKeys()?.isEmpty == false { moved += 1 } }
+                return moved > 3
+            }
+            var order: [CGFloat] = []
+            for row in 0..<3 { if let layer = table.rowView(atRow: row, makeIfNecessary: false)?.layer { order.append(layer.position.y) } }
+            await check("in the direction rows are counted") { order.count == 3 && order == order.sorted() && order[0] < order[2] }
+            browser.list.sort(by: .name)
+        }
+
+        // Settings that reach outside, here in a place of their own.
+        let viewer = SystemSetup.viewer, real = CFPreferencesCopyValue("NSFileViewer" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+        app.showWelcome(nil)
+        await check("the welcome screen opens from Help") { WelcomeWindow.window?.isKeyWindow == true }
+        await check("the switch works, and not on the Mac's own setting") {
+            viewer.turnOn() && viewer.isOn && real == CFPreferencesCopyValue("NSFileViewer" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? String
+        }
+        viewer.turnOff()
+        audit("welcome", WelcomeWindow.window)
+        await press("\r")
+        await check("Return closes it") { WelcomeWindow.window?.isVisible == false }
+        await press(",", .command)
+        await check("Settings open") { SettingsWindow.window?.isKeyWindow == true }
+        audit("settings", SettingsWindow.window)
+        await press("w", .command)
+        await check("and close") { SettingsWindow.window?.isVisible == false && browser.window?.isKeyWindow == true }
+
+        // For VoiceOver: whatever can be used has a name.
+        browser.model.open(root + "/repos/app", selecting: ["README.md"])
+        await check("a project for the audit") { browser.model.path == root + "/repos/app" && browser.model.status != nil }
+        browser.showFilter(nil)
+        audit("list", browser.window)
+        await press("\u{1b}")
+        await press("3", .command)
+        try? await Task.sleep(for: .milliseconds(400))
+        audit("columns", browser.window)
+        await press("2", .command)
+        await press("k", .command)
+        try? await Task.sleep(for: .milliseconds(300))
+        audit("palette", browser.palette.contentView.window)
+        await press("\u{1b}")
+        await check("everything that can be used has a name") { nameless.isEmpty }
+        nameless.forEach { print("      no name: \($0)") }
+        contrast()
+    }
+
+    private static var nameless: [String] = []
+
+    private static func audit(_ place: String, _ window: NSWindow?) {
+        var seen = 0
+        func walk(_ element: Any, _ depth: Int) {
+            guard depth < 40, let element = element as? any NSAccessibilityProtocol else { return }
+            if element.isAccessibilityElement() {
+                seen += 1
+                let usable: [NSAccessibility.Role] = [.button, .checkBox, .radioButton, .popUpButton, .menuButton, .textField, .link, .image, .splitter, .table, .progressIndicator]
+                // VoiceOver has its own words for the window's red, yellow and green buttons.
+                let isWindowButton = [.closeButton, .minimizeButton, .zoomButton, .fullScreenButton].contains(element.accessibilitySubrole() ?? .unknown)
+                if let role = element.accessibilityRole(), usable.contains(role), !isWindowButton, element.isAccessibilityEnabled() {
+                    let words = [element.accessibilityLabel(), element.accessibilityTitle(), element.accessibilityValue() as? String, element.accessibilityHelp(), element.accessibilityPlaceholderValue(),
+                                 (element.accessibilityTitleUIElement() as? any NSAccessibilityProtocol).map { _ in "titled" }]
+                    if !words.contains(where: { $0?.isEmpty == false }) { nameless.append("\(place): \(role.rawValue) \(Swift.type(of: element)) at \(element.accessibilityFrame())") }
+                }
+            }
+            for child in element.accessibilityChildren() ?? [] { walk(child, depth + 1) }
+        }
+        if let window { walk(window, 0) }
+        checks += 1
+        if seen > 5 { print("ok    looked at \(seen) elements of \(place)") } else { failures += 1; print("FAIL  only \(seen) elements in \(place)") }
+    }
+
+    /// WCAG asks for 4.5 to 1 for small text.
+    private static func contrast() {
+        func parts(_ colour: NSColor, on back: NSColor? = nil) -> [Double] {
+            let made = colour.usingColorSpace(.sRGB)!, alpha = Double(made.alphaComponent)
+            let own = [made.redComponent, made.greenComponent, made.blueComponent].map(Double.init)
+            guard let back, alpha < 1 else { return own }
+            return zip(own, parts(back)).map { $0 * alpha + $1 * (1 - alpha) }
+        }
+        func light(_ parts: [Double]) -> Double { zip(parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).map(*).reduce(0, +) }
+        var weak: [String] = []
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                let back = NSColor.textBackgroundColor
+                for (what, colour) in [("orange", ProjectStyle.orange), ("green", ProjectStyle.green), ("teal", ProjectStyle.teal), ("blue", ProjectStyle.blue), ("red", ProjectStyle.red),
+                                       ("purple", ProjectStyle.purple), ("pink", ProjectStyle.pink), ("secondary", .secondaryLabelColor)] {
+                    let a = light(parts(colour, on: back)), b = light(parts(back)), ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+                    if ratio < 4.5 { weak.append("\(what) in \(name == .aqua ? "light" : "dark"): \(String(format: "%.1f", ratio))") }
+                }
+            }
+        }
+        print("note  colours below 4.5 to 1: \(weak)")
+        checks += 1
+        if weak.contains(where: { !$0.hasPrefix("secondary") }) { failures += 1; print("FAIL  our own colours can be read") } else { print("ok    our own colours can be read") }
+    }
+
     /// Files held over the window, as AppKit would describe them.
     private final class StandInDrag: NSObject, NSDraggingInfo {
         let draggingPasteboard = NSPasteboard.withUniqueName()
@@ -768,7 +1075,7 @@ enum SelfTest {
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43,
     ]
 
     private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) async {
@@ -822,7 +1129,7 @@ enum SelfTest {
         let browser = NSApp.windows.compactMap { $0.windowController as? BrowserWindowController }.first
         print("      key: \(NSApp.keyWindow?.title ?? "-"), focus: \(NSApp.keyWindow?.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "-"),",
               "sheet: \(browser?.window?.attachedSheet != nil), active: \(OperationCenter.shared.active.map(\.title)),",
-              "clipboard: \(FileClipboard.shared.paths.map(PathTools.name)), at: \(browser?.model.path ?? "-"), selected: \(browser?.list.selectedItems.map(\.name) ?? [])")
+              "clipboard: \(FileClipboard.shared.paths.map(PathTools.name)), at: \(browser?.model.path ?? "-"), selected: \(browser?.list.selectedItems.map(\.name) ?? []), palette: \(browser?.palette.isVisible == true ? browser!.palette.rows.prefix(4).map { String(describing: $0).prefix(90) } : [])")
         return false
     }
 }

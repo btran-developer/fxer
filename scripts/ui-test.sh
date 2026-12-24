@@ -4,7 +4,9 @@ source "$(dirname "$0")/env.sh"
 # Not in build/, where a copy may be in use.
 scripts/build.sh --debug --out .build-ui
 DIR="$(mktemp -d /private/tmp/fxer-ui-test.XXXXXX)"
-trap 'rm -rf "$DIR"' EXIT
+# macOS should not take this copy for the FXer that other apps open.
+FORGET=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/FXer.app" > /dev/null 2>&1 || true' EXIT
 # Through `open`, because macOS only lets apps started that way come to the front.
 mkdir "$DIR/files"
 open -n -W --stdout "$DIR/log" --stderr "$DIR/log" .build-ui/FXer.app --args --self-test --folder "$DIR/files"

@@ -8,7 +8,9 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
+///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
+///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
+///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
 ///     FXer --snapshot out.png --folder /some/folder --progress
@@ -26,7 +28,11 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--measure") else { return false }
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--measure") else {
+            // A mistyped option must not start the real thing, with its real preferences.
+            if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) { fail("unknown option \(unknown)") }
+            return false
+        }
         guard let folder = value("--folder") else { fail("--folder is missing") }
 
         Settings.isEphemeral = true
@@ -36,6 +42,7 @@ enum DevTools {
         Settings.habits = FolderHabits()
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
+        Settings.showsColumns = arguments.contains("--columns")
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.
@@ -52,6 +59,7 @@ enum DevTools {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
             if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
+            if let seconds = value("--soak").flatMap({ Int($0) }) { await soak(folder, seconds) }
             if arguments.contains("--measure-git") { await measureGit(folder) }
             if arguments.contains("--progress") { OperationCenter.shared.addSample() }
             if let output, let item = value("--conflict") { await snapshotConflict(folder, item, to: output) }
@@ -92,6 +100,11 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1))
             frame = ShortcutsWindow.window?.contentView
         }
+        if arguments.contains("--welcome") || arguments.contains("--settings") {
+            arguments.contains("--welcome") ? WelcomeWindow.show() : SettingsWindow.show()
+            try? await Task.sleep(for: .seconds(1))
+            frame = (WelcomeWindow.window ?? SettingsWindow.window)?.contentView
+        }
         if let text = value("--palette") {
             for path in ["website", "website/src", "website", "design notes"] { Settings.habits.visit((PathTools.parent(of: folder) ?? "") + "/" + path) }
             browser.showPalette(nil)
@@ -105,7 +118,7 @@ enum DevTools {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if arguments.contains("--shortcuts") || arguments.contains("--panel") {
+            if arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 draw(frame).draw(in: frame.bounds)
@@ -226,6 +239,34 @@ enum DevTools {
         times.sort()
         print(String(format: "palette: %d names, %d keystrokes, median: %.1f ms, 95%%: %.1f ms, slowest: %.1f ms; typing held up at most %.1f ms; index made in %.0f ms",
                      index.count, times.count, times[times.count / 2], times[times.count * 95 / 100], times.last!, blocked.max()!, building))
+        exit(0)
+    }
+
+    /// Left alone, with a list in one tab and columns in another, while something else changes the files.
+    private static func soak(_ folder: String, _ seconds: Int) async -> Never {
+        let browser = AppDelegate.shared.openWindow(at: folder, columns: false)
+        AppDelegate.shared.openTab(at: folder, beside: browser.window)
+        browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setColumns(true)
+        func spent() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+        }
+        func memory() -> Double {
+            var info = rusage_info_v4()
+            _ = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) } }
+            return Double(info.ri_phys_footprint) / 1e6
+        }
+        func files() -> Int { (try? FileManager.default.contentsOfDirectory(atPath: "/dev/fd").count) ?? -1 }
+        let step = 30
+        var before = spent()
+        for elapsed in stride(from: step, through: seconds, by: step) {
+            try? await Task.sleep(for: .seconds(step))
+            let now = spent()
+            print(String(format: "%4d s  cpu %.2f%%  memory %.1f MB  open files %d  rows %d  git readings %d", elapsed, (now - before) / Double(step) * 100, memory(), files(), browser.list.table.numberOfRows, Repository.readings))
+            fflush(stdout)
+            before = now
+        }
         exit(0)
     }
 

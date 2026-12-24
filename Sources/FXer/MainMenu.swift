@@ -50,6 +50,7 @@ enum MainMenu {
             item("Preview", #selector(Browser.togglePreview)),
             item("Quick Look", #selector(Browser.toggleQuickLook), "y"),
             item("Show in Enclosing Folder", #selector(Browser.revealSelection), "\r"),
+            item("Show in Finder", #selector(Browser.showInFinder)),
             .separator(),
             item("Open in Editor", #selector(Browser.openInEditor), "e", [.command, .shift]),
             item("Open in Terminal", #selector(Browser.openInTerminal), "t", [.command, .shift]),
@@ -85,6 +86,9 @@ enum MainMenu {
             sort.submenu?.addItem(entry)
         }
         _ = add("View", [
+            item("As List", #selector(Browser.showAsList), "2"),
+            item("As Columns", #selector(Browser.showAsColumns), "3"),
+            .separator(),
             item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
             item("Quiet Folders in Projects", #selector(AppDelegate.toggleQuietFolders)),
             sort,
@@ -135,7 +139,10 @@ enum MainMenu {
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
         ])
-        NSApp.helpMenu = add("Help", [item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/")])
+        NSApp.helpMenu = add("Help", [
+            item("Welcome to FXer", #selector(AppDelegate.showWelcome)),
+            item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/"),
+        ])
         return main
     }
 
@@ -247,6 +254,7 @@ enum MainMenu {
             item("Open in Editor", #selector(Browser.openInEditor)),
             item("Open in Terminal", #selector(Browser.openInTerminal)),
             openIn(),
+            item("Show in Finder", #selector(Browser.showInFinder)),
             .separator(),
             item("Rename", #selector(Browser.renameSelection)),
             item("Duplicate", #selector(Browser.duplicateSelection)),

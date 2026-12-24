@@ -3,6 +3,7 @@ import FXCore
 
 /// The list itself: a table that also understands Return, Space and right-click the way Finder users expect.
 final class FileTableView: NSTableView {
+    weak var pane: Pane?
     var onOpen: (() -> Void)?
     var onQuickLook: (() -> Void)?
     var onRename: (() -> Void)?
@@ -13,6 +14,8 @@ final class FileTableView: NSTableView {
     var onDragEnd: (() -> Void)?
     /// Right and left arrow. Returns false when they mean nothing here.
     var onFold: ((Bool) -> Bool)?
+    /// It got the keyboard, by a click or otherwise.
+    var onFocus: (() -> Void)?
 
     private var slowClick: Task<Void, Never>?
 
@@ -32,6 +35,11 @@ final class FileTableView: NSTableView {
             try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
             if !Task.isCancelled, selectedRowIndexes == [row] { onRename?() }
         }
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        defer { onFocus?() }
+        return super.becomeFirstResponder()
     }
 
     override func draggingExited(_ sender: (any NSDraggingInfo)?) {
@@ -85,6 +93,18 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     }()
     private var hasStack = false
     private let line = NSStackView()
+    private lazy var arrow: NSImageView = {
+        let made = NSImageView(image: NSImage(systemSymbolName: "chevron.right", accessibilityDescription: nil)!)
+        made.symbolConfiguration = .init(pointSize: 8.5, weight: .semibold)
+        made.setAccessibilityElement(false)
+        made.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(made)
+        NSLayoutConstraint.activate([made.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -1), made.centerYAnchor.constraint(equalTo: centerYAnchor)])
+        hasArrow = true
+        return made
+    }()
+    private var hasArrow = false
+    private var markEnd: NSLayoutConstraint!
     private var markColour = NSColor.labelColor
     /// `M`, or a dot when something inside has changed.
     private let mark = NSTextField(labelWithString: "")
@@ -97,6 +117,8 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         var hasChangesInside = false
         var isIgnored = false
         var mayHaveStack = false
+        /// In columns: there is more to the right.
+        var leadsOn = false
     }
 
     init() {
@@ -118,13 +140,14 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         line.spacing = 7
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
+        markEnd = mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
         NSLayoutConstraint.activate([
             icon.widthAnchor.constraint(equalToConstant: 18),
             icon.heightAnchor.constraint(equalToConstant: 18),
             line.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 2),
             line.trailingAnchor.constraint(lessThanOrEqualTo: mark.leadingAnchor, constant: -4),
             line.centerYAnchor.constraint(equalTo: centerYAnchor),
-            mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            markEnd,
             mark.widthAnchor.constraint(equalToConstant: 14),
             mark.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
@@ -144,6 +167,8 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         }
         mark.stringValue = decoration.change?.letter ?? (decoration.hasChangesInside ? "•" : "")
         markColour = decoration.change.map(ProjectStyle.colour) ?? ProjectStyle.orange
+        if decoration.leadsOn || hasArrow { arrow.isHidden = !decoration.leadsOn }
+        markEnd.constant = decoration.leadsOn ? -12 : -2
         showMarkColour()
         mark.toolTip = decoration.change?.word ?? (decoration.hasChangesInside ? "Something inside has changed" : nil)
         mark.setAccessibilityElement(false)
@@ -191,6 +216,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         let isOnBlue = backgroundStyle == .emphasized
         mark.textColor = isOnBlue ? .alternateSelectedControlTextColor : markColour
         if hasStack { stack.isOnBlue = isOnBlue }
+        if hasArrow { arrow.contentTintColor = isOnBlue ? .alternateSelectedControlTextColor : .secondaryLabelColor }
     }
 
     private func showStack(_ stacks: [Stack]) {

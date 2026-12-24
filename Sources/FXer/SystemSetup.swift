@@ -1,0 +1,123 @@
+import AppKit
+import FXCore
+import SwiftUI
+
+/// The two things FXer can set up outside itself. Both only when asked, and both can be taken back.
+enum SystemSetup {
+    static let viewer: FileViewerSetting = {
+        let own = Bundle.main.bundleIdentifier ?? "dev.btran.fxer"
+        guard Settings.isEphemeral else { return FileViewerSetting(own: own, notes: .standard) }
+        // Test runs have preferences of their own and never touch those of the Mac.
+        let place = NSTemporaryDirectory() + "fxer-test-" + UUID().uuidString
+        return FileViewerSetting(own: own, notes: UserDefaults(suiteName: place + "-notes")!, domain: place)
+    }()
+
+    static let command = ShellCommand(script: (Bundle.main.resourcePath ?? "") + "/fx")
+
+    static func searchPath() async -> [String]? {
+        guard let shell = Launcher.loginShell else { return nil }
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: ShellCommand.searchPath(shell: shell)) }
+        }
+    }
+
+    /// At launch: macOS updates and other apps can set it back, and then it should not look as if FXer had broken.
+    static func checkViewer(in window: NSWindow?) {
+        guard viewer.wasReset, let window else { return }
+        let alert = NSAlert()
+        alert.messageText = "“Show in Finder” no longer leads to FXer."
+        alert.informativeText = "macOS or another app has changed it. You can always change it in Settings."
+        alert.addButton(withTitle: "Leave It")
+        alert.addButton(withTitle: "Use FXer Again")
+        alert.beginSheetModal(for: window) { answer in
+            if answer == .alertSecondButtonReturn { viewer.turnOn() } else { viewer.forget() }
+        }
+    }
+
+    /// Finder itself, whatever is set for "Show in Finder": its own service cannot lead back here.
+    static func showInFinder(_ paths: [String]) -> Bool {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.writeObjects(paths.map { URL(filePath: $0) as NSURL })
+        if NSPerformService("Finder/Reveal", board) { return true }
+        // Without its service, at least the folder.
+        guard let folder = paths.first.flatMap(PathTools.parent(of:)) else { return false }
+        NSWorkspace.shared.open([URL(filePath: folder)], withApplicationAt: URL(filePath: "/System/Library/CoreServices/Finder.app"), configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+        return true
+    }
+}
+
+/// "Show in Finder" from other apps leads to FXer, on or off, always as it really is.
+struct ViewerToggle: View {
+    @State private var isOn = SystemSetup.viewer.isOn
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Toggle("“Show in Finder” in other apps opens FXer", isOn: Binding(get: { isOn }, set: { wanted in
+                if wanted { failed = !SystemSetup.viewer.turnOn() } else { SystemSetup.viewer.turnOff(); failed = false }
+                isOn = SystemSetup.viewer.isOn
+            }))
+            Text(failed ? "macOS did not accept the change." : "Some apps ignore this, and some notice it only after you log out and in again.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in isOn = SystemSetup.viewer.isOn }
+    }
+}
+
+/// The `fx` command: says where it would go, and only then puts it there.
+struct CommandInstaller: View {
+    private enum Step: Equatable { case unknown, looking, known(ShellCommand.State), noAnswer, problem(String) }
+    @State private var step = Step.unknown
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Command **fx** for the terminal")
+                Spacer(minLength: 16)
+                switch step {
+                case .looking: ProgressView().controlSize(.small)
+                case .known(.ready(let link)):
+                    Button("Cancel") { step = .unknown }
+                    Button("Add Link") { finish(SystemSetup.command.install(at: link)) }.buttonStyle(.borderedProminent)
+                case .known(.installed(let link)): Button("Remove") { finish(SystemSetup.command.uninstall(link)) }
+                default: Button("Set Up…") { look() }
+                }
+            }
+            Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        .onAppear {
+            // Without asking the shell: only whether it is there.
+            let usual = [".local/bin", "bin", ".bin"].map { NSHomeDirectory() + "/" + $0 } + ["/usr/local/bin", "/opt/homebrew/bin"]
+            if case .installed(let link) = SystemSetup.command.state(path: usual) { step = .known(.installed(link)) }
+        }
+    }
+
+    private var text: String {
+        switch step {
+        case .unknown: "fx opens the current folder here, and fx some/file shows that file."
+        case .looking: "Asking your shell where it looks for commands…"
+        case .known(.ready(let link)): "This adds one link, at \(tilde(link)), and changes nothing else."
+        case .known(.installed(let link)): "It is at \(tilde(link)). Open a new terminal window if it isn’t found yet."
+        case .known(.taken(let other)): "There already is another fx, at \(tilde(other)). It was left alone."
+        case .known(.noFolder): "No folder of yours is on the shell’s PATH. Make ~/.local/bin, add it to PATH in your shell’s settings, and try again."
+        case .noAnswer: "Your shell did not say where it looks for commands. Nothing was changed."
+        case .problem(let text): text
+        }
+    }
+
+    private func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+
+    private func look() {
+        step = .looking
+        Task {
+            guard let path = await SystemSetup.searchPath() else { return step = .noAnswer }
+            step = .known(SystemSetup.command.state(path: path))
+        }
+    }
+
+    private func finish(_ problem: String?) {
+        if let problem { step = .problem(problem) } else { look() }
+    }
+}

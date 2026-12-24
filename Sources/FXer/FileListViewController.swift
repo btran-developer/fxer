@@ -5,7 +5,26 @@ import SwiftUI
 /// The rows of one folder, the messages shown when there are none, and the path bar.
 final class FileListViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, BrowserModelDelegate {
     let model: BrowserModel
-    let table = FileTableView()
+    /// The whole list, for when there are no columns.
+    let whole: Pane
+    let columns = ColumnsView()
+    /// Where the work happens: the whole list, or one of the columns.
+    private(set) var active: Pane
+    var table: FileTableView { active.table }
+    private var scroll: NSScrollView { active.scroll }
+    private var rows: [ListRow] { get { active.rows } set { active.rows = newValue } }
+    /// Finder's column view, chosen for this tab.
+    private(set) var wantsColumns: Bool
+    /// What changed and finds from subfolders come from many places, so those are always a list.
+    private var showsColumns: Bool { wantsColumns && model.changes == nil && model.search == nil }
+    /// Where the columns began when a list last took their place.
+    private var firstColumn: String?
+    private let columnPreview = PreviewView(isColumn: true)
+    private var nextTask: Task<Void, Never>?
+    /// The keys and clicks of every table lead to the same actions.
+    var configure: ((FileTableView) -> Void)? { didSet { configure?(whole.table) } }
+    /// Whether a file is already shown beside the list.
+    var isPreviewed: (() -> Bool)?
     let pathBar = PathBar()
     let projectBar = ProjectBar()
     let changesBar = ChangesBar()
@@ -23,14 +42,10 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var onSettled: (() -> Void)?
     var onTrashQuiet: (() -> Void)?
 
-    private let scroll = NSScrollView()
     private var stateView: NSView?
     private var shownState: FolderState?
     private var topWithoutBars: NSLayoutConstraint!
     private var topWithBars: NSLayoutConstraint!
-    /// Rows as the table last saw them, which is what names an anchor after a change.
-    private var rows: [ListRow] = []
-    private var isQuietExpanded = false
     private var isRestoringSelection = false
     private var renaming: NameCell?
     private var hasDeferredUpdate = false
@@ -45,8 +60,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         return formatter
     }()
 
-    init(model: BrowserModel) {
+    init(model: BrowserModel, columns wantsColumns: Bool = Settings.showsColumns) {
         self.model = model
+        self.wantsColumns = wantsColumns
+        whole = Pane(model, isColumn: false)
+        active = whole
         super.init(nibName: nil, bundle: nil)
         model.delegate = self
     }
@@ -54,13 +72,80 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    var selectedItems: [FileItem] { table.selectedRowIndexes.filter { $0 < rows.count }.compactMap { rows[$0].item } }
+    var selectedItems: [FileItem] { active.selectedItems }
+    private var panes: [Pane] { [whole] + columns.panes }
+    private func pane(of table: Any?) -> Pane { (table as? FileTableView)?.pane ?? whole }
 
     // MARK: Views
 
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 520))
 
+        setUp(whole)
+        drops.onSpring = { [weak self] in self?.model.open($0) }
+        NotificationCenter.default.addObserver(self, selector: #selector(cutDidChange), name: FileClipboard.didChange, object: nil)
+        addColumn(.name, "Name", width: 330, min: 160)
+        addColumn(.modified, "Date Modified", width: 170, min: 90)
+        addColumn(.size, "Size", width: 80, min: 60)
+        addColumn(.kind, "Kind", width: 150, min: 80)
+        table.sortDescriptors = [NSSortDescriptor(key: model.order.column.rawValue, ascending: model.order.ascending)]
+        if !Settings.isEphemeral {
+            table.autosaveName = "files"
+            table.autosaveTableColumns = true
+        }
+
+        for bar in [projectBar, changesBar, filterBar] {
+            bar.isHidden = true
+            bars.addArrangedSubview(bar)
+            bar.widthAnchor.constraint(equalTo: bars.widthAnchor).isActive = true
+        }
+        bars.orientation = .vertical
+        bars.spacing = 0
+        bars.setHuggingPriority(.required, for: .vertical)
+        changesBar.onClose = { [weak self] in _ = self?.endFilter() }
+        changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
+        NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
+        filterBar.onChange = { [weak self] in self?.model.setFilter($0, subfolders: $1) }
+        filterBar.onClose = { [weak self] in _ = self?.endFilter() }
+        filterBar.onOpen = { [weak self] in self?.table.onOpen?() }
+        filterBar.onMoveDown = { [weak self] in
+            guard let self else { return }
+            view.window?.makeFirstResponder(table)
+            if table.selectedRow < 0 { selectFirst() }
+        }
+        // Rows pass below the glass of the toolbar, unless there are bars in between.
+        topWithoutBars = whole.topAnchor.constraint(equalTo: view.topAnchor)
+        topWithBars = whole.topAnchor.constraint(equalTo: bars.bottomAnchor)
+        let noBars = bars.heightAnchor.constraint(equalToConstant: 0)
+        noBars.priority = .init(1)
+        columns.isHidden = true
+        for child in [whole, columns, bars, progress, pathBar] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(child)
+        }
+        NSLayoutConstraint.activate([
+            topWithoutBars,
+            bars.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            bars.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bars.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            whole.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            whole.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            whole.bottomAnchor.constraint(equalTo: progress.topAnchor),
+            columns.topAnchor.constraint(equalTo: bars.bottomAnchor), noBars,
+            columns.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            columns.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            columns.bottomAnchor.constraint(equalTo: progress.topAnchor),
+            progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            progress.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            progress.bottomAnchor.constraint(equalTo: pathBar.topAnchor),
+            pathBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            pathBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            pathBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+    }
+
+    private func setUp(_ pane: Pane) {
+        let table = pane.table
         table.floatsGroupRows = false
         table.style = .inset
         table.rowHeight = 26
@@ -75,67 +160,19 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
         table.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: false)
         table.draggingDestinationFeedbackStyle = .regular
-        table.isOnName = { [weak self] point, row in
-            guard let self, let cell = nameCell(row) else { return false }
-            return cell.isOnName(cell.convert(point, from: table))
+        table.isOnName = { [weak self, weak pane] point, row in
+            guard let self, let pane, let cell = nameCell(row, in: pane) else { return false }
+            return cell.isOnName(cell.convert(point, from: pane.table))
         }
         table.onDragEnd = { [weak self] in self?.drops.end() }
-        drops.onSpring = { [weak self] in self?.model.open($0) }
-        NotificationCenter.default.addObserver(self, selector: #selector(cutDidChange), name: FileClipboard.didChange, object: nil)
-        addColumn(.name, "Name", width: 330, min: 160)
-        addColumn(.modified, "Date Modified", width: 170, min: 90)
-        addColumn(.size, "Size", width: 80, min: 60)
-        addColumn(.kind, "Kind", width: 150, min: 80)
-        table.sortDescriptors = [NSSortDescriptor(key: model.order.column.rawValue, ascending: model.order.ascending)]
-        if !Settings.isEphemeral {
-            table.autosaveName = "files"
-            table.autosaveTableColumns = true
-        }
-
-        scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        for bar in [projectBar, changesBar, filterBar] {
-            bar.isHidden = true
-            bars.addArrangedSubview(bar)
-            bar.widthAnchor.constraint(equalTo: bars.widthAnchor).isActive = true
-        }
-        bars.orientation = .vertical
-        bars.spacing = 0
-        bars.setHuggingPriority(.required, for: .vertical)
-        changesBar.onClose = { [weak self] in _ = self?.endFilter() }
-        changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
-        table.onFold = { [weak self] in self?.setQuietExpanded($0) ?? false }
-        NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
-        filterBar.onChange = { [weak self] in self?.model.setFilter($0, subfolders: $1) }
-        filterBar.onClose = { [weak self] in _ = self?.endFilter() }
-        filterBar.onOpen = { [weak self] in self?.table.onOpen?() }
-        filterBar.onMoveDown = { [weak self] in
-            guard let self else { return }
-            view.window?.makeFirstResponder(table)
-            if table.selectedRow < 0 { selectFirst() }
-        }
-        topWithoutBars = scroll.topAnchor.constraint(equalTo: view.topAnchor)
-        topWithBars = scroll.topAnchor.constraint(equalTo: bars.bottomAnchor)
-        for child in [scroll, bars, progress, pathBar] {
-            child.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(child)
-        }
-        NSLayoutConstraint.activate([
-            topWithoutBars,
-            bars.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            bars.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            bars.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: progress.topAnchor),
-            progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            progress.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            progress.bottomAnchor.constraint(equalTo: pathBar.topAnchor),
-            pathBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            pathBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            pathBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-        ])
+        table.onFold = { [weak self] in self?.fold($0) ?? false }
+        guard pane.isColumn else { return }
+        table.headerView = nil
+        table.backgroundColor = .clear
+        table.setAccessibilityLabel("Files in \(PathTools.name(of: pane.path))")
+        table.addTableColumn(NSTableColumn(identifier: .init(ItemOrder.Column.name.rawValue)))
+        table.onFocus = { [weak self, weak pane] in if let pane { self?.enter(pane) } }
+        configure?(table)
     }
 
     private func addColumn(_ column: ItemOrder.Column, _ title: String, width: CGFloat, min: CGFloat) {
@@ -197,6 +234,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     private func showKind(_ shows: Bool) {
+        let table = whole.table
         guard let kind = table.tableColumn(withIdentifier: .init(ItemOrder.Column.kind.rawValue)), kind.isHidden == shows,
               let name = table.tableColumn(withIdentifier: .init(ItemOrder.Column.name.rawValue)) else { return }
         // The table fits the names again when the column returns. When it goes, that isn't enough if
@@ -240,7 +278,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     func locationDidChange() {
         if !filterBar.isHidden { showFilterBar(false) }
-        isQuietExpanded = false
+        whole.isQuietExpanded = false
+        whole.path = model.path
+        if showsColumns { arrangeColumns() } else { layOut(columns: false) }
         pathBar.show(path: model.path)
         table.setAccessibilityLabel("Files in \(PathTools.name(of: model.path))")
         onLocationChange?()
@@ -255,8 +295,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             }
             renaming?.endEditing(nil)
         }
+        if showsColumns != active.isColumn { switchView() }
+        let isAhead = active.isAhead
         switch change {
         case .slow:
+            if isAhead { return }
             replaceRows([], selecting: [])
             updateBars()
             show(.loading)
@@ -264,11 +307,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             return
         case .arrived(let state):
             // Coming up out of a generated folder, it should be there to see.
-            if model.quiet.contains(where: { state.selection.contains($0.key) }) { isQuietExpanded = true }
+            if model.quiet.contains(where: { state.selection.contains($0.key) }) { active.isQuietExpanded = true }
             updateBars()
-            replaceRows(makeRows(), selecting: state.selection)
+            active.isAhead = false
+            let selection = isAhead ? active.selectedKeys : state.selection, anchor = isAhead ? scrollAnchor() : nil
+            replaceRows(makeRows(active), selecting: selection)
+            if selectsFirst { selectsFirst = false; if table.selectedRow < 0 { selectFirst() } }
             table.layoutSubtreeIfNeeded()
-            if let offset = state.scrollOffset {
+            if isAhead {
+                restore(anchor)
+            } else if let offset = state.scrollOffset {
                 scrollTo(offset)
             } else {
                 scrollTo(topOffset)
@@ -277,29 +325,32 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         case .filtered:
             if model.changes != nil, model.filterText.isEmpty, !filterBar.isHidden { showFilterBar(false) }
             updateBars()
-            replaceRows(makeRows(), selecting: selectedKeys)
+            replaceRows(makeRows(active), selecting: active.selectedKeys)
             if table.selectedRow < 0, model.isFiltering || model.changes != nil { selectFirst() }
             scrollTo(topOffset)
         case .updated(let wanted):
             let anchor = scrollAnchor()
             updateBars()
-            if let wanted, model.quiet.contains(where: { wanted.contains($0.key) }) { isQuietExpanded = true }
-            replaceRows(makeRows(), selecting: wanted ?? selectedKeys)
-            restore(anchor)
+            if let wanted, model.quiet.contains(where: { wanted.contains($0.key) }) { active.isQuietExpanded = true }
+            // Finds that are still coming in would only flicker, and so would a folder that changes all the time.
+            let change = { [self] in
+                replaceRows(makeRows(active), selecting: wanted ?? active.selectedKeys)
+                restore(anchor)
+            }
+            if model.search == nil, !model.isBusy { glide(change) } else { change() }
             if wanted != nil, let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
         }
         showStateIfNeeded()
         updateCounts()
         updateFilterStatus()
-        onSelectionChange?()
+        if active.isColumn { columns.arrange() }
+        selectionChanged()
         if case .arrived = change { onSettled?(); onArrival?() }
         if let name = renameWhenShown, selectedItems.map(\.name) == [name] {
             renameWhenShown = nil
             beginRename()
         }
     }
-
-    private var selectedKeys: Set<String> { Set(table.selectedRowIndexes.filter { $0 < rows.count }.map { rows[$0].key }) }
 
     private func selectFirst() {
         if let row = rows.firstIndex(where: { $0.item != nil }) { table.selectRowIndexes([row], byExtendingSelection: false) }
@@ -312,11 +363,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var rowKeys: [String] { rows.map(\.key) }
     #endif
 
-    private func makeRows() -> [ListRow] {
+    private func makeRows(_ pane: Pane) -> [ListRow] {
+        let model = pane.model
+        pane.quiet = model.quiet
         guard model.changes != nil else {
-            QuietSizes.shared.measure(model.quiet.map(\.path))
+            QuietSizes.shared.measure((showsColumns ? columns.panes : [whole]).flatMap { $0.quiet.map(\.path) })
             guard !model.quiet.isEmpty else { return model.items.map(ListRow.item) }
-            return model.items.map(ListRow.item) + [.quiet] + (isQuietExpanded ? model.quiet.map(ListRow.item) : [])
+            return model.items.map(ListRow.item) + [.quiet] + (pane.isQuietExpanded ? model.quiet.map(ListRow.item) : [])
         }
         var made: [ListRow] = []
         for section in ChangeSection.allCases {
@@ -327,10 +380,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         return made
     }
 
-    private func replaceRows(_ new: [ListRow], selecting names: Set<String>) {
+    private func glide(_ change: () -> Void) {
+        let pane = active
+        Motion.glide(pane.table, key: { pane.rows.indices.contains($0) ? pane.rows[$0].key : nil }, change)
+    }
+
+    private func replaceRows(_ new: [ListRow], selecting names: Set<String>, in pane: Pane? = nil) {
         isRestoringSelection = true
         defer { isRestoringSelection = false }
-        rows = new
+        let pane = pane ?? active, table = pane.table
+        pane.rows = new
         table.reloadData()
         let selection = names.isEmpty ? IndexSet() : IndexSet(new.indices.filter { names.contains(new[$0].key) })
         table.selectRowIndexes(selection, byExtendingSelection: false)
@@ -343,16 +402,19 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         showDecorations()
     }
 
-    private func showDecorations() {
-        table.enumerateAvailableRowViews { _, row in
-            if rows.indices.contains(row), let item = rows[row].item { nameCell(row)?.show(item, decoration(for: item)) }
+    private func showDecorations() { showsColumns ? columns.panes.forEach(showDecorations) : showDecorations(in: whole) }
+
+    private func showDecorations(in pane: Pane) {
+        pane.table.enumerateAvailableRowViews { _, row in
+            if pane.rows.indices.contains(row), let item = pane.rows[row].item { nameCell(row, in: pane)?.show(item, decoration(for: item, in: pane)) }
         }
     }
 
-    private func decoration(for item: FileItem) -> NameCell.Decoration {
-        let git = model.gitMark(for: item)
-        let isQuiet = model.quiet.contains { $0.key == item.key }
-        return .init(change: git.kind, hasChangesInside: git.hasChangesInside, isIgnored: git.isIgnored || isQuiet, mayHaveStack: !isQuiet && item.change == nil)
+    private func decoration(for item: FileItem, in pane: Pane) -> NameCell.Decoration {
+        let git = pane.model.gitMark(for: item)
+        let isQuiet = pane.quiet.contains { $0.key == item.key }
+        return .init(change: git.kind, hasChangesInside: git.hasChangesInside, isIgnored: git.isIgnored || isQuiet, mayHaveStack: !isQuiet && item.change == nil,
+                     leadsOn: pane.isColumn && item.isFolder)
     }
 
     private var isQuietSelected: Bool {
@@ -360,9 +422,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     /// Right and left arrow, as in an outline. False when another row is selected.
-    private func setQuietExpanded(_ isExpanded: Bool) -> Bool {
-        guard isQuietSelected else { return false }
-        if isExpanded != isQuietExpanded { toggleQuiet() }
+    private func fold(_ isRight: Bool) -> Bool {
+        if isQuietSelected, isRight || active.isQuietExpanded {
+            if isRight != active.isQuietExpanded { toggleQuiet() }
+            return true
+        }
+        guard active.isColumn else { return false }
+        if isRight { goRight() } else { model.goUp() }
         return true
     }
 
@@ -373,33 +439,38 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     func toggleQuiet() {
-        isQuietExpanded.toggle()
-        replaceRows(makeRows(), selecting: selectedKeys)
-        if isQuietExpanded, let row = rows.firstIndex(where: { $0.key == ListRow.quiet.key }) {
+        active.isQuietExpanded.toggle()
+        glide { replaceRows(makeRows(active), selecting: active.selectedKeys) }
+        if active.isColumn { columns.arrange() }
+        if active.isQuietExpanded, let row = rows.firstIndex(where: { $0.key == ListRow.quiet.key }) {
             table.scrollRowToVisible(min(rows.count - 1, row + 4))
         }
         updateCounts()
     }
 
-    private func quietText() -> String {
-        let folders = model.quiet, sizes = folders.map { QuietSizes.shared.size(of: $0.path) }
+    private func quietText(_ folders: [FileItem], isShort: Bool) -> String {
+        let sizes = folders.map { QuietSizes.shared.size(of: $0.path) }
         let total = sizes.compactMap { $0?.bytes }.reduce(0, +), isFinal = sizes.allSatisfy { $0?.isFinal == true }
-        let name = folders.count == 1 ? "1 generated folder" : "\(folders.count) generated folders"
-        return name + (isFinal ? " · " : " · measuring… ") + (isFinal || total > 0 ? total.formatted(.byteCount(style: .file)) : "")
+        let name = isShort ? "\(folders.count) generated" : folders.count == 1 ? "1 generated folder" : "\(folders.count) generated folders"
+        return name + (isFinal ? " · " : isShort ? " · … " : " · measuring… ") + (isFinal || total > 0 ? total.formatted(.byteCount(style: .file)) : "")
     }
 
     @objc private func sizesDidChange() {
-        guard !model.quiet.isEmpty else { return }
-        for (row, entry) in rows.enumerated().suffix(model.quiet.count + 1) {
-            if case .quiet = entry { (table.view(atColumn: -1, row: row, makeIfNecessary: false) as? QuietCell ?? quietCells.object(forKey: table)).map(fill) }
-            else if let item = entry.item, let cell = table.view(atColumn: table.column(withIdentifier: .init("size")), row: row, makeIfNecessary: false) as? DetailCell { cell.show(sizeText(item)) }
+        for pane in panes where !pane.quiet.isEmpty { showSizes(in: pane) }
+    }
+
+    private func showSizes(in pane: Pane) {
+        let table = pane.table
+        for (row, entry) in pane.rows.enumerated().suffix(pane.quiet.count + 1) {
+            if case .quiet = entry { (table.view(atColumn: -1, row: row, makeIfNecessary: false) as? QuietCell ?? quietCells.object(forKey: table)).map { fill($0, pane) } }
+            else if !pane.isColumn, let item = entry.item, let cell = table.view(atColumn: table.column(withIdentifier: .init("size")), row: row, makeIfNecessary: false) as? DetailCell { cell.show(sizeText(item)) }
         }
     }
 
     private let quietCells = NSMapTable<NSTableView, QuietCell>.weakToWeakObjects()
 
-    private func fill(_ cell: QuietCell) {
-        cell.show(quietText(), names: model.quiet.map(\.name).joined(separator: ", "), isExpanded: isQuietExpanded)
+    private func fill(_ cell: QuietCell, _ pane: Pane) {
+        cell.show(quietText(pane.quiet, isShort: pane.isColumn), names: pane.quiet.map(\.name).joined(separator: ", "), isExpanded: pane.isQuietExpanded, isNarrow: pane.isColumn)
     }
 
     private func sizeText(_ item: FileItem) -> String {
@@ -410,8 +481,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     // MARK: Renaming
 
-    private func nameCell(_ row: Int) -> NameCell? {
-        guard rows.indices.contains(row), rows[row].item != nil else { return nil }
+    private func nameCell(_ row: Int, in pane: Pane? = nil) -> NameCell? {
+        let pane = pane ?? active, table = pane.table
+        guard pane.rows.indices.contains(row), pane.rows[row].item != nil else { return nil }
         return table.view(atColumn: table.column(withIdentifier: .init(ItemOrder.Column.name.rawValue)), row: row, makeIfNecessary: true) as? NameCell
     }
 
@@ -435,11 +507,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     /// For a new folder, which is there a moment before its row is.
     func renameOnceShown(_ name: String) { renameWhenShown = name }
 
-    @objc private func cutDidChange() {
-        table.enumerateAvailableRowViews { _, row in
-            if rows.indices.contains(row), let item = rows[row].item { nameCell(row)?.show(item, decoration(for: item)) }
-        }
-    }
+    @objc private func cutDidChange() { showDecorations() }
 
     // MARK: Keeping the scroll position
 
@@ -485,6 +553,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:
             show(model.changes?.scope != .sinceCommit ? .nothingRecent : model.status?.commit == nil ? .noCommits : .clean)
         case .ready where rows.isEmpty && model.isFiltering: show(.noMatches(model.filterText, canWiden: !model.includesSubfolders))
+        case .ready where rows.isEmpty && active.isColumn && model.hiddenCount == 0: show(nil)
         case .ready where rows.isEmpty: show(model.hiddenCount > 0 ? .onlyHidden(model.hiddenCount) : .empty)
         default: show(nil)
         }
@@ -515,6 +584,15 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         ))
         hosted.safeAreaRegions = [] // The bars above are already kept clear of.
         hosted.translatesAutoresizingMaskIntoConstraints = false
+        if active.isColumn {
+            active.addSubview(hosted)
+            NSLayoutConstraint.activate([
+                hosted.topAnchor.constraint(equalTo: active.topAnchor), hosted.bottomAnchor.constraint(equalTo: active.bottomAnchor),
+                hosted.leadingAnchor.constraint(equalTo: active.scroll.leadingAnchor), hosted.trailingAnchor.constraint(equalTo: active.scroll.trailingAnchor),
+            ])
+            stateView = hosted
+            return
+        }
         view.addSubview(hosted)
         NSLayoutConstraint.activate([
             hosted.topAnchor.constraint(equalTo: topWithBars.isActive ? bars.bottomAnchor : view.safeAreaLayoutGuide.topAnchor),
@@ -547,17 +625,18 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     @objc private func doubleClicked() {
-        if table.clickedRow >= 0, rows[table.clickedRow].item != nil { table.onOpen?() }
+        if table.clickedRow >= 0, table.clickedRow < rows.count, rows[table.clickedRow].item != nil { table.onOpen?() }
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { pane(of: tableView).rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        guard let column, let kind = ItemOrder.Column(rawValue: column.identifier.rawValue) else { return wideCell(row) }
-        guard let item = rows[row].item else { return nil }
+        let pane = pane(of: tableView)
+        guard let column, let kind = ItemOrder.Column(rawValue: column.identifier.rawValue) else { return wideCell(row, pane) }
+        guard let item = pane.rows[row].item else { return nil }
         if kind == .name {
             let cell = tableView.makeView(withIdentifier: NameCell.id, owner: nil) as? NameCell ?? NameCell()
-            cell.show(item, decoration(for: item))
+            cell.show(item, decoration(for: item, in: pane))
             return cell
         }
         let id = NSUserInterfaceItemIdentifier("cell." + column.identifier.rawValue)
@@ -573,8 +652,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     /// For rows that are not files.
-    private func wideCell(_ row: Int) -> NSView? {
-        switch rows[row] {
+    private func wideCell(_ row: Int, _ pane: Pane) -> NSView? {
+        let table = pane.table
+        switch pane.rows[row] {
         case .item: return nil
         case .heading(let title, let count):
             let cell = table.makeView(withIdentifier: HeadingCell.id, owner: nil) as? HeadingCell ?? HeadingCell()
@@ -585,28 +665,33 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             cell.onToggle = { [weak self] in self?.toggleQuiet() }
             cell.onTrash = { [weak self] in self?.onTrashQuiet?() }
             quietCells.setObject(cell, forKey: table)
-            fill(cell)
+            fill(cell, pane)
             return cell
         }
     }
 
-    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { rows.indices.contains(row) && rows[row].item == nil }
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+        let rows = pane(of: tableView).rows
+        return rows.indices.contains(row) && rows[row].item == nil
+    }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
-        if case .heading = rows[row] { false } else { true }
+        if case .heading = pane(of: tableView).rows[row] { false } else { true }
     }
 
     func tableView(_ tableView: NSTableView, typeSelectStringFor column: NSTableColumn?, row: Int) -> String? {
-        column?.identifier.rawValue == ItemOrder.Column.name.rawValue ? rows[row].item?.name : nil
+        column?.identifier.rawValue == ItemOrder.Column.name.rawValue ? pane(of: tableView).rows[row].item?.name : nil
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange old: [NSSortDescriptor]) {
-        guard let first = table.sortDescriptors.first, let key = first.key,
+        guard tableView === whole.table, let first = tableView.sortDescriptors.first, let key = first.key,
               let column = ItemOrder.Column(rawValue: key) else { return }
-        model.setOrder(ItemOrder(column, ascending: first.ascending))
+        let order = ItemOrder(column, ascending: first.ascending)
+        allModels.forEach { $0.setOrder(order) }
     }
 
     func sort(by column: ItemOrder.Column) {
+        let table = whole.table
         guard let prototype = table.tableColumn(withIdentifier: .init(column.rawValue))?.sortDescriptorPrototype else { return }
         // Choosing the current column again flips it, as clicking its header does.
         let isCurrent = model.order.column == column
@@ -616,30 +701,254 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     // MARK: Drag and drop
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
-        rows[row].item.flatMap { $0.isDeleted ? nil : $0.url as NSURL }
+        pane(of: tableView).rows[row].item.flatMap { $0.isDeleted ? nil : $0.url as NSURL }
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
         guard model.phase == .ready, model.changes == nil else { return [] }
-        let folder = dropFolder(row, operation)
-        if folder == model.path { table.setDropRow(-1, dropOperation: .on) }
-        return drops.validate(info, onto: folder, springs: folder != model.path)
+        let pane = pane(of: tableView), folder = dropFolder(row, operation, in: pane)
+        if folder == pane.path { tableView.setDropRow(-1, dropOperation: .on) }
+        return drops.validate(info, onto: folder, springs: folder != pane.path)
     }
 
     func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation operation: NSTableView.DropOperation) -> Bool {
-        guard model.phase == .ready, let request = drops.accept(info, onto: dropFolder(row, operation)) else { return false }
+        guard model.phase == .ready, let request = drops.accept(info, onto: dropFolder(row, operation, in: pane(of: tableView))) else { return false }
         onDrop?(request)
         return true
     }
 
     /// The folder under the pointer, or else the one on show.
-    private func dropFolder(_ row: Int, _ operation: NSTableView.DropOperation) -> String {
-        if operation == .on, rows.indices.contains(row), let item = rows[row].item, item.isFolder { item.path } else { model.path }
+    private func dropFolder(_ row: Int, _ operation: NSTableView.DropOperation, in pane: Pane) -> String {
+        if operation == .on, pane.rows.indices.contains(row), let item = pane.rows[row].item, item.isFolder { item.path } else { pane.path }
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         guard !isRestoringSelection else { return }
+        let pane = pane(of: notification.object)
+        // A click in another column goes there first.
+        if pane !== active { enter(pane) }
+        guard pane === active else { return }
         updateCounts()
+        selectionChanged()
+    }
+
+    private func selectionChanged() {
+        if active.isColumn { showNext() }
         onSelectionChange?()
+    }
+
+    // MARK: Columns
+
+    /// The tab's own model, and those of the columns beside the one in use.
+    var allModels: [BrowserModel] { [model] + columns.panes.map(\.model).filter { $0 !== model } }
+
+    private var selectsFirst: Bool {
+        get { active.selectsFirst }
+        set { active.selectsFirst = newValue }
+    }
+
+    func setColumns(_ wanted: Bool) {
+        guard wanted != wantsColumns else { return }
+        wantsColumns = wanted
+        Settings.showsColumns = wanted
+        guard showsColumns != active.isColumn, model.phase != .loading else { return }
+        let selection = active.selectedKeys
+        switchView()
+        if model.quiet.contains(where: { selection.contains($0.key) }) { active.isQuietExpanded = true }
+        replaceRows(makeRows(active), selecting: selection)
+        if let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
+        showStateIfNeeded()
+        if active.isColumn { columns.arrange() }
+        selectionChanged()
+    }
+
+    /// Between the list and columns, with the same folder and the same rows.
+    private func switchView() {
+        let old = active
+        show(nil)
+        if showsColumns { arrangeColumns() } else { layOut(columns: false) }
+        if active !== old {
+            active.isAhead = false
+            replaceRows(old.rows, selecting: old.selectedKeys)
+        }
+    }
+
+    private func layOut(columns shows: Bool) {
+        columns.isHidden = !shows
+        whole.isHidden = shows
+        if !shows {
+            nextTask?.cancel()
+            let hadFocus = hasFocus
+            active = whole
+            whole.path = model.path
+            if let first = columns.panes.first { firstColumn = first.path }
+            columns.panes.forEach { $0.stop(sparing: model) }
+            columns.show([], preview: nil)
+            columnPreview.stop()
+            if hadFocus { view.window?.makeFirstResponder(whole.table) }
+        }
+    }
+
+    private var hasFocus: Bool {
+        guard let first = view.window?.firstResponder as? NSView else { return false }
+        return panes.contains { first === $0.table }
+    }
+
+    private func newColumn(_ model: BrowserModel) -> Pane {
+        let pane = Pane(model, isColumn: true)
+        setUp(pane)
+        return pane
+    }
+
+    private func newColumn(at path: String) -> Pane {
+        let pane = newColumn(BrowserModel(path: path))
+        runAlone(pane)
+        return pane
+    }
+
+    private func runAlone(_ pane: Pane) { pane.runAlone { [weak self] in self?.columnDidChange($0) } }
+
+    /// Finds the column for the folder now open, or makes one, with those before it where they are known.
+    private func arrangeColumns() {
+        let path = model.path, hadFocus = hasFocus
+        var list = columns.panes
+        nextTask?.cancel()
+        show(nil)
+        if list.isEmpty, let start = firstColumn, path.hasPrefix(start == "/" ? "/" : start + "/") { list = [newColumn(at: start)] }
+        firstColumn = nil
+        if !list.contains(where: { $0.path == path }) {
+            if let last = list.lastIndex(where: { path.hasPrefix($0.path == "/" ? "/" : $0.path + "/") }) {
+                // Deeper: everything on the way there.
+                list[(last + 1)...].forEach { $0.stop(sparing: model) }
+                list = Array(list[...last])
+                var parts = path.dropFirst(list[last].path.count).split(separator: "/").map(String.init)
+                while !parts.isEmpty {
+                    let before = list[list.count - 1], name = parts.removeFirst()
+                    select(name, in: before)
+                    list.append(newColumn(at: (before.path == "/" ? "" : before.path) + "/" + name))
+                }
+            } else if let first = list.first, PathTools.parent(of: first.path) == path {
+                list.insert(newColumn(at: path), at: 0)
+            } else {
+                list.forEach { $0.stop(sparing: model) }
+                list = [newColumn(at: path)]
+            }
+        }
+        let index = list.firstIndex { $0.path == path }!
+        // One more may stay, the folder just left. What followed that no longer belongs to the selection.
+        if list.count > index + 2 { list[(index + 2)...].forEach { $0.stop(sparing: model) }; list = Array(list[...(index + 1)]) }
+        let next = list[index], old = active
+        active = next
+        next.isAhead = !next.rows.isEmpty
+        next.activate(with: model)
+        if old !== next, old.isColumn, list.contains(where: { $0 === old }) { runAlone(old) }
+        if next.isAhead {
+            let wanted = model.history.current.view.selection
+            if next.quiet.contains(where: { wanted.contains($0.key) }), !next.isQuietExpanded {
+                next.isQuietExpanded = true
+                next.rows += next.quiet.map(ListRow.item)
+                next.table.reloadData()
+            }
+            restore(selection: wanted, in: next)
+        }
+        layOut(columns: true)
+        columns.show(list, preview: nil)
+        columns.reveal(next)
+        view.window?.recalculateKeyViewLoop()
+        if hadFocus { view.window?.makeFirstResponder(next.table) }
+    }
+
+    private func restore(selection names: Set<String>, in pane: Pane) {
+        isRestoringSelection = true
+        defer { isRestoringSelection = false }
+        let found = IndexSet(pane.rows.indices.filter { names.contains(pane.rows[$0].key) })
+        if found != pane.table.selectedRowIndexes { pane.table.selectRowIndexes(found, byExtendingSelection: false) }
+        if let row = found.first { pane.table.scrollRowToVisible(row) }
+    }
+
+    /// The step on the way to the open folder, also once the rows are there.
+    private func select(_ name: String, in pane: Pane) {
+        pane.leadsTo = name
+        restore(selection: [name], in: pane)
+    }
+
+    /// A column beside the one in use has news.
+    private func columnDidChange(_ pane: Pane) {
+        guard columns.panes.contains(where: { $0 === pane }), pane !== active else { return }
+        let selection = pane.selectedKeys.isEmpty ? Set([pane.leadsTo].compactMap(\.self)) : pane.selectedKeys
+        if pane.model.quiet.contains(where: { selection.contains($0.key) }) { pane.isQuietExpanded = true }
+        let isFirst = pane.rows.isEmpty, top = pane.scroll.contentView.bounds.origin
+        let new = makeRows(pane)
+        if new.map(\.key) != pane.rows.map(\.key) || new.compactMap(\.item) != pane.rows.compactMap(\.item) {
+            replaceRows(new, selecting: selection, in: pane)
+            columns.arrange()
+            if isFirst, let row = pane.table.selectedRowIndexes.first { pane.table.scrollRowToVisible(row) } else if !isFirst { pane.scroll.contentView.scroll(to: top) }
+        } else {
+            showDecorations(in: pane)
+        }
+        pane.sayWhy()
+        if isFirst { columns.reveal(active) }
+    }
+
+    /// After a click or Tab in another column.
+    private func enter(_ pane: Pane) {
+        guard pane !== active, pane.isColumn, columns.panes.contains(where: { $0 === pane }) else { return }
+        renaming?.endEditing(nil)
+        model.open(pane.path, selecting: pane.selectedKeys)
+    }
+
+    /// The right arrow: into the selected folder, to its first item.
+    private func goRight() {
+        guard let folder = selectedItems.first, selectedItems.count == 1, folder.isFolder else { return }
+        let ready = columns.panes.first { $0.path == folder.path }
+        if let first = ready?.rows.first(where: { $0.item != nil }), ready?.selectedKeys.isEmpty == true {
+            model.open(folder.path, selecting: [first.key])
+        } else if let ready, !ready.rows.isEmpty {
+            model.open(folder.path, selecting: ready.selectedKeys)
+        } else {
+            model.open(folder.path)
+            active.selectsFirst = true
+        }
+    }
+
+    /// Beside the column in use: what is in the selected folder, or a preview of the selected file.
+    private func showNext() {
+        nextTask?.cancel()
+        // Holding an arrow key down passes many folders, and needs none of them.
+        nextTask = Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            guard !Task.isCancelled, active.isColumn else { return }
+            showNextNow()
+        }
+    }
+
+    func showNextNow() {
+        guard let index = columns.panes.firstIndex(where: { $0 === active }) else { return }
+        let before = Array(columns.panes[...index]), after = columns.panes[(index + 1)...]
+        let item = selectedItems.count == 1 ? selectedItems[0] : nil
+        let folder = item.flatMap { $0.isFolder ? $0.path : nil }
+        var preview: NSView?
+        if let item, folder == nil, isPreviewed?() != true {
+            preview = columnPreview
+            columnPreview.show(item, in: model.project?.root)
+        } else {
+            columnPreview.stop()
+        }
+        if let folder, let next = after.first, next.path == folder {
+            after.dropFirst().forEach { $0.stop(sparing: model) }
+            columns.show(before + [next], preview: nil)
+        } else {
+            after.forEach { $0.stop(sparing: model) }
+            columns.show(before + (folder.map { [newColumn(at: $0)] } ?? []), preview: preview)
+        }
+        columns.reveal(active)
+        view.window?.recalculateKeyViewLoop()
+    }
+
+    /// The tab is closing.
+    func stop() {
+        nextTask?.cancel()
+        columns.panes.forEach { $0.stop(sparing: model) }
+        columnPreview.stop()
     }
 }

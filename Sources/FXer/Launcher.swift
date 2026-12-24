@@ -54,7 +54,7 @@ final class Launcher {
     enum RunResult: Equatable { case started, copyInstead, failed(String) }
 
     /// The shell of this user's own account, whatever the environment says.
-    private static let loginShell = getpwuid(getuid()).flatMap { $0.pointee.pw_shell.map { String(cString: $0) } }
+    static let loginShell = getpwuid(getuid()).flatMap { $0.pointee.pw_shell.map { String(cString: $0) } }
 
     /// Only ever called for a command somebody picked.
     func run(_ command: RunCommand, in app: App) async -> RunResult {

@@ -29,6 +29,11 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(showsPreview, forKey: "showsPreview") } }
     }
 
+    /// What a new window starts with. Each tab keeps its own.
+    static var showsColumns: Bool = UserDefaults.standard.bool(forKey: "showsColumns") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(showsColumns, forKey: "showsColumns") } }
+    }
+
     /// Bundle identifiers. Nil means the best one installed.
     static var editor: String? = UserDefaults.standard.string(forKey: "editor") {
         didSet { if !isEphemeral { UserDefaults.standard.set(editor, forKey: "editor") } }
@@ -43,6 +48,17 @@ enum Settings {
         UserDefaults.standard.data(forKey: "folderHabits").flatMap { try? JSONDecoder().decode(FolderHabits.self, from: $0) } ?? FolderHabits()
     }() {
         didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(habits), forKey: "folderHabits") } }
+    }
+
+    /// Windows and tabs to open again.
+    static var session: SavedSession? {
+        get { isEphemeral ? nil : UserDefaults.standard.data(forKey: "session").flatMap { try? JSONDecoder().decode(SavedSession.self, from: $0) } }
+        set { if !isEphemeral { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "session") } }
+    }
+
+    static var hasWelcomed: Bool {
+        get { isEphemeral || UserDefaults.standard.bool(forKey: "hasWelcomed") }
+        set { if !isEphemeral { UserDefaults.standard.set(newValue, forKey: "hasWelcomed") } }
     }
 
     static var windowFrame: NSRect? {

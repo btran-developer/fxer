@@ -21,13 +21,49 @@ final class OperationCenter {
     var scriptedReport: ((String) -> Void)?
 
     private(set) var active: [Active] = []
-    private(set) var ledger = UndoLedger()
+    private(set) var ledger = UndoLedger() { didSet { save() } }
+    /// Nil in test runs, unless they bring their own.
+    var store: UndoStore?
+    private let saving = DispatchQueue(label: "dev.btran.fxer.undo", qos: .utility)
+    /// Answers for a person in the self-test.
+    var scriptedConfirmation: ((OperationRecord) -> Bool)?
     private(set) var isReverting = false
     private var ticker: Task<Void, Never>?
     private let queue = DispatchQueue(label: "dev.btran.fxer.operations", qos: .userInitiated, attributes: .concurrent)
 
     /// What deserves a progress bar: only what already takes a while.
     var visible: [Active] { active.filter { ContinuousClock.now - $0.started > .milliseconds(500) } }
+
+    // MARK: Keeping undo
+
+    func restore(from store: UndoStore) {
+        self.store = store
+        Task {
+            let found = await withCheckedContinuation { continuation in saving.async { continuation.resume(returning: store.load()) } }
+            // Whatever was done meanwhile counts more.
+            if ledger.undo.isEmpty, ledger.redo.isEmpty { ledger = found }
+        }
+    }
+
+    private func save() {
+        guard let store else { return }
+        let ledger = ledger
+        saving.async { store.save(ledger) }
+    }
+
+    /// Before quitting: the last save may still be under way.
+    func finishSaving() { saving.sync {} }
+
+    /// Something from before FXer was quit may be long forgotten, so its undoing gets a question.
+    private func confirm(_ record: OperationRecord, in window: NSWindow?) async -> Bool {
+        if let scriptedConfirmation { return scriptedConfirmation(record) }
+        let alert = NSAlert()
+        alert.messageText = "Undo \(record.name)?"
+        alert.informativeText = "That was \(record.date.formatted(.relative(presentation: .named))), before FXer was last quit."
+        alert.addButton(withTitle: "Undo")
+        alert.addButton(withTitle: "Cancel")
+        return await present(alert, in: window) == .alertFirstButtonReturn
+    }
 
     // MARK: Running
 
@@ -45,7 +81,18 @@ final class OperationCenter {
         }
     }
 
-    func undo(in window: NSWindow?) { revert(ledger.takeUndo(), wasUndo: true, in: window) }
+    func undo(in window: NSWindow?) {
+        guard let next = ledger.undo.last, !isReverting else { return }
+        guard next.isEarlier else { return revert(ledger.takeUndo(), wasUndo: true, in: window) }
+        isReverting = true
+        Task {
+            let isWanted = await confirm(next, in: window)
+            isReverting = false
+            // Something else may have been done while the question was open.
+            if isWanted, ledger.undo.last == next { revert(ledger.takeUndo(), wasUndo: true, in: window) }
+        }
+    }
+
     func redo(in window: NSWindow?) { revert(ledger.takeRedo(), wasUndo: false, in: window) }
 
     private func revert(_ record: OperationRecord?, wasUndo: Bool, in window: NSWindow?) {
@@ -102,6 +149,15 @@ final class OperationCenter {
     }
 
     #if DEBUG || FXER_TOOLS
+    /// As if FXer had been quit and opened again.
+    func startOver() {
+        finishSaving()
+        let store = store
+        self.store = nil
+        ledger = UndoLedger()
+        if let store { restore(from: store) }
+    }
+
     /// For a picture of the progress strip.
     func addSample() {
         let sample = begin("Copying “photos”")

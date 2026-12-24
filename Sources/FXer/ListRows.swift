@@ -53,6 +53,7 @@ final class QuietCell: NSTableCellView {
     var onTrash: (() -> Void)?
     private let arrow = NSButton()
     let label = NSTextField(labelWithString: "")
+    private var trashPlace: [NSLayoutConstraint] = []
     private let trash = NSButton(title: "Move to Trash…", target: nil, action: nil)
 
     init() {
@@ -83,20 +84,21 @@ final class QuietCell: NSTableCellView {
             arrow.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 27),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
             // Not at the far end, which can be out of sight when the columns are wider than the window.
-            trash.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 14),
-            trash.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6),
             trash.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
+        trashPlace = [trash.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 14), trash.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6)]
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ text: String, names: String, isExpanded: Bool) {
+    func show(_ text: String, names: String, isExpanded: Bool, isNarrow: Bool) {
         label.stringValue = text
         // Beside the folders it is about, and out of the way otherwise.
-        trash.isHidden = !isExpanded
+        trash.isHidden = !isExpanded || isNarrow
+        trashPlace.forEach { $0.isActive = !trash.isHidden }
         toolTip = names
         arrow.image = NSImage(systemSymbolName: isExpanded ? "chevron.down" : "chevron.right", accessibilityDescription: isExpanded ? "Fold" : "Unfold")?
             .withSymbolConfiguration(.init(pointSize: 9.5, weight: .semibold))

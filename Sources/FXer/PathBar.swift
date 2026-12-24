@@ -36,6 +36,7 @@ final class PathBar: NSView {
         status.setContentHuggingPriority(.required, for: .horizontal)
         status.setContentCompressionResistancePriority(.required, for: .horizontal)
         control.clipsToBounds = true
+        status.wantsLayer = true
 
         let line = NSBox()
         line.boxType = .separator
@@ -79,7 +80,7 @@ final class PathBar: NSView {
         guard count != shownCount else { return }
         shownCount = count
         let shown = crumbs.suffix(count)
-        var items = shown.map { crumb in
+        let items = shown.map { crumb in
             let item = NSPathControlItem()
             item.title = crumb.name
             item.image = crumb.path == "/" ? Self.diskIcon : Self.folderIcon
@@ -101,6 +102,7 @@ final class PathBar: NSView {
 
     /// A short confirmation in place of the counts, also spoken by VoiceOver.
     func flash(_ message: String) {
+        Motion.fadeText(of: status)
         status.stringValue = message
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
@@ -109,6 +111,7 @@ final class PathBar: NSView {
             try? await Task.sleep(for: .seconds(1.8))
             guard !Task.isCancelled else { return }
             messageTask = nil
+            Motion.fadeText(of: status)
             status.stringValue = countText
         }
     }

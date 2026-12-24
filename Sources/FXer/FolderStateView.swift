@@ -17,6 +17,8 @@ struct FolderStateView: View {
     let goToNearest: () -> Void
     let retry: () -> Void
     let widen: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hasAppeared = false
 
     var body: some View {
         Group {
@@ -43,7 +45,12 @@ struct FolderStateView: View {
                     if canWiden { Button("Search Subfolders", action: widen) }
                 }
             case .clean:
-                ContentUnavailableView("All clean", systemImage: "checkmark.seal", description: Text("Nothing changed since your last commit."))
+                ContentUnavailableView {
+                    Label("All clean", systemImage: "checkmark.seal").symbolEffect(.bounce, value: hasAppeared)
+                } description: {
+                    Text("Nothing changed since your last commit. Good time for a coffee.")
+                }
+                .onAppear { if !reduceMotion { hasAppeared = true } }
             case .noCommits:
                 ContentUnavailableView("Nothing to compare yet", systemImage: "leaf", description: Text("There are no commits, and no files either."))
             case .nothingRecent:

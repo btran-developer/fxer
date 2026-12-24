@@ -30,7 +30,8 @@ final class PreviewView: NSView {
     private var showsSource = false
 
     /// - Parameter isPanel: the bar shares its line with the close button.
-    init(isPanel: Bool = false) {
+    /// - Parameter isColumn: it begins below the toolbar already.
+    init(isPanel: Bool = false, isColumn: Bool = false) {
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: 12.5, weight: .semibold)
         title.lineBreakMode = .byTruncatingMiddle
@@ -79,7 +80,7 @@ final class PreviewView: NSView {
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         end.priority = .init(999)
         NSLayoutConstraint.activate([
-            bar.topAnchor.constraint(equalTo: isPanel ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
+            bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             body.topAnchor.constraint(equalTo: line.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
