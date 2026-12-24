@@ -7,9 +7,12 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     let model: BrowserModel
     let table = FileTableView()
     let pathBar = PathBar()
+    private let progress = ProgressStrip()
     var onLocationChange: (() -> Void)?
     var onSelectionChange: (() -> Void)?
     var onShowHidden: (() -> Void)?
+    var onDrop: ((Request) -> Void)?
+    var onRenamed: ((FileItem, String) -> Void)?
     /// For the developer tools: called once rows are on screen.
     var onArrival: (() -> Void)?
 
@@ -18,6 +21,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     /// Rows as the table last saw them, which is what names an anchor after a change.
     private var rows: [FileItem] = []
     private var isRestoringSelection = false
+    private var renaming: NameCell?
+    private var hasDeferredUpdate = false
+    private var renameWhenShown: String?
+    private var disks: [String: Int32] = [:]
+    private var spring: (path: String, task: Task<Void, Never>)?
 
     private static let dates: DateFormatter = {
         let formatter = DateFormatter()
@@ -51,6 +59,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.delegate = self
         table.target = self
         table.doubleAction = #selector(doubleClicked)
+        table.registerForDraggedTypes([.fileURL])
+        table.setDraggingSourceOperationMask([.copy, .move], forLocal: true)
+        table.setDraggingSourceOperationMask([.copy, .move, .link, .generic], forLocal: false)
+        table.draggingDestinationFeedbackStyle = .regular
+        table.isOnName = { [weak self] point, row in
+            guard let self, let cell = nameCell(row) else { return false }
+            return cell.isOnName(cell.convert(point, from: table))
+        }
+        table.onDragEnd = { [weak self] in self?.endSpring() }
+        NotificationCenter.default.addObserver(self, selector: #selector(cutDidChange), name: FileClipboard.didChange, object: nil)
         addColumn(.name, "Name", width: 330, min: 160)
         addColumn(.modified, "Date Modified", width: 170, min: 90)
         addColumn(.size, "Size", width: 80, min: 60)
@@ -64,7 +82,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         scroll.documentView = table
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
-        for child in [scroll, pathBar] {
+        for child in [scroll, progress, pathBar] {
             child.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(child)
         }
@@ -72,7 +90,10 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             scroll.topAnchor.constraint(equalTo: view.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: pathBar.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: progress.topAnchor),
+            progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            progress.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            progress.bottomAnchor.constraint(equalTo: pathBar.topAnchor),
             pathBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             pathBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             pathBar.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -103,6 +124,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     func contentDidChange(_ change: BrowserModel.Change) {
+        if renaming != nil {
+            // Live updates wait until the name is typed. Going elsewhere abandons it.
+            if case .updated = change { hasDeferredUpdate = true; return }
+            renaming?.endEditing(nil)
+        }
         switch change {
         case .slow:
             replaceRows([], selecting: [])
@@ -118,15 +144,20 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
                 scrollTo(topOffset)
                 if let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
             }
-        case .updated:
+        case .updated(let wanted):
             let anchor = scrollAnchor()
-            replaceRows(model.items, selecting: Set(selectedItems.map(\.name)))
+            replaceRows(model.items, selecting: wanted ?? Set(selectedItems.map(\.name)))
             restore(anchor)
+            if wanted != nil, let row = table.selectedRowIndexes.first { table.scrollRowToVisible(row) }
         }
         showStateIfNeeded()
         updateCounts()
         onSelectionChange?()
         if case .arrived = change { onArrival?() }
+        if let name = renameWhenShown, selectedItems.map(\.name) == [name] {
+            renameWhenShown = nil
+            beginRename()
+        }
     }
 
     private func replaceRows(_ new: [FileItem], selecting names: Set<String>) {
@@ -136,6 +167,39 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.reloadData()
         let selection = names.isEmpty ? IndexSet() : IndexSet(new.indices.filter { names.contains(new[$0].name) })
         table.selectRowIndexes(selection, byExtendingSelection: false)
+    }
+
+    // MARK: Renaming
+
+    private func nameCell(_ row: Int) -> NameCell? {
+        guard rows.indices.contains(row) else { return nil }
+        return table.view(atColumn: table.column(withIdentifier: .init(ItemOrder.Column.name.rawValue)), row: row, makeIfNecessary: true) as? NameCell
+    }
+
+    func beginRename() {
+        guard renaming == nil, selectedItems.count == 1, let item = selectedItems.first else { return }
+        table.scrollRowToVisible(table.selectedRow)
+        guard let cell = nameCell(table.selectedRow) else { return }
+        renaming = cell
+        let base = FileNames.split(item.name, isFolder: item.isFolder).base
+        cell.edit(selecting: (base as NSString).length) { [weak self] name in
+            guard let self else { return }
+            renaming = nil
+            if hasDeferredUpdate {
+                hasDeferredUpdate = false
+                contentDidChange(.updated(selecting: nil))
+            }
+            if let name, name != item.name { onRenamed?(item, name) }
+        }
+    }
+
+    /// For a new folder, which is there a moment before its row is.
+    func renameOnceShown(_ name: String) { renameWhenShown = name }
+
+    @objc private func cutDidChange() {
+        table.enumerateAvailableRowViews { _, row in
+            if rows.indices.contains(row) { (nameCell(row))?.show(rows[row]) }
+        }
     }
 
     // MARK: Keeping the scroll position
@@ -265,6 +329,78 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         // Choosing the current column again flips it, as clicking its header does.
         let isCurrent = model.order.column == column
         table.sortDescriptors = [NSSortDescriptor(key: column.rawValue, ascending: isCurrent ? !model.order.ascending : prototype.ascending)]
+    }
+
+    // MARK: Drag and drop
+
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+        rows[row].url as NSURL
+    }
+
+    func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
+        let folder = dropFolder(row, operation)
+        if folder == model.path { table.setDropRow(-1, dropOperation: .on) }
+        guard let action = dropAction(info, onto: folder) else { endSpring(); return [] }
+        if folder == model.path { endSpring() } else { startSpring(folder) }
+        return action == .move ? .move : .copy
+    }
+
+    func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation operation: NSTableView.DropOperation) -> Bool {
+        endSpring()
+        let folder = dropFolder(row, operation), paths = Self.paths(in: info)
+        guard let action = dropAction(info, onto: folder) else { return false }
+        disks = [:]
+        onDrop?(action == .move ? .move(paths, to: folder) : .copy(paths, to: folder))
+        return true
+    }
+
+    /// The folder under the pointer, or else the one on show.
+    private func dropFolder(_ row: Int, _ operation: NSTableView.DropOperation) -> String {
+        operation == .on && rows.indices.contains(row) && rows[row].isFolder ? rows[row].path : model.path
+    }
+
+    private static func paths(in info: any NSDraggingInfo) -> [String] {
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        return (urls ?? []).map(\.standardizedPath)
+    }
+
+    private func dropAction(_ info: any NSDraggingInfo, onto folder: String) -> DropRule.Action? {
+        guard model.phase == .ready else { return nil }
+        let paths = Self.paths(in: info), mask = info.draggingSourceOperationMask
+        let target = disk(of: folder), sources = paths.map(disk(of:))
+        let isKnown = target != nil && !sources.contains(nil)
+        return DropRule.action(
+            for: paths, onto: folder, canCopy: mask.contains(.copy),
+            canMove: mask.contains(.move) || (mask.contains(.generic) && !mask.contains(.copy)),
+            sameDisk: isKnown ? sources.allSatisfy { $0 == target } : nil
+        )
+    }
+
+    /// Nil at first: the answer is fetched off the main thread and is there for the next mouse move.
+    private func disk(of path: String) -> Int32? {
+        if let known = disks[path] { return known }
+        Task {
+            let found = await Task.detached { PathTools.disk(of: path) }.value
+            if let found { disks[path] = found }
+        }
+        return nil
+    }
+
+    /// Holding files over a folder opens it.
+    private func startSpring(_ path: String) {
+        guard spring?.path != path else { return }
+        spring?.task.cancel()
+        spring = (path, Task {
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled else { return }
+            spring = nil
+            model.open(path)
+        })
+    }
+
+    private func endSpring() {
+        spring?.task.cancel()
+        spring = nil
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

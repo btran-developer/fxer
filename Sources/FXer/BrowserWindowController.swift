@@ -8,11 +8,8 @@ import Quartz
 final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
     let model: BrowserModel
     let list: FileListViewController
-    /// The self-test swaps in its own, to leave the user's clipboard alone.
-    static var pasteboard = NSPasteboard.general
-
     private let sidebar = SidebarViewController()
-    private var goSheet: GoToPathSheet?
+    private var sheet: PathSheet?
     private var previewed: [FileItem] = []
 
     init(path: String) {
@@ -49,7 +46,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.pathBar.onPick = { [weak self] in self?.go(to: $0) }
         list.table.onOpen = { [weak self] in self?.openSelection(nil) }
         list.table.onQuickLook = { [weak self] in self?.toggleQuickLook(nil) }
+        list.table.onRename = { [weak self] in self?.renameSelection(nil) }
+        list.table.onCancel = {
+            defer { FileClipboard.shared.endCut() }
+            return FileClipboard.shared.isCut
+        }
         list.table.menu = MainMenu.context()
+        list.onDrop = { [weak self] in self?.run($0) }
+        list.onRenamed = { [weak self] item, name in self?.run(.rename(item.path, to: name)) }
         list.onShowHidden = { NSApp.sendAction(#selector(AppDelegate.toggleHiddenFiles), to: nil, from: nil) }
         list.onLocationChange = { [weak self] in self?.locationDidChange() }
         list.onSelectionChange = { [weak self] in self?.selectionDidChange() }
@@ -62,6 +66,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func locationDidChange() {
         window?.title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
         sidebar.highlight(model.path)
+        Settings.lastFolder = model.path
         window?.toolbar?.validateVisibleItems()
     }
 
@@ -120,22 +125,100 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     @objc func goToFolder(_ sender: Any?) {
-        guard let window else { return }
-        goSheet = GoToPathSheet(folder: model.path) { [weak self] destination in
-            guard let self else { return }
+        ask("Go to Folder", placeholder: "~/dev, ../other or a pasted path", button: "Go") { [weak self] text in
+            guard let self, let path = PathTools.parse(text, relativeTo: model.path) else { return "" }
+            guard let destination = await Self.find(path) else { return "Nothing at \(path)" }
             switch destination {
             case .folder(let path): model.open(path)
             case .item(let folder, let name): model.open(folder, selecting: [name])
             }
-            window.makeFirstResponder(list.table)
+            return nil
         }
-        goSheet?.show(on: window)
     }
+
+    private enum Destination: Sendable {
+        case folder(String)
+        case item(folder: String, name: String)
+    }
+
+    @concurrent private static func find(_ path: String) async -> Destination? {
+        if PathTools.isFolder(path) { return .folder(path) }
+        var info = stat()
+        guard lstat(path, &info) == 0, let parent = PathTools.parent(of: path) else { return nil }
+        return .item(folder: parent, name: PathTools.name(of: path))
+    }
+
+    private func ask(_ title: String, placeholder: String, button: String, onSubmit: @escaping (String) async -> String?) {
+        guard let window else { return }
+        sheet = PathSheet(title: title, placeholder: placeholder, button: button, onSubmit: onSubmit)
+        sheet?.show(on: window)
+    }
+
+    // MARK: Changing files
+
+    /// Runs in the background and selects what comes out, if it landed in the folder on show.
+    private func run(_ request: Request, done: ((FileOperations.Outcome) -> Void)? = nil) {
+        OperationCenter.shared.run(request, in: window) { [weak self] outcome in
+            self?.model.refresh(selecting: outcome.results)
+            done?(outcome)
+        }
+    }
+
+    private var selectedPaths: [String] { list.selectedItems.map(\.path) }
+
+    @objc func newFolder(_ sender: Any?) {
+        run(.newFolder(in: model.path)) { [weak self] outcome in
+            // Straight to naming it, as in Finder.
+            if let made = outcome.results.first { self?.list.renameOnceShown(PathTools.name(of: made)) }
+        }
+    }
+
+    @objc func newItemByPath(_ sender: Any?) {
+        let folder = model.path
+        ask("New File or Folder", placeholder: "src/utils/date.ts, or src/utils/ for folders", button: "Create") { [weak self] text in
+            await withCheckedContinuation { continuation in
+                let center = OperationCenter.shared
+                center.run(.create(text, in: folder), in: nil, reportsFailures: false) { outcome in
+                    self?.model.refresh(selecting: outcome.results)
+                    if outcome.failures.isEmpty { self?.list.pathBar.flash("Created") }
+                    continuation.resume(returning: outcome.failures.first?.error.message)
+                }
+            }
+        }
+    }
+
+    @objc func renameSelection(_ sender: Any?) { list.beginRename() }
+    @objc func duplicateSelection(_ sender: Any?) { run(.duplicate(selectedPaths)) }
+    @objc func trashSelection(_ sender: Any?) { run(.trash(selectedPaths)) }
+
+    // These three share their names with the text actions, so one menu item serves both.
+    @objc func copy(_ sender: Any?) { FileClipboard.shared.put(selectedPaths, cut: false) }
+    @objc func cut(_ sender: Any?) { FileClipboard.shared.put(selectedPaths, cut: true) }
+    @objc func paste(_ sender: Any?) { paste(moving: FileClipboard.shared.isCut) }
+    @objc func pasteMoving(_ sender: Any?) { paste(moving: true) }
+
+    private func paste(moving: Bool) {
+        let clipboard = FileClipboard.shared, paths = clipboard.paths
+        guard !paths.isEmpty else { return }
+        run(moving ? .move(paths, to: model.path) : .copy(paths, to: model.path)) { outcome in
+            // Whatever did not move stays where it was, no longer cut.
+            if moving, !outcome.wasCancelled { clipboard.endCut() }
+        }
+    }
+
+    @objc func undoLast(_ sender: Any?) {
+        if let editor = textEditor { editor.undoManager?.undo() } else { OperationCenter.shared.undo(in: window) }
+    }
+
+    @objc func redoLast(_ sender: Any?) {
+        if let editor = textEditor { editor.undoManager?.redo() } else { OperationCenter.shared.redo(in: window) }
+    }
+
+    private var textEditor: NSTextView? { NSApp.keyWindow?.firstResponder as? NSTextView }
 
     @objc func copyPath(_ sender: Any?) {
         let paths = list.selectedItems.isEmpty ? [model.path] : list.selectedItems.map(\.path)
-        Self.pasteboard.clearContents()
-        Self.pasteboard.setString(paths.joined(separator: "\n"), forType: .string)
+        FileClipboard.shared.put(text: paths.joined(separator: "\n"))
         list.pathBar.flash(paths.count == 1 ? "Path copied" : "\(paths.count) paths copied")
     }
 
@@ -152,19 +235,34 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if item.action == #selector(sortByColumn) {
             item.state = item.representedObject as? String == model.order.column.rawValue ? .on : .off
         }
+        if item.action == #selector(undoLast) || item.action == #selector(redoLast) { return validateUndo(item) }
         return canPerform(item.action)
     }
 
     func validateToolbarItem(_ item: NSToolbarItem) -> Bool { canPerform(item.action) }
 
+    private func validateUndo(_ item: NSMenuItem) -> Bool {
+        let isUndo = item.action == #selector(undoLast), verb = isUndo ? "Undo" : "Redo"
+        item.title = verb
+        if let manager = textEditor?.undoManager { return isUndo ? manager.canUndo : manager.canRedo }
+        let center = OperationCenter.shared
+        guard let next = isUndo ? center.ledger.undo.last : center.ledger.redo.last else { return false }
+        item.title = "\(verb) \(next.name)"
+        return !center.isReverting && window?.attachedSheet == nil
+    }
+
     private func canPerform(_ action: Selector?) -> Bool {
-        // A sheet's text field needs its own keys, such as Cmd-Up.
-        guard window?.attachedSheet == nil else { return false }
+        // While typing, in a sheet or a name, keys such as Cmd-Up and Cmd-Delete belong to the text.
+        guard window?.attachedSheet == nil, textEditor == nil else { return false }
         return switch action {
         case #selector(goBack): model.history.canGoBack
         case #selector(goForward): model.history.canGoForward
         case #selector(goUp): model.parentPath != nil
-        case #selector(openSelection), #selector(toggleQuickLook): !list.selectedItems.isEmpty
+        case #selector(openSelection), #selector(toggleQuickLook), #selector(duplicateSelection), #selector(trashSelection),
+             #selector(copy(_:)), #selector(cut(_:)): !list.selectedItems.isEmpty
+        case #selector(renameSelection): list.selectedItems.count == 1
+        case #selector(paste(_:)), #selector(pasteMoving): model.phase == .ready && FileClipboard.shared.hasFiles
+        case #selector(newFolder), #selector(newItemByPath): model.phase == .ready
         default: true
         }
     }
@@ -207,6 +305,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     // MARK: Window
+
+    func windowDidResize(_ notification: Notification) { rememberFrame() }
+    func windowDidMove(_ notification: Notification) { rememberFrame() }
+
+    private func rememberFrame() {
+        if let window, window.isVisible, !window.styleMask.contains(.fullScreen) { Settings.windowFrame = window.frame }
+    }
 
     func windowWillClose(_ notification: Notification) { AppDelegate.shared.forget(self) }
 

@@ -19,7 +19,8 @@ final class BrowserModel {
         /// A different folder is ready (or failed): restore this selection and scroll position.
         case arrived(NavigationHistory.ViewState)
         /// The same folder with different rows: keep what the user was looking at.
-        case updated
+        /// `selecting` names what an operation just produced.
+        case updated(selecting: Set<String>?)
         /// Reading takes long enough that the old rows should make way for a spinner.
         case slow
     }
@@ -37,6 +38,7 @@ final class BrowserModel {
     private var loadTask: Task<Void, Never>?
     private var watcher: FolderWatcher?
     private var needsUpdate = false
+    private var wantedSelection: Set<String>?
 
     var path: String { history.current.path }
     var parentPath: String? { PathTools.parent(of: path) }
@@ -82,6 +84,7 @@ final class BrowserModel {
         if let names { history.save(.init(selection: names)) }
         phase = .loading
         needsUpdate = false
+        wantedSelection = nil
         let path = path
         watcher = FolderWatcher(path: path) { [weak self] in
             Task { @MainActor in self?.folderDidChange(path) }
@@ -94,6 +97,13 @@ final class BrowserModel {
 
     func refresh() {
         if phase == .loading { needsUpdate = true } else { load(arriving: false) }
+    }
+
+    /// After an operation: show its results, if they landed in this folder.
+    func refresh(selecting paths: [String]) {
+        let names = paths.filter { PathTools.parent(of: $0) == path }.map(PathTools.name)
+        if !names.isEmpty { wantedSelection = Set(names) }
+        refresh()
     }
 
     private func folderDidChange(_ changed: String) {
@@ -133,10 +143,12 @@ final class BrowserModel {
         case .success(let loaded):
             let unchanged = !arriving && previous == .ready && loaded == allItems
             phase = .ready
-            if !unchanged {
+            let wanted = arriving ? nil : wantedSelection
+            if !arriving { wantedSelection = nil }
+            if !unchanged || wanted != nil {
                 allItems = loaded
                 applyFilter()
-                delegate?.contentDidChange(arriving ? .arrived(view) : .updated)
+                delegate?.contentDidChange(arriving ? .arrived(view) : .updated(selecting: wanted))
             }
         case .failure(let error):
             phase = .failed(error)
@@ -161,7 +173,7 @@ final class BrowserModel {
     func hiddenSettingDidChange() {
         guard phase == .ready else { return }
         applyFilter()
-        delegate?.contentDidChange(.updated)
+        delegate?.contentDidChange(.updated(selecting: nil))
     }
 
     func setOrder(_ new: ItemOrder) {

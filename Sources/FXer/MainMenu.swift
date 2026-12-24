@@ -21,6 +21,8 @@ enum MainMenu {
         _ = add("FXer", [
             item("About FXer", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
+            item("Settings…", #selector(AppDelegate.showSettings), ","),
+            .separator(),
             item("Hide FXer", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
@@ -35,22 +37,29 @@ enum MainMenu {
         _ = add("File", [
             item("New Window", #selector(AppDelegate.newBrowserWindow), "n"),
             item("New Tab", #selector(AppDelegate.newBrowserTab), "t"),
+            item("New Folder", #selector(Browser.newFolder), "n", [.command, .shift]),
+            item("New File or Folder by Path…", #selector(Browser.newItemByPath), "n", [.command, .option]),
             .separator(),
             item("Open", #selector(Browser.openSelection), "o"),
             openAgain,
             item("Quick Look", #selector(Browser.toggleQuickLook), "y"),
             .separator(),
+            item("Rename", #selector(Browser.renameSelection), String(UnicodeScalar(NSF2FunctionKey)!), []),
+            item("Duplicate", #selector(Browser.duplicateSelection), "d"),
+            item("Move to Trash", #selector(Browser.trashSelection), "\u{8}"),
+            .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
         ])
 
         _ = add("Edit", [
-            item("Undo", Selector(("undo:")), "z"),
-            item("Redo", Selector(("redo:")), "z", [.command, .shift]),
+            item("Undo", #selector(Browser.undoLast), "z"),
+            item("Redo", #selector(Browser.redoLast), "z", [.command, .shift]),
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Copy Path", #selector(Browser.copyPath), "c", [.command, .shift]),
             item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Move Items Here", #selector(Browser.pasteMoving), "v", [.command, .option]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
 
@@ -106,7 +115,16 @@ enum MainMenu {
             item("Open", #selector(Browser.openSelection)),
             item("Quick Look", #selector(Browser.toggleQuickLook)),
             .separator(),
+            item("Rename", #selector(Browser.renameSelection)),
+            item("Duplicate", #selector(Browser.duplicateSelection)),
+            item("Move to Trash", #selector(Browser.trashSelection)),
+            .separator(),
+            item("Cut", #selector(NSText.cut(_:))),
+            item("Copy", #selector(NSText.copy(_:))),
+            item("Paste", #selector(NSText.paste(_:))),
             item("Copy Path", #selector(Browser.copyPath)),
+            .separator(),
+            item("New Folder", #selector(Browser.newFolder)),
         ]
         return menu
     }

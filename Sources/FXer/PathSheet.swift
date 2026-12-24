@@ -1,27 +1,21 @@
 import AppKit
 import FXCore
 
-/// Cmd-Shift-G: type or paste any path.
-final class GoToPathSheet: NSObject, NSTextFieldDelegate {
-    enum Destination: Sendable {
-        case folder(String)
-        case item(folder: String, name: String)
-    }
-
+/// Asks for a path: where to go, or what to create.
+final class PathSheet: NSObject, NSTextFieldDelegate {
     private let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 120), styleMask: [.titled], backing: .buffered, defer: true)
     private let field = NSTextField()
     private let message = NSTextField(labelWithString: "")
-    private let folder: String
-    private let onGo: (Destination) -> Void
+    /// Returns what is wrong, or nil when done.
+    private let onSubmit: (String) async -> String?
 
-    init(folder: String, onGo: @escaping (Destination) -> Void) {
-        self.folder = folder
-        self.onGo = onGo
+    init(title text: String, placeholder: String, button: String, onSubmit: @escaping (String) async -> String?) {
+        self.onSubmit = onSubmit
         super.init()
 
-        let title = NSTextField(labelWithString: "Go to Folder")
+        let title = NSTextField(labelWithString: text)
         title.font = .boldSystemFont(ofSize: 13)
-        field.placeholderString = "~/dev, ../other or a pasted path"
+        field.placeholderString = placeholder
         field.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
         field.delegate = self
         field.setAccessibilityLabel("Path")
@@ -31,7 +25,7 @@ final class GoToPathSheet: NSObject, NSTextFieldDelegate {
         message.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         let cancel = NSButton(title: "Cancel", target: self, action: #selector(close))
         cancel.keyEquivalent = "\u{1b}"
-        let go = NSButton(title: "Go", target: self, action: #selector(submit))
+        let go = NSButton(title: button, target: self, action: #selector(submit))
         go.keyEquivalent = "\r"
         message.setContentHuggingPriority(.init(1), for: .horizontal)
         let buttons = NSStackView(views: [message, cancel, go])
@@ -62,22 +56,14 @@ final class GoToPathSheet: NSObject, NSTextFieldDelegate {
     }
 
     @objc private func submit() {
-        guard let path = PathTools.parse(field.stringValue, relativeTo: folder) else { return }
+        let text = field.stringValue
         Task {
-            guard let destination = await Self.find(path) else {
-                message.stringValue = "Nothing at \(path)"
-                NSSound.beep()
-                return
+            if let problem = await onSubmit(text) {
+                message.stringValue = problem
+                if !problem.isEmpty { NSSound.beep() }
+            } else {
+                close()
             }
-            close()
-            onGo(destination)
         }
-    }
-
-    @concurrent private static func find(_ path: String) async -> Destination? {
-        if PathTools.isFolder(path) { return .folder(path) }
-        var info = stat()
-        guard lstat(path, &info) == 0, let parent = PathTools.parent(of: path) else { return nil }
-        return .item(folder: parent, name: PathTools.name(of: path))
     }
 }

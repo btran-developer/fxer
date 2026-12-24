@@ -10,6 +10,8 @@ public struct OperationRecord: Sendable, Equatable {
     /// For the menu, after "Undo" or "Redo": `Move of 3 Items`.
     public let name: String
     var steps: [Step]
+
+    public var isEmpty: Bool { steps.isEmpty }
 }
 
 /// What can be undone and redone, newest last. One for the whole app, as in Finder.

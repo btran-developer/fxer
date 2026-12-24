@@ -617,3 +617,27 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(try String(contentsOfFile: disk.path + "/dir/x.txt", encoding: .utf8) == "one")
     }
 }
+
+@Suite struct DropRuleTests {
+    private func action(_ from: [String], _ to: String, copy: Bool = true, move: Bool = true, same: Bool?) -> DropRule.Action? {
+        DropRule.action(for: from, onto: to, canCopy: copy, canMove: move, sameDisk: same)
+    }
+
+    @Test func finderRules() {
+        #expect(action(["/a/x"], "/b", same: true) == .move)
+        #expect(action(["/a/x"], "/b", same: false) == .copy)
+        #expect(action(["/a/x"], "/b", same: nil) == .copy)
+        #expect(action(["/a/x"], "/b", move: false, same: true) == .copy)
+        #expect(action(["/a/x"], "/b", copy: false, same: false) == .move)
+        #expect(action(["/a/x"], "/b", copy: false, move: false, same: true) == nil)
+    }
+
+    @Test func pointlessOrImpossibleDrops() {
+        #expect(action(["/a/x"], "/a", same: true) == nil)
+        #expect(action(["/a/x"], "/a", move: false, same: true) == .copy)
+        #expect(action(["/a/x"], "/a/x", same: true) == nil)
+        #expect(action(["/a/x"], "/a/x/y", move: false, same: true) == nil)
+        #expect(action(["/a/x"], "/a/xy", same: true) == .move)
+        #expect(action([], "/a", same: true) == nil)
+    }
+}

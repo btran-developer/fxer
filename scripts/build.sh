@@ -4,22 +4,26 @@
 #   scripts/build.sh           release build
 #   scripts/build.sh --debug   debug build, with the developer launch options
 #   scripts/build.sh --open    also start it
+#   scripts/build.sh --out D   puts FXer.app in D instead of build
 source "$(dirname "$0")/env.sh"
 
 CONFIG=release
 OPEN=no
-for arg in "$@"; do
-  case "$arg" in
+OUT=build
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --out) OUT="$2"; shift ;;
     --debug) CONFIG=debug ;;
     --open) OPEN=yes ;;
-    *) echo "unknown option: $arg" >&2; exit 2 ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
+  shift
 done
 
 swift build -c "$CONFIG" --product FXer "${SWIFT_FLAGS[@]}"
 BIN="$(swift build -c "$CONFIG" --show-bin-path "${SWIFT_FLAGS[@]}" 2>/dev/null)/FXer"
 
-APP=build/FXer.app
+APP="$OUT/FXer.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/FXer"

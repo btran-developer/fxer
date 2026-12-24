@@ -1,0 +1,172 @@
+import AppKit
+import FXCore
+import Synchronization
+
+/// Runs file operations in the background, asks about conflicts, and remembers how to undo.
+final class OperationCenter {
+    static let shared = OperationCenter()
+    /// Posted when operations start, progress or end.
+    static let didChange = Notification.Name("OperationCenter.didChange")
+
+    struct Active {
+        let id = UUID()
+        let title: String
+        let control = OperationControl()
+        let started = ContinuousClock.now
+    }
+
+    /// The self-test brings its own Trash and answers.
+    var trash: any Trash = SystemTrash()
+    var scriptedAnswer: ((Conflict) -> Decision)?
+    var scriptedReport: ((String) -> Void)?
+
+    private(set) var active: [Active] = []
+    private(set) var ledger = UndoLedger()
+    private(set) var isReverting = false
+    private var ticker: Task<Void, Never>?
+    private let queue = DispatchQueue(label: "dev.btran.fxer.operations", qos: .userInitiated, attributes: .concurrent)
+
+    /// What deserves a progress bar: only what already takes a while.
+    var visible: [Active] { active.filter { ContinuousClock.now - $0.started > .milliseconds(500) } }
+
+    // MARK: Running
+
+    func run(_ request: Request, in window: NSWindow?, reportsFailures: Bool = true, done: ((FileOperations.Outcome) -> Void)? = nil) {
+        let operation = begin(Self.title(of: request))
+        let operations = FileOperations(trash: trash)
+        let resolve = resolver(for: window)
+        Task {
+            let outcome = await inBackground { operations.perform(request, control: operation.control, resolve: resolve) }
+            end(operation)
+            ledger.add(outcome.record)
+            AppDelegate.shared.refreshAll()
+            done?(outcome)
+            if reportsFailures { report(outcome.failures.map(\.error.message), title: "Some items were left as they were.", in: window) }
+        }
+    }
+
+    func undo(in window: NSWindow?) { revert(ledger.takeUndo(), wasUndo: true, in: window) }
+    func redo(in window: NSWindow?) { revert(ledger.takeRedo(), wasUndo: false, in: window) }
+
+    private func revert(_ record: OperationRecord?, wasUndo: Bool, in window: NSWindow?) {
+        guard let record, !isReverting else { return }
+        isReverting = true
+        let operation = begin("\(wasUndo ? "Undoing" : "Redoing") \(record.name)")
+        let operations = FileOperations(trash: trash)
+        Task {
+            let outcome = await inBackground { operations.revert(record, control: operation.control) }
+            isReverting = false
+            end(operation)
+            ledger.finish(outcome, wasUndo: wasUndo)
+            AppDelegate.shared.refreshAll()
+            guard let failure = outcome.failure, failure != .cancelled else { return }
+            // A step that can't be taken back would block all the older ones for good.
+            if outcome.reverted.isEmpty { _ = wasUndo ? ledger.takeUndo() : ledger.takeRedo() }
+            report([failure.message], title: "Can’t \(wasUndo ? "undo" : "redo") \(record.name).", in: window)
+        }
+    }
+
+    private func inBackground<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in queue.async { continuation.resume(returning: work()) } }
+    }
+
+    private func begin(_ title: String) -> Active {
+        let operation = Active(title: title)
+        active.append(operation)
+        if ticker == nil {
+            ticker = Task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    NotificationCenter.default.post(name: Self.didChange, object: nil)
+                }
+            }
+        }
+        return operation
+    }
+
+    private func end(_ operation: Active) {
+        active.removeAll { $0.id == operation.id }
+        if active.isEmpty { ticker?.cancel(); ticker = nil }
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
+    }
+
+    private static func title(of request: Request) -> String {
+        func items(_ paths: [String]) -> String { paths.count == 1 ? "“\(PathTools.name(of: paths[0]))”" : "\(paths.count) items" }
+        return switch request {
+        case .copy(let paths, _), .duplicate(let paths): "Copying \(items(paths))"
+        case .move(let paths, _): "Moving \(items(paths))"
+        case .trash(let paths): "Moving \(items(paths)) to the Trash"
+        case .rename: "Renaming"
+        case .newFolder, .create: "Creating"
+        }
+    }
+
+    // MARK: Asking
+
+    /// Called on the operation's own thread, which waits there for the answer.
+    private func resolver(for window: NSWindow?) -> FileOperations.Resolver {
+        { [weak window] conflict in
+            let answer = Mutex<Decision>(Decision(.cancel))
+            let answered = DispatchSemaphore(value: 0)
+            withExtendedLifetime(answered) {
+                DispatchQueue.main.async {
+                    Task { @MainActor in
+                        let decision = await OperationCenter.shared.ask(conflict, in: window)
+                        answer.withLock { $0 = decision }
+                        answered.signal()
+                    }
+                }
+                answered.wait()
+            }
+            return answer.withLock { $0 }
+        }
+    }
+
+    private func ask(_ conflict: Conflict, in window: NSWindow?) async -> Decision {
+        if let scriptedAnswer { return scriptedAnswer(conflict) }
+        let alert = NSAlert()
+        alert.messageText = "“\(conflict.name)” already exists in this folder."
+        alert.informativeText = Self.describe(conflict)
+        // Keep Both is first, so Return does the thing that changes nothing that exists.
+        var choices: [(String, Resolution)] = [("Keep Both", .keepBoth)]
+        if conflict.canMerge { choices.append(("Merge Folders", .merge)) }
+        choices += [("Replace", .replace), ("Skip", .skip), ("Cancel", .cancel)]
+        for (title, _) in choices { alert.addButton(withTitle: title) }
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = conflict.canMerge ? "Do the same for all folders" : "Do the same for all conflicts like this"
+        let response = await present(alert, in: window)
+        let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        // Anything unexpected, such as the window closing, stops rather than guesses.
+        let choice = choices.indices.contains(index) ? choices[index].1 : .cancel
+        return Decision(choice, appliesToAll: alert.suppressionButton?.state == .on)
+    }
+
+    private static func describe(_ conflict: Conflict) -> String {
+        func line(_ label: String, _ side: Conflict.Side, isNewer: Bool) -> String {
+            let amount = side.size.map { $0.formatted(.byteCount(style: .file)) }
+                ?? side.itemCount.map { $0 == 1 ? "folder with 1 item" : "folder with \($0) items" } ?? "folder"
+            let date = side.modified.formatted(date: .abbreviated, time: .shortened)
+            return "\(label): \(amount), changed \(date)\(isNewer ? " (newer)" : "")"
+        }
+        let incoming = conflict.incoming, existing = conflict.existing
+        return line("Existing", existing, isNewer: existing.modified > incoming.modified) + "\n"
+            + line("Incoming", incoming, isNewer: incoming.modified > existing.modified)
+            + "\n\nReplace moves the existing one to the Trash."
+    }
+
+    private func report(_ messages: [String], title: String, in window: NSWindow?) {
+        guard !messages.isEmpty else { return }
+        let shown = messages.prefix(5).joined(separator: "\n") + (messages.count > 5 ? "\n…and \(messages.count - 5) more." : "")
+        if let scriptedReport { return scriptedReport(shown) }
+        let alert = NSAlert()
+        alert.messageText = messages.count == 1 && title.hasPrefix("Some") ? messages[0] : title
+        alert.informativeText = alert.messageText == title ? shown : ""
+        Task { _ = await present(alert, in: window) }
+    }
+
+    private func present(_ alert: NSAlert, in window: NSWindow?) async -> NSApplication.ModalResponse {
+        // The window may have been closed since, and a sheet on it would never be seen.
+        guard let window = window?.isVisible == true ? window : NSApp.mainWindow else { return alert.runModal() }
+        return await alert.beginSheetModal(for: window)
+    }
+}

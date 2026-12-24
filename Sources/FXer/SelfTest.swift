@@ -21,7 +21,12 @@ enum SelfTest {
         }
         for i in 1...200 { write("file\(i).txt") }
         write(".secret")
-        BrowserWindowController.pasteboard = NSPasteboard.withUniqueName()
+        FileClipboard.shared.pasteboard = NSPasteboard.withUniqueName()
+
+        // A pretend Trash next to the test folder. The real one is never used.
+        let bin = (PathTools.parent(of: root) ?? root) + "/trash"
+        try? files.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        OperationCenter.shared.trash = FolderTrash { _ in bin }
 
         let browser = AppDelegate.shared.openWindow(at: root)
         NSApp.activate()
@@ -66,7 +71,7 @@ enum SelfTest {
 
         select("beta")
         press("c", [.command, .shift])
-        await check("Cmd-Shift-C copies the path") { BrowserWindowController.pasteboard.string(forType: .string) == root + "/beta" }
+        await check("Cmd-Shift-C copies the path") { FileClipboard.shared.pasteboard.string(forType: .string) == root + "/beta" }
 
         // Live updates, scrolled to the middle with something selected.
         select("file100.txt")
@@ -122,8 +127,242 @@ enum SelfTest {
                 && (browser.window?.tabbedWindows?.count ?? 1) == 1
         }
 
+        browser.window?.makeKeyAndOrderFront(nil)
+        await operations(browser, root, bin)
+
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
+    }
+
+    // MARK: Changing files
+
+    private static func operations(_ browser: BrowserWindowController, _ root: String, _ bin: String) async {
+        let files = FileManager.default, model = browser.model, table = browser.list.table, center = OperationCenter.shared
+        let work = root + "/work"
+        func write(_ path: String, _ text: String) {
+            try? files.createDirectory(atPath: PathTools.parent(of: work + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: work + "/" + path, contents: Data(text.utf8))
+        }
+        func read(_ path: String) -> String? { files.contents(atPath: work + "/" + path).map { String(decoding: $0, as: UTF8.self) } }
+        func has(_ path: String) -> Bool { files.fileExists(atPath: work + "/" + path) }
+        func selected() -> [String] { browser.list.selectedItems.map(\.name) }
+        func select(_ names: String...) async {
+            let found = await check("sees \(names.joined(separator: ", "))", quiet: true) { names.allSatisfy { name in model.items.contains { $0.name == name } } }
+            guard found else { return }
+            // The table learns of new rows in the same step as the model.
+            table.selectRowIndexes(IndexSet(model.items.indices.filter { names.contains(model.items[$0].name) }), byExtendingSelection: false)
+        }
+        func go(_ path: String) async {
+            model.open(path)
+            _ = await check("goes to \(PathTools.name(of: path))", quiet: true) { model.path == path && model.phase == .ready }
+        }
+        func isEditing() -> Bool { browser.window?.firstResponder is NSTextView }
+        func undoTitle() -> String? {
+            NSApp.mainMenu?.items.first { $0.submenu?.title == "Edit" }?.submenu?.update()
+            return NSApp.mainMenu?.items.first { $0.submenu?.title == "Edit" }?.submenu?.items.first?.title
+        }
+
+        write("one.txt", "1")
+        write("two.txt", "2")
+        write("target/inside", "i")
+        await go(work)
+
+        await select("one.txt")
+        press("c", .command)
+        press("v", .command)
+        await check("Cmd-C, Cmd-V here makes a copy and selects it") { read("one copy.txt") == "1" && selected() == ["one copy.txt"] }
+        await check("the menu names it") { undoTitle() == "Undo Copy of “one.txt”" }
+        press("z", .command)
+        await check("Cmd-Z takes it back") { !has("one copy.txt") && read("one.txt") == "1" }
+        press("z", [.command, .shift])
+        await check("Shift-Cmd-Z does it again") { read("one copy.txt") == "1" }
+
+        await select("one copy.txt", "two.txt")
+        press("x", .command)
+        await check("Cmd-X dims, and moves nothing yet") { FileClipboard.shared.isCut(work + "/two.txt") && has("two.txt") }
+        press("\u{1b}")
+        await check("Escape cancels the cut") { !FileClipboard.shared.isCut && !FileClipboard.shared.hasFiles && has("two.txt") }
+        press("x", .command)
+        await go(work + "/target")
+        press("v", .command)
+        await check("Cmd-V moves what was cut") { read("target/two.txt") == "2" && has("target/one copy.txt") && !has("two.txt") && !has("one copy.txt") }
+        await check("and the cut is over") { !FileClipboard.shared.isCut && !FileClipboard.shared.hasFiles }
+        press("z", .command)
+        await check("undo moves them back") { read("two.txt") == "2" && !has("target/two.txt") }
+
+        await go(work)
+        await select("two.txt")
+        press("c", .command)
+        await go(work + "/target")
+        press("v", [.command, .option])
+        await check("Opt-Cmd-V moves what was copied") { read("target/two.txt") == "2" && !has("two.txt") }
+        press("z", .command)
+        await check("undone") { has("two.txt") }
+
+        await go(work)
+        await select("one.txt")
+        press("d", .command)
+        await check("Cmd-D duplicates") { has("one copy 2.txt") }
+        await select("one copy 2.txt")
+        press("\u{8}", .command)
+        await check("Cmd-Delete moves to the Trash") { !has("one copy 2.txt") && files.fileExists(atPath: bin + "/one copy 2.txt") }
+        press("z", .command)
+        await check("and undo brings it back") { read("one copy 2.txt") == "1" }
+
+        // Renaming.
+        await select("two.txt")
+        press("F2")
+        await check("F2 edits the name without the extension") {
+            isEditing() && (browser.window?.firstResponder as? NSTextView)?.selectedRange().length == 3
+        }
+        type("zwei")
+        press("\r")
+        await check("Return renames") { read("zwei.txt") == "2" && !has("two.txt") && selected() == ["zwei.txt"] && !isEditing() }
+        press("F2")
+        await check("editing again") { isEditing() }
+        type("never")
+        press("\u{1b}")
+        await check("Escape keeps the old name") { !isEditing() && has("zwei.txt") && !has("never.txt") }
+        press("F2")
+        await check("and again") { isEditing() }
+        press("\u{8}", .command)
+        await check("Cmd-Delete while typing leaves the file alone") { has("zwei.txt") && isEditing() }
+        write("meanwhile.txt", "m")
+        try? await Task.sleep(for: .milliseconds(700))
+        await check("live updates do not interrupt typing") { isEditing() }
+        press("\u{1b}")
+        await check("and catch up afterwards") { model.items.contains { $0.name == "meanwhile.txt" } && table.numberOfRows == model.items.count }
+        var problems: [String] = []
+        center.scriptedReport = { problems.append($0) }
+        await select("zwei.txt")
+        press("F2")
+        await check("once more") { isEditing() }
+        (browser.window?.firstResponder as? NSTextView)?.selectAll(nil)
+        type("one.txt")
+        press("\r")
+        await check("a taken name is refused") { problems.count == 1 && read("one.txt") == "1" && read("zwei.txt") == "2" }
+
+        Settings.returnRenames = true
+        await select("zwei.txt")
+        press("\r")
+        await check("Return renames when set so") { isEditing() }
+        press("\u{1b}")
+        Settings.returnRenames = false
+
+        press("n", [.command, .shift])
+        await check("Shift-Cmd-N makes a folder and asks its name") { has("untitled folder") && isEditing() }
+        type("fresh")
+        press("\r")
+        await check("which it gets") { has("fresh") && !has("untitled folder") }
+
+        press("n", [.command, .option])
+        await check("Opt-Cmd-N asks for a path") { NSApp.keyWindow?.sheetParent === browser.window && NSApp.keyWindow?.firstResponder is NSTextView }
+        type("../escape.txt")
+        press("\r")
+        try? await Task.sleep(for: .milliseconds(300))
+        await check("refuses to leave the folder") { browser.window?.attachedSheet != nil && !files.fileExists(atPath: root + "/escape.txt") }
+        (NSApp.keyWindow?.firstResponder as? NSTextView)?.selectAll(nil)
+        type("src/utils/date.ts")
+        press("\r")
+        await check("and makes the missing folders") { read("src/utils/date.ts") == "" && browser.window?.attachedSheet == nil && selected() == ["src"] }
+        await check("the window has the keyboard back") { browser.window?.isKeyWindow == true }
+
+        // Conflicts.
+        write("target/one.txt", "existing")
+        var asked = 0
+        func paste(_ resolution: Resolution) async {
+            center.scriptedAnswer = { _ in asked += 1; return Decision(resolution) }
+            await go(work)
+            await select("one.txt")
+            press("c", .command)
+            await go(work + "/target")
+            press("v", .command)
+        }
+        await paste(.skip)
+        await check("a conflict asks, and Skip changes nothing") { asked == 1 && center.active.isEmpty && read("target/one.txt") == "existing" }
+        await paste(.keepBoth)
+        await check("Keep Both keeps both") { read("target/one.txt") == "existing" && read("target/one 2.txt") == "1" }
+        await paste(.replace)
+        await check("Replace sends the old one to the Trash") {
+            read("target/one.txt") == "1" && files.contents(atPath: bin + "/one.txt") == Data("existing".utf8)
+        }
+        press("z", .command)
+        await check("and undo restores it") { read("target/one.txt") == "existing" }
+
+        // Undo refuses when the file is no longer what FXer made.
+        await go(work)
+        await select("one.txt")
+        press("d", .command)
+        await check("one more copy") { center.active.isEmpty && selected().first?.hasPrefix("one copy") == true }
+        let copy = selected().first ?? ""
+        write(copy, "precious edits")
+        problems = []
+        press("z", .command)
+        await check("undo refuses to throw away edits") { problems.count == 1 && read(copy) == "precious edits" }
+
+        // Drag and drop, with a stand-in for the mouse.
+        func drag(_ names: [String], onto name: String?, _ mask: NSDragOperation) async -> NSDragOperation {
+            let drag = StandInDrag(paths: names.map { work + "/" + $0 }, mask: mask)
+            let row = name.flatMap { name in model.items.firstIndex { $0.name == name } } ?? -1
+            var answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+            // The disks are looked up in the background, as during a real drag.
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .milliseconds(40))
+                answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+            }
+            if answer != [] { _ = browser.list.tableView(table, acceptDrop: drag, row: row, dropOperation: .on) }
+            return answer
+        }
+        let everything: NSDragOperation = [.copy, .move, .link, .generic]
+        _ = await drag(["zwei.txt"], onto: "fresh", everything)
+        await check("dropping on a folder moves on the same disk") { read("fresh/zwei.txt") == "2" && !has("zwei.txt") }
+        _ = await drag(["one.txt"], onto: "fresh", .copy)
+        await check("with Option it copies") { read("fresh/one.txt") == "1" && has("one.txt") }
+        let nowhere = await drag(["one.txt"], onto: nil, everything)
+        await check("dropping where it already is does nothing") { nowhere == [] }
+        let inside = await drag(["fresh"], onto: "fresh", everything)
+        await check("a folder can’t be dropped on itself") { inside == [] && has("fresh/one.txt") }
+        let hover = StandInDrag(paths: [work + "/one.txt"], mask: everything)
+        if let row = model.items.firstIndex(where: { $0.name == "target" }) {
+            _ = browser.list.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
+        }
+        await check("hovering over a folder opens it") { model.path == work + "/target" }
+
+        await check("nothing half-finished is left") {
+            !(files.subpaths(atPath: root) ?? []).contains { $0.contains(".fxer-partial") } && center.active.isEmpty
+        }
+        center.scriptedAnswer = nil
+        center.scriptedReport = nil
+    }
+
+    /// Files held over the window, as AppKit would describe them.
+    private final class StandInDrag: NSObject, NSDraggingInfo {
+        let draggingPasteboard = NSPasteboard.withUniqueName()
+        let draggingSourceOperationMask: NSDragOperation
+        var draggingFormation = NSDraggingFormation.none
+        var animatesToDestination = false
+        var numberOfValidItemsForDrop = 1
+        let draggingDestinationWindow: NSWindow? = nil
+        let draggingLocation = NSPoint.zero
+        let draggedImageLocation = NSPoint.zero
+        let draggedImage: NSImage? = nil
+        let draggingSource: Any? = nil
+        let draggingSequenceNumber = 1
+        let springLoadingHighlight = NSSpringLoadingHighlight.none
+
+        init(paths: [String], mask: NSDragOperation) {
+            draggingSourceOperationMask = mask
+            super.init()
+            draggingPasteboard.clearContents()
+            draggingPasteboard.writeObjects(paths.map { URL(filePath: $0) as NSURL })
+        }
+
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        func resetSpringLoading() {}
+        func enumerateDraggingItems(
+            options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+            searchOptions: [NSPasteboard.ReadingOptionKey: Any], using block: @escaping (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+        ) {}
     }
 
     // MARK: Helpers
@@ -131,14 +370,14 @@ enum SelfTest {
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "]": 30, ".": 47,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "]": 30, ".": 47,
     ]
 
     private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) {
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
-            made.flags = CGEventFlags(rawValue: UInt64(modifiers.rawValue))
+            made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
             if let event = NSEvent(cgEvent: made) { NSApp.sendEvent(event) }
         }
     }
@@ -149,14 +388,22 @@ enum SelfTest {
 
     /// Waits up to three seconds for something to become true.
     @discardableResult
-    private static func check(_ what: String, _ condition: () -> Bool) async -> Bool {
-        checks += 1
+    private static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
+        if !quiet { checks += 1 }
         for _ in 0..<60 {
-            if condition() { print("ok    \(what)"); return true }
+            if condition() {
+                if !quiet { print("ok    \(what)") }
+                return true
+            }
             try? await Task.sleep(for: .milliseconds(50))
         }
+        if quiet { checks += 1 }
         failures += 1
         print("FAIL  \(what)")
+        let browser = NSApp.windows.compactMap { $0.windowController as? BrowserWindowController }.first
+        print("      key: \(NSApp.keyWindow?.title ?? "-"), focus: \(NSApp.keyWindow?.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "-"),",
+              "sheet: \(browser?.window?.attachedSheet != nil), active: \(OperationCenter.shared.active.map(\.title)),",
+              "clipboard: \(FileClipboard.shared.paths.map(PathTools.name)), at: \(browser?.model.path ?? "-"), selected: \(browser?.list.selectedItems.map(\.name) ?? [])")
         return false
     }
 }

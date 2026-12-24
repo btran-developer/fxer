@@ -69,6 +69,12 @@ public enum PathTools {
         return stat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
     }
 
+    /// Which disk a path is on.
+    public static func disk(of path: String) -> Int32? {
+        var info = stat()
+        return stat(path, &info) == 0 ? info.st_dev : nil
+    }
+
     public static func nearestExistingFolder(to path: String) -> String {
         var current = normalize(path)
         while !isFolder(current), let up = parent(of: current) { current = up }
