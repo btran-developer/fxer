@@ -1,0 +1,134 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+
+/// Launch options for checking the app without a person. Not in normal release builds.
+///
+///     FXer --snapshot out.png --folder /some/folder [--dark] [--select name]
+///     FXer --measure --folder /some/folder
+///     FXer --self-test --folder /an/empty/temporary/folder
+enum DevTools {
+    static func runIfAsked() -> Bool {
+        let arguments = CommandLine.arguments
+        func value(_ flag: String) -> String? {
+            guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
+            return arguments[i + 1]
+        }
+        let output = value("--snapshot")
+        let isSelfTest = arguments.contains("--self-test")
+        guard output != nil || isSelfTest || arguments.contains("--measure") else { return false }
+        guard let folder = value("--folder") else { fail("--folder is missing") }
+
+        Settings.isEphemeral = true
+        Settings.showsHidden = arguments.contains("--hidden")
+        Settings.order = ItemOrder()
+        // No personal places or disk names in pictures.
+        SidebarViewController.fixedRows = [.header("Favourites")]
+            + SidebarViewController.favourites.map { .place(name: $0.name, symbol: $0.symbol, path: $0.path) }
+            + [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
+        NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+
+        Task {
+            if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
+            if let output { await snapshot(folder, to: output, select: value("--select")) } else { await measure(folder) }
+            exit(0)
+        }
+        return true
+    }
+
+    private static func snapshot(_ folder: String, to output: String, select: String?) async {
+        let browser = AppDelegate.shared.openWindow(at: folder)
+        try? await Task.sleep(for: .seconds(1))
+        if let select { browser.model.open(folder, selecting: [select]) }
+        // Long enough for icons, which arrive after the rows.
+        try? await Task.sleep(for: .seconds(1))
+        guard let frame = browser.window?.contentView?.superview else { fail("nothing to draw") }
+        let bitmap = draw(frame)
+        let context = NSGraphicsContext(bitmapImageRep: bitmap)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        frame.effectiveAppearance.performAsCurrentDrawingAppearance { drawGlass(in: frame) }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = bitmap.representation(using: .png, properties: [:]) else { fail("no PNG") }
+        do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
+        print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+    }
+
+    /// From asking for a folder to its rows laid out in the table, in the real window.
+    private static func measure(_ folder: String) async {
+        let parent = PathTools.parent(of: folder) ?? "/"
+        let browser = AppDelegate.shared.openWindow(at: parent)
+        try? await Task.sleep(for: .seconds(1))
+        var times: [Double] = []
+        for _ in 0..<11 {
+            let begin = ContinuousClock.now
+            await withCheckedContinuation { continuation in
+                browser.list.onArrival = { continuation.resume() }
+                browser.model.open(folder)
+            }
+            browser.window?.contentView?.layoutSubtreeIfNeeded()
+            times.append((ContinuousClock.now - begin) / .milliseconds(1))
+            await withCheckedContinuation { continuation in
+                browser.list.onArrival = { continuation.resume() }
+                browser.model.open(parent)
+            }
+            browser.list.onArrival = nil
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        browser.model.open(folder)
+        try? await Task.sleep(for: .seconds(1))
+        let sorted = times.dropFirst().sorted()
+        print(String(format: "rows: %d, first: %.1f ms, then median: %.1f ms, slowest: %.1f ms",
+                     browser.model.items.count, times[0], sorted[sorted.count / 2], sorted.last!))
+    }
+
+    /// A view's own drawing at twice the size, whatever display is attached.
+    private static func draw(_ view: NSView) -> NSBitmapImageRep {
+        let size = view.bounds.size
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else { fail("no bitmap") }
+        bitmap.size = size
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        return bitmap
+    }
+
+    /// Glass is made by the window server and comes out blank here. So each glass
+    /// surface gets a plain fill, and what lies on it is drawn again on top.
+    private static func drawGlass(in frame: NSView) {
+        func all(_ view: NSView, _ matches: (NSView) -> Bool) -> [NSView] {
+            (matches(view) ? [view] : []) + view.subviews.flatMap { all($0, matches) }
+        }
+        func place(_ view: NSView) {
+            draw(view).draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver,
+                            fraction: 1, respectFlipped: true, hints: nil)
+        }
+        for glass in all(frame, { String(describing: type(of: $0)).hasSuffix("GlassEffectView") && !$0.isHiddenOrHasHiddenAncestor }) {
+            let area = glass.convert(glass.bounds, to: frame)
+            let table = all(glass) { $0 is NSTableView }.first
+            // The sidebar's surface hides the smeared blur around it too.
+            if table != nil {
+                NSColor.windowBackgroundColor.setFill()
+                NSRect(x: 0, y: 0, width: area.maxX, height: frame.bounds.height).fill()
+            }
+            let shape = NSBezierPath(roundedRect: area, xRadius: 18, yRadius: 18)
+            NSColor.controlBackgroundColor.blended(withFraction: 0.05, of: .labelColor)?.setFill()
+            shape.fill()
+            NSColor.separatorColor.setStroke()
+            shape.stroke()
+            if let table { place(table) }
+        }
+        all(frame) { String(describing: type(of: $0)) == "NSToolbarItemViewer" }.forEach(place)
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            if let button = frame.window?.standardWindowButton(kind) { place(button) }
+        }
+    }
+
+    private static func fail(_ message: String) -> Never {
+        FileHandle.standardError.write(Data("FXer: \(message)\n".utf8))
+        exit(1)
+    }
+}
+#endif
