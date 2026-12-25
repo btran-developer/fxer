@@ -233,8 +233,10 @@ final class PreviewView: NSView {
         case .message(let text, let more, let name):
             let styled = NSMutableAttributedString(string: text, attributes: [.font: Theme.font(13, .medium), .foregroundColor: Theme.secondary])
             if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: Theme.font(12), .foregroundColor: Theme.secondary])) }
+            let middle = NSMutableParagraphStyle()
+            middle.alignment = .center
+            styled.addAttribute(.paragraphStyle, value: middle, range: NSRange(location: 0, length: styled.length))
             message.attributedStringValue = styled
-            message.alignment = .center
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         }
         if case .quickLook = new {} else { quickLook?.previewItem = nil }

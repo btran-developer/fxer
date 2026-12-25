@@ -281,6 +281,7 @@ final class ColumnsView: NSView {
 
     init() {
         super.init(frame: .zero)
+        wantsLayer = true
         clipsToBounds = true
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -291,7 +292,10 @@ final class ColumnsView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
-    override func draw(_ dirtyRect: NSRect) { Theme.page.setFill(); bounds.fill() }
+    /// A colour for its layer, which costs nothing. A drawn one would be a picture as large as the window.
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = Theme.page.cgColor }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); needsDisplay = true }
 
     /// - Parameter active: the column in use, which keeps its room.
     func show(_ new: [Pane], active: Pane?, preview: NSView?, needsPreview: Bool) {

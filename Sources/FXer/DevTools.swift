@@ -327,9 +327,28 @@ enum DevTools {
     }
 
     /// Left alone, with a list in one tab and columns in another, while something else changes the files.
+    /// The pictures that a window's layers hold, the largest first: what an idle window costs.
+    private static func pictures(in window: NSWindow) -> [(what: String, bytes: Int)] {
+        var found: [(String, Int)] = [], seen: Set<ObjectIdentifier> = []
+        func walk(_ layer: CALayer, _ owner: String) {
+            let owner = (layer.delegate as? NSView).map { String(describing: type(of: $0)) } ?? owner
+            if let contents = layer.contents as AnyObject?, seen.insert(ObjectIdentifier(contents)).inserted {
+                let scale = layer.contentsScale
+                found.append(("\(owner) \(Int(layer.bounds.width)) × \(Int(layer.bounds.height))\(layer.isHidden ? " hidden" : "")", Int(layer.bounds.width * scale * layer.bounds.height * scale) * 4))
+            }
+            layer.sublayers?.forEach { walk($0, owner) }
+        }
+        window.contentView?.superview?.displayIfNeeded()
+        if let layer = window.contentView?.superview?.layer { walk(layer, "window") }
+        return found.sorted { $0.1 > $1.1 }
+    }
+
     private static func soak(_ folder: String, _ seconds: Int) async -> Never {
         let browser = AppDelegate.shared.openWindow(at: folder, columns: false)
         AppDelegate.shared.openTab(at: folder, beside: browser.window)
+        try? await Task.sleep(for: .seconds(3))
+        let held = pictures(in: browser.window!)
+        print("pictures in the window: \(held.reduce(0) { $0 + $1.bytes } / 1_000_000) MB, the largest:", held.prefix(8).map { "\($0.what) \($0.bytes / 100_000 * 100) KB" }.joined(separator: ", "))
         browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setColumns(true)
         func spent() -> Double {
             var usage = rusage()
