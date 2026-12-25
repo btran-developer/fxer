@@ -50,6 +50,10 @@ import Testing
         #expect(keys("⌘↓ and (→) and Spaces and Commands").isEmpty)
     }
 
+    @Test func words() {
+        #expect(["⌃⌘S", "⇧⌘.", "⌘Return", "⌃⇧⇥", "⌘↑"].map(Manual.spelled) == ["Control-Command-S", "Shift-Command-Period", "Command-Return", "Control-Shift-Tab", "Command-Up Arrow"])
+    }
+
     @Test func palette() {
         let search = PaletteSearch(folder: "/none", habits: FolderHabits(), index: nil, commands: ["Rename", "Undo"], manual: small, home: "/none")
         #expect(search.run("rename").manual == [2] && search.run("rename").commands == [0] && !search.run("rename").isQuestion)

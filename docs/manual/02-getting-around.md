@@ -60,9 +60,9 @@ FXer searches names, not the text inside files. For that, press ⇧⌘E and sear
 ## The sidebar
 <!-- find: favourites, favorites, places, disks, volumes, drives, home, desktop, downloads, add folder, pin, bookmark, remove, reorder -->
 
-The sidebar holds your favourite folders and every connected disk. ⌥⌘S hides it or brings it back.
+The sidebar holds your favourite folders and every connected disk. ⌥⌘S (Option, Command and S) hides it or brings it back. ⌃⌘S (Control, Command and S) does the same.
 
-- **Add a folder:** select it and press ⌃⌘T, or drag it between two places in the sidebar.
+- **Add a folder:** select it and press ⌃⌘T (Control, Command and T), or drag it between two places in the sidebar.
 - **Change the order:** drag a place up or down.
 - **Remove one:** right-click it and choose **Remove from Sidebar**. The folder itself stays where it is, and ⌘Z brings the place back.
 
@@ -75,7 +75,7 @@ The Go menu has shortcuts for most of them, such as ⇧⌘H for Home and ⇧⌘D
 
 - ⌘T opens a tab in the folder you are in.
 - ⌘N opens a new window in your home folder.
-- ⌃⇥ (Control and Tab) goes to the next tab, and ⌃⇧⇥ to the one before. ⇧⌘] and ⇧⌘[ do the same.
+- ⌃⇥ (Control and Tab) goes to the next tab, and ⌃⇧⇥ (Control, Shift and Tab) to the one before. ⇧⌘] and ⇧⌘[ do the same.
 - ⌘W closes the tab, or the window if it has only one.
 
 When you quit, FXer remembers your windows, tabs, views and selection, and brings them back next time.

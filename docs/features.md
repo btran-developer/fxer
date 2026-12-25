@@ -4,6 +4,8 @@ Everything FXer can do, and what it can’t do yet. This is a list to look thing
 
 Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys.
 
+The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and ⇥ Tab.
+
 ## What FXer can’t do yet
 <!-- find: missing, limits, limitations, not supported, icon view, gallery, tags, get info, compress, zip, batch rename, empty trash, put back, contents, commit -->
 
@@ -51,7 +53,7 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Your folders and all disks. ⌥⌘S hides it |
+| Sidebar | Your folders and all disks. ⌥⌘S or ⌃⌘S hides it |
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
@@ -74,7 +76,7 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 | Large text files | A coloured bar says how much is shown, and opens the file in your editor |
 | Preview beside the list | ⇧⌘P |
 | Quick Look | ⌘Y, for any file |
-| Full screen | fn F, or the green button |
+| Full screen | fn F or ⌃⌘F, or the green button |
 
 ## Files, in short
 

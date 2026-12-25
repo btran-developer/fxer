@@ -19,6 +19,22 @@ If you only learn five, learn these.
 
 ⌘/ shows every shortcut in the menus.
 
+## What the key signs mean
+<!-- find: symbols, signs, modifier, control, option, shift, command, caret, keyboard, legend, shortcut does nothing -->
+
+macOS writes shortcuts with signs, here and in every menu. Some look alike, above all Control and Shift.
+
+| Sign | Key | On the keyboard |
+| --- | --- | --- |
+| ⌘ | Command | Next to the space bar |
+| ⇧ | Shift | A wide arrow, open at the bottom |
+| ⌃ | Control | A small roof, with nothing below it |
+| ⌥ | Option | Between Control and Command |
+| ⌫ | Delete | Above Return |
+| ⇥ | Tab | Above Caps Lock |
+
+Hold the signs down together, and then press the last key. ⌃⌘S is Control, Command and S. Rest the pointer on a shortcut in this manual to read it in words.
+
 ## Coming from Finder
 <!-- find: differences, different, switch, habits, macOS -->
 

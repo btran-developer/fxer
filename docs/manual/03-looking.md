@@ -33,7 +33,7 @@ Each tab remembers its own view.
 ## Sort the list
 <!-- find: order, sort by date, newest, size, kind, arrange -->
 
-Click a column title to sort by it, and click again to reverse the order. The same works from the keyboard:
+Click a column title to sort by it, and click again to reverse the order. The same works from the keyboard, with Control and Command held down:
 
 | Press | To sort by |
 | --- | --- |
