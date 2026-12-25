@@ -36,7 +36,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
-| Since You Looked | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last marked as seen, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB are listed but can’t be put back. A change of permissions alone isn’t noticed |
+| Since You Looked | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last marked as seen, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be put back. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |

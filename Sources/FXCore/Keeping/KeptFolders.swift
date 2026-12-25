@@ -16,8 +16,32 @@ public struct KeptFolders: Sendable {
     /// - Parameter support: FXer's own folder in Application Support.
     public init(in support: String) { folder = Disk.join(support, Self.name) }
 
-    public func all() -> [Entry] {
-        FileManager.default.contents(atPath: file).flatMap { try? JSONDecoder().decode([Entry].self, from: $0) } ?? []
+    /// Reading, changing and writing the list is one step.
+    private static let lock = NSLock()
+
+    public func all() -> [Entry] { read() ?? [] }
+
+    /// Nil when there is a list that can't be read. Only one that isn't there is empty.
+    private func read() -> [Entry]? {
+        if let data = FileManager.default.contents(atPath: file) { return try? JSONDecoder().decode([Entry].self, from: data) }
+        var info = stat()
+        return lstat(file, &info) != 0 && errno == ENOENT ? [] : nil
+    }
+
+    private func change(_ work: ([Entry]) -> [Entry]) throws {
+        try Self.lock.withLock {
+            guard let entries = read() else { throw KeptCopies.Problem.listUnreadable }
+            guard let data = try? JSONEncoder().encode(work(entries)), Disk.writeOwn(data, to: file) else { throw KeptCopies.Problem.diskFull }
+        }
+    }
+
+    /// Once at the start, before anything is added: deletes copies that no list knows, left by an FXer that ended while it was copying.
+    public func tidy() {
+        Self.lock.withLock {
+            guard let entries = read() else { return }
+            let known = Set(entries.map(\.id))
+            for name in (try? Disk.children(of: folder)) ?? [] where UUID(uuidString: name) != nil && !known.contains(name) { Disk.removeKept(Disk.join(folder, name)) }
+        }
     }
 
     public func copies(of entry: Entry) -> KeptCopies { KeptCopies(of: entry.root, in: Disk.join(folder, entry.id)) }
@@ -25,13 +49,14 @@ public struct KeptFolders: Sendable {
     /// Returns only when everything is copied. If that fails, nothing is left behind.
     public func add(_ root: String, home: String = NSHomeDirectory(), isCancelled: () -> Bool = { false }, progress: (Int, Int) -> Void = { _, _ in }) throws -> Entry {
         let entry = Entry(id: UUID().uuidString, root: root, since: .now)
+        guard read() != nil else { throw KeptCopies.Problem.listUnreadable }
         do {
             try copies(of: entry).begin(home: home, isCancelled: isCancelled, progress: progress)
             // They share their space with files that are in the backup already, which a backup can't know.
             var url = URL(filePath: folder), values = URLResourceValues()
             values.isExcludedFromBackup = true
             try? url.setResourceValues(values)
-            guard save(all().filter { $0.root != root } + [entry]) else { throw KeptCopies.Problem.diskFull }
+            try change { $0.filter { $0.root != root } + [entry] }
         } catch {
             Disk.removeKept(Disk.join(folder, entry.id))
             throw error
@@ -41,14 +66,9 @@ public struct KeptFolders: Sendable {
 
     /// Deletes the copies. The folder itself is not touched.
     public func remove(_ entry: Entry) -> Bool {
-        guard save(all().filter { $0.id != entry.id }) else { return false }
+        guard (try? change { $0.filter { $0.id != entry.id } }) != nil else { return false }
         Disk.removeKept(Disk.join(folder, entry.id))
         return true
-    }
-
-    private func save(_ entries: [Entry]) -> Bool {
-        guard let data = try? JSONEncoder().encode(entries) else { return false }
-        return Disk.writeOwn(data, to: file)
     }
 
     /// The closest one that `path` is, or is in.

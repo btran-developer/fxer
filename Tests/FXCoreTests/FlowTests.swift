@@ -237,6 +237,8 @@ import Testing
         _ = GitHubLink.make(for: temp.path, isFolder: true)
         _ = Git(in: temp.path).run(["ls-files", "--others", "--exclude-standard"])
         #expect(LastCommit.of("src dir/ä #1?.txt", in: temp.path) != nil && LastCommit.of("", in: temp.path) != nil)
+        try outside.file("copy", bytes: 3)
+        #expect(Diff.load(from: outside.path + "/copy", to: temp.path + "/src dir/ä #1?.txt") != nil)
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")
     }
 

@@ -121,7 +121,7 @@ final class Looking {
 
     func open(_ store: KeptFolders) async {
         self.store = store
-        let entries = await Self.inBackground { store.all() }
+        let entries = await Self.inBackground { store.tidy(); return store.all() }
         folders = entries.map { KeptFolder($0, store.copies(of: $0)) }
         NotificationCenter.default.post(name: Self.didChange, object: nil)
     }
@@ -159,6 +159,7 @@ final class Looking {
             case .tooWide: "This folder holds too much. Choose a project, or a folder in here."
             case .tooMany(let limit): "This folder has more than \(limit.formatted()) files. Choose one in here."
             case .otherDisk: "This only works on the Mac’s own disk, where copies take almost no space."
+            case .listUnreadable: "FXer can’t read its own list of folders, and won’t write a new one over it. It is folders.json in Library/Application Support/FXer/Kept."
             case .diskFull: "There is not enough space on the disk, or FXer can’t write its copies there."
             case .unreadable, nil: "This folder can’t be read."
             }

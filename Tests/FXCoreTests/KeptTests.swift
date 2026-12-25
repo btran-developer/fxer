@@ -1,6 +1,13 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import FXCore
+
+private final class Flag: Sendable {
+    private let value = Atomic(false)
+    var isSet: Bool { value.load(ordering: .relaxed) }
+    func set() { value.store(true, ordering: .relaxed) }
+}
 
 /// A folder that is kept, with a Trash of its own.
 private final class Shelf {
@@ -113,6 +120,78 @@ private final class Shelf {
         #expect(shelf.copies.markSeen(shelf.copies.look()!.changes) == 3 && shelf.look() == [])
     }
 
+    /// Neither may take away the only file there is.
+    @Test func onlyTheCaseChanged() throws {
+        let shelf = try Shelf(["a.txt": "a", "src/b.txt": "b"])
+        #expect(rename(shelf.root + "/a.txt", shelf.root + "/A.txt") == 0 && rename(shelf.root + "/src", shelf.root + "/Src") == 0)
+        #expect(shelf.look() == [])
+        try shelf.write("A.txt", "changed")
+        #expect(shelf.look() == ["M A.txt"])
+        #expect(shelf.putBack().failures.isEmpty && shelf.tree() == ["A.txt=a", "Src/b.txt=b"] && shelf.look() == [])
+        // Also when the name changes while a mark can be taken back.
+        try shelf.write("A.txt", "2")
+        #expect(shelf.copies.markSeen(shelf.copies.look()!.changes) == 1)
+        #expect(rename(shelf.root + "/A.txt", shelf.root + "/a.txt") == 0 && shelf.look() == [])
+        #expect(shelf.copies.takeBackMark() && shelf.look() == ["M a.txt"])
+        #expect(shelf.putBack().failures.isEmpty && shelf.tree() == ["Src/b.txt=b", "a.txt=a"])
+    }
+
+    /// A file that never holds still while it is copied was still there before.
+    @Test func whatKeepsChangingIsNotNew() throws {
+        let temp = try TempFolder(), stop = Flag()
+        for name in ["work", "support"] { try temp.folder(name) }
+        try temp.file("work/log", bytes: 1)
+        let path = temp.path + "/work/log", done = DispatchSemaphore(value: 0), begun = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+            let file = open(path, O_WRONLY | O_APPEND)
+            for i in 0..<5_000_000 {
+                if stop.isSet { break }
+                write(file, "x", 1)
+                if i == 100 { begun.signal() }
+            }
+            close(file)
+            done.signal()
+        }
+        begun.wait()
+        let folders = KeptFolders(in: temp.path + "/support"), copies = folders.copies(of: try folders.add(temp.path + "/work"))
+        usleep(20_000)
+        stop.set()
+        done.wait()
+        #expect(copies.look()?.changes.map(\.kind) == [.modified])
+    }
+
+    /// What couldn't be looked into at the start may have been there all along. What comes after is new.
+    @Test func whatWasHiddenIsNotNew() throws {
+        let temp = try TempFolder()
+        for name in ["work", "support"] { try temp.folder(name) }
+        let root = temp.path + "/work"
+        for path in ["private/a.txt", "build/b.txt", "Makefile"] { try Shelf.write(root + "/" + path, "1") }
+        chmod(root + "/private", 0)
+        let folders = KeptFolders(in: temp.path + "/support"), copies = folders.copies(of: try folders.add(root))
+        func look() -> [String] { copies.look()?.changes.map { $0.kind.letter + " " + $0.path } ?? ["nothing"] }
+        #expect(look() == [])
+        chmod(root + "/private", 0o700)
+        try FileManager.default.removeItem(atPath: root + "/Makefile")
+        #expect(look() == ["D Makefile"])
+        for path in ["private/c.txt", "build/b.txt"] { try Shelf.write(root + "/" + path, "2") }
+        #expect(look() == ["A private/c.txt", "M build/b.txt", "D Makefile"])
+    }
+
+    /// Known, though too large to copy. Changed permissions are not changed contents.
+    @Test func largeFiles() throws {
+        let temp = try TempFolder()
+        for name in ["work", "support"] { try temp.folder(name) }
+        try temp.file("work/large")
+        let path = temp.path + "/work/large"
+        #expect(truncate(path, off_t(KeptCopies.sizeLimit) + 1) == 0)
+        let folders = KeptFolders(in: temp.path + "/support"), copies = folders.copies(of: try folders.add(temp.path + "/work"))
+        chmod(path, 0o600)
+        #expect(copies.look()?.changes.isEmpty == true)
+        #expect(truncate(path, off_t(KeptCopies.sizeLimit) + 2) == 0)
+        let change = try #require(copies.look()?.changes.first)
+        #expect(change.kind == .modified && KeptItem(change, in: temp.path + "/work") == nil)
+    }
+
     @Test func seen() throws {
         let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1"])
         try shelf.write("a.txt", "2")
@@ -187,6 +266,34 @@ private final class Shelf {
         #expect(KeptFolders.around(temp.path + "/home/work/deep", in: folders.all()) == entry && KeptFolders.around(temp.path + "/home/works", in: folders.all()) == nil)
         #expect(folders.remove(entry) && folders.all().isEmpty && !Disk.exists(temp.path + "/support/Kept/" + entry.id))
         #expect(try Disk.children(of: temp.path + "/home/work").count == 5)
+    }
+
+    /// Its own copies must never be among what it keeps.
+    @Test func notItsOwnFolder() throws {
+        let temp = try TempFolder(), folders = KeptFolders(in: temp.path + "/Library/FXer")
+        try temp.folder("Library/FXer/other")
+        for path in ["/Library", "/Library/FXer", "/Library/FXer/other"] {
+            #expect(throws: KeptCopies.Problem.tooWide) { try folders.add(temp.path + path) }
+        }
+        try temp.folder("Library/FXer work")
+        _ = try folders.add(temp.path + "/Library/FXer work")
+    }
+
+    @Test func theListIsNeverLost() throws {
+        let temp = try TempFolder(), folders = KeptFolders(in: temp.path + "/support"), kept = temp.path + "/support/Kept"
+        for name in ["one", "two", "support"] { try temp.folder(name) }
+        let one = try folders.add(temp.path + "/one")
+        // Left by an FXer that ended while it was copying.
+        let orphan = kept + "/" + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: orphan + "/files", withIntermediateDirectories: true)
+        chmod(kept + "/folders.json", 0)
+        #expect(throws: KeptCopies.Problem.listUnreadable) { try folders.add(temp.path + "/two") }
+        #expect(!folders.remove(one))
+        folders.tidy()
+        #expect(Disk.exists(orphan) && Disk.exists(kept + "/" + one.id))
+        chmod(kept + "/folders.json", 0o600)
+        folders.tidy()
+        #expect(!Disk.exists(orphan) && Disk.exists(kept + "/" + one.id) && folders.all() == [one])
     }
 
     @Test func differences() throws {
