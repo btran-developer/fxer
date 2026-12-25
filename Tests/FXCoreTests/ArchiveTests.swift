@@ -493,6 +493,25 @@ private final class Bench {
         #expect(Stamp.mode(bench.here + "/d") == 0o1700 && Stamp.mode(bench.here + "/d/a") == 0o600)
     }
 
+    @Test func anAppForOneFile() throws {
+        let bench = try Bench(), path = bench.here + "/a.txt"
+        try bench.write("here/a.txt", "1")
+        let first = bench.ops.perform(.setOpener(path, Opener(identifier: "com.example.one", path: "/Applications/One.app")))
+        #expect(first.failures.isEmpty && Opener.isSet(on: path) && first.record.name == "App of “a.txt”")
+        let second = bench.ops.perform(.setOpener(path, Opener(identifier: "com.example.two", path: "/Applications/Two.app")))
+        // The first is no longer how it is, so the second has to go first.
+        #expect(bench.ops.revert(first.record).failure == .changed("a.txt"))
+        #expect(bench.ops.revert(second.record).failure == nil)
+        let undone = bench.ops.revert(first.record)
+        #expect(undone.failure == nil && !Opener.isSet(on: path) && bench.read("here/a.txt") == "1")
+        #expect(bench.ops.revert(undone.reverted).failure == nil && Opener.isSet(on: path))
+        #expect(bench.ops.perform(.setOpener(path, nil)).failures.isEmpty && !Opener.isSet(on: path))
+        #expect(bench.ops.perform(.setOpener(path, nil)).record.isEmpty)
+        _ = bench.ops.perform(.setLocked([path], true))
+        #expect(bench.ops.perform(.setOpener(path, Opener(identifier: "x", path: "/x"))).failures.map(\.error) == [.locked("a.txt")])
+        _ = bench.ops.perform(.setLocked([path], false))
+    }
+
     @Test func survivesARestartOfFXer() throws {
         let bench = try Bench(), path = bench.here + "/a", store = UndoStore(path: bench.temp.path + "/undo/ledger.json")
         try bench.write("here/a", "1", mode: 0o644)

@@ -239,6 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func forget(_ controller: BrowserWindowController) {
         controllers.removeAll { $0 === controller }
+        if controllers.isEmpty, InfoPanel.isOpen { InfoPanel.shared.close() }
         sessionDidChange()
     }
 

@@ -21,6 +21,8 @@ public struct OperationRecord: Sendable, Equatable, Codable {
         case moved(from: String, to: String, stamp: Stamp)
         /// The lock or the permissions of an item, and nothing in it.
         case adjusted(path: String, stamp: Stamp, from: Guard, to: Guard)
+        /// The note about which app opens a file.
+        case opener(path: String, stamp: Stamp, from: [UInt8]?, to: [UInt8]?)
     }
 
     /// For the menu, after "Undo" or "Redo": `Move of 3 Items`.

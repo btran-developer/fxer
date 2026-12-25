@@ -26,7 +26,7 @@ private func picture(_ path: String, width: Int, height: Int, orientation: Int =
         #expect(info.octal == "640" && info.symbols == "rw-r-----")
         #expect(info.owner == .init(name: NSUserName(), isMe: true) && info.obstacle == nil)
         #expect(info.rights.map(\.words) == ["Read and write", "Read only", "No access"])
-        #expect(info.rights[0].who == "\(NSUserName()) (you)" && info.rights[1].who == "Group \(info.group)")
+        #expect(info.rights[0].who == "You" && info.rights[1].who == "Group \(info.group)")
         #expect(abs(info.created!.timeIntervalSinceNow) < 60 && !info.isLocked && !info.hasCustomRules && !info.isOnlyInICloud)
         chflags(path, UInt32(UF_IMMUTABLE))
         #expect(ItemInfo.read(path)?.isLocked == true)
@@ -40,7 +40,7 @@ private func picture(_ path: String, width: Int, height: Int, orientation: Int =
         try temp.link("l", to: "d")
         try temp.link("broken", to: "nowhere")
         let folder = try #require(ItemInfo.read(temp.path + "/d")), link = try #require(ItemInfo.read(temp.path + "/l"))
-        #expect(folder.size == nil && folder.octal == "1755" && folder.rights.map(\.words) == ["Open, and add or remove items", "Open", "Open"])
+        #expect(folder.size == nil && folder.octal == "1755" && folder.rights.map(\.words) == ["Open and change", "Open", "Open"])
         #expect(link.linkTarget == "d" && link.resolvedTarget == PathTools.realPath(temp.path + "/d") && link.obstacle != nil)
         #expect(try #require(ItemInfo.read(temp.path + "/broken")).resolvedTarget == nil)
         let hosts = try #require(ItemInfo.read("/etc/hosts"))
@@ -197,5 +197,33 @@ private func picture(_ path: String, width: Int, height: Int, orientation: Int =
         let type = IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, before = getiopolicy_np(type, IOPOL_SCOPE_THREAD)
         #expect(Disk.withoutDownloads { getiopolicy_np(type, IOPOL_SCOPE_THREAD) } == IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
         #expect(getiopolicy_np(type, IOPOL_SCOPE_THREAD) == before)
+    }
+}
+
+struct RightsTests {
+    private func info(_ mode: mode_t, folder: Bool = false) throws -> ItemInfo {
+        let temp = try TempFolder(), path = temp.path + "/a"
+        if folder { try temp.folder("a") } else { try Data().write(to: URL(filePath: path)) }
+        chmod(path, mode)
+        defer { chmod(path, 0o755) }
+        return try #require(ItemInfo.read(path))
+    }
+
+    @Test func files() throws {
+        let plain = try info(0o644)
+        #expect(plain.level(0) == 6 && plain.level(1) == 4 && !plain.canRun)
+        #expect(plain.choices(0).map(\.words) == ["Read and write", "Read only"] && plain.choices(2).map(\.words) == ["Read and write", "Read only", "No access"])
+        #expect(plain.mode(giving: 1, 0) == 0o604 && plain.mode(giving: 2, 6) == 0o646 && plain.mode(running: true) == 0o755)
+        let program = try info(0o755)
+        #expect(program.canRun && program.mode(running: false) == 0o644)
+        #expect(program.mode(giving: 0, 4) == 0o555 && program.mode(giving: 2, 0) == 0o750)
+        // Odd ones are shown as they are.
+        #expect(try info(0o622).choices(1).map(\.level) == [6, 4, 0, 2])
+    }
+
+    @Test func folders() throws {
+        let folder = try info(0o750, folder: true)
+        #expect(!folder.canRun && folder.level(0) == 7 && folder.level(1) == 5 && folder.level(2) == 0)
+        #expect(folder.mode(giving: 2, 5) == 0o755 && folder.mode(giving: 1, 0) == 0o700)
     }
 }

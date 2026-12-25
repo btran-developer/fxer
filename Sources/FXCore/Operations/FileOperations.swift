@@ -50,6 +50,27 @@ public enum Request: Sendable, Equatable {
     case setLocked([String], Bool)
     /// The nine ordinary bits, such as `0o644`.
     case setPermissions([String], UInt16)
+    /// The app that opens this one file. Nil for the usual one of its kind.
+    case setOpener(String, Opener?)
+}
+
+/// An app that opens a file, noted on the file itself as Finder does it.
+public struct Opener: Sendable, Equatable {
+    static let note = "com.apple.LaunchServices.OpenWith"
+    public let identifier: String
+    public let path: String
+
+    public init(identifier: String, path: String) {
+        self.identifier = identifier
+        self.path = path
+    }
+
+    /// Blocking. Nil when the file goes with the usual app.
+    public static func isSet(on path: String) -> Bool { Disk.attribute(note, of: path) != nil }
+
+    fileprivate var value: [UInt8]? {
+        (try? PropertyListSerialization.data(fromPropertyList: ["version": 0, "path": path, "bundleidentifier": identifier] as [String: Any], format: .binary, options: 0)).map(Array.init)
+    }
 }
 
 /// Everything FXer can do to files. Blocking: call it off the main thread.
@@ -109,6 +130,7 @@ public struct FileOperations: Sendable {
             run.each(archives) { try run.extract($0, into: folder) }
         case .setLocked(let paths, let isLocked): run.each(paths) { try run.adjust($0) { $0.isLocked = isLocked } }
         case .setPermissions(let paths, let mode): run.each(paths) { try run.adjust($0) { $0.mode = $0.mode & 0o7000 | mode & 0o777 } }
+        case .setOpener(let path, let opener): run.each([path]) { try run.setOpener($0, opener?.value) }
         }
         return run.outcome
     }
@@ -129,6 +151,7 @@ public struct FileOperations: Sendable {
         case .extract(let paths, _): items("Extraction", paths)
         case .setLocked(let paths, let isLocked): items(isLocked ? "Locking" : "Unlocking", paths)
         case .setPermissions(let paths, _): items("Permissions", paths)
+        case .setOpener(let path, _): items("App", [path])
         }
     }
 
@@ -162,6 +185,9 @@ public struct FileOperations: Sendable {
                 case .adjusted(let path, let stamp, let from, let to):
                     guard stamp.isSameItem(as: Stamp(path)), Guard(path) == to else { throw OperationError.changed(PathTools.name(of: path)) }
                     try run.adjust(path) { $0 = from }
+                case .opener(let path, let stamp, let from, let to):
+                    guard stamp.isSameItem(as: Stamp(path)), Disk.attribute(Opener.note, of: path)?.value == to else { throw OperationError.changed(PathTools.name(of: path)) }
+                    try run.setOpener(path, from)
                 }
                 left.removeLast()
             } catch {
@@ -213,6 +239,8 @@ public struct FileOperations: Sendable {
                 touched += [from, to]
             case .adjusted(let path, let stamp, _, let to):
                 guard stamp.isSameItem(as: Stamp(path)), Guard(path) == to else { throw OperationError.changed(PathTools.name(of: path)) }
+            case .opener(let path, let stamp, _, let to):
+                guard stamp.isSameItem(as: Stamp(path)), Disk.attribute(Opener.note, of: path)?.value == to else { throw OperationError.changed(PathTools.name(of: path)) }
             }
         }
     }
@@ -383,6 +411,20 @@ private final class Run {
             throw error
         }
         note(.adjusted(path: path, stamp: stamp, from: before, to: wanted))
+        outcome.results.append(path)
+    }
+
+    /// Only a note on the file. Nothing in it changes.
+    func setOpener(_ path: String, _ value: [UInt8]?) throws {
+        let name = PathTools.name(of: path)
+        guard let stamp = Stamp(path) else { throw OperationError.vanished(name) }
+        guard stamp.type == S_IFREG || stamp.isFolder else { throw OperationError.notKept(name) }
+        if stamp.isLocked { throw OperationError.locked(name) }
+        let before = Disk.attribute(Opener.note, of: path)?.value
+        guard value != before else { return outcome.results.append(path) }
+        if let value { try Disk.Attribute(value: value).set(Opener.note, on: path) } else { try Disk.check(removexattr(path, Opener.note, XATTR_NOFOLLOW), path) }
+        guard Disk.attribute(Opener.note, of: path)?.value == value else { throw OperationError.notKept(name) }
+        note(.opener(path: path, stamp: stamp, from: before, to: value))
         outcome.results.append(path)
     }
 

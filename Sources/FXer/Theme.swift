@@ -209,6 +209,7 @@ enum Theme {
     static let edgeGrip: CGFloat = 5
     static let cornerGrip: CGFloat = 16
     static let edgeGripOverScroller: CGFloat = 3
+    static let infoWidth: CGFloat = 310
     static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4

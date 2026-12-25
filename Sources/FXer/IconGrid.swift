@@ -520,42 +520,42 @@ final class TileView: NSView, Renaming {
             frame = frame.insetBy(dx: side * 0.24, dy: side * 0.24)
         }
         picture.frame = frame
-        let width = bounds.width - 8
-        title.stringValue = Self.fit(name, width: width)
+        let width = bounds.width
+        title.stringValue = shownPath == "/quiet" ? name : Self.fit(name, width: width - 8)
         let size = title.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 100)) ?? .zero
         let top = area.maxY + Self.nameGap - 2
-        title.frame = NSRect(x: 4, y: top, width: width, height: min(size.height, Self.nameHeight))
+        title.frame = NSRect(x: 0, y: top, width: width, height: min(size.height, Self.nameHeight))
         let wide = min(width, size.width) + 6
         pill.frame = NSRect(x: ((bounds.width - wide) / 2).rounded(), y: top - 1, width: wide, height: title.frame.height + 2)
         mark.frame = NSRect(x: area.maxX - 19, y: area.minY + 1, width: 18, height: 16)
     }
 
     private static var fitted: [String: String] = [:]
-    private static let ruler = {
-        let made = NSTextField(wrappingLabelWithString: "")
-        made.font = font
-        return made
-    }()
 
-    /// Two lines at most. What is left out is in the middle, because names often differ at the end.
+    /// Two lines at most. What is left out is in the middle of the second, because names often differ at the end.
     static func fit(_ name: String, width: CGFloat) -> String {
         let key = "\(Int(width))/\(name)"
         if let known = fitted[key] { return known }
-        // Asked of a label like the one on show, which breaks lines in its own way.
-        func fits(_ text: String) -> Bool {
-            ruler.stringValue = text
-            return ruler.cell!.cellSize(forBounds: NSRect(x: 0, y: 0, width: width, height: 1_000)).height < nameHeight
+        func fits(_ text: String) -> Bool { (text as NSString).size(withAttributes: [.font: font]).width <= width }
+        /// The most letters for which it is so.
+        func most(_ limit: Int, _ isSo: (Int) -> Bool) -> Int {
+            var low = 1, high = max(1, limit)
+            while low < high { let middle = (low + high + 1) / 2; if isSo(middle) { low = middle } else { high = middle - 1 } }
+            return low
         }
         var made = name
-        if !fits(name) {
-            let letters = Array(name)
-            var low = 4, high = letters.count - 1
-            func short(_ count: Int) -> String { String(letters.prefix(count - count / 2)) + "…" + String(letters.suffix(count / 2)) }
-            while low < high {
-                let middle = (low + high + 1) / 2
-                if fits(short(middle)) { low = middle } else { high = middle - 1 }
+        if name.contains("\n") || !fits(name) {
+            let letters = Array(name.replacing("\n", with: "␤")), first = most(letters.count) { fits(String(letters.prefix($0))) }
+            // After a space or a sign that divides, unless that leaves the first line nearly empty.
+            let end = letters.prefix(first + 1).lastIndex { " -_.".contains($0) }.map { letters[$0] == "." ? $0 : $0 + 1 }
+            let start = end.flatMap { $0 > first / 3 && $0 <= first + 1 ? $0 : nil } ?? first
+            let rest = Array(letters[min(start, letters.count)...])
+            var second = String(rest)
+            if !fits(second) {
+                func short(_ count: Int) -> String { String(rest.prefix(count - count / 2)) + "…" + String(rest.suffix(count / 2)) }
+                second = short(most(rest.count) { fits(short($0)) })
             }
-            made = short(low)
+            made = String(letters[..<min(start, letters.count)]).trimmingCharacters(in: .whitespaces) + (second.isEmpty ? "" : "\n" + second)
         }
         if fitted.count > 5_000 { fitted = [:] }
         fitted[key] = made

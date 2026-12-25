@@ -52,7 +52,7 @@ public struct ItemInfo: Sendable, Equatable {
     public var rights: [Right] {
         let isFolder = item.isFolder || item.isPackage
         return [
-            Right(who: owner.isMe ? "\(owner.name) (you)" : owner.name, words: Self.words(mode >> 6, isFolder: isFolder)),
+            Right(who: owner.isMe ? "You" : owner.name, words: Self.words(mode >> 6, isFolder: isFolder)),
             Right(who: "Group \(group)", words: Self.words(mode >> 3, isFolder: isFolder)),
             Right(who: "Everyone else", words: Self.words(mode, isFolder: isFolder)),
         ]
@@ -69,12 +69,12 @@ public struct ItemInfo: Sendable, Equatable {
         if isFolder {
             // For a folder the bits mean other things: seeing the names, changing what is in it, and going through it.
             return switch bits & 7 {
-            case 7: "Open, and add or remove items"
+            case 7: "Open and change"
             case 5: "Open"
             case 0: "No access"
             case 4: "See the names only"
             case 1: "Pass through only"
-            case 3: "Pass through, and add or remove items"
+            case 3: "Pass through and change"
             default: "See the names, but not open"
             }
         }

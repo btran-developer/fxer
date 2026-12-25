@@ -586,6 +586,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             let selected = list.selectedItems
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "What Changed"
+        case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
         case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
@@ -616,13 +617,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
-        #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace),
+        #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
     ]
 
     private static let onExistingFiles: Set<Selector> = [
         #selector(openSelection), #selector(toggleQuickLook), #selector(openInEditor), #selector(showInFinder), #selector(renameSelection),
         #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)),
-        #selector(compressSelection), #selector(extractSelection),
+        #selector(compressSelection), #selector(extractSelection), #selector(getInfo),
     ]
 
     /// Why an action can't run now, in words for the user, or nil when it can.
@@ -814,6 +815,25 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Another tab came to the front.
     func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
+    func windowDidBecomeMain(_ notification: Notification) { updateInfo() }
+
+    // MARK: Get Info
+
+    @objc func getInfo(_ sender: Any?) {
+        if InfoPanel.isOpen { return InfoPanel.shared.close() }
+        guard let window else { return }
+        updateInfo(evenIfHidden: true)
+        InfoPanel.shared.show(beside: window)
+    }
+
+    /// One panel for all windows, which follows the one in front.
+    private func updateInfo(evenIfHidden: Bool = false) {
+        guard evenIfHidden || InfoPanel.isOpen && window?.isMainWindow == true else { return }
+        let panel = InfoPanel.shared
+        panel.model.run = { [weak self] in self?.run($0) }
+        var seen: Set<String> = []
+        panel.model.show(subjects.filter { seen.insert($0.path).inserted }, repository: model.project.flatMap { $0.isRepository ? $0.root : nil })
+    }
 
     // MARK: Quick Look
 
@@ -829,6 +849,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func selectionDidChange() {
         updatePreviews()
+        updateInfo()
         guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
               panel.isVisible, panel.dataSource === self else { return }
         previewed = list.selectedItems

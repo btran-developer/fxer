@@ -8,7 +8,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
+///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
@@ -118,6 +118,12 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
         }
+        if arguments.contains("--info") {
+            browser.getInfo(nil)
+            try? await Task.sleep(for: .seconds(1))
+            if arguments.contains("--sum") { InfoPanel.shared.model.computeSum() }
+            frame = InfoPanel.shared.contentView
+        }
         if arguments.contains("--panel") { browser.togglePreview(nil); frame = browser.previewPanel.preview }
         try? await Task.sleep(for: .seconds(1))
         if let text = value("--filter") {
@@ -145,7 +151,7 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1.5))
         }
         if arguments.contains("--real") {
-            guard let window = arguments.contains("--panel") ? browser.previewPanel : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
+            guard let window = arguments.contains("--panel") ? browser.previewPanel : arguments.contains("--info") ? InfoPanel.shared : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
             // Takes the keyboard for a moment, so only when nobody is using the Mac.
             if arguments.contains("--active") { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
             if arguments.contains("--full-screen") { window.toggleFullScreen(nil); try? await Task.sleep(for: .seconds(3)) }
