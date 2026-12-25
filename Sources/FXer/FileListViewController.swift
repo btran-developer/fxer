@@ -277,7 +277,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room.
         showKind(model.changes == nil)
-        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], looked: model.kept?.look?.changes.count ?? 0, shows: model.changes?.scope) }
+        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
             let look = changes.scope == .sinceLooked ? model.kept?.look : nil

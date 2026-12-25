@@ -73,6 +73,7 @@ private struct SettingsView: View {
             CommandInstaller()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             KeptList()
+            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text("Recent folders")

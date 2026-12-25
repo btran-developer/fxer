@@ -77,7 +77,7 @@ An agent worked on your files, and you want to know what it did since you last c
 2. Let the agent work. FXer can be closed meanwhile.
 3. Press ⌥⌘G again. You see each file that is new, changed or deleted. Press Space to see the lines that differ, or turn on the preview with ⇧⌘P and go through them with ↓.
 4. Fine as it is? Press ⇧⌘M, **Mark as Seen**. The file leaves the list, and returns only when it changes again. **Mark All as Seen** takes the whole list at once.
-5. Not what you wanted? Right-click it and choose **Put Back as Last Seen**. A changed or deleted file returns as it was, and a new one goes to the Trash. ⌘Z undoes that.
+5. Not what you wanted? Right-click it and choose **Put Back as Last Seen**. A changed or deleted file returns as it was, and a new one goes to the Trash. So does a folder that now stands where the file was, with everything in it. ⌘Z undoes that.
 
 If you marked something too early, choose **Project ▸ Take Back Mark as Seen**. It takes back the last mark.
 

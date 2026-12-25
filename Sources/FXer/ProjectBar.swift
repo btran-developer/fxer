@@ -87,9 +87,10 @@ final class ProjectBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int, shows scope: BrowserModel.ChangeScope?) {
-        looked.isHidden = count == 0 && scope != .sinceLooked
-        looked.set(count == 1 ? "1 not seen" : "\(count.formatted()) not seen", symbol: Theme.Icon.looked, colour: Theme.secondary)
+    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int?, shows scope: BrowserModel.ChangeScope?) {
+        looked.isHidden = (count ?? 0) == 0 && scope != .sinceLooked
+        // Nil before anything was compared, or when FXer doesn't keep track here.
+        looked.set(count.map { $0 == 0 ? "All seen" : "\($0.formatted()) not seen" } ?? "Since you looked", symbol: Theme.Icon.looked, colour: Theme.secondary)
         looked.toolTip = "What changed since you looked (⌥⌘G)"
         looked.isOn = scope == .sinceLooked
         name.set(SmallFile.displayable(project.name))
