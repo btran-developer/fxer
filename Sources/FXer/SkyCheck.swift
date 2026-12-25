@@ -8,6 +8,10 @@ enum SkyCheck {
     private(set) static var checks = 0, failures = 0
 
     static func run(_ browser: BrowserWindowController, in root: String) async {
+        // Before anything else, in a window as it opens: later changes work out the Tab order anew. AppKit takes some
+        // of its own views away again in the first moments, which must not cut the way.
+        try? await Task.sleep(for: .seconds(1))
+        await check("Tab leads from the list to the places and back, as soon as the window is there") { leads(from: browser.list.table, to: browser.sidebar.table) && leads(from: browser.sidebar.table, to: browser.list.table) }
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.
@@ -19,6 +23,16 @@ enum SkyCheck {
         NSApp.appearance = appearance
         Settings.scenery = before
         colours()
+    }
+
+    private static func leads(from start: NSView, to end: NSView) -> Bool {
+        var view = start.nextValidKeyView, seen = 0
+        while let next = view, next !== start, seen < 50 {
+            if next === end { return true }
+            view = next.nextValidKeyView
+            seen += 1
+        }
+        return false
     }
 
     private static func report(_ what: String, _ isRight: Bool, _ detail: String = "") {

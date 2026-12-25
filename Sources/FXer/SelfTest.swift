@@ -49,9 +49,6 @@ enum SelfTest {
             while let next = view, next !== table, next !== browser.sidebar.table, seen < 50 { view = next.nextValidKeyView; seen += 1 }
             return view === browser.sidebar.table
         }
-        var stop: NSView? = table.nextValidKeyView, way: [String] = []
-        while let next = stop, next !== table, way.count < 20 { way.append(String(describing: Swift.type(of: next))); stop = next.nextValidKeyView }
-        print("note  Tab leads from the list to: \(way)")
         await press("b")
         await check("typing selects") { names() == ["beta"] }
         await press("\r")

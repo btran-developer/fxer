@@ -41,7 +41,7 @@ private struct Message<Actions: View>: View {
         }
         .multilineTextAlignment(.center)
         .padding(24)
-        .tint(Color(nsColor: Theme.accent))
+        .tint(Color(nsColor: Theme.accentLine))
     }
 }
 

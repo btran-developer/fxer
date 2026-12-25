@@ -179,19 +179,16 @@ enum DevTools {
         return unsafeBitCast(symbol, to: Function.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
     }
 
+    /// Put together by the window server, so that glass shows what is behind it. Only FXer's own windows.
     private static func wholePicture(of main: NSWindow) -> NSBitmapImageRep? {
-        let scale = main.backingScaleFactor, area = main.frame
-        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
-                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        context.cgContext.scaleBy(x: scale, y: scale)
-        for window in NSApp.orderedWindows.reversed() + NSApp.windows.filter({ !NSApp.orderedWindows.contains($0) }) where window.isVisible && window.frame.intersects(area) {
-            guard let image = realPicture(of: window) else { continue }
-            context.cgContext.draw(image, in: window.frame.offsetBy(dx: -area.minX, dy: -area.minY))
-        }
-        NSGraphicsContext.restoreGraphicsState()
-        return bitmap
+        typealias Function = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), let top = NSScreen.screens.first?.frame.maxY else { return nil }
+        // From front to back, which is also the order in which these float.
+        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.intersects(main.frame) }
+        var numbers = (others + [main]).map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+        let list = CFArrayCreate(nil, &numbers, numbers.count, nil)!
+        let area = CGRect(x: main.frame.minX, y: top - main.frame.maxY, width: main.frame.width, height: main.frame.height)
+        return unsafeBitCast(symbol, to: Function.self)(area, list, 1 << 3).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
     }
 
     private static func snapshotConflict(_ folder: String, _ item: String, to output: String) async {

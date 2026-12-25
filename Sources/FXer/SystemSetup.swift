@@ -91,10 +91,10 @@ struct CommandInstaller: View {
                 switch step {
                 case .looking: ProgressView().controlSize(.small)
                 case .known(.ready(let link)):
-                    Button("Cancel") { step = .unknown }
+                    Button("Cancel") { step = .unknown }.tint(Color(nsColor: Theme.accentLine))
                     Button("Add Link") { finish(SystemSetup.command.install(at: link)) }.buttonStyle(.borderedProminent)
-                case .known(.installed(let link)): Button("Remove") { finish(SystemSetup.command.uninstall(link)) }
-                default: Button("Set Up…") { look() }.disabled(SystemSetup.isTrial)
+                case .known(.installed(let link)): Button("Remove") { finish(SystemSetup.command.uninstall(link)) }.tint(Color(nsColor: Theme.accentLine))
+                default: Button("Set Up…") { look() }.disabled(SystemSetup.isTrial).tint(Color(nsColor: Theme.accentLine))
                 }
             }
             Text(text).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)

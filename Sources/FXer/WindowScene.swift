@@ -83,6 +83,23 @@ final class WindowScene: NSViewController {
     }
 }
 
+final class BrowserWindow: NSWindow {
+    /// AppKit's Tab order goes through every view, its own passing ones too. When it takes one of those away, the way is
+    /// cut there. So those that can take the keyboard are tied to each other directly; hidden ones are skipped as ever.
+    override func recalculateKeyViewLoop() {
+        super.recalculateKeyViewLoop()
+        guard let start = contentView else { return }
+        var stops: [NSView] = [], seen: Set<ObjectIdentifier> = []
+        var next: NSView? = start
+        while let view = next, seen.insert(ObjectIdentifier(view)).inserted {
+            if view.acceptsFirstResponder { stops.append(view) }
+            next = view.nextKeyView
+        }
+        guard stops.count > 1 else { return }
+        for (view, following) in zip(stops, stops.dropFirst() + stops.prefix(1)) { view.nextKeyView = following }
+    }
+}
+
 /// The name of the folder, in the font for titles. The window still has its title, for tabs, the Window menu and VoiceOver.
 final class TitleLabel: NSTextField {
     var onLayout: (() -> Void)?

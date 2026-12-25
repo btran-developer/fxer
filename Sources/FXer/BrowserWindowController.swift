@@ -34,7 +34,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let sheet = SheetViewController([content, sidePreviewItem])
         scene = WindowScene(sidebar: sidebar, sheet: sheet)
 
-        let window = NSWindow(contentViewController: scene)
+        let window = BrowserWindow(contentViewController: scene)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.setContentSize(NSSize(width: 980, height: 600))
         window.minSize = NSSize(width: 580, height: 320)
@@ -690,6 +690,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     // MARK: Window
+
+    // In full screen the toolbar is a window of its own, with black behind it instead of the sky.
+    func windowWillEnterFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = false }
+    func windowWillExitFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = true }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { window.titlebarAppearsTransparent = true }
 
     func windowDidResize(_ notification: Notification) { rememberFrame() }
     func windowDidMove(_ notification: Notification) { rememberFrame() }

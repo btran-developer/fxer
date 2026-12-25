@@ -74,7 +74,7 @@ private struct SettingsView: View {
                 HStack {
                     Text("Recent folders")
                     Spacer()
-                    Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders)
+                    Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders).tint(Color(nsColor: Theme.accentLine))
                 }
                 Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(Theme.quiet)
             }
