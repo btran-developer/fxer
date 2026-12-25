@@ -46,4 +46,4 @@ You can also drop a file or folder on FXer's icon in the Dock.
 ## Go to the real Finder
 <!-- find: show in finder, apple finder -->
 
-Choose **File ▸ Show in Finder**. Finder opens with the file selected. Use this for the few things FXer doesn't do yet. They are listed under [What FXer can't do yet](features.md#what-fxer-cant-do-yet).
+Choose **File ▸ Show in Finder**. Finder opens with the file selected. Use this for the few things FXer doesn't do yet. They are listed under [What FXer can't do yet](../features.md#what-fxer-cant-do-yet).

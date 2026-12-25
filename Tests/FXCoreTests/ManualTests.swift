@@ -27,6 +27,7 @@ import Testing
     @Test func links() {
         #expect(small.target(of: "#undo-and-redo", in: 0)?.topic?.title == "Undo and redo" && small.target(of: "#rename", in: 0) == nil)
         #expect(small.target(of: "02-b.md#rename", in: 0)?.topic?.title == "Rename")
+        #expect(small.target(of: "../02-b.md#rename", in: 0)?.topic?.title == "Rename")
         #expect(small.target(of: "02-b.md", in: 0)?.chapter == 1 && small.target(of: "other.md", in: 0) == nil)
     }
 

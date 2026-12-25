@@ -79,10 +79,12 @@ public struct Manual: Sendable {
         String(title.lowercased().compactMap { $0 == " " ? "-" : $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : nil })
     }
 
-    /// Where a link in `chapter` leads: `#rename`, `02-getting-around.md` or `02-getting-around.md#the-sidebar`.
+    /// Where a link in `chapter` leads: `#rename`, `02-getting-around.md` or `../features.md#known-limits`.
+    /// In the app all files are in one folder, so the way there does not matter.
     public func target(of link: String, in chapter: Int) -> (chapter: Int, topic: Topic?)? {
         let parts = link.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-        guard let place = parts[0].isEmpty ? chapter : chapters.firstIndex(where: { $0.file == parts[0] }), chapters.indices.contains(place) else { return nil }
+        let file = parts[0].split(separator: "/").last.map(String.init) ?? ""
+        guard let place = file.isEmpty ? chapter : chapters.firstIndex(where: { $0.file == file }), chapters.indices.contains(place) else { return nil }
         guard parts.count == 2 else { return (place, nil) }
         return chapters[place].topics.first { $0.anchor == parts[1] }.map { (place, $0) }
     }
