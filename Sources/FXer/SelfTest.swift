@@ -7,6 +7,24 @@ enum SelfTest {
     private static var failures = 0
     private static var checks = 0
 
+    /// The checks that need no window on the screen: what came with 0.6.0. For when the Mac is locked or in use.
+    private static var isHidden = false
+
+    private static func runHidden(_ root: String) async -> Bool {
+        isHidden = true
+        NSApp.setActivationPolicy(.prohibited)
+        FileClipboard.shared.pasteboard = NSPasteboard.withUniqueName()
+        let bin = (PathTools.parent(of: root) ?? root) + "/trash"
+        try? FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        OperationCenter.shared.trash = FolderTrash { _ in bin }
+        let browser = BrowserWindowController(path: root, style: .list)
+        browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
+        browser.window?.makeFirstResponder(browser.list.table)
+        await newer(browser, root, bin)
+        print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
+        return failures == 0
+    }
+
     static func run(in root: String) async -> Bool {
         guard (try? FileManager.default.contentsOfDirectory(atPath: root))?.isEmpty == true else {
             print("the test folder must exist and be empty")
@@ -15,6 +33,7 @@ enum SelfTest {
         let root = PathTools.realPath(root) ?? root
         let files = FileManager.default
         func write(_ name: String) { files.createFile(atPath: root + "/" + name, contents: Data("x".utf8)) }
+        if CommandLine.arguments.contains("--without-keyboard") { return await runHidden(root) }
         for name in ["alpha", "beta", "beta/inner", "doomed", "nothing"] {
             try? files.createDirectory(atPath: root + "/" + name, withIntermediateDirectories: true)
         }
@@ -139,6 +158,7 @@ enum SelfTest {
         await columns(browser, root)
         await handson(browser, root)
         await daily(browser, root)
+        await newer(browser, root, bin)
         await SkyCheck.run(browser, in: root)
         checks += SkyCheck.checks
         failures += SkyCheck.failures
@@ -1249,9 +1269,9 @@ enum SelfTest {
         nameless.forEach { print("      no name: \($0)") }
     }
 
-    private static var nameless: [String] = []
+    static var nameless: [String] = []
 
-    private static func audit(_ place: String, _ window: NSWindow?) {
+    static func audit(_ place: String, _ window: NSWindow?) {
         var seen = 0
         func walk(_ element: Any, _ depth: Int) {
             guard depth < 40, let element = element as? any NSAccessibilityProtocol else { return }
@@ -1274,7 +1294,7 @@ enum SelfTest {
     }
 
     /// Files held over the window, as AppKit would describe them.
-    private final class StandInDrag: NSObject, NSDraggingInfo {
+    final class StandInDrag: NSObject, NSDraggingInfo {
         let draggingPasteboard = NSPasteboard.withUniqueName()
         let draggingSourceOperationMask: NSDragOperation
         var draggingFormation = NSDraggingFormation.none
@@ -1305,16 +1325,17 @@ enum SelfTest {
 
     // MARK: Helpers
 
-    private static let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
-    private static let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
-    private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
-    private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
-    private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
+    static let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+    static let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+    static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+    static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    static let codes: [String: UInt16] = [
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, "i": 34, "=": 24, "-": 27, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
     ]
 
     /// - Parameter queued: through the app's own queue of events, the way real ones come.
-    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
+    static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
+        if isHidden { return pressHidden(key, modifiers) }
         await keyboard()
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
@@ -1324,13 +1345,40 @@ enum SelfTest {
         }
     }
 
-    private static func type(_ text: String) {
-        (NSApp.keyWindow?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    /// Shortcuts find their item in the menu bar, which acts on the hidden window as it would on the one in front.
+    private static func pressHidden(_ key: String, _ modifiers: NSEvent.ModifierFlags) {
+        guard let window = hiddenWindow, let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return }
+        made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
+        guard let event = NSEvent(cgEvent: made) else { return }
+        func find(_ menu: NSMenu) -> NSMenuItem? {
+            for item in menu.items {
+                if let inside = item.submenu { if let found = find(inside) { return found } } else if item.keyEquivalent == (key == "F2" ? String(UnicodeScalar(NSF2FunctionKey)!) : key), item.keyEquivalentModifierMask == modifiers { return item }
+            }
+            return nil
+        }
+        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = NSApp.mainMenu.flatMap(find), let action = item.action {
+            let editor = window.firstResponder as? NSTextView
+            if editor?.responds(to: action) == true { editor?.tryToPerform(action, with: item); return }
+            guard let browser = window.windowController as? BrowserWindowController, !browser.responds(to: action) || browser.validateMenuItem(item) else { return }
+            window.firstResponder?.tryToPerform(action, with: item)
+        } else if let editor = window.firstResponder as? NSTextView, key == "\r" || key == "\u{1b}" {
+            // Without a window in front there is no text input that would turn the key into this.
+            editor.doCommand(by: key == "\r" ? #selector(NSResponder.insertNewline(_:)) : #selector(NSResponder.cancelOperation(_:)))
+        } else {
+            window.sendEvent(event)
+        }
+    }
+
+    private static var hiddenWindow: NSWindow? { NSApp.windows.first { $0.windowController is BrowserWindowController } }
+
+    static func type(_ text: String) {
+        ((isHidden ? hiddenWindow : NSApp.keyWindow)?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     /// Key events sent while another app is in front go nowhere, and every later check would then fail for no fault of
     /// FXer's. So wait for the keyboard, ask for it once, and if someone else keeps it, end the run and say why.
-    private static func keyboard() async {
+    static func keyboard() async {
+        if isHidden { return }
         func isOurs() -> Bool { NSApp.isActive && NSApp.keyWindow != nil }
         guard !isOurs() else { return }
         let begin = ContinuousClock.now
@@ -1349,7 +1397,7 @@ enum SelfTest {
 
     /// Waits up to three seconds for something to become true, not counting time without the keyboard.
     @discardableResult
-    private static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
+    static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
         if !quiet { checks += 1 }
         for _ in 0..<60 {
             await keyboard()

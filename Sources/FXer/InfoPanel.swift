@@ -8,7 +8,11 @@ final class InfoPanel: NSPanel {
     /// Made when somebody first asks for it.
     private static var made: InfoPanel?
     static var shared: InfoPanel { if made == nil { made = InfoPanel() }; return made! }
-    static var isOpen: Bool { made?.isVisible == true }
+    static var current: InfoPanel? { made }
+    static var isOpen: Bool { made?.isInUse == true }
+    /// Whose selection it shows: the window that was in front last.
+    weak var follows: BrowserWindowController?
+    private var isInUse = false
     let model = InfoModel()
 
     private init() {
@@ -33,7 +37,10 @@ final class InfoPanel: NSPanel {
 
     /// Beside the window where there is room, or else over its right side.
     func show(beside window: NSWindow) {
-        guard !isVisible else { return }
+        guard !isInUse else { return }
+        isInUse = true
+        // A self-test without the keyboard shows nothing on the screen.
+        guard NSApp.activationPolicy() != .prohibited else { return }
         layoutIfNeeded()
         let area = window.screen?.visibleFrame ?? window.frame
         let x = window.frame.maxX + 10 + frame.width <= area.maxX ? window.frame.maxX + 10 : min(window.frame.maxX, area.maxX) - frame.width - 20
@@ -50,6 +57,8 @@ final class InfoPanel: NSPanel {
 
     override func close() {
         super.close()
+        isInUse = false
+        follows = nil
         model.stop()
     }
 

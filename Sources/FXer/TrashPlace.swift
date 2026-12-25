@@ -114,8 +114,8 @@ enum TrashPlace {
         alert.alertStyle = .critical
         alert.messageText = question.title
         alert.informativeText = question.message
-        // The first gets Return.
-        alert.addButton(withTitle: "Cancel")
+        // Called Cancel, it gets only Escape from AppKit. Return should be as safe.
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\r"
         let empty = alert.addButton(withTitle: question.emptyTitle)
         empty.hasDestructiveAction = true
         empty.keyEquivalent = ""

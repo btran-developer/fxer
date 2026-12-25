@@ -35,9 +35,9 @@ enum EdgeCheck {
         NSApp.setActivationPolicy(.prohibited)
         let area = NSScreen.main!.visibleFrame
         let start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
-        for kind in ["list", "columns", "list with preview"] {
+        for kind in ["list", "columns", "icons", "list with preview"] {
             Settings.showsPreview = kind == "list with preview"
-            let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : .list)
+            let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : kind == "icons" ? .icons : .list)
             let window = browser.window as! BrowserWindow
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))

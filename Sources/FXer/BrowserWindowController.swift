@@ -117,6 +117,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onLocationChange = { [weak self] in self?.locationDidChange() }
         list.onWeather = { [weak self] in self?.scene.show($0) }
         list.onSelectionChange = { [weak self] in self?.selectionDidChange() }
+        model.onRead = { [weak self] in self?.updateInfo() }
         model.start()
     }
 
@@ -862,21 +863,25 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Another tab came to the front.
     func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
-    func windowDidBecomeMain(_ notification: Notification) { updateInfo() }
+    func windowDidBecomeMain(_ notification: Notification) {
+        guard InfoPanel.isOpen else { return }
+        InfoPanel.shared.follows = self
+        updateInfo()
+    }
 
     // MARK: Get Info
 
     @objc func getInfo(_ sender: Any?) {
         if InfoPanel.isOpen { return InfoPanel.shared.close() }
         guard let window else { return }
-        updateInfo(evenIfHidden: true)
+        InfoPanel.shared.follows = self
+        updateInfo()
         InfoPanel.shared.show(beside: window)
     }
 
     /// One panel for all windows, which follows the one in front.
-    private func updateInfo(evenIfHidden: Bool = false) {
-        guard evenIfHidden || InfoPanel.isOpen && window?.isMainWindow == true else { return }
-        let panel = InfoPanel.shared
+    private func updateInfo() {
+        guard let panel = InfoPanel.current, panel.follows === self else { return }
         panel.model.run = { [weak self] in self?.run($0) }
         var seen: Set<String> = []
         panel.model.show(subjects.filter { seen.insert($0.path).inserted }, repository: model.project.flatMap { $0.isRepository ? $0.root : nil })

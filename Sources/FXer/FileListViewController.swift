@@ -13,7 +13,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var table: FileTableView { active.table }
     private var scroll: NSScrollView { isGridShown ? grid.scroll : active.scroll }
     /// The same rows as pictures, made when somebody first wants them.
-    private lazy var grid = makeGrid()
+    private(set) lazy var grid = makeGrid()
     private(set) var isGridShown = false
     /// What has the keyboard when the files have it.
     var keyboardView: NSView { isGridShown ? grid : table }
@@ -22,7 +22,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private(set) var style: FolderStyle
     /// What changed and finds from subfolders come from many places, so those are always a list.
     private var isAlwaysList: Bool { model.changes != nil || model.search != nil }
-    private var showsColumns: Bool { style == .columns && !isAlwaysList }
+    var showsColumns: Bool { style == .columns && !isAlwaysList }
     var showsIcons: Bool { style == .icons && !isAlwaysList }
     /// Where the columns began when a list last took their place.
     private var firstColumn: String?
