@@ -62,7 +62,6 @@ final class PreviewView: NSView {
         wrap.controlSize = .small
         wrap.toolTip = "Wrap long lines"
         wrap.setAccessibilityLabel("Wrap long lines")
-        wrap.contentTintColor = Theme.accentLine
         wrap.target = self
         wrap.action = #selector(wrapChanged)
         notice.onOpen = { [weak self] in
@@ -244,6 +243,8 @@ final class PreviewView: NSView {
         mode.isHidden = !isMarkdown
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
+        wrap.bezelColor = Settings.wrapsCode ? Theme.accent : nil
+        wrap.contentTintColor = Settings.wrapsCode ? Theme.onAccent : Theme.accentLine
         notice.show(cut)
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         detail.stringValue = facts.joined(separator: "  ·  ")

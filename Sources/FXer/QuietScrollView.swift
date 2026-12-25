@@ -38,7 +38,19 @@ final class QuietScrollView: NSScrollView {
         fades[.maxY]?.frame = NSRect(x: area.minX, y: top + height - size, width: area.width, height: size)
         fades[.minX]?.frame = NSRect(x: area.minX, y: top, width: size, height: height)
         fades[.maxX]?.frame = NSRect(x: area.maxX - size, y: top, width: size, height: height)
+        coverHeader()
         updateFades()
+    }
+
+    private lazy var cover = HeaderCover()
+
+    /// Behind a table's titles AppKit puts a grey of its own, which at night is a band across the sheet.
+    private func coverHeader() {
+        guard let titles = (documentView as? NSTableView)?.headerView?.superview, titles.superview === self else { return }
+        if cover.frame != titles.frame { cover.frame = titles.frame }
+        let views = subviews
+        if let own = views.firstIndex(of: cover), let index = views.firstIndex(of: titles), own == index - 1 { return }
+        addSubview(cover, positioned: .below, relativeTo: titles)
     }
 
     override func reflectScrolledClipView(_ clip: NSClipView) {
@@ -87,6 +99,13 @@ extension QuietScrollView {
         layer.mask = mask
         CATransaction.commit()
     }
+}
+
+private final class HeaderCover: NSView {
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = Theme.page.cgColor }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); needsDisplay = true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 private final class EdgeFade: NSView {
