@@ -53,7 +53,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Your folders and all disks. ⌥⌘S or ⌃⌘S hides it |
+| Sidebar | Your folders and all disks. ⌥⌘S hides it. ⌃⌘S does too, unless macOS or another app uses it |
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |

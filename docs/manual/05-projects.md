@@ -22,16 +22,16 @@ The sky behind the sidebar and the toolbar shows how your project is doing.
 | Clear, with the sun out | Nothing to commit |
 | Light rain | Some changes are not committed yet |
 | Storm | Files are in conflict and need your decision |
-| Still, with a few clouds | You are not in a project, or git can’t tell |
+| Still, with a few clouds | This folder has no git, or git can’t tell |
 
-In dark mode it is the same weather at night. The project bar always says the same in words.
+In dark mode it is the same weather at night, with the moon out instead of the sun. The project bar says the same in words, such as “All clean”, “3 changes” or “1 conflict”.
 
 If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
 
 ## Go to another worktree
 <!-- find: worktrees, checkout, switch branch, change branch, parallel -->
 
-If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch and its number of changes. Pick one, and FXer goes to the same folder there.
+If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch and its number of changes. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
 
 Nothing is checked out and no file changes, so this is safe while an agent works in one of them.
 

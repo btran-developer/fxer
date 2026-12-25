@@ -60,13 +60,13 @@ FXer searches names, not the text inside files. For that, press ⇧⌘E and sear
 ## The sidebar
 <!-- find: favourites, favorites, places, disks, volumes, drives, home, desktop, downloads, add folder, pin, bookmark, remove, reorder -->
 
-The sidebar holds your favourite folders and every connected disk. ⌥⌘S (Option, Command and S) hides it or brings it back. ⌃⌘S (Control, Command and S) does the same.
+The sidebar holds your favourite folders and every connected disk. ⌥⌘S (Option, Command and S) hides it or brings it back. ⌃⌘S (Control, Command and S) does the same, unless macOS or another app uses it.
 
 - **Add a folder:** select it and press ⌃⌘T (Control, Command and T), or drag it between two places in the sidebar.
 - **Change the order:** drag a place up or down.
-- **Remove one:** right-click it and choose **Remove from Sidebar**. The folder itself stays where it is, and ⌘Z brings the place back.
+- **Remove one:** right-click it and choose **Remove from Sidebar**. The folder itself stays where it is, and ⌘Z right afterwards brings the place back.
 
-To get the usual folders back, right-click the empty part of the sidebar and choose **Restore Standard Places**.
+To get the usual folders back, right-click the empty part of the sidebar and choose **Restore Standard Places**. This takes out the folders you added. ⌘Z brings them back.
 
 The Go menu has shortcuts for most of them, such as ⇧⌘H for Home and ⇧⌘D for the Desktop.
 
