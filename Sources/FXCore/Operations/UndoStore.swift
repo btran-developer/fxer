@@ -39,16 +39,8 @@ public struct UndoStore: Sendable {
             records.append(record)
         }
         guard !records.isEmpty else { unlink(path); return }
-        guard let data = try? JSONEncoder().encode(Contents(session: session, records: records.reversed())), let folder = PathTools.parent(of: path) else { return }
-        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        // Whole or not at all, and never readable by others, not even for a moment.
-        let new = path + ".new"
-        unlink(new)
-        let fd = open(new, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
-        guard fd >= 0 else { return }
-        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
-        do { try handle.write(contentsOf: data) } catch { unlink(new); return }
-        if Darwin.rename(new, path) != 0 { unlink(new) }
+        guard let data = try? JSONEncoder().encode(Contents(session: session, records: records.reversed())) else { return }
+        Disk.writeOwn(data, to: path)
     }
 
     /// Blocking. Anything unexpected counts as nothing.

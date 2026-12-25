@@ -120,6 +120,19 @@ enum Disk {
         return try work()
     }
 
+    /// Replaces one of FXer's own notes: whole or not at all, and never readable by others, not even for a moment.
+    static func writeOwn(_ data: Data, to path: String) {
+        guard let folder = PathTools.parent(of: path) else { return }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let new = path + ".new"
+        unlink(new)
+        let fd = open(new, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do { try handle.write(contentsOf: data) } catch { unlink(new); return }
+        if Darwin.rename(new, path) != 0 { unlink(new) }
+    }
+
     static func isOwn(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0 && info.st_uid == geteuid()

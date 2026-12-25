@@ -7,7 +7,10 @@ enum SystemSetup {
     /// A copy to try beside the FXer in daily use, whose choices outside itself it leaves alone. See scripts/identity.sh.
     static let isTrial = Bundle.main.object(forInfoDictionaryKey: "FXerIsTrial") as? Bool == true
 
-    /// Where undo is kept, one for each identity.
+    /// Where FXer keeps its own notes, such as what can be undone.
+    static var support: String { NSHomeDirectory() + "/Library/Application Support/" + supportFolder }
+
+    /// One for each identity. `scripts/fxer` finds it in the same way.
     static var supportFolder: String {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "FXer Debug"
         return Bundle.main.bundleIdentifier?.hasSuffix(".debug") == true ? name + " Debug" : name
@@ -102,6 +105,7 @@ struct ViewerToggle: View {
 struct CommandInstaller: View {
     private enum Step: Equatable { case unknown, looking, known(ShellCommand.State), noAnswer, problem(String) }
     @State private var step = Step.unknown
+    @State private var hasCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -113,7 +117,10 @@ struct CommandInstaller: View {
                 case .known(.ready(let link)):
                     Button("Cancel") { step = .unknown }.tint(Color(nsColor: Theme.accentLine))
                     Button("Add Link") { finish(SystemSetup.command.install(at: link)) }.buttonStyle(.borderedProminent)
-                case .known(.installed(let link)): Button("Remove") { finish(SystemSetup.command.uninstall(link)) }.tint(Color(nsColor: Theme.accentLine))
+                case .known(.installed(let link)):
+                    // Whoever has the command can tell agents about it.
+                    Button(hasCopied ? "Copied" : "Copy Note for Agents") { FileClipboard.shared.put(text: AgentNote.text); hasCopied = true }.tint(Color(nsColor: Theme.accentLine))
+                    Button("Remove") { finish(SystemSetup.command.uninstall(link)) }.tint(Color(nsColor: Theme.accentLine))
                 default: Button("Set Up…") { look() }.disabled(SystemSetup.isTrial).tint(Color(nsColor: Theme.accentLine))
                 }
             }
@@ -132,7 +139,7 @@ struct CommandInstaller: View {
         case .unknown: "fxer opens the current folder here, and fxer some/file shows that file."
         case .looking: "Asking your shell where it looks for commands…"
         case .known(.ready(let link)): "This adds one link, at \(tilde(link)), and changes nothing else."
-        case .known(.installed(let link)): "It is at \(tilde(link)). Open a new terminal window if it isn’t found yet."
+        case .known(.installed(let link)): "It is at \(tilde(link)). Open a new terminal window if it isn’t found yet. The note tells AI agents how to use it: paste it into AGENTS.md or CLAUDE.md."
         case .known(.taken(let other)): "There already is another fxer, at \(tilde(other)). It was left alone."
         case .known(.noFolder): "No folder of yours is on the shell’s PATH. Make ~/.local/bin, add it to PATH in your shell’s settings, and try again."
         case .noAnswer: "Your shell did not say where it looks for commands. Nothing was changed."

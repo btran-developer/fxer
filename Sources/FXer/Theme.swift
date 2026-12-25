@@ -226,6 +226,8 @@ enum Theme {
     static let weatherFade = 1.0
     /// How long Return in ⌘K waits for the names of files, the first time.
     static let patience = Duration.milliseconds(1500)
+    /// Before `fxer selection` hears of another selection, so that a held arrow key is one change.
+    static let selectionPause = Duration.milliseconds(120)
 
     // MARK: Scenery
 

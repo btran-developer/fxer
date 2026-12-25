@@ -64,9 +64,21 @@ FXer works with any agent, because it watches the files and not the tool.
 2. Keep FXer open next to it. New and changed files appear by themselves. If the project has git, a letter says what happened to them.
 3. When the agent is done, press ⌘G, turn on the preview with ⇧⌘P, and go through the changes with ↓.
 
-To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
+To tell an agent about a file, [let it see your selection](#let-an-agent-see-what-you-selected), or press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
 
 ⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use the agent or git.
+
+## Let an agent see what you selected
+<!-- find: fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
+
+Select files in FXer, go to your agent and say “look at what I selected in FXer”. It works with any agent that can run commands on your Mac. Set it up once:
+
+1. Add the [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal) in Settings (⌘,).
+2. Choose **Project ▸ Copy Note for Agents**, and paste the note into the file where your agent keeps your instructions. That is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Most others read an `AGENTS.md` in the project. FXer never changes these files itself.
+
+The agent then runs `fxer selection` and gets the full path of each selected file. With `fxer show report.md` it can bring a file up in FXer for you. Some agents ask you before they run a command for the first time.
+
+For a chat that can’t run commands, select the files, press ⇧⌘C and paste. For a picture of your screen, choose **Edit ▸ Copy Path of Latest Screenshot**, or type “screenshot” in ⌘K.
 
 ## The letters beside files
 <!-- find: M, A, U, R, D, badge, status, marks, dot, drop, question mark, colours, symbols -->
