@@ -10,7 +10,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
-///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
+///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
@@ -148,6 +148,7 @@ enum DevTools {
             shown?.window?.layoutIfNeeded()
             if let chapter = manual.chapters.firstIndex(where: { $0.title.lowercased().hasPrefix(title.lowercased()) }) { shown?.open(chapter: chapter) } else { shown?.scroll() }
             if let text = value("--find") { shown?.find(text) }
+            if arguments.contains("--focused") { shown?.showAsFocused() }
             try? await Task.sleep(for: .seconds(1))
             frame = ManualWindowController.shared?.window?.contentView?.superview
         }
@@ -415,20 +416,12 @@ enum DevTools {
             draw(view).draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver,
                             fraction: 1, respectFlipped: true, hints: nil)
         }
-        // Text that scrolls below a title bar is missing altogether, and the bar with it.
-        for page in all(frame, { $0 is ManualTextView }) {
-            guard let scroll = page.enclosingScrollView else { continue }
-            let whole = scroll.convert(scroll.bounds, to: frame)
-            Theme.page.setFill()
-            whole.fill()
-            all(frame) { ($0 as? NSTextField)?.stringValue == frame.window?.title }.forEach(place)
-            NSGraphicsContext.saveGraphicsState()
-            var area = whole
-            area.size.height -= scroll.contentInsets.top
-            if frame.isFlipped { area.origin.y += scroll.contentInsets.top }
-            area.clip()
-            place(page)
-            NSGraphicsContext.restoreGraphicsState()
+        // A clear title bar has the window's colour, which is missing here.
+        if let window = frame.window, window.titlebarAppearsTransparent, let scroll = all(frame, { $0 is ManualTextView }).first?.enclosingScrollView {
+            window.backgroundColor.setFill()
+            frame.bounds.fill()
+            all(frame) { ($0 as? NSTextField)?.stringValue == window.title }.forEach(place)
+            place(scroll)
         }
         for glass in all(frame, { String(describing: type(of: $0)).hasSuffix("GlassEffectView") && !$0.isHiddenOrHasHiddenAncestor }) {
             let area = glass.convert(glass.bounds, to: frame)
@@ -443,17 +436,7 @@ enum DevTools {
             shape.fill()
             NSColor.separatorColor.setStroke()
             shape.stroke()
-            // A sidebar's selection comes out black, so it is painted too.
-            if let table {
-                let chosen = table.selectedRowIndexes.compactMap { table.rowView(atRow: $0, makeIfNecessary: false) }
-                for row in chosen {
-                    row.isSelected = false
-                    NSColor.unemphasizedSelectedContentBackgroundColor.setFill()
-                    NSBezierPath(roundedRect: row.convert(row.bounds, to: frame).insetBy(dx: 10, dy: 0), xRadius: 8, yRadius: 8).fill()
-                }
-                place(table)
-                chosen.forEach { $0.isSelected = true }
-            }
+            if let table { place((table.enclosingScrollView as? QuietScrollView) ?? table) }
             for field in all(glass, { $0 is NSSearchField }) {
                 field.superview?.subviews.filter { $0 is NSTextField && !$0.isHidden }.forEach(place)
             }

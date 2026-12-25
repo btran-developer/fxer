@@ -33,7 +33,8 @@ final class QuietScrollView: NSScrollView {
     override func tile() {
         super.tile()
         let area = contentView.frame, insets = contentView.contentInsets, size = Theme.fade
-        let top = area.minY + insets.top, height = max(0, area.height - insets.top - insets.bottom)
+        // AppKit may keep some room at the bottom. Content shows there all the same, so the fade goes to the very edge.
+        let top = area.minY + insets.top, height = max(0, area.height - insets.top)
         fades[.minY]?.frame = NSRect(x: area.minX, y: top, width: area.width, height: size)
         fades[.maxY]?.frame = NSRect(x: area.minX, y: top + height - size, width: area.width, height: size)
         fades[.minX]?.frame = NSRect(x: area.minX, y: top, width: size, height: height)
@@ -62,7 +63,7 @@ final class QuietScrollView: NSScrollView {
     var beyond: [NSRectEdge: CGFloat] {
         guard let document = documentView else { return [:] }
         let shown = contentView.bounds, insets = contentView.contentInsets, all = document.frame
-        return [.minY: shown.minY + insets.top - all.minY, .maxY: all.maxY - (shown.maxY - insets.bottom),
+        return [.minY: shown.minY + insets.top - all.minY, .maxY: all.maxY - shown.maxY,
                 .minX: hasHorizontalScroller ? shown.minX - all.minX : 0, .maxX: hasHorizontalScroller ? all.maxX - shown.maxX : 0]
     }
 

@@ -158,10 +158,13 @@ public struct Manual: Sendable {
     public static var shortcut: Regex<Substring> { /[⌃⌥⇧⌘]+(?:Return|[A-Z0-9.,\/?\[\]↑↓←→⌫↩⇥])/ }
 
     /// Keys that are called by name. An arrow in brackets is a picture and not a key, and one after ⌘ belongs to its shortcut.
+    /// Words that explain a sign, as in `⌃⇥ (Control and Tab)` or in a table beside it, stay words.
     public static func namedKeys(in text: String) -> [Range<String.Index>] {
-        text.matches(of: /\b(?:Space|Return|Escape|Tab|F2|fn F|Option|Command(?! `))\b|[→←↓](?!\))/).map(\.range).filter {
-            guard "→←↓".contains(text[$0.lowerBound]), $0.lowerBound > text.startIndex else { return true }
-            return !"(⌃⌥⇧⌘".contains(text[text.index(before: $0.lowerBound)])
+        text.matches(of: /\b(?:Space|Return|Escape|Tab|F2|fn F|(?:Option|Command)(?= to ))\b|[→←↓](?!\))/).map(\.range).filter {
+            let before = text[..<$0.lowerBound]
+            if "→←↓".contains(text[$0.lowerBound]) { return before.last.map { !"(⌃⌥⇧⌘".contains($0) } ?? true }
+            if let sign = before.last(where: { !$0.isWhitespace }), "⌘⇧⌃⌥⌫⇥".contains(sign) { return false }
+            return text[$0.upperBound...].first != ")"
         }
     }
 }

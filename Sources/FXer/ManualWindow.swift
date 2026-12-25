@@ -66,6 +66,8 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.backgroundColor = Theme.page
+        // The bar has the page's colour, and the text ends below it.
+        window.titlebarAppearsTransparent = true
         window.delegate = self
 
         let split = NSSplitViewController()
@@ -156,8 +158,16 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         pageScroll.documentView = page
         pageScroll.drawsBackground = true
         pageScroll.backgroundColor = Theme.page
+        pageScroll.automaticallyAdjustsContentInsets = false
+        let view = NSView()
+        pageScroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(pageScroll)
+        NSLayoutConstraint.activate([
+            pageScroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), pageScroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            pageScroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor), pageScroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
         let controller = NSViewController()
-        controller.view = pageScroll
+        controller.view = view
         return controller
     }
 
@@ -186,6 +196,16 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
             }
         }
     }
+
+    #if DEBUG || FXER_TOOLS
+    /// For pictures: the chosen row as it looks with the keyboard, without taking it from anybody.
+    func showAsFocused() {
+        if table.selectedRow < 0 { step(1) }
+        for row in 0..<table.numberOfRows { (table.rowView(atRow: row, makeIfNecessary: true) as? SelectedRowView)?.isAlwaysEmphasized = true }
+        table.enumerateAvailableRowViews { row, _ in row.needsDisplay = true }
+        table.selectedRowIndexes.forEach { table.rowView(atRow: $0, makeIfNecessary: false)?.isSelected = false; table.rowView(atRow: $0, makeIfNecessary: false)?.isSelected = true }
+    }
+    #endif
 
     func open(chapter: Int) { go(to: Place(chapter: chapter)) }
 
