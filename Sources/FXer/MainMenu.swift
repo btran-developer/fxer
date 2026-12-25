@@ -75,6 +75,7 @@ enum MainMenu {
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             copyAs(withKeys: true),
+            item("Copy Path of Latest Screenshot", #selector(Browser.copyScreenshotPath)),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Move Items Here", #selector(Browser.pasteMoving), "v", [.command, .option]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
@@ -136,6 +137,8 @@ enum MainMenu {
             run,
             .separator(),
             item("Move Generated Folders to Trash…", #selector(Browser.trashGenerated)),
+            .separator(),
+            item("Copy Note for Agents", #selector(Browser.copyAgentNote)),
         ])
 
         NSApp.windowsMenu = add("Window", [

@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
-        OperationCenter.shared.restore(from: UndoStore(path: NSHomeDirectory() + "/Library/Application Support/\(SystemSetup.supportFolder)/undo.json"))
+        OperationCenter.shared.restore(from: UndoStore(path: SystemSetup.support + "/undo.json"))
         Task {
             await reopenSession()
             isReady = true
@@ -141,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillTerminate(_ notification: Notification) {
         saveSession()
+        SelectionSharing.shared.end()
         OperationCenter.shared.finishSaving()
     }
 
@@ -241,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func forget(_ controller: BrowserWindowController) {
         controllers.removeAll { $0 === controller }
+        SelectionSharing.shared.closed(controller, next: controllers.last)
         if controllers.isEmpty, InfoPanel.isOpen { InfoPanel.shared.close() }
         sessionDidChange()
     }

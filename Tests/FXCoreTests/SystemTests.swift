@@ -136,9 +136,78 @@ import Testing
         #expect(lines(try run("a b", "it's $(x).txt").output) == start + "~/a b|~/it's $(x).txt|")
         #expect(lines(try run("--", "-n").output) == start + "~/-n|")
         #expect(lines(try run("/usr").output) == start + "/usr|")
+        #expect(lines(try run("show", "a b").output) == start + "~/a b|")
+        #expect(lines(try run("show", "--", "-n").output) == start + "~/-n|")
+        // A name by itself, and not the word.
+        #expect(try run("show").status == 1)
+        try temp.folder("work/show")
+        try temp.folder("work/selection")
+        #expect(lines(try run("show").output) == start + "~/show|")
+        #expect(lines(try run("./selection").output) == start + "~/./selection|" && lines(try run("./show").output) == start + "~/./show|")
         let missing = try run("nope")
         #expect(missing.status == 1 && missing.output == "")
         #expect(try run("nope", "a b").status == 1 && lines(try run("nope", "a b").output) == start + "~/a b|")
+    }
+
+    @Test func theSelection() throws {
+        let (temp, command, _) = try place(), link = temp.path + "/bin/fxer", contents = temp.path + "/app/FXer.app/Contents"
+        _ = command.install(at: link)
+        func about(_ name: String, _ id: String) throws {
+            try PropertyListSerialization.data(fromPropertyList: ["CFBundleName": name, "CFBundleIdentifier": id], format: .xml, options: 0).write(to: URL(filePath: contents + "/Info.plist"))
+        }
+        func run() throws -> (status: Int32, output: String) {
+            let answer = try shell(["/bin/sh", "-c", #"HOME="$1" exec "$2" selection 2>&1"#, "sh", temp.path, link])
+            return (answer.status, answer.output)
+        }
+        try about("FXer", "dev.btran.fxer")
+        let shared = SharedSelection(in: temp.path + "/Library/Application Support/FXer")
+        #expect(try run() == (1, "fxer: FXer is not open\n"))
+
+        shared.write(.init(folder: "/work", paths: ["/work/a b.txt", #"/work/back\slash"#, "/work/ends in space ", "/work/größe"]))
+        #expect(try run() == (0, "/work/a b.txt\n/work/back\\slash\n/work/ends in space \n/work/größe\n"))
+        #expect(Stamp.mode(shared.path) == 0o600)
+        // No name can pass for two.
+        shared.write(.init(folder: "/work", paths: ["/work/x\n/etc/passwd"]))
+        #expect(try run() == (0, "$'/work/x\\n/etc/passwd'\n"))
+        shared.write(.init(folder: "/work", paths: []))
+        #expect(try run() == (1, "fxer: nothing is selected in FXer. It shows /work\n"))
+        shared.write(.init(folder: nil, paths: []))
+        #expect(try run() == (1, "fxer: no window is open in FXer\n"))
+
+        // Left behind by an FXer that crashed. The process is one that has just ended.
+        let ended = Process()
+        ended.executableURL = URL(filePath: "/usr/bin/true")
+        try ended.run()
+        ended.waitUntilExit()
+        shared.write(.init(folder: "/work", paths: ["/work/old"]), process: ended.processIdentifier)
+        #expect(try run() == (1, "fxer: FXer is not open\n"))
+
+        // A debug copy has a selection of its own.
+        shared.write(.init(folder: "/work", paths: ["/work/daily"]))
+        try about("FXer", "dev.btran.fxer.debug")
+        #expect(try run() == (1, "fxer: FXer is not open\n"))
+        let debug = SharedSelection(in: temp.path + "/Library/Application Support/FXer Debug")
+        debug.write(.init(folder: "/work", paths: ["/work/debug"]))
+        #expect(try run() == (0, "/work/debug\n"))
+        debug.remove()
+        #expect(Stamp(debug.path) == nil)
+    }
+
+    @Test func screenshots() throws {
+        let temp = try TempFolder()
+        #expect(Screenshots.folder(setting: nil, home: temp.path) == temp.path + "/Desktop")
+        #expect(Screenshots.folder(setting: "~/gone", home: temp.path) == temp.path + "/Desktop")
+        try temp.folder("shots")
+        #expect(Screenshots.folder(setting: "~/shots/", home: temp.path) == temp.path + "/shots")
+        let folder = temp.path + "/shots"
+        #expect(try Screenshots.latest(in: folder) == nil)
+        for (age, name) in ["photo.png", "newer.png", "older.png", "screen.mov"].enumerated() {
+            try temp.file("shots/" + name)
+            if name != "photo.png" { setxattr(folder + "/" + name, "com.apple.metadata:kMDItemIsScreenCapture", "x", 1, 0, 0) }
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: Double(-60 * (name == "screen.mov" ? 0 : age + 1)))], ofItemAtPath: folder + "/" + name)
+        }
+        #expect(try Screenshots.latest(in: folder) == folder + "/newer.png")
+        #expect(throws: ListingError.notFound) { try Screenshots.latest(in: temp.path + "/gone") }
     }
 
     @Test func theShellsOwnPath() throws {

@@ -25,7 +25,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
-- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`.
+- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`,
+  `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.

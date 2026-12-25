@@ -1,8 +1,21 @@
 #!/bin/sh
-# Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer src/main.ts
+# Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer show src/main.ts
+# Prints what is selected there:                     fxer selection
+wants=open
 case "${1:-}" in
-  -h|--help) echo "usage: fxer [folder or file ...]   opens in FXer, the current folder by default"; exit 0 ;;
+  -h|--help)
+    cat <<'EOF'
+usage: fxer [folder or file ...]       opens in FXer, the current folder by default
+       fxer show <folder or file ...>  the same, for scripts and agents
+       fxer selection                  prints the full path of each selected item, one on each line
+
+An item called "selection" opens with: fxer ./selection
+EOF
+    exit 0 ;;
   --) shift ;;
+  # Alone it can only be a name.
+  show) [ $# -eq 1 ] || { shift; [ "$1" != -- ] || shift; } ;;
+  selection) [ $# -gt 1 ] || wants=selection ;;
 esac
 
 # This script is inside the app, and usually reached through a link.
@@ -12,6 +25,28 @@ while [ -L "$self" ]; do
   case "$target" in /*) self=$target ;; *) self=$(dirname "$self")/$target ;; esac
 done
 app=$(cd "$(dirname "$self")/../.." && pwd -P) || exit 1
+
+fail() { echo "fxer: $1" >&2; exit 1; }
+
+# FXer keeps its selection in a file, which also an agent can read that may not talk to apps. See SharedSelection.swift.
+if [ "$wants" = selection ]; then
+  about() { /usr/bin/plutil -extract "$1" raw -o - "$app/Contents/Info.plist" 2>/dev/null; }
+  name=$(about CFBundleName) || name=FXer
+  case "$(about CFBundleIdentifier)" in *.debug) name="$name Debug" ;; esac
+  file="$HOME/Library/Application Support/$name/selection"
+  [ -e "$file" ] || fail "FXer is not open"
+  { exec 3< "$file"; } 2>/dev/null || fail "may not read $file"
+  IFS= read -r format <&3
+  IFS= read -r process <&3
+  IFS= read -r folder <&3
+  [ "$format" = "fxer selection 1" ] || fail "FXer was updated. Quit it and open it again"
+  # It can't tidy up after a crash. Not being allowed to ask is no answer.
+  case "$(LC_ALL=C kill -0 "$process" 2>&1)" in *"No such process"*) fail "FXer is not open" ;; esac
+  [ -n "$folder" ] || fail "no window is open in FXer"
+  IFS= read -r first <&3 || fail "nothing is selected in FXer. It shows $folder"
+  printf '%s\n' "$first"
+  exec cat <&3
+fi
 
 [ $# -gt 0 ] || set -- .
 count=$# status=0

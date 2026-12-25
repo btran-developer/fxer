@@ -31,6 +31,10 @@ Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer sh
 | `fxer` | Open the current folder |
 | `fxer src` | Open a folder |
 | `fxer main.ts` | Show a file, selected in its folder |
+| `fxer selection` | Print the full path of each item selected in FXer |
+| `fxer show main.ts` | The same as `fxer main.ts`, spelled out for scripts and [AI agents](05-projects.md#let-an-agent-see-what-you-selected) |
+
+A folder or file that is itself called `selection` or `show` opens with `fxer ./selection` and `fxer ./show`.
 
 **Remove** in Settings takes the command away again. If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
 

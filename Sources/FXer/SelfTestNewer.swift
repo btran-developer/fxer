@@ -317,7 +317,55 @@ extension SelfTest {
         Launcher.shared.scripted = nil
         (Settings.ownAgents, Settings.agent, Settings.knownAgentNotes) = ([], nil, [])
 
+        await handingOver(browser, work)
         await quickArrows(browser, work)
+    }
+
+    /// What `fxer selection` reads, and what goes to agents over the clipboard.
+    private static func handingOver(_ browser: BrowserWindowController, _ work: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, sharing = SelectionSharing.shared
+        let base = work + "/hand", store = SharedSelection(in: work + "/support")
+        for path in ["src", "shots"] { try? files.createDirectory(atPath: base + "/" + path, withIntermediateDirectories: true) }
+        for path in ["a.txt", "b.txt", "src/c.txt", "shots/one.png", "shots/two.png"] { files.createFile(atPath: base + "/" + path, contents: Data("x".utf8)) }
+        func shared() -> [String]? {
+            files.contents(atPath: store.path).map { String(decoding: $0, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).dropFirst(2).dropLast().map(String.init) }
+        }
+        func select(_ names: [String]) { list.table.selectRowIndexes(IndexSet(names.compactMap { list.rowKeys.firstIndex(of: $0) }), byExtendingSelection: false) }
+        await check("a test run shares no selection by itself") { sharing.store == nil }
+        sharing.store = store
+        sharing.follow(browser)
+        model.open(base)
+        await check("the folder is shared, with nothing selected") { model.phase == .ready && list.selectedItems.isEmpty && shared() == [base] }
+        select(["a.txt", "b.txt"])
+        await check("and the selection") { shared() == [base, base + "/a.txt", base + "/b.txt"] }
+        try? files.moveItem(atPath: base + "/b.txt", toPath: base + "/d.txt")
+        await check("without what is gone") { shared()?.contains(base + "/b.txt") == false && shared()?.contains(base + "/a.txt") == true }
+        model.open(base + "/src", selecting: ["c.txt"])
+        await check("it follows into another folder") { shared() == [base + "/src", base + "/src/c.txt"] }
+        let other = BrowserWindowController(path: base, style: .list)
+        await check("(another window)", quiet: true) { other.model.phase == .ready }
+        await check("a window that is not in front changes nothing") { shared() == [base + "/src", base + "/src/c.txt"] }
+        sharing.follow(other)
+        await check("the one in front counts") { shared() == [base] }
+        sharing.closed(other, next: nil)
+        await check("without a window there is no selection") { shared() == [""] }
+        other.model.stop()
+        other.list.stop()
+        sharing.end()
+        await check("and none after quitting") { !files.fileExists(atPath: store.path) }
+
+        func copied() -> String? { FileClipboard.shared.pasteboard.string(forType: .string) }
+        browser.scriptedScreenshots = base + "/shots"
+        FileClipboard.shared.put(text: "before")
+        browser.copyScreenshotPath(nil)
+        try? await Task.sleep(for: .milliseconds(200))
+        await check("without a screenshot the clipboard is left alone") { copied() == "before" }
+        setxattr(base + "/shots/one.png", "com.apple.metadata:kMDItemIsScreenCapture", "x", 1, 0, 0)
+        browser.copyScreenshotPath(nil)
+        await check("the path of the latest screenshot is copied") { copied() == base + "/shots/one.png" }
+        browser.scriptedScreenshots = nil
+        browser.copyAgentNote(nil)
+        await check("and the note for agents") { copied()?.contains("fxer selection") == true }
     }
 
     /// Arrow keys that come faster than the disk answers. Two folders of the same shape: one is selected, so the column

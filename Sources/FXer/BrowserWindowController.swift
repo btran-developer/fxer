@@ -118,7 +118,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onLocationChange = { [weak self] in self?.locationDidChange() }
         list.onWeather = { [weak self] in self?.scene.show($0) }
         list.onSelectionChange = { [weak self] in self?.selectionDidChange() }
-        model.onRead = { [weak self] in self?.updateInfo() }
+        model.onRead = { [weak self] in
+            guard let self else { return }
+            updateInfo()
+            // A selected file may have another name now.
+            SelectionSharing.shared.change(in: self)
+        }
         model.start()
     }
 
@@ -132,6 +137,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         scene.name.toolTip = model.path
         sidebar.highlight(model.path)
         AppDelegate.shared.sessionDidChange()
+        SelectionSharing.shared.change(in: self)
         findProject()
         window?.toolbar?.validateVisibleItems()
     }
@@ -410,6 +416,35 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// The selected folder, or the one on show.
     private var agentFolder: String { favourite ?? model.path }
 
+    /// For `fxer selection`.
+    var sharedSelection: SharedSelection.Content { .init(folder: model.path, paths: selectedPaths) }
+
+    /// FXer hands the note over and leaves every agent's own files alone.
+    @objc func copyAgentNote(_ sender: Any?) {
+        FileClipboard.shared.put(text: AgentNote.text)
+        list.pathBar.flash("Copied. Paste it into your agent’s AGENTS.md or CLAUDE.md", isGood: true)
+    }
+
+    /// Answers for the Mac's own setting in the self-test.
+    var scriptedScreenshots: String?
+
+    @objc func copyScreenshotPath(_ sender: Any?) {
+        let scripted = scriptedScreenshots
+        Task {
+            let (folder, latest) = await Task.detached {
+                let folder = scripted ?? Screenshots.folder(setting: UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"))
+                return (folder, Result { try Screenshots.latest(in: folder) })
+            }.value
+            switch latest {
+            case .success(let path?):
+                FileClipboard.shared.put(text: path)
+                list.pathBar.flash("Path of “\(PathTools.name(of: path))” copied")
+            case .success(nil): list.pathBar.flash("No screenshot in \((folder as NSString).abbreviatingWithTildeInPath)")
+            case .failure: list.pathBar.flash("FXer can’t read \((folder as NSString).abbreviatingWithTildeInPath)")
+            }
+        }
+    }
+
     @objc func openAgent(_ sender: Any?) { if let agent = Agents.shared.preferred { start(agent) } }
 
     @objc func openInAgent(_ sender: NSMenuItem) {
@@ -661,7 +696,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
-        #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
+        #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(copyScreenshotPath), #selector(copyAgentNote), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
     ]
 
     private static let onExistingFiles: Set<Selector> = [
@@ -867,6 +902,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Another tab came to the front.
     func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
     func windowDidBecomeMain(_ notification: Notification) {
+        SelectionSharing.shared.follow(self)
         guard InfoPanel.isOpen else { return }
         InfoPanel.shared.follows = self
         updateInfo()
@@ -905,6 +941,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func selectionDidChange() {
         updatePreviews()
         updateInfo()
+        SelectionSharing.shared.change(in: self)
         guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
               panel.isVisible, panel.dataSource === self else { return }
         previewed = list.selectedItems
