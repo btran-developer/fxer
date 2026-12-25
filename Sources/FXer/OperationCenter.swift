@@ -78,6 +78,8 @@ final class OperationCenter {
             if !outcome.record.isEmpty { Places.forgetSteps() }
             AppDelegate.shared.refreshAll()
             done?(outcome)
+            // Never both at once: what went wrong comes first, and then nothing was left out that matters more.
+            if reportsFailures, outcome.failures.isEmpty { report(outcome.leftOut.map { $0 + "." }, title: "Extracted, but some things were left out to keep your files safe:", in: window) }
             if reportsFailures { report(outcome.failures.map(\.error.message), title: "Some items were left as they were.", in: window) }
         }
     }

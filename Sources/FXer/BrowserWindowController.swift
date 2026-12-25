@@ -150,6 +150,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     private func openFile(_ item: FileItem) {
+        if ArchiveFormat.looksLikeOne(item.name), !item.isBrokenLink {
+            // Beside the archive, and in view. From ⌘K that can be another folder.
+            if let folder = PathTools.parent(of: item.path), folder != model.path { model.open(folder, selecting: [item.name]) }
+            return run(.extract([item.path]))
+        }
         if item.isBrokenLink { return report("“\(item.name)” points to something that is not there.", detail: item.linkTarget ?? "") }
         Task {
             // A Finder alias to a folder should open here, not in Finder.
@@ -513,6 +518,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func renameSelection(_ sender: Any?) { list.beginRename() }
     @objc func duplicateSelection(_ sender: Any?) { run(.duplicate(selectedPaths)) }
     @objc func trashSelection(_ sender: Any?) { run(.trash(selectedPaths)) }
+    @objc func compressSelection(_ sender: Any?) { run(.compress(selectedPaths)) }
+    @objc func extractSelection(_ sender: Any?) { run(.extract(selectedPaths)) }
 
     // These three share their names with the text actions, so one menu item serves both.
     @objc func copy(_ sender: Any?) { FileClipboard.shared.put(selectedPaths, cut: false) }
@@ -571,6 +578,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(showAsList): item.state = list.wantsColumns ? .off : .on
         case #selector(showAsColumns): item.state = list.wantsColumns ? .on : .off
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
+        case #selector(compressSelection):
+            let selected = list.selectedItems
+            item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "What Changed"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
@@ -608,6 +618,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let onExistingFiles: Set<Selector> = [
         #selector(openSelection), #selector(toggleQuickLook), #selector(openInEditor), #selector(showInFinder), #selector(renameSelection),
         #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)),
+        #selector(compressSelection), #selector(extractSelection),
     ]
 
     /// Why an action can't run now, in words for the user, or nil when it can.
@@ -644,11 +655,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
             return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering && model.changes == nil ? "Already in its folder" : nil
         // With the keyboard in the sidebar, Cmd-Delete must not hit files the user isn't looking at.
-        case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)):
-            return selected.isEmpty ? "Nothing selected" : window?.firstResponder === list.table ? nil : "Click the file list first"
+        case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)), #selector(compressSelection):
+            return selected.isEmpty ? "Nothing selected" : list.hasKeyboard ? nil : "Click the file list first"
+        case #selector(extractSelection):
+            guard !selected.isEmpty else { return "Nothing selected" }
+            guard selected.allSatisfy({ !$0.isFolder && ArchiveFormat.looksLikeOne($0.name) }) else { return selected.count == 1 ? "This is not an archive" : "Not all of these are archives" }
+            return list.hasKeyboard ? nil : "Click the file list first"
         case #selector(renameSelection):
             guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
-            return window?.firstResponder === list.table ? nil : "Click the file list first"
+            return list.hasKeyboard ? nil : "Click the file list first"
         case #selector(paste(_:)), #selector(pasteMoving):
             return unreadable ?? (FileClipboard.shared.hasFiles ? nil : "No files on the clipboard")
         case #selector(newFolder), #selector(newItemByPath): return unreadable

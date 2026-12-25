@@ -71,13 +71,17 @@ public enum ArchiveFormat: Sendable, Equatable {
 }
 
 /// The list at the end of a zip file: enough to refuse it before anything is unpacked.
-struct ZipDirectory: Equatable {
+struct ZipDirectory {
     var needsPassword = false
     /// As claimed. The disk is watched as well.
     var size: Int64 = 0
+    /// All of them, also those not kept.
+    private(set) var count = 0
+    private(set) var entries: [ArchiveListing.Entry] = []
 
     /// Nil when there is no list, or one that makes no sense.
-    init?(_ file: Int32, size length: Int64) {
+    /// - Parameter keeping: how many names to keep, for a preview.
+    init?(_ file: Int32, size length: Int64, keeping: Int = 0) {
         func bytes(_ offset: Int64, _ count: Int) -> [UInt8]? {
             guard offset >= 0, count >= 0, offset <= length, Int64(count) <= length - offset else { return nil }
             var data = [UInt8](repeating: 0, count: count)
@@ -115,6 +119,11 @@ struct ZipDirectory: Equatable {
             }
             let (sum, overflows) = size.addingReportingOverflow(Int64(clamping: claimed))
             size = overflows ? .max : sum
+            count += 1
+            if entries.count < keeping, at + 46 + nameLength <= list.count {
+                let name = String(decoding: list[(at + 46)..<(at + 46 + nameLength)], as: UTF8.self)
+                entries.append(.init(path: name, isFolder: name.hasSuffix("/"), size: Int64(clamping: claimed)))
+            }
             at += 46 + nameLength + extraLength + commentLength
         }
     }

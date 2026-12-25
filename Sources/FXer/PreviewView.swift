@@ -10,6 +10,7 @@ final class PreviewView: NSView {
         case markdown(AttributedString, PreviewText)
         case diff(Diff, spans: [Highlighter.Span], PreviewText.Kind)
         case quickLook(URL)
+        case archive(ArchiveListing)
         case message(String, detail: String, symbol: String)
     }
 
@@ -26,6 +27,7 @@ final class PreviewView: NSView {
     /// The file on show, for the notice's button.
     private var shownPath: String?
     let code = CodeView()
+    let archive = ArchiveView()
     let prose = CodeTextView(usingTextLayoutManager: false)
     private let proseScroll = QuietScrollView()
     private let message = NSTextField(wrappingLabelWithString: "")
@@ -97,7 +99,7 @@ final class PreviewView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [code, proseScroll, messageBox] { fill(view) }
+        for view in [code, proseScroll, archive, messageBox] { fill(view) }
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         end.priority = .init(999)
         noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
@@ -221,6 +223,12 @@ final class PreviewView: NSView {
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
+        case .archive(let listing):
+            archive.show(listing, keepsPlace: keepsPlace)
+            facts = [listing.kind, listing.files == 1 ? "1 file" : "\(listing.files.formatted())\(listing.isCut ? " or more" : "") files"]
+            if let size = listing.size { facts.append("\(size.formatted(.byteCount(style: .file))) unpacked") }
+            if listing.needsPassword { facts.append("Has a password") }
+            shown = archive
         case .quickLook(let url):
             if quickLook == nil, let made = QLPreviewView(frame: body.bounds, style: .compact) {
                 made.shouldCloseWithWindow = false
@@ -239,7 +247,7 @@ final class PreviewView: NSView {
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         }
         if case .quickLook = new {} else { quickLook?.previewItem = nil }
-        for view in [code, proseScroll, messageBox, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
+        for view in [code, proseScroll, archive, messageBox, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
         mode.isHidden = !isMarkdown
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
@@ -274,6 +282,7 @@ final class PreviewView: NSView {
         let kind = info.st_mode & S_IFMT
         if kind != S_IFREG, kind != S_IFDIR { return .message("Not a file with content", detail: "", symbol: Theme.Icon.special) }
         let url = URL(filePath: path)
+        if kind == S_IFREG, ArchiveFormat.looksLikeOne(item.name), let listing = ArchiveListing.read(path) { return .archive(listing) }
         guard kind == S_IFREG, isText(item.name) else { return .quickLook(url) }
         switch PreviewText.load(path) {
         case .success(let text):

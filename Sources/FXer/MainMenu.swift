@@ -56,6 +56,8 @@ enum MainMenu {
             .separator(),
             item("Rename", #selector(Browser.renameSelection), String(UnicodeScalar(NSF2FunctionKey)!), []),
             item("Duplicate", #selector(Browser.duplicateSelection), "d"),
+            item("Compress", #selector(Browser.compressSelection)),
+            item("Extract", #selector(Browser.extractSelection)),
             item("Move to Trash", #selector(Browser.trashSelection), "\u{8}"),
             item("Add to Sidebar", #selector(Browser.toggleFavourite), "t", [.command, .control]),
             .separator(),
@@ -286,8 +288,25 @@ enum MainMenu {
         }
     }
 
+    /// Leaves out what makes no sense for the files at hand, so that the menu stays short.
+    private final class ContextDelegate: NSObject, NSMenuDelegate {
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            guard let browser = NSApp.target(forAction: #selector(Browser.openSelection)) as? Browser else { return }
+            for item in menu.items where item.tag == isOptional { item.isHidden = browser.obstacle(to: item.action) != nil }
+        }
+    }
+
+    private static let contextDelegate = ContextDelegate()
+    private static let isOptional = 8
+
+    private static func onlyWhenPossible(_ item: NSMenuItem) -> NSMenuItem {
+        item.tag = isOptional
+        return item
+    }
+
     static func context() -> NSMenu {
         let menu = NSMenu()
+        menu.delegate = contextDelegate
         menu.items = [
             item("Open", #selector(Browser.openSelection)),
             item("Preview", #selector(Browser.togglePreview)),
@@ -298,6 +317,8 @@ enum MainMenu {
             .separator(),
             item("Rename", #selector(Browser.renameSelection)),
             item("Duplicate", #selector(Browser.duplicateSelection)),
+            item("Compress", #selector(Browser.compressSelection)),
+            onlyWhenPossible(item("Extract", #selector(Browser.extractSelection))),
             item("Move to Trash", #selector(Browser.trashSelection)),
             .separator(),
             item("Cut", #selector(NSText.cut(_:))),

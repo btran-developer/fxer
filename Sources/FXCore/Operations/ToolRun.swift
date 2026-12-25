@@ -68,6 +68,11 @@ enum ToolRun {
 
     /// The first bytes a tool writes. Then it is stopped.
     static func head(_ tool: String, _ arguments: [String], input: Int32, count: Int) -> [UInt8] {
+        head(tool, arguments, input: input, count: count, timeout: nil).bytes
+    }
+
+    /// Also stopped once `timeout` is over. `isWhole` when it said all it had to say.
+    static func head(_ tool: String, _ arguments: [String], input: Int32, count: Int, timeout: TimeInterval?) -> (bytes: [UInt8], isWhole: Bool) {
         let process = Process(), pipe = Pipe(), exited = DispatchSemaphore(value: 0)
         process.executableURL = URL(filePath: tool)
         process.arguments = arguments
@@ -76,10 +81,20 @@ enum ToolRun {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         process.terminationHandler = { _ in exited.signal() }
-        guard (try? process.run()) != nil else { return [] }
-        let data = (try? pipe.fileHandleForReading.read(upToCount: count)) ?? Data()
+        guard (try? process.run()) != nil else { return ([], false) }
+        let fd = pipe.fileHandleForReading.fileDescriptor, begin = ContinuousClock.now
+        var bytes: [UInt8] = [], isWhole = false, buffer = [UInt8](repeating: 0, count: min(count, 1 << 16))
+        while bytes.count < count {
+            if let timeout, ContinuousClock.now - begin > .seconds(timeout) { break }
+            var wait = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            guard poll(&wait, 1, 100) > 0 else { continue }
+            let got = Darwin.read(fd, &buffer, min(buffer.count, count - bytes.count))
+            if got < 0, errno == EINTR { continue }
+            if got <= 0 { isWhole = got == 0; break }
+            bytes += buffer[..<got]
+        }
         kill(process.processIdentifier, SIGKILL)
         exited.wait()
-        return Array(data)
+        return (bytes, isWhole)
     }
 }

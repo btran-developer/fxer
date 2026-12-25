@@ -62,7 +62,7 @@ public enum OperationError: Error, Equatable, Sendable {
         case .intoItself(let name): "“\(name)” can’t be put inside itself."
         case .replacesOwnParent(let name): "“\(name)” can’t replace the folder it is in."
         case .invalidName(let why): why
-        case .locked(let name): "“\(name)” is locked. Unlock it in Finder’s Get Info first."
+        case .locked(let name): "“\(name)” is locked. Unlock it in Get Info (⌘I) first."
         case .noPermission(let name): "You don’t have permission to change “\(name)” or its folder."
         case .readOnlyDisk: "This disk is read-only."
         case .diskFull: "There is not enough space on the disk. Nothing incomplete was left behind."

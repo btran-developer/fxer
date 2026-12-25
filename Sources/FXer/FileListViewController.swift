@@ -833,6 +833,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
+    /// The files have the keyboard, and not the sidebar or a bar.
+    var hasKeyboard: Bool { view.window?.firstResponder === table }
+
     private var hasFocus: Bool {
         guard let first = view.window?.firstResponder as? NSView else { return false }
         return panes.contains { first === $0.table }

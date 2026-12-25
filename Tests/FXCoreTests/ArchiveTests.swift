@@ -504,3 +504,55 @@ private final class Bench {
         #expect(bench.ops.revert(try #require(record)).failure == nil && Stamp(path)?.isLocked == false)
     }
 }
+
+/// A look inside, for the preview.
+struct ListingTests {
+    private func lines(_ listing: ArchiveListing?) -> [String]? {
+        listing?.rows.map { String(repeating: "  ", count: $0.depth) + $0.name + ($0.isFolder ? "/" : $0.size.map { "=\($0)" } ?? "") }
+    }
+
+    @Test func zipAndTarWithoutUnpacking() throws {
+        let bench = try Bench()
+        try bench.write("here/site/src/größe.ts", "12345")
+        try bench.write("here/site/.env", "1")
+        try bench.write("here/site/readme.md", "123")
+        let zip = try #require(bench.ops.perform(.compress([bench.here + "/site"])).results.first), before = bench.list()
+        let found = try #require(ArchiveListing.read(zip))
+        #expect(lines(found) == ["site/", "  src/", "    größe.ts=5", "  .env=1", "  readme.md=3"])
+        #expect(found.files == 3 && found.size == 9 && !found.isCut && !found.needsPassword && found.kind == "Zip archive")
+
+        _ = try ToolRun.run("/usr/bin/tar", ["-czf", bench.temp.path + "/bin/a.tgz", "site"], in: bench.here, control: OperationControl())
+        let tar = try #require(ArchiveListing.read(bench.temp.path + "/bin/a.tgz"))
+        #expect(lines(tar) == ["site/", "  src/", "    größe.ts", "  .env", "  readme.md"])
+        #expect(tar.files == 3 && tar.size == nil && !tar.isCut && tar.kind == "Tar archive")
+        // Nothing was made or changed by looking.
+        #expect(bench.list() == before)
+    }
+
+    @Test func oddOnes() throws {
+        let bench = try Bench()
+        try bench.write("here/no.zip", "just text")
+        #expect(ArchiveListing.read(bench.here + "/no.zip") == nil && ArchiveListing.read(bench.here + "/gone.zip") == nil && ArchiveListing.read(bench.here) == nil)
+        // Names that would lead out are only shown, and what a Mac adds is left out.
+        var tar = TarMaker()
+        tar.add("../../out", "1")
+        tar.add("a/b/c", "1")
+        tar.add("a/._b", "1")
+        tar.add("__MACOSX/x", "1")
+        try tar.write(to: bench.here + "/odd.tar")
+        #expect(lines(ArchiveListing.read(bench.here + "/odd.tar")) == ["../", "  ../", "    out", "a/", "  b/", "    c"])
+    }
+
+    @Test func aLongOneIsCut() throws {
+        let bench = try Bench()
+        var tar = TarMaker()
+        for number in 0..<3_000 { tar.add("f/\(number)", "") }
+        try tar.write(to: bench.here + "/many.tar")
+        let found = try #require(ArchiveListing.read(bench.here + "/many.tar"))
+        #expect(found.rows.count == ArchiveListing.mostRows && found.isCut && found.files == 3_000)
+        // And one that takes too long is let go.
+        let begin = ContinuousClock.now
+        _ = ArchiveListing.read(bench.here + "/many.tar", timeout: 0)
+        #expect(ContinuousClock.now - begin < .seconds(2))
+    }
+}

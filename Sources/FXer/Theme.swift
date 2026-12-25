@@ -196,6 +196,8 @@ enum Theme {
 
     static let rowHeight: CGFloat = 26
     static let rowIcon: CGFloat = 18
+    /// In the list of what is in an archive.
+    static let archiveRow: CGFloat = 22
     /// Between an icon and its name.
     static let rowGap: CGFloat = 7
     static let columnWidths: ClosedRange<CGFloat> = 150...340

@@ -47,6 +47,9 @@ final class IconProvider {
         return context.data.map { Data(bytes: $0, count: side * side * 4) }
     }
 
+    /// For something that isn't on the disk, by its name alone.
+    func icon(named name: String) -> NSImage { genericIcon(for: FileItem(path: "/" + name, name: name, isFolder: false)) }
+
     private func genericIcon(for item: FileItem) -> NSImage {
         let ext = (item.name as NSString).pathExtension.lowercased()
         let key = item.isFolder ? "/folder" : item.isPackage ? "/package" : item.isBrokenLink ? "/broken"
