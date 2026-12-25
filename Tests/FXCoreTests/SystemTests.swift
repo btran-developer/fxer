@@ -183,6 +183,14 @@ import Testing
         shared.write(.init(folder: "/work", paths: ["/work/old"]), process: ended.processIdentifier)
         #expect(try run() == (1, "fxer: FXer is not open\n"))
 
+        // Or before the Mac was restarted, and its number belongs to another program now.
+        shared.write(.init(folder: "/work", paths: ["/work/old"]), session: "another")
+        #expect(try run() == (1, "fxer: FXer is not open\n"))
+        shared.write(.init(folder: "/work", paths: ["/work/private"]))
+        chmod(shared.path, 0)
+        #expect(try run() == (1, "fxer: may not read \(shared.path)\n"))
+        chmod(shared.path, 0o600)
+
         // A debug copy has a selection of its own.
         shared.write(.init(folder: "/work", paths: ["/work/daily"]))
         try about("FXer", "dev.btran.fxer.debug")

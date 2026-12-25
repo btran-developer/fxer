@@ -3,7 +3,7 @@ import Foundation
 /// What is selected in FXer, in a file that `fxer selection` reads. A file, because agents that may not talk to other
 /// apps can still read one. It is there only while FXer is open.
 ///
-/// Three lines come first: the format, FXer's process, and the folder on show, which is empty without a window. Then a line
+/// Four lines come first: the format, FXer's process, this start of the Mac, and the folder on show, which is empty without a window. Then a line
 /// for each selected item.
 public struct SharedSelection: Sendable {
     public struct Content: Equatable, Sendable {
@@ -24,8 +24,8 @@ public struct SharedSelection: Sendable {
     public init(in folder: String) { path = Disk.join(folder, "selection") }
 
     /// Blocking.
-    public func write(_ content: Content, process: Int32 = getpid()) {
-        let lines = [Self.format, String(process), content.folder.map(Self.line) ?? ""] + content.paths.map(Self.line)
+    public func write(_ content: Content, process: Int32 = getpid(), session: String = UndoStore.bootSession) {
+        let lines = [Self.format, String(process), session, content.folder.map(Self.line) ?? ""] + content.paths.map(Self.line)
         Disk.writeOwn(Data((lines.joined(separator: "\n") + "\n").utf8), to: path)
     }
 

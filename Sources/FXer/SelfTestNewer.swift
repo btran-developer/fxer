@@ -328,7 +328,7 @@ extension SelfTest {
         for path in ["src", "shots"] { try? files.createDirectory(atPath: base + "/" + path, withIntermediateDirectories: true) }
         for path in ["a.txt", "b.txt", "src/c.txt", "shots/one.png", "shots/two.png"] { files.createFile(atPath: base + "/" + path, contents: Data("x".utf8)) }
         func shared() -> [String]? {
-            files.contents(atPath: store.path).map { String(decoding: $0, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).dropFirst(2).dropLast().map(String.init) }
+            files.contents(atPath: store.path).map { String(decoding: $0, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).dropFirst(3).dropLast().map(String.init) }
         }
         func select(_ names: [String]) { list.table.selectRowIndexes(IndexSet(names.compactMap { list.rowKeys.firstIndex(of: $0) }), byExtendingSelection: false) }
         await check("a test run shares no selection by itself") { sharing.store == nil }
