@@ -440,6 +440,25 @@ enum SelfTest {
         audit("the manual", shown.window)
         await press("\u{1b}")
         await check("Escape closes the manual, and the files have the keyboard") { shown.window?.isVisible == false && browser.window?.isKeyWindow == true }
+
+        // macOS uses the same keys for the search in the Help menu.
+        guard !isHidden else { return }
+        var opened: [String] = []
+        let watch = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            nonisolated(unsafe) let object = note.object
+            MainActor.assumeIsolated {
+                guard let menu = object as? NSMenu else { return }
+                opened.append(menu.title)
+                menu.cancelTracking()
+            }
+        }
+        await press("/", [.command, .shift], queued: true)
+        await check("Cmd-? opens the manual") { shown.window?.isKeyWindow == true }
+        await check("and not the Help menu") { opened.isEmpty }
+        if !opened.isEmpty { print("note  menus that opened: \(opened)") }
+        NotificationCenter.default.removeObserver(watch)
+        if shown.window?.isKeyWindow == true { await press("\u{1b}") }
+        await check("the files have the keyboard again") { shown.window?.isVisible == false && browser.window?.isKeyWindow == true }
     }
 
     // MARK: Palette, filter, Copy As, Open In
