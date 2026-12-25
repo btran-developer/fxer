@@ -62,7 +62,10 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     /// The text the rows on screen belong to.
     private var shownText: String?
     /// Return was pressed before the rows for the text were there.
-    private var waitingToOpen: (reveal: Bool, Void)?
+    private var waitingToOpen: (reveal: Bool, Void)? { didSet { if waitingToOpen == nil { patience?.cancel(); patience = nil } } }
+    /// Ends the wait for names after Return.
+    private var patience: Task<Void, Never>?
+    private var isIndexing = false
     /// For the developer tools: called once new rows are laid out.
     var onResults: (() -> Void)?
 
@@ -206,6 +209,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     /// The last index is used at once, while a new one is made.
     private func reindex(_ root: String) {
         indexing?.cancel()
+        isIndexing = true
         showStatus(isReading: true)
         let updates = AsyncStream<FileIndex> { continuation in
             let stop = Flag(), hidden = Settings.showsHidden
@@ -221,7 +225,11 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
                 guard new.isComplete || index?.isComplete != true else { continue }
                 use(new)
             }
-            if !Task.isCancelled { showStatus(isReading: false) }
+            guard !Task.isCancelled else { return }
+            isIndexing = false
+            showStatus(isReading: false)
+            // Without a last index to wait for, what there is will do.
+            if waitingToOpen != nil { startSearch() }
         }
     }
 
@@ -231,7 +239,15 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         if !field.stringValue.isEmpty { startSearch() }
     }
 
-    func stopIndexing() { indexing?.cancel() }
+    func stopIndexing() {
+        indexing?.cancel()
+        isIndexing = false
+    }
+
+    #if DEBUG || FXER_TOOLS
+    /// As right after the start.
+    func forgetNames() { index = nil }
+    #endif
 
     private func showStatus(isReading: Bool) {
         guard let index else { status.stringValue = "Reading names…"; return }
@@ -316,7 +332,23 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
             table.scrollRowToVisible(keepsPlace ? row : 0)
         }
         if let onResults { table.layoutSubtreeIfNeeded(); onResults() }
-        if let waiting = waitingToOpen { waitingToOpen = nil; submit(reveal: waiting.reveal) }
+        guard let waiting = waitingToOpen else { return }
+        // Until the names are read, the best match can be a poor one. A path, a command or a page of the manual needs no names.
+        if isIndexing, index?.isComplete != true, results.places.isEmpty, !text.isEmpty, !text.hasPrefix(">"), !text.hasPrefix("?"), !(results.isQuestion && !results.manual.isEmpty) {
+            if patience == nil {
+                patience = Task { [weak self] in
+                    try? await Task.sleep(for: Theme.patience)
+                    guard !Task.isCancelled, let self else { return }
+                    patience = nil
+                    guard let waiting = waitingToOpen, shownText == field.stringValue else { return }
+                    waitingToOpen = nil
+                    submit(reveal: waiting.reveal)
+                }
+            }
+            return
+        }
+        waitingToOpen = nil
+        submit(reveal: waiting.reveal)
     }
 
     private func tabs(for text: String) -> [(window: NSWindow, path: String)] {

@@ -284,7 +284,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         result.removeAttribute(.backgroundColor, range: whole)
         for match in text.matches(of: Manual.shortcut) {
             boxes.append(NSRange(match.range, in: text))
-            result.addAttribute(.toolTip, value: Manual.spelled(String(match.output)), range: NSRange(match.range, in: text))
+            result.addAttribute(.toolTip, value: KeySigns.words(String(match.output)), range: NSRange(match.range, in: text))
         }
         for key in Manual.namedKeys(in: text) {
             let range = NSRange(key, in: text)

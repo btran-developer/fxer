@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes a small made-up repository with three worktrees, to try FXer's worktree menu with.
+# Makes a small made-up repository with four worktrees, to try FXer's worktree menu with.
 #
 #   scripts/make-worktree-sample.sh ~/dev/fxer-worktree-sample
 #
@@ -7,6 +7,8 @@
 # bakery-opening-hours   a worktree without changes
 # bakery-new-menu        one with changes: edited, new and staged files
 # bakery-prices          one in the middle of a merge, with a conflict
+# bakery/.claude/worktrees/bakery
+#                        one as agents make them: inside the repository, named after it, and with a commit instead of a branch
 #
 # No remote, no hooks, and nobody's own git settings. To be rid of it, move the folder to the Trash.
 set -euo pipefail
@@ -48,6 +50,10 @@ git commit -qm "Open the bakery"
 git worktree add -q -b opening-hours ../bakery-opening-hours
 git worktree add -q -b new-menu ../bakery-new-menu
 git worktree add -q -b prices ../bakery-prices
+mkdir -p .git/info
+echo ".claude/worktrees/" >> .git/info/exclude
+git worktree add -q --detach .claude/worktrees/bakery
+echo "Rye bread on Mondays." >> .claude/worktrees/bakery/README.md
 
 # Changes of each kind.
 cd ../bakery-new-menu
@@ -66,4 +72,4 @@ git commit -qam "Croissants on offer"
 cd ../bakery-prices
 git merge -q main > /dev/null 2>&1 && { echo "expected a conflict, got none" >&2; exit 1; }
 
-echo "Made $1 with bakery and three worktrees. In FXer, open bakery-prices and click “Worktree” above the list."
+echo "Made $1 with bakery and four worktrees. In FXer, open bakery-prices and click “Worktree” above the list."

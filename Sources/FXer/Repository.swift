@@ -50,6 +50,10 @@ final class Repository {
         for folder in project.gitFolders where PathFormats.relative(folder, to: root) == nil {
             watchers.append(FolderWatcher(path: folder, isRelevant: { Self.concerns($0 == "." ? ".git" : ".git/" + $0) }, onChange: changed))
         }
+        // On its own, as it takes no run of git, and as the first worktree makes this folder.
+        if project.checkout != .submodule, let shared = project.gitFolders.last {
+            watchers.append(FolderWatcher(path: shared, isRelevant: Worktree.isNoted) { [weak self] _ in Task { @MainActor in self?.findWorktrees() } })
+        }
         refresh(because: "came on show")
     }
 
@@ -63,15 +67,17 @@ final class Repository {
     /// Not every write is news: a build writes thousands of files that git ignores, and git's own objects and logs say nothing new.
     private nonisolated static func concerns(_ path: String) -> Bool {
         let parts = path.split(separator: "/")
-        if parts.first == ".git" { return parts.count == 1 || parts[1] == "refs" || (parts.count == 2 && parts[1] == "worktrees") }
+        if parts.first == ".git" { return parts.count == 1 || parts[1] == "refs" }
+        if Worktree.isInsideOne(path) { return false }
         return !parts.contains { $0 == "node_modules" || ($0.hasPrefix(".") && QuietFolders.isKnown(String($0))) || $0 == "DerivedData" }
     }
 
     private var isFindingWorktrees = false
+    private var mustLookAgain = false
 
     /// On its own, as one of them may be on a disk that does not answer, and git's answer should not wait for that.
     private func findWorktrees() {
-        guard !isFindingWorktrees else { return }
+        guard !isFindingWorktrees else { mustLookAgain = true; return }
         isFindingWorktrees = true
         let project = project
         Task {
@@ -79,6 +85,7 @@ final class Repository {
                 DispatchQueue.global(qos: .utility).async { continuation.resume(returning: Worktree.all(of: project)) }
             }
             isFindingWorktrees = false
+            if mustLookAgain { mustLookAgain = false; findWorktrees() }
             guard found != worktrees else { return }
             worktrees = found
             NotificationCenter.default.post(name: Self.didChange, object: self)

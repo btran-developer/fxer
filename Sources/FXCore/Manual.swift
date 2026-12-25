@@ -146,14 +146,6 @@ public struct Manual: Sendable {
         Set(text.matches(of: shortcut).map { String($0.output).replacing("Return", with: "↩") })
     }
 
-    /// `⌃⌘S` as `Control-Command-S`, because the signs for Control and Shift are easily mixed up.
-    public static func spelled(_ keys: String) -> String {
-        let names: [Character: String] = ["⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command", "⌫": "Delete", "⇥": "Tab", "↩": "Return",
-                                          "↑": "Up Arrow", "↓": "Down Arrow", "←": "Left Arrow", "→": "Right Arrow", ".": "Period", ",": "Comma", "/": "Slash"]
-        let signs = keys.prefix { "⌃⌥⇧⌘".contains($0) }, key = keys.dropFirst(signs.count)
-        return (signs.map { names[$0]! } + [key.count == 1 ? names[key.first!] ?? String(key) : String(key)]).joined(separator: "-")
-    }
-
     /// Modifier signs with their key.
     public static var shortcut: Regex<Substring> { /[⌃⌥⇧⌘]+(?:Return|[A-Z0-9.,\/?\[\]↑↓←→⌫↩⇥])/ }
 

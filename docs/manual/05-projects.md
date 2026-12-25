@@ -31,7 +31,7 @@ If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
 ## Go to another worktree
 <!-- find: worktrees, checkout, switch branch, change branch, parallel -->
 
-If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch and its number of changes. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
+If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch, where it is and its number of changes. One without a branch shows its commit. Worktrees that a tool or an AI agent makes appear by themselves. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
 
 Nothing is checked out and no file changes, so this is safe while an agent works in one of them.
 

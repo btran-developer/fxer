@@ -33,7 +33,7 @@ macOS writes shortcuts with signs, here and in every menu. Some look alike, abov
 | ⌫ | Delete | At the end of the row with the numbers |
 | ⇥ | Tab | Above Caps Lock |
 
-Hold the signs down together, and then press the last key. ⌃⌘S is Control, Command and S. Rest the pointer on a shortcut in this manual to read it in words.
+Hold the signs down together, and then press the last key. ⌃⌘S is Control, Command and S. Rest the pointer on a shortcut in this manual, or in Help ▸ Keyboard Shortcuts (⌘/), to read it in words.
 
 ## Coming from Finder
 <!-- find: differences, different, switch, habits, macOS -->

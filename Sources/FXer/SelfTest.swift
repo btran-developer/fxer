@@ -457,6 +457,8 @@ enum SelfTest {
         await press("\u{1b}")
         await check("Escape closes it and the list has the keyboard") { !palette.isVisible && focused(table) }
 
+        // As the first time after the start, when no names are known. A recent folder matches, but badly.
+        palette.forgetNames()
         await press("k", .command)
         type("utils")
         await press("\r") // At once, before the rows for it can be there.
@@ -1098,7 +1100,7 @@ enum SelfTest {
         await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && !bar.tree.isHidden && bar.tree.title == "Worktree" && model.repository?.worktrees.map(\.name) == ["both", "side"] }
         let menu = bar.worktreeMenu()
         await check("its menu shows all of them, with branch and changes") {
-            menu.items.map(\.title) == ["Worktrees", "both", "side"] && menu.items[2].subtitle == "side" && menu.items[2].state == .on && menu.items[1].badge?.stringValue == "clean" && menu.items[2].badge?.stringValue == "1 change"
+            menu.items.map(\.title) == ["Worktrees", "both", "side"] && menu.items[2].subtitle?.hasPrefix("side  ·  ") == true && menu.items[2].state == .on && menu.items[1].badge?.stringValue == "clean" && menu.items[2].badge?.stringValue == "1 change"
         }
         menu.performActionForItem(at: 1)
         await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.tree.title == "2 worktrees" }

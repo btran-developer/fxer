@@ -2,7 +2,7 @@
 
 Everything FXer can do, and what it can’t do yet. This is a list to look things up in; the other pages explain how to use them.
 
-Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys.
+Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys. Point at one there to read it in words.
 
 The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and ⇥ Tab.
 
@@ -76,6 +76,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Large text files | A coloured bar says how much is shown, and opens the file in your editor |
 | Preview beside the list | ⇧⌘P |
 | Quick Look | ⌘Y, for any file |
+| Resize the window | Drag a side or a corner. Double-click one to reach the edge of the screen. Hold Option to resize from the middle |
 | Full screen | fn F or ⌃⌘F, or the green button |
 
 ## Files, in short
@@ -104,7 +105,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Go to Project Root | ⇧⌘↑, or click the name |
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
-| Go to Another Worktree | Click Worktree above the files, or use the Project menu |
+| Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
 | What Changed | ⌘G. Without git, files from the last hour or day |
 | Difference | Space or ⇧⌘P in What Changed |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
