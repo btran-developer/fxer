@@ -18,6 +18,7 @@ final class EdgeResizer: NSResponder {
         var window: (NSPoint) -> NSWindow? = { NSApp.window(withWindowNumber: NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)) }
         /// The pointer that macOS shows, whatever FXer takes it for.
         var shown: () -> Look? = { NSCursor.currentSystem.map { Look($0) } }
+        var renew: (NSWindow) -> Void = { $0.resetCursorRects() }
     }
 
     /// Enough to tell the arrows from every other pointer.
@@ -148,9 +149,9 @@ final class EdgeResizer: NSResponder {
         confirm()
     }
 
-    /// macOS can go on showing the arrows while `NSCursor.current` says they are gone. Asking for the arrow once more is then skipped as done,
-    /// so another pointer goes first, and in a step of its own, because only the last one of each step gets to the screen.
-    /// It is the one that shows already, so nobody sees that. Text, links and dividers have pointers of their own and are left alone.
+    /// After a drag, macOS can go on showing the arrows while `NSCursor.current` says they are gone. Setting the arrow once more, or another
+    /// pointer first, does nothing then. Having the window apply its cursor rectangles anew does. Only when the arrows are really still there:
+    /// done each time, it brings them back at the upper corners. Text, links and dividers have pointers of their own and are left alone.
     private var confirming: Task<Void, Never>?
     private func confirm() {
         confirming?.cancel()
@@ -158,11 +159,8 @@ final class EdgeResizer: NSResponder {
             for _ in 0..<Theme.pointerChecksAfter {
                 try? await Task.sleep(for: Theme.pointerCheck)
                 guard !Task.isCancelled, let self, !isShowingPointer, surroundings.isInUse(window), NSCursor.current === NSCursor.arrow else { return }
-                guard let shown = surroundings.shown(), let same = Self.arrows.first(where: { Look($0) == shown }) else { continue }
-                same.set()
-                try? await Task.sleep(for: .milliseconds(1))
-                // In the zone again: then they belong there.
-                if !isShowingPointer { restore(at: surroundings.pointer()) }
+                guard let shown = surroundings.shown(), Self.arrows.contains(where: { Look($0) == shown }) else { continue }
+                surroundings.renew(window)
             }
         }
     }

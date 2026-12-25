@@ -143,8 +143,9 @@ enum EdgeCheck {
             check(from("AppKit's own arrows are gone in the middle"), isBack())
         }
         let place = places[5]
-        // As it happens: FXer has set the arrow, and macOS still shows the other ones until something else was set in between.
-        var isStuck = true, looks = 0, wasPoked = false
+        // As it happens: FXer has set the arrow, and macOS still shows the other ones until the rectangles are applied anew.
+        var isStuck = true, looks = 0, renewals = 0
+        resizer.surroundings.renew = { _ in (isStuck, renewals) = (false, renewals + 1) }
         let stuck = EdgeResizer.Look(EdgeResizer.arrows[0])
         resizer.surroundings.shown = {
             looks += 1
@@ -153,11 +154,8 @@ enum EdgeCheck {
         arrive(place)
         pointer = middle
         resizer.mouseMoved(with: event(.mouseMoved, middle, in: window))
-        for _ in 0..<200 where isStuck {
-            try? await Task.sleep(for: .milliseconds(1))
-            if showsArrows { wasPoked = true } else if wasPoked { isStuck = false }
-        }
-        check("\(kind), pointer: arrows that macOS kept are taken away", wasPoked && !isStuck && isBack())
+        await look()
+        check("\(kind), pointer: arrows that macOS kept are taken away, once", renewals == 1 && isBack())
         try? await Task.sleep(for: Theme.pointerCheck * (Theme.pointerChecksAfter + 6))
         let seen = looks
         await look()
@@ -170,7 +168,7 @@ enum EdgeCheck {
             other.set()
             isInUse = inUse
             await look()
-            check("\(kind), pointer: nothing is touched when \(name)", NSCursor.current === other)
+            check("\(kind), pointer: nothing is touched when \(name)", NSCursor.current === other && renewals == 1)
             isInUse = true
         }
         isStuck = false
