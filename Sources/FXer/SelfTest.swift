@@ -137,6 +137,7 @@ enum SelfTest {
         await flow(browser, root)
         await projects(browser, root)
         await columns(browser, root)
+        await handson(browser, root)
         await daily(browser, root)
         await manual(browser)
 
@@ -341,8 +342,9 @@ enum SelfTest {
         // The same onto the sidebar.
         await go(work)
         let sidebar = browser.sidebar
-        SidebarViewController.fixedRows = [.header("Favourites"), .place(name: "Fresh", symbol: "folder", path: work + "/fresh")]
+        Settings.favourites = [work + "/fresh"]
         sidebar.reload()
+        await check("the sidebar shows the person's own places") { sidebar.rows.prefix(2) == [.header("Favourites"), .place(name: "fresh", symbol: Theme.Icon.folder, path: work + "/fresh")] }
         func dropOnPlace(_ name: String, _ mask: NSDragOperation, row: Int = 1) async -> NSDragOperation {
             let drag = StandInDrag(paths: [work + "/" + name], mask: mask)
             var answer = NSDragOperation()
@@ -443,7 +445,7 @@ enum SelfTest {
 
         await press("k", .command)
         await check("Cmd-K opens with places and commands") {
-            palette.isVisible && headers() == ["Recent and Frequent", "Commands"] && entries().contains { $0.title == "New Tab" && $0.trailing == "⌘T" }
+            palette.isVisible && headers() == ["Recent and Frequent", "Open Tabs", "Commands"] && entries().contains { $0.title == "New Tab" && $0.trailing == "⌘T" }
         }
         await check("what can't run is dimmed and says why") {
             entries().contains { $0.title == "Rename" && !$0.isEnabled && $0.detail == "Nothing selected" }
@@ -743,7 +745,7 @@ enum SelfTest {
         write("app/large.log", String(repeating: "line of text\n", count: 400_000))
         await check("a large file appears") { names().contains("large.log") }
         preview("large.log")
-        await check("and is cut, saying so") { browser.previewPanel.preview.detail.stringValue.contains("The first 1 MB of 5.2 MB") }
+        await check("and is cut, saying so") { { (notice: CutNotice) in !notice.isHidden && notice.frame.height > 30 && notice.label.stringValue == "Only the first 1 MB of 5.2 MB is shown" && notice.button.title.hasPrefix("Open in ") }(browser.previewPanel.preview.notice) }
         await press(" ")
         await press("p", [.command, .shift])
         await check("Shift-Cmd-P shows the preview beside the list") { browser.sidePreview.superview != nil && browser.sidePreview.title.stringValue == "large.log" && browser.sidePreview.frame.width >= 280 }
@@ -795,6 +797,10 @@ enum SelfTest {
         for path in ["a/one/deep/x.txt", "a/one/y.txt", "a/two.txt", "b/package.json", "b/node_modules/p.js", "b/index.js", "c.txt", "a/a name long enough to need a wider column than the others do.txt"] { write(path) }
         try? files.createDirectory(atPath: base + "/void", withIntermediateDirectories: true)
 
+        // Room for every column. What gives way in a small window is checked later.
+        let frame = browser.window?.frame
+        if let window = browser.window { window.setFrame(NSRect(x: window.screen?.visibleFrame.minX ?? 0, y: window.frame.minY, width: min(1430, window.screen?.visibleFrame.width ?? 1430), height: window.frame.height), display: true) }
+        defer { if let frame { browser.window?.setFrame(frame, display: true) } }
         model.open(base, selecting: ["a"])
         await check("a folder for columns") { model.path == base && model.phase == .ready && selected() == ["a"] }
         browser.window?.makeFirstResponder(list.table)
@@ -881,6 +887,252 @@ enum SelfTest {
         await check("going deep fills in the way") { shown().suffix(4) == ["columns", "a", "one", "deep"] && view.panes.dropLast().allSatisfy { $0.selectedItems.count == 1 } && selected() == ["x.txt"] }
         await press("2", .command)
         await check("Cmd-2 is a list again, in the same place") { view.isHidden && model.path == base + "/a/one/deep" && selected() == ["x.txt"] && hasKeyboard() && view.panes.isEmpty }
+    }
+
+    // MARK: What a person found by hand in 0.5.0
+
+    private static func handson(_ browser: BrowserWindowController, _ root: String) async {
+        guard let window = browser.window, let split = window.contentViewController as? NSSplitViewController else { return }
+        let files = FileManager.default, model = browser.model, list = browser.list, base = root + "/hands"
+        func write(_ path: String, _ text: String = "x", age: Double = 0) {
+            let path = base + "/" + path
+            try? files.createDirectory(atPath: PathTools.parent(of: path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: path, contents: Data(text.utf8))
+            try? files.setAttributes([.modificationDate: Date.now.addingTimeInterval(-age)], ofItemAtPath: path)
+        }
+        func age(_ path: String, _ age: Double) { try? files.setAttributes([.modificationDate: Date.now.addingTimeInterval(-age)], ofItemAtPath: base + "/" + path) }
+        func git(_ folder: String, _ arguments: String...) {
+            guard let tool = Git.executable else { return }
+            let process = Process()
+            process.executableURL = URL(filePath: tool)
+            process.arguments = ["-C", base + "/" + folder, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"] + arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try? process.run()
+            process.waitUntilExit()
+        }
+        write("sort/new.txt", age: 10)
+        write("sort/old.txt", age: 5_000)
+        write("sort/recent folder/x")
+        write("sort/ancient folder/x")
+        age("sort/recent folder", 60)
+        age("sort/ancient folder", 90_000)
+        write("one/two/three/four/five/six/seven/code.ts", (1...80).map { "const value\($0) = " + String(repeating: "somethingLong + ", count: 14) + "1" }.joined(separator: "\n"))
+        write("both/Cargo.toml")
+        write("both/web/package.json", "{}")
+        git("both", "init", "-q")
+        git("both", "add", ".")
+        git("both", "commit", "-qm", "x")
+        git("both", "worktree", "add", "-q", base + "/side", "-b", "side")
+        write("side/web/extra.txt")
+
+        // Keys, as real ones arrive.
+        model.open(base + "/sort")
+        await check("a folder to sort") { model.path == base + "/sort" && model.phase == .ready }
+        window.makeFirstResponder(list.table)
+        for (key, column) in [("2", ItemOrder.Column.modified), ("3", .size), ("4", .kind), ("1", .name)] {
+            await press(key, [.command, .control], queued: true)
+            await check("Ctrl-Cmd-\(key) sorts by \(column.rawValue)") { model.order.column == column }
+        }
+        list.sort(by: .modified)
+        if model.order.ascending { list.sort(by: .modified) }
+        await check("by date, folders and files are mixed: what is newest comes first") { model.order == ItemOrder(.modified, ascending: false) && model.items.map(\.name) == ["new.txt", "recent folder", "old.txt", "ancient folder"] }
+        AppDelegate.shared.toggleFoldersFirst(nil)
+        await check("Folders First puts them on top again") { model.items.map(\.name) == ["recent folder", "ancient folder", "new.txt", "old.txt"] }
+        AppDelegate.shared.toggleFoldersFirst(nil)
+        list.sort(by: .name)
+        await check("by name they are on top anyway") { model.items.map(\.name) == ["ancient folder", "recent folder", "new.txt", "old.txt"] }
+        let side = split.splitViewItems[0]
+        for (name, keys) in [("Opt", NSEvent.ModifierFlags.option), ("Ctrl", .control)] {
+            await press("s", [.command, keys], queued: true)
+            await check("\(name)-Cmd-S hides the sidebar") { side.isCollapsed }
+            await press("s", [.command, keys], queued: true)
+            await check("and shows it") { !side.isCollapsed }
+        }
+        // The corner, with the mouse.
+        guard let screen = window.screen?.visibleFrame else { return }
+        let before = window.frame, start = NSRect(x: screen.minX, y: screen.maxY - 520, width: 900, height: 500), room = screen.width - 910
+        for (columns, preview) in [(false, false), (false, true), (true, false), (true, true)] {
+            list.setColumns(columns)
+            if Settings.showsPreview != preview { browser.toggleSidePreview(nil) }
+            model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
+            window.setFrame(start, display: true)
+            try? await Task.sleep(for: .milliseconds(300))
+            let begin = window.frame.width
+            await dragCorner(of: window, by: room)
+            await check("the corner pulls the \(columns ? "columns" : "list")\(preview ? " with a preview" : "") as wide as the screen") { window.frame.width >= begin + room - 3 }
+            await dragCorner(of: window, by: -room)
+            await check("and back") { window.frame.width <= 902 }
+        }
+        if Settings.showsPreview { browser.toggleSidePreview(nil) }
+
+        // Columns, deep down.
+        list.setColumns(true)
+        window.setFrame(start, display: true)
+        model.open(base)
+        await check("the top of a deep folder") { model.path == base && model.phase == .ready && list.columns.panes.contains { $0.path == base } }
+        model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
+        let view = list.columns, code = list.columnPreview.code
+        await check("eight levels fit, as strips, with room for the code") {
+            view.panes.count >= 8 && view.panes.contains(where: \.isStrip) && view.showsPreview && view.preview!.frame.width >= 300 && abs(view.preview!.frame.maxX - view.bounds.width) < 1
+                && list.columnPreview.title.stringValue == "code.ts" && view.panes.last!.frame.width >= ColumnLayout.narrowest
+        }
+        func sideways(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { $0.hasHorizontalScroller && !$0.isHiddenOrHasHiddenAncestor ? [$0] : [] } ?? []) + view.subviews.flatMap(sideways) }
+        await check("nothing scrolls sideways") { sideways(view).isEmpty && code.wraps && code.text.frame.width <= code.scroll.contentSize.width + 1 }
+        await check("the preview begins at its top") { code.scroll.contentView.bounds.minY == 0 }
+        list.columnPreview.wrap.performClick(nil)
+        await check("unwrapped, only the code does") { sideways(view) == [code.scroll] && code.text.frame.width > code.scroll.contentSize.width }
+        list.columnPreview.wrap.performClick(nil)
+        await check("and wrapped again it does not") { sideways(view).isEmpty && code.text.frame.width <= code.scroll.contentSize.width + 1 }
+        let strip = view.panes.last(where: \.isStrip)
+        let place = strip?.path
+        if let strip { _ = strip.strip.accessibilityPerformPress() }
+        await check("a strip opens when it is chosen") { place != nil && model.path == place && view.panes.first { $0.path == place }?.isStrip == false }
+        model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
+        await check("back down") { model.path.hasSuffix("/seven") && view.showsPreview && list.table.window != nil }
+        window.makeFirstResponder(list.table)
+        await press(left)
+        await check("so does the left arrow") { model.path.hasSuffix("/six") && view.panes.first { $0.path.hasSuffix("/six") }?.isStrip == false }
+        let wide = view.preview?.frame.width ?? 0
+        window.setFrame(NSRect(x: start.minX, y: start.minY, width: min(1500, screen.width), height: 500), display: true)
+        model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
+        await check("a wider window gives the preview more") { model.path.hasSuffix("/seven") && view.preview!.frame.width > max(300, wide * 0.8) && sideways(view).isEmpty }
+        let held = view.preview!.frame.width
+        view.panes.last?.divider.onDrag?(60)
+        await check("its edge can be moved") { abs(view.preview!.frame.width - (held - 60)) < 2 && Settings.previewWidth != nil }
+        view.panes.last?.divider.onFit?()
+        await check("and a double click puts it back") { Settings.previewWidth == nil && abs(view.preview!.frame.width - held) < 2 }
+        list.setColumns(false)
+
+        // Scroll bars.
+        model.open(root)
+        await check("a long list") { model.path == root && list.table.numberOfRows > 150 }
+        let always = UserDefaults.standard.string(forKey: "AppleShowScrollBars") == "Always"
+        func bars(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(bars) }
+        await check("scroll bars only show while scrolling") { bars(window.contentView!).allSatisfy { $0.scrollerStyle == (always ? .legacy : .overlay) } }
+        let quiet = list.table.enclosingScrollView as? QuietScrollView
+        list.table.scrollRowToVisible(0)
+        await check("the edge fades where there is more") { quiet.map { ($0.beyond[.maxY] ?? 0) > 100 && ($0.beyond[.minY] ?? 9) < 1 && $0.strength(at: .maxY) == 1 && $0.strength(at: .minY) == 0 } == true }
+        list.table.scrollRowToVisible(list.table.numberOfRows - 1)
+        await check("and not at the end") { quiet.map { $0.strength(at: .maxY) == 0 && $0.strength(at: .minY) == 1 } == true }
+
+        // Places in the sidebar.
+        let sidebar = browser.sidebar, usual = Settings.favourites
+        Settings.favourites = [base + "/one", base + "/both"]
+        sidebar.reload()
+        func places() -> [String] { sidebar.rows.compactMap { if case .place(let name, _, let path) = $0, path.hasPrefix(base) { name } else { nil } } }
+        func choose(_ title: String, at row: Int) {
+            let menu = NSMenu()
+            sidebar.fill(menu, for: row)
+            if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
+        }
+        await check("places of one's own") { places() == ["one", "both"] }
+        model.open(base, selecting: ["sort"])
+        await check("a folder to add") { model.path == base && list.selectedItems.map(\.name) == ["sort"] }
+        window.makeFirstResponder(list.table)
+        await press("t", [.command, .control], queued: true)
+        await check("Ctrl-Cmd-T adds it") { places() == ["one", "both", "sort"] }
+        choose("Move Up", at: 3)
+        await check("Move Up") { places() == ["one", "sort", "both"] }
+        choose("Remove from Sidebar", at: 1)
+        await check("Remove from Sidebar") { places() == ["sort", "both"] && files.fileExists(atPath: base + "/one") }
+        await press("z", .command)
+        await check("Cmd-Z brings it back") { places() == ["one", "sort", "both"] }
+        await press("z", [.command, .shift])
+        await check("and Shift-Cmd-Z takes it away again") { places() == ["sort", "both"] }
+        let drag = StandInDrag(paths: [base + "/side"], mask: .every)
+        var answer = NSDragOperation()
+        for _ in 0..<5 {
+            answer = sidebar.tableView(sidebar.table, validateDrop: drag, proposedRow: 2, proposedDropOperation: .above)
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        if answer != [] { _ = sidebar.tableView(sidebar.table, acceptDrop: drag, row: 2, dropOperation: .above) }
+        await check("a folder dropped between two becomes a place, and stays where it is") { answer == .copy && places() == ["sort", "side", "both"] && files.fileExists(atPath: base + "/side/web") }
+        await check("and is in the Go menu") { MenuCommands.all(for: browser).contains { $0.title == "side" && $0.menu == "Go" } }
+        Settings.favourites = usual
+        Places.forgetSteps()
+        NotificationCenter.default.post(name: Places.didChange, object: nil)
+
+        // Tabs.
+        AppDelegate.shared.openTab(at: base + "/one", beside: window)
+        AppDelegate.shared.openTab(at: base + "/sort", beside: NSApp.mainWindow)
+        func front() -> String? { (NSApp.mainWindow?.windowController as? BrowserWindowController)?.model.path }
+        await check("three tabs") { window.tabbedWindows?.count == 3 && front() == base + "/sort" && NSApp.keyWindow === NSApp.mainWindow }
+        await press("\t", .control, queued: true)
+        await check("Ctrl-Tab goes to the next tab, around the end") { front() == base }
+        await press("\t", [.control, .shift], queued: true)
+        await check("Ctrl-Shift-Tab goes back") { front() == base + "/sort" }
+        await press("[", [.command, .shift], queued: true)
+        await check("Shift-Cmd-[ goes to the one before") { front() == base + "/one" }
+        await press("]", [.command, .shift], queued: true)
+        await check("Shift-Cmd-] to the next") { front() == base + "/sort" }
+        await press("k", .command)
+        if let palette = (NSApp.mainWindow?.windowController as? BrowserWindowController)?.palette {
+            func tabs() -> [String] { palette.rows.compactMap { if case .entry(let entry) = $0, case .tab = entry.action { entry.title } else { nil } } }
+            await check("Cmd-K lists the other tabs") { palette.isVisible && Set(tabs()).isSuperset(of: ["hands", "one"]) && !tabs().contains("sort") }
+            type("one")
+            await check("and finds them") { tabs() == ["one"] }
+            if let row = palette.rows.firstIndex(where: { if case .entry(let entry) = $0, case .tab = entry.action { true } else { false } }) { palette.table.selectRowIndexes([row], byExtendingSelection: false) }
+            await press("\r")
+            await check("Return goes there") { front() == base + "/one" && window.tabbedWindows?.count == 3 }
+        }
+        let shown = NSApp.windowsMenu?.items.filter { !$0.isHidden }.map(\.title) ?? []
+        if shown.count(where: { $0 == "Show Next Tab" }) != 1 { print("      Window menu: \(shown)") }
+        await check("the Window menu shows both once") { ["Show Next Tab", "Show Previous Tab"].allSatisfy { title in shown.count(where: { $0 == title }) == 1 } }
+        for other in window.tabbedWindows ?? [] where other !== window { other.close() }
+        window.makeKeyAndOrderFront(nil)
+        await check("one tab again") { NSApp.keyWindow === window && (window.tabbedWindows?.count ?? 1) == 1 }
+
+        // Worktrees, and several languages.
+        model.open(base)
+        await check("the badge knows both languages") { StackMarks.shared.languages(base + "/both") == ["Rs", "JS"] }
+        model.open(base + "/side/web")
+        let bar = list.projectBar
+        await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && !bar.tree.isHidden && bar.tree.title == "Worktree" && model.repository?.worktrees.map(\.name) == ["both", "side"] }
+        let menu = bar.worktreeMenu()
+        await check("its menu shows all of them, with branch and changes") {
+            menu.items.map(\.title) == ["Worktrees", "both", "side"] && menu.items[2].subtitle == "side" && menu.items[2].state == .on && menu.items[1].badge?.stringValue == "clean" && menu.items[2].badge?.stringValue == "1 change"
+        }
+        menu.performActionForItem(at: 1)
+        await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.tree.title == "2 worktrees" }
+
+        // Once only: it takes over the screen.
+        window.setFrame(before, display: true)
+        window.makeFirstResponder(list.table)
+        await press("f", [.command, .control], queued: true)
+        await check("Ctrl-Cmd-F fills the screen") { window.styleMask.contains(.fullScreen) }
+        try? await Task.sleep(for: .seconds(1.2))
+        await press("f", [.command, .control], queued: true)
+        await check("and leaves it") { !window.styleMask.contains(.fullScreen) }
+        try? await Task.sleep(for: .seconds(1.2))
+        window.setFrame(before, display: true)
+        window.makeKeyAndOrderFront(nil)
+        await check("the window is as it was") { window.isKeyWindow && abs(window.frame.width - before.width) < 1 }
+    }
+
+    private static var dragMoves: [NSEvent] = []
+
+    /// A real drag, through AppKit's own resizing: the button goes down at the corner, moves, and comes up.
+    private static func dragCorner(of window: NSWindow, by distance: CGFloat) async {
+        await keyboard()
+        let from = NSPoint(x: window.frame.maxX - 2, y: window.frame.minY + 2)
+        func event(_ type: NSEvent.EventType, _ x: CGFloat, _ number: Int) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: NSPoint(x: x - window.frame.minX, y: from.y - window.frame.minY), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: window.windowNumber, context: nil, eventNumber: number, clickCount: 1, pressure: 1)
+        }
+        let steps = 16
+        // Resizing runs the event loop itself, so the moves have to come from a timer. They are made before it starts.
+        var moves = (1...steps + 2).compactMap { event(.leftMouseDragged, from.x + distance * min(1, CGFloat($0) / CGFloat(steps)), $0) }
+        moves += [event(.leftMouseUp, from.x + distance, steps + 3)].compactMap(\.self)
+        dragMoves = moves
+        let timer = Timer(timeInterval: 0.02, repeats: true) { _ in
+            MainActor.assumeIsolated { if !dragMoves.isEmpty { NSApp.postEvent(dragMoves.removeFirst(), atStart: false) } }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        if let down = event(.leftMouseDown, from.x, 0) { NSApp.postEvent(down, atStart: false) }
+        try? await Task.sleep(for: .milliseconds(800))
+        timer.invalidate()
     }
 
     // MARK: Daily use
@@ -1121,16 +1373,17 @@ enum SelfTest {
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
     ]
 
-    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = []) async {
+    /// - Parameter queued: through the app's own queue of events, the way real ones come.
+    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
         await keyboard()
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
             made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
-            if let event = NSEvent(cgEvent: made) { NSApp.sendEvent(event) }
+            if let event = NSEvent(cgEvent: made) { queued ? NSApp.postEvent(event, atStart: false) : NSApp.sendEvent(event) }
         }
     }
 

@@ -32,7 +32,7 @@ Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer sh
 | `fxer src` | Open a folder |
 | `fxer main.ts` | Show a file, selected in its folder |
 
-**Remove** in Settings takes the command away again.
+**Remove** in Settings takes the command away again. If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
 
 ## Open FXer from other apps
 <!-- find: show in finder, reveal, default file manager, replace finder, browser downloads -->

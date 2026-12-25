@@ -6,10 +6,13 @@ final class ProjectBar: NSView {
     var onRoot: (() -> Void)?
     var onPackage: (() -> Void)?
     var onChanges: (() -> Void)?
+    var onWorktree: ((Worktree) -> Void)?
+    private var worktrees: [Worktree] = []
+    private var counting: Task<Void, Never>?
     /// Fills the menu when it opens.
     var runMenu: (() -> NSMenu)?
 
-    let name = BarButton(), package = BarButton(), changes = BarButton(), run = BarButton()
+    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), run = BarButton()
     let stack = NSTextField(labelWithString: "")
     let branch = NSTextField(labelWithString: "")
     private let branchIcon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.branch, accessibilityDescription: nil)!)
@@ -29,6 +32,11 @@ final class ProjectBar: NSView {
             guard let self, let menu = runMenu?() else { return }
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: run.isFlipped ? run.bounds.maxY + 5 : -5), in: run)
         }
+        tree.onClick = { [weak self] in
+            guard let self else { return }
+            let menu = worktreeMenu()
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: tree.isFlipped ? tree.bounds.maxY + 5 : -5), in: tree)
+        }
         run.set("Run", symbol: Theme.Icon.run, colour: Theme.accent)
         for label in [stack, branch, sync] {
             label.font = Theme.font(11.5)
@@ -42,13 +50,13 @@ final class ProjectBar: NSView {
 
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.setViews([name, package, stack, branchIcon, branch, sync, changes, gap, run], in: .leading)
+        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, gap, run], in: .leading)
         row.spacing = 6
         row.setCustomSpacing(12, after: stack)
         row.setCustomSpacing(4, after: branchIcon)
         row.setCustomSpacing(8, after: branch)
         // In a narrow window the least needed goes first.
-        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (sync, 650), (changes, 740), (run, 745)] as [(NSView, Float)] {
+        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (changes, 740), (run, 745)] as [(NSView, Float)] {
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
             view.setContentHuggingPriority(.init(600), for: .horizontal)
         }
@@ -75,7 +83,7 @@ final class ProjectBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ project: ProjectInfo, status: GitStatus?, showsChanges: Bool) {
+    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], showsChanges: Bool) {
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
         package.isHidden = project.packagePath == nil
@@ -90,11 +98,15 @@ final class ProjectBar: NSView {
         let hasGit = status != nil
         for view in [branchIcon, branch] { view.isHidden = !hasGit }
         sync.isHidden = true
+        self.worktrees = worktrees
+        tree.isHidden = worktrees.count < 2 && project.checkout != .worktree
+        tree.set(project.checkout == .worktree ? "Worktree" : "\(worktrees.count) worktrees", symbol: Theme.Icon.worktree, colour: Theme.secondary)
+        tree.toolTip = project.checkout == .worktree ? "A worktree of \(worktrees.first { $0.isMain }?.name ?? "another repository"). Click to go to another one" : "Go to another worktree of this repository"
+        tree.setAccessibilityLabel(project.checkout == .worktree ? "This folder is a worktree. Go to another one" : "Go to one of \(worktrees.count) worktrees")
         changes.isHidden = !hasGit && project.isRepository
         if let status {
             let checkout = switch project.checkout {
-            case .ordinary: ""
-            case .worktree: "  (worktree)"
+            case .ordinary, .worktree: ""
             case .submodule: "  (submodule)"
             }
             branch.stringValue = SmallFile.displayable(status.branch ?? "detached at \(status.commit?.prefix(7) ?? "?")") + checkout
@@ -121,6 +133,60 @@ final class ProjectBar: NSView {
         changes.isOn = showsChanges
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
+    }
+
+    /// Every checkout with its branch. The number of changes follows a moment later, while the menu is open.
+    func worktreeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(.sectionHeader(title: "Worktrees"))
+        for tree in worktrees {
+            let item = NSMenuItem(title: SmallFile.displayable(tree.name), action: #selector(pickWorktree), keyEquivalent: "")
+            item.target = self
+            item.representedObject = tree
+            item.subtitle = SmallFile.displayable(tree.branch ?? "No branch") + (tree.isMain ? "  ·  main folder" : "")
+            item.state = tree.isCurrent ? .on : .off
+            item.toolTip = tree.path
+            menu.addItem(item)
+        }
+        if worktrees.isEmpty { menu.addItem(withTitle: "Still looking…", action: nil, keyEquivalent: "").isEnabled = false }
+        let paths = worktrees.map(\.path)
+        counting?.cancel()
+        counting = Task {
+            // Three at a time: each one is a run of git over a whole checkout.
+            await withTaskGroup(of: (Int, GitStatus?).self) { group in
+                var next = 0
+                func startOne() {
+                    guard next < paths.count, !Task.isCancelled else { return }
+                    let index = next, path = paths[index]
+                    next += 1
+                    group.addTask { (index, await Self.status(of: path)) }
+                }
+                for _ in 0..<3 { startOne() }
+                for await (index, status) in group {
+                    startOne()
+                    guard !Task.isCancelled else { continue }
+                    menu.items[index + 1].badge = NSMenuItemBadge(string: Self.summary(of: status))
+                }
+            }
+        }
+        return menu
+    }
+
+    nonisolated private static func status(of path: String) async -> GitStatus? {
+        await withCheckedContinuation { continuation in DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitStatus.load(path)) } }
+    }
+
+    nonisolated static func summary(of status: GitStatus?) -> String {
+        guard let status else { return "no answer" }
+        let conflicts = Set(status.changes.lazy.filter { $0.kind == .conflicted }.map(\.path)).count
+        if conflicts > 0 { return conflicts == 1 ? "1 conflict" : "\(conflicts) conflicts" }
+        if status.changeCount == 0 { return status.unsureCount > 0 ? "\(status.unsureCount) unclear" : "clean" }
+        return status.changeCount == 1 ? "1 change" : "\(status.changeCount.formatted()) changes"
+    }
+
+    @objc private func pickWorktree(_ sender: NSMenuItem) {
+        if let tree = sender.representedObject as? Worktree, !tree.isCurrent { onWorktree?(tree) }
     }
 }
 

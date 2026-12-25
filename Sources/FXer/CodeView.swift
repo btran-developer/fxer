@@ -15,9 +15,12 @@ final class CodeView: NSView {
     private static let inset: CGFloat = 8
     static let font = Theme.code(12)
     let text = CodeTextView(usingTextLayoutManager: false)
-    private let scroll = NSScrollView()
+    let scroll = QuietScrollView()
     private let gutter = Gutter()
     private var gutterWidth: NSLayoutConstraint!
+    /// Where each line begins in the text.
+    private var starts: [Int] = []
+    private(set) var wraps = false
 
     init() {
         super.init(frame: .zero)
@@ -34,12 +37,11 @@ final class CodeView: NSView {
         text.textContainer?.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         text.layoutManager?.allowsNonContiguousLayout = true
         text.setAccessibilityLabel("Preview")
+        text.rows = { [weak self] in self?.rows(in: $0) ?? [] }
         scroll.documentView = text
-        scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = true
-        scroll.autohidesScrollers = true
         scroll.automaticallyAdjustsContentInsets = false
         gutter.code = self
+        gutter.clipsToBounds = true
         for view in [scroll, gutter] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -53,19 +55,73 @@ final class CodeView: NSView {
         ])
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        // With lines that wrap, another width moves every line below.
+        text.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.frameDidChangeNotification, object: text)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Another width wraps lines elsewhere. The line at the top stays there.
+    override func layout() {
+        let width = scroll.frame.width, top = scroll.contentView.bounds.minY
+        let first = wraps && top > 0 ? rows(in: NSRect(x: 0, y: top, width: 1, height: 1)).first : nil
+        super.layout()
+        guard wraps, scroll.frame.width != width else { return }
+        let line = first.flatMap { $0.y > 0 && starts.indices.contains($0.line) ? starts[$0.line] : nil } ?? 0
+        guard line > 0, let manager = text.layoutManager, line < manager.numberOfGlyphs else { return scroll.contentView.scroll(to: .zero) }
+        let place = manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: line), effectiveRange: nil).minY + Self.inset
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, place + top - (first?.y ?? top))))
+    }
+
     @objc private func scrolled() { gutter.needsDisplay = true }
+
+    private func setWrapping(_ wanted: Bool) {
+        guard wanted != wraps || scroll.hasHorizontalScroller == wanted else { return }
+        wraps = wanted
+        scroll.hasHorizontalScroller = !wanted
+        text.isHorizontallyResizable = !wanted
+        text.textContainer?.widthTracksTextView = wanted
+        let width = scroll.contentSize.width
+        text.textContainer?.size = NSSize(width: wanted ? max(10, width - 2 * text.textContainerInset.width) : CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.setFrameSize(NSSize(width: width, height: text.frame.height))
+    }
+
+    /// The lines that show in a part of the text. One that wraps is several rows high.
+    private func rows(in rect: NSRect) -> [(line: Int, y: CGFloat, height: CGFloat)] {
+        let count = text.lines.count
+        guard wraps, let manager = text.layoutManager, let container = text.textContainer, let length = text.textStorage?.length, length > 0 else {
+            let first = max(0, Int((rect.minY - Self.inset) / Self.lineHeight)), last = min(count, Int((rect.maxY - Self.inset) / Self.lineHeight) + 1)
+            return (first..<max(first, last)).map { ($0, Self.inset + CGFloat($0) * Self.lineHeight, Self.lineHeight) }
+        }
+        let glyphs = manager.glyphRange(forBoundingRect: rect.offsetBy(dx: 0, dy: -Self.inset), in: container)
+        let first = manager.characterIndexForGlyph(at: glyphs.location)
+        // The last line that begins at or before that letter.
+        var low = 0, high = starts.count
+        while low < high { let middle = (low + high) / 2; if starts[middle] <= first { low = middle + 1 } else { high = middle } }
+        var found: [(Int, CGFloat, CGFloat)] = []
+        func place(_ index: Int) -> NSRect {
+            index < length ? manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: index), effectiveRange: nil) : manager.extraLineFragmentRect
+        }
+        for line in max(0, low - 1)..<min(count, starts.count) {
+            let top = place(starts[line]).minY + Self.inset
+            guard top <= rect.maxY else { break }
+            let bottom = place(line + 1 < starts.count ? starts[line + 1] - 1 : max(starts[line], length - 1)).maxY + Self.inset
+            found.append((line, top, max(bottom - top, Self.lineHeight)))
+        }
+        return found
+    }
 
     /// - Parameter keepsPlace: for the same file with news, which should not jump to its top.
     func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool) {
         let style = NSMutableParagraphStyle()
         style.minimumLineHeight = Self.lineHeight
         style.maximumLineHeight = Self.lineHeight
-        style.lineBreakMode = .byClipping
+        setWrapping(Settings.wrapsCode)
+        style.lineBreakMode = wraps ? .byWordWrapping : .byClipping
+        // What goes on below is set in a little.
+        style.headIndent = wraps ? 16 : 0
         let styled = NSMutableAttributedString(string: source, attributes: [
             .font: Self.font, .foregroundColor: Theme.text, .paragraphStyle: style, .baselineOffset: 2,
         ])
@@ -75,6 +131,8 @@ final class CodeView: NSView {
         }
         styled.endEditing()
         text.lines = lines
+        starts = [0]
+        for (index, unit) in source.utf16.enumerated() where unit == 10 { starts.append(index + 1) }
         gutter.lines = lines
         text.textStorage?.setAttributedString(styled)
         let hasOld = lines.contains { $0.old != nil }
@@ -87,13 +145,6 @@ final class CodeView: NSView {
         text.needsDisplay = true
     }
 
-    fileprivate static func rows(in rect: NSRect, count: Int) -> Range<Int> {
-        let first = max(0, Int((rect.minY - inset) / lineHeight)), last = min(count, Int((rect.maxY - inset) / lineHeight) + 1)
-        return first..<max(first, last)
-    }
-
-    fileprivate static func top(of row: Int) -> CGFloat { inset + CGFloat(row) * lineHeight }
-
     private final class Gutter: NSView {
         weak var code: CodeView?
         var lines: [Line] = [], hasOld = false, column: CGFloat = 20
@@ -105,9 +156,9 @@ final class CodeView: NSView {
             guard let code else { return }
             let offset = code.scroll.contentView.bounds.minY
             let attributes: [NSAttributedString.Key: Any] = [.font: Theme.digits(10.5), .foregroundColor: Theme.secondary]
-            for row in CodeView.rows(in: bounds.offsetBy(dx: 0, dy: offset), count: lines.count) {
-                let line = lines[row], y = CodeView.top(of: row) - offset
-                if let tint = line.tint { tint.setFill(); NSRect(x: 0, y: y, width: bounds.width, height: CodeView.lineHeight).fill() }
+            for row in code.rows(in: bounds.offsetBy(dx: 0, dy: offset)) where row.line < lines.count {
+                let line = lines[row.line], y = row.y - offset
+                if let tint = line.tint { tint.setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill() }
                 func put(_ text: String?, endingAt x: CGFloat, _ attributes: [NSAttributedString.Key: Any]) {
                     guard let text else { return }
                     let size = text.size(withAttributes: attributes)
@@ -123,13 +174,15 @@ final class CodeView: NSView {
 
 final class CodeTextView: NSTextView {
     var lines: [CodeView.Line] = []
+    var rows: ((NSRect) -> [(line: Int, y: CGFloat, height: CGFloat)])?
 
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
-        for row in CodeView.rows(in: rect, count: lines.count) {
-            guard let tint = lines[row].tint else { continue }
+        guard lines.contains(where: { $0.tint != nil }), let rows else { return }
+        for row in rows(rect) where row.line < lines.count {
+            guard let tint = lines[row.line].tint else { continue }
             tint.setFill()
-            NSRect(x: rect.minX, y: CodeView.top(of: row), width: rect.width, height: CodeView.lineHeight).intersection(rect).fill()
+            NSRect(x: rect.minX, y: row.y, width: rect.width, height: row.height).intersection(rect).fill()
         }
     }
 

@@ -25,6 +25,12 @@ enum Theme {
     static let page = NSColor.textBackgroundColor
     /// Behind what floats above them.
     static let panel = NSColor.controlBackgroundColor
+    /// Behind the palette. The label colour is a little transparent, and the list must not shine through.
+    static let palette = NSColor(name: nil) { look in
+        var made = NSColor.controlBackgroundColor
+        look.performAsCurrentDrawingAppearance { made = NSColor.controlBackgroundColor.blended(withFraction: 0.04, of: .labelColor)?.withAlphaComponent(1) ?? made }
+        return made
+    }
     static let line = NSColor.separatorColor
     static let wash = NSColor.quaternarySystemFill
     /// Behind keys in the manual.
@@ -88,6 +94,10 @@ enum Theme {
     /// Between an icon and its name.
     static let rowGap: CGFloat = 7
     static let columnWidths: ClosedRange<CGFloat> = 150...340
+    /// Where the columns view always keeps its preview open.
+    static let roomForPreview: CGFloat = 700
+    /// How far content fades at an edge with more behind it.
+    static let fade: CGFloat = 22
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
 
@@ -117,6 +127,12 @@ enum Theme {
         static let desktop = "menubar.dock.rectangle"
         static let development = "hammer"
         static let document = "doc"
+        static let folder = "folder"
+        static let cut = "scissors"
+        static let wrap = "arrow.turn.down.left"
+        static let menu = "chevron.down"
+        static let worktree = "square.on.square"
+        static let tab = "macwindow"
         static let dot = "circle.fill"
         static let downloads = "arrow.down.circle"
         static let empty = "leaf"

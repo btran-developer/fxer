@@ -36,9 +36,7 @@ enum MainMenu {
         ])
 
         // A menu item can show one shortcut. This twin gives Open its second one.
-        let openAgain = item("Open", #selector(Browser.openSelection), down)
-        openAgain.isHidden = true
-        openAgain.allowsKeyEquivalentWhenHidden = true
+        let openAgain = twin(item("Open", #selector(Browser.openSelection), down))
         _ = add("File", [
             item("New Window", #selector(AppDelegate.newBrowserWindow), "n"),
             item("New Tab", #selector(AppDelegate.newBrowserTab), "t"),
@@ -59,6 +57,7 @@ enum MainMenu {
             item("Rename", #selector(Browser.renameSelection), String(UnicodeScalar(NSF2FunctionKey)!), []),
             item("Duplicate", #selector(Browser.duplicateSelection), "d"),
             item("Move to Trash", #selector(Browser.trashSelection), "\u{8}"),
+            item("Add to Sidebar", #selector(Browser.toggleFavourite), "t", [.command, .control]),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -92,35 +91,19 @@ enum MainMenu {
             item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
             item("Quiet Folders in Projects", #selector(AppDelegate.toggleQuietFolders)),
             sort,
+            foldersFirst(),
             item("Refresh", #selector(Browser.refreshFolder), "r"),
             .separator(),
             item("Show Preview Beside the List", #selector(Browser.toggleSidePreview), "p", [.command, .shift]),
-            item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control]),
+            item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
+            // macOS lists this one among its own, so it may not arrive everywhere.
+            twin(item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control])),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
 
-        let shortcuts: [String: (String, NSEvent.ModifierFlags)] = [
-            "Home": ("h", [.command, .shift]), "Desktop": ("d", [.command, .shift]),
-            "Documents": ("o", [.command, .shift]), "Downloads": ("l", [.command, .option]),
-            "Applications": ("a", [.command, .shift]),
-        ]
-        let places = SidebarViewController.favourites.filter { $0.name != "dev" || PathTools.isFolder($0.path) }.map { place in
-            let keys = shortcuts[place.name] ?? ("", [])
-            let entry = item(place.name, #selector(Browser.goToPlace), keys.0, keys.1)
-            entry.image = NSImage(systemSymbolName: place.symbol, accessibilityDescription: nil)
-            entry.representedObject = place.path
-            return entry
-        }
-        _ = add("Go", [
-            item("Back", #selector(Browser.goBack), "["),
-            item("Forward", #selector(Browser.goForward), "]"),
-            item("Enclosing Folder", #selector(Browser.goUp), up),
-            .separator(),
-        ] + places + [
-            .separator(),
-            palette("Go to Anything…", "k"),
-            palette("Go to Folder…", "g", [.command, .shift]),
-        ])
+        goMenu = add("Go", [])
+        fillGo()
+        NotificationCenter.default.addObserver(forName: Places.didChange, object: nil, queue: .main) { _ in MainActor.assumeIsolated { fillGo() } }
 
         let run = NSMenuItem(title: "Run", action: nil, keyEquivalent: "")
         run.submenu = runMenu
@@ -128,6 +111,7 @@ enum MainMenu {
         _ = add("Project", [
             item("What Changed", #selector(Browser.toggleChanges), "g"),
             item("Go to Project Root", #selector(Browser.goToProject), up, [.command, .shift]),
+            item("Go to Another Worktree…", #selector(Browser.showWorktrees)),
             .separator(),
             item("Choose a Command to Run…", #selector(Browser.showRunMenu), "r", [.command, .option]),
             run,
@@ -138,6 +122,11 @@ enum MainMenu {
         NSApp.windowsMenu = add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
+            .separator(),
+            item("Show Previous Tab", #selector(NSWindow.selectPreviousTab(_:)), "\t", [.control, .shift]),
+            item("Show Next Tab", #selector(NSWindow.selectNextTab(_:)), "\t", [.control]),
+            twin(item("Show Previous Tab", #selector(NSWindow.selectPreviousTab(_:)), "{", [.command, .shift])),
+            twin(item("Show Next Tab", #selector(NSWindow.selectNextTab(_:)), "}", [.command, .shift])),
         ])
         NSApp.helpMenu = add("Help", [
             item("FXer Manual", #selector(AppDelegate.showManual), "?"),
@@ -145,6 +134,49 @@ enum MainMenu {
             item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/"),
         ])
         return main
+    }
+
+    private static func foldersFirst() -> NSMenuItem {
+        let entry = item("Folders First", #selector(AppDelegate.toggleFoldersFirst))
+        entry.subtitle = "Also by date and size"
+        return entry
+    }
+
+    /// A second shortcut for something that has one, which only shows in the documentation.
+    private static func twin(_ item: NSMenuItem) -> NSMenuItem {
+        item.isHidden = true
+        item.allowsKeyEquivalentWhenHidden = true
+        return item
+    }
+
+    private static var goMenu: NSMenu?
+
+    /// The usual places keep their shortcuts, also when they are not in the sidebar. Below them those people added.
+    private static func fillGo() {
+        let shortcuts: [String: (String, NSEvent.ModifierFlags)] = [
+            "Home": ("h", [.command, .shift]), "Desktop": ("d", [.command, .shift]),
+            "Documents": ("o", [.command, .shift]), "Downloads": ("l", [.command, .shift]),
+            "Applications": ("a", [.command, .shift]),
+        ]
+        func entry(_ place: Places.Place, _ keys: (String, NSEvent.ModifierFlags)?) -> NSMenuItem {
+            let entry = item(place.name, #selector(Browser.goToPlace), keys?.0 ?? "", keys?.1 ?? [])
+            entry.image = NSImage(systemSymbolName: place.symbol, accessibilityDescription: nil)
+            entry.representedObject = place.path
+            return entry
+        }
+        let own = Places.own.map { entry($0, nil) }
+        // Finder's own shortcut for it.
+        let downloads = Places.standard.filter { $0.name == "Downloads" }.map { twin(entry($0, ("l", [.command, .option]))) }
+        goMenu?.items = [
+            item("Back", #selector(Browser.goBack), "["),
+            item("Forward", #selector(Browser.goForward), "]"),
+            item("Enclosing Folder", #selector(Browser.goUp), up),
+            .separator(),
+        ] + Places.standard.map { entry($0, shortcuts[$0.name]) } + downloads + (own.isEmpty ? [] : [.separator()]) + own + [
+            .separator(),
+            palette("Go to Anything…", "k"),
+            palette("Go to Folder…", "g", [.command, .shift]),
+        ]
     }
 
     private static func palette(_ title: String, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
@@ -267,6 +299,7 @@ enum MainMenu {
             copyAs(withKeys: false),
             .separator(),
             item("New Folder", #selector(Browser.newFolder)),
+            item("Add to Sidebar", #selector(Browser.toggleFavourite)),
         ]
         return menu
     }

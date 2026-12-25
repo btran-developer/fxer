@@ -5,7 +5,7 @@ import FXCore
 /// Whether the manual still describes this app. Compares it with the menu bar, where every action is.
 enum ManualCheck {
     /// Work as the text says, and are not in a menu, or are there twice.
-    private static let elsewhere: Set<String> = ["⌘↓"]
+    private static let elsewhere: Set<String> = ["⌘↓", "⇧⌘[", "⇧⌘]"]
     /// AppKit's own, which need no explaining.
     private static let usual: Set<String> = [
         "About FXer", "Hide FXer", "Hide Others", "Show All", "Quit FXer", "Minimize", "Zoom", "Select All",

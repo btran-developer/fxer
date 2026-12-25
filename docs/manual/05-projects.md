@@ -3,7 +3,7 @@
 FXer notices when a folder belongs to a project: when it has git, or a file such as `package.json`, `Package.swift`, `Cargo.toml`, `go.mod` or `pyproject.toml`. It reads these files and never changes them.
 
 ## The project bar
-<!-- find: header, branch, git, language, ahead, behind, worktree, root -->
+<!-- find: header, branch, git, language, ahead, behind, root -->
 
 In a project, a slim bar above the files shows its name, what it is made with, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
 
@@ -11,6 +11,13 @@ In a project, a slim bar above the files shows its name, what it is made with, t
 - Click the number of changes to see them.
 
 FXer only reads git. To commit, pull or switch branches, use your terminal or editor.
+
+## Go to another worktree
+<!-- find: worktrees, checkout, switch branch, change branch, parallel -->
+
+If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch and its number of changes. Pick one, and FXer goes to the same folder there.
+
+Nothing is checked out and no file changes, so this is safe while an agent works in one of them.
 
 ## See what changed
 <!-- find: git status, diff, staged, untracked, review, compare, modified, commit -->
@@ -48,7 +55,7 @@ To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy
 | Dot | Something inside this folder changed |
 | ? | FXer can’t tell. This happens with some Git LFS files |
 
-In a folder full of projects, each project has a small badge for its main language, such as JS, Py or Rs.
+In a folder full of projects, each project has a small badge for its main language, such as JS, Py or Rs. **JS +1** means there is one more. Point at the badge to read them all.
 
 ## Run a project’s commands
 <!-- find: npm, scripts, make, just, cargo, test, build, start, dev server, terminal -->

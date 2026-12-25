@@ -23,6 +23,7 @@ private struct WelcomeView: View {
             Divider()
             HabitPickers()
             Divider()
+            CodeFolderOffer()
             ViewerToggle()
             CommandInstaller()
             HStack {
@@ -49,6 +50,25 @@ private struct WelcomeView: View {
     private func key(_ text: String) -> some View {
         Text(text).font(.callout.weight(.medium)).padding(.horizontal, 7).padding(.vertical, 2)
             .background(.quaternary, in: .rect(cornerRadius: 5)).gridColumnAlignment(.trailing)
+    }
+}
+
+/// Only there when a folder that looks like the one for code is found, and not in the sidebar yet.
+private struct CodeFolderOffer: View {
+    @State private var found: String?
+    @State private var isAdded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let found {
+                HStack {
+                    Text("Your code seems to be in **\((found as NSString).abbreviatingWithTildeInPath)**")
+                    Spacer(minLength: 16)
+                    if isAdded { Text("In the sidebar").foregroundStyle(.secondary) } else { Button("Add to Sidebar") { Places.add([found]); isAdded = true } }
+                }
+            }
+        }
+        .task { found = await Places.findCodeFolder() }
     }
 }
 

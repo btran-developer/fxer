@@ -31,7 +31,7 @@ Most of what your hands know still works. These things differ on purpose:
 | ⌘K | Goes to anything | Connects to a server |
 | ⇧⌘T | Opens your terminal | Shows or hides the tab bar |
 | ⇧⌘P | Shows the preview beside the list | Shows or hides the preview |
-| Order | Folders before files | Mixed, unless you change it |
+| Sorting by name | Folders before files | Mixed, unless you change it |
 | Replacing a file | The old one goes to the Trash | The old one is gone |
 
 If you want Return to rename, choose that in Settings (⌘,). F2 always renames, and ⌘O always opens.

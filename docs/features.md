@@ -25,13 +25,14 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 
 | About | Limit |
 | --- | --- |
-| Sidebar | The folders in it are fixed |
-| Columns | Widths you set last until the tab is closed |
-| Text preview | The first 1 MB. Colours up to 400 KB |
+| Sidebar | Holds folders, not files. They can’t be renamed or grouped there |
+| Columns | Widths you set last until the tab is closed. The preview’s width is kept |
+| Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
+| Worktrees | FXer lists them and takes you there. It doesn’t make or remove them |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
@@ -50,10 +51,12 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Usual folders and all disks. ⌃⌘S hides it |
-| Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⌥⌘L Downloads, ⇧⌘A Applications |
+| Sidebar | Your folders and all disks. ⌥⌘S hides it |
+| Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
+| Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
 | Tabs and windows | ⌘T, ⌘N, ⌘W. They come back after you quit |
+| Switch tabs | ⌃⇥ and ⌃⇧⇥, or ⇧⌘] and ⇧⌘[. ⌘K lists the open tabs too |
 | Live updates | Changes from other apps appear by themselves. ⌘R reads the folder again |
 
 ## Views and previews, in short
@@ -61,10 +64,14 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 | Feature | How |
 | --- | --- |
 | List | ⌘2. Name, date, size and kind |
-| Columns | ⌘3. Drag the line between them, or double-click it to fit |
+| Columns | ⌘3. Earlier folders shrink to strips, and the preview stays at the right |
+| Column widths | Drag the line between columns or the edge of the preview. Double-click to fit |
 | Sort | Click a title, or ⌃⌘1 name, ⌃⌘2 date, ⌃⌘3 size, ⌃⌘4 kind |
+| Folders First | In the View menu. Keeps folders on top when you sort by date or size |
 | Hidden files | ⇧⌘. |
 | Preview | Space: code in colour, Markdown as a page, JSON laid out |
+| Long lines | Wrapped. The button above the code turns that off |
+| Large text files | A coloured bar says how much is shown, and opens the file in your editor |
 | Preview beside the list | ⇧⌘P |
 | Quick Look | ⌘Y, for any file |
 | Full screen | fn F, or the green button |
@@ -94,7 +101,8 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Project bar | Name, what it is made with, branch, commits ahead or behind, number of changes |
 | Go to Project Root | ⇧⌘↑, or click the name |
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a dot for changes inside a folder |
-| Badges on folders | The main language of each project, such as JS or Rs |
+| Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
+| Go to Another Worktree | Click Worktree above the files, or use the Project menu |
 | What Changed | ⌘G. Without git, files from the last hour or day |
 | Difference | Space or ⇧⌘P in What Changed |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |

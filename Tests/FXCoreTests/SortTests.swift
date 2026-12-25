@@ -20,6 +20,15 @@ import Testing
         #expect(names(ItemOrder(.name, ascending: false), items) == ["z", "y", "b", "a"])
     }
 
+    /// The question there is what is newest or largest, and folders are part of the answer.
+    @Test func dateAndSizeMixFoldersIn() {
+        let items = [item("old folder", folder: true, age: 9), item("new.txt", size: 1, age: 1), item("newest folder", folder: true, age: 0), item("older.txt", size: 7, age: 5)]
+        #expect(names(ItemOrder(.modified, ascending: false), items) == ["newest folder", "new.txt", "older.txt", "old folder"])
+        #expect(names(ItemOrder(.modified), items) == ["old folder", "older.txt", "new.txt", "newest folder"])
+        #expect(names(ItemOrder(.size, ascending: false), items) == ["older.txt", "new.txt", "newest folder", "old folder"])
+        #expect(names(ItemOrder(.modified, ascending: false, foldersAlwaysFirst: true), items) == ["newest folder", "old folder", "new.txt", "older.txt"])
+    }
+
     @Test func sizeTiesFallBackToName() {
         let items = [item("c", size: 5), item("b", size: 5), item("a", size: 9)]
         #expect(names(ItemOrder(.size), items) == ["b", "c", "a"])

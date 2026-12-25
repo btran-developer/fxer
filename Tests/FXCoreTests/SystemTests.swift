@@ -76,13 +76,13 @@ import Testing
     private func place() throws -> (TempFolder, ShellCommand, [String]) {
         let temp = try TempFolder()
         for folder in [".local/bin", ".cargo/bin", "bin", "app/FXer.app/Contents/Resources"] { try temp.folder(folder) }
-        let script = temp.path + "/app/FXer.app/Contents/Resources/fx"
-        try FileManager.default.copyItem(atPath: #filePath.replacing("Tests/FXCoreTests/SystemTests.swift", with: "scripts/fx"), toPath: script)
+        let script = temp.path + "/app/FXer.app/Contents/Resources/fxer"
+        try FileManager.default.copyItem(atPath: #filePath.replacing("Tests/FXCoreTests/SystemTests.swift", with: "scripts/fxer"), toPath: script)
         return (temp, ShellCommand(script: script, home: temp.path), ["/usr/bin", temp.path + "/.cargo/bin", temp.path + "/bin", temp.path + "/.local/bin", temp.path + "/none"])
     }
 
     @Test func installAndRemove() throws {
-        let (temp, command, path) = try place(), link = temp.path + "/.local/bin/fx"
+        let (temp, command, path) = try place(), link = temp.path + "/.local/bin/fxer"
         #expect(command.state(path: path) == .ready(link))
         #expect(command.install(at: link) == nil && command.state(path: path) == .installed(link))
         #expect(command.install(at: link) != nil) // Never over something.
@@ -91,23 +91,42 @@ import Testing
     }
 
     @Test func leavesOthersAlone() throws {
-        let (temp, command, path) = try place(), other = temp.path + "/bin/fx"
-        try temp.file("bin/fx", bytes: 3)
+        let (temp, command, path) = try place(), other = temp.path + "/bin/fxer"
+        try temp.file("bin/fxer", bytes: 3)
         #expect(command.state(path: path) == .taken(other))
         #expect(command.uninstall(other) != nil && Disk.exists(other) && command.install(at: other) != nil)
         try FileManager.default.removeItem(atPath: other)
-        try temp.link("bin/fx", to: "/nowhere/fx")
+        try temp.link("bin/fxer", to: "/nowhere/fxer")
         #expect(command.state(path: path) == .taken(other) && command.uninstall(other) != nil && Disk.exists(other))
     }
 
+    /// Until 0.5.0 it was called `fx`, which other tools are called too.
+    @Test func takesTheOldNameBack() throws {
+        let (temp, command, path) = try place(), old = temp.path + "/bin/fx", resources = temp.path + "/app/FXer.app/Contents/Resources"
+        #expect(command.oldLink(in: path) == nil)
+        try temp.link("bin/fx", to: "/other/FXer.app/Contents/Resources/fx")
+        #expect(command.oldLink(in: path) == nil && command.replaceOld(old) != nil && Stamp(old) != nil)
+        try FileManager.default.removeItem(atPath: old)
+        try temp.file("bin/fx", bytes: 3)
+        #expect(command.oldLink(in: path) == nil && command.replaceOld(old) != nil && Disk.exists(old))
+        try FileManager.default.removeItem(atPath: old)
+        try temp.link("bin/fx", to: resources + "/fx")
+        #expect(command.oldLink(in: path) == old)
+        // Another program has the new name: nothing changes.
+        try temp.file("bin/fxer", bytes: 3)
+        #expect(command.replaceOld(old) != nil && Stamp(old) != nil)
+        try FileManager.default.removeItem(atPath: temp.path + "/bin/fxer")
+        #expect(command.replaceOld(old) == nil && Stamp(old) == nil && command.state(path: path) == .installed(temp.path + "/bin/fxer"))
+    }
+
     @Test func theScript() throws {
-        let (temp, command, _) = try place(), link = temp.path + "/bin/fx"
+        let (temp, command, _) = try place(), link = temp.path + "/bin/fxer"
         _ = command.install(at: link)
         try temp.folder("work/a b")
         try temp.file("work/-n")
         try temp.file("work/it's $(x).txt")
         func run(_ arguments: String...) throws -> (status: Int32, output: String) {
-            try shell(["/bin/sh", "-c", #"cd "$1" && shift && FX_OPEN="printf %s|" exec "$@""#, "sh", temp.path + "/work", link] + arguments)
+            try shell(["/bin/sh", "-c", #"cd "$1" && shift && FXER_OPEN="printf %s|" exec "$@""#, "sh", temp.path + "/work", link] + arguments)
         }
         let app = PathTools.realPath(temp.path + "/app/FXer.app")!
         let start = "-a|\(app)|", here = PathTools.realPath(temp.path + "/work")!

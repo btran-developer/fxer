@@ -34,6 +34,21 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(showsColumns, forKey: "showsColumns") } }
     }
 
+    /// Long lines of code go on below instead of beyond the edge.
+    static var wrapsCode: Bool = UserDefaults.standard.object(forKey: "wrapsCode") as? Bool ?? true {
+        didSet { if !isEphemeral { UserDefaults.standard.set(wrapsCode, forKey: "wrapsCode") } }
+    }
+
+    /// Of the preview beside the columns, once somebody dragged its edge.
+    static var previewWidth: Double? = UserDefaults.standard.object(forKey: "previewWidth") as? Double {
+        didSet { if !isEphemeral { UserDefaults.standard.set(previewWidth, forKey: "previewWidth") } }
+    }
+
+    /// Paths in the sidebar, in order. Nil until they were first set up.
+    static var favourites: [String]? = UserDefaults.standard.stringArray(forKey: "favourites") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(favourites, forKey: "favourites") } }
+    }
+
     /// Bundle identifiers. Nil means the best one installed.
     static var editor: String? = UserDefaults.standard.string(forKey: "editor") {
         didSet { if !isEphemeral { UserDefaults.standard.set(editor, forKey: "editor") } }
@@ -66,14 +81,21 @@ enum Settings {
         set { if !isEphemeral { UserDefaults.standard.set(newValue.map(NSStringFromRect), forKey: "windowFrame") } }
     }
 
+    /// Whether somebody said no to `fxer` taking the place of `fx`.
+    static var keepsOldCommand: Bool {
+        get { isEphemeral || UserDefaults.standard.bool(forKey: "keepsOldCommand") }
+        set { if !isEphemeral { UserDefaults.standard.set(newValue, forKey: "keepsOldCommand") } }
+    }
+
     static var order: ItemOrder = {
         let column = UserDefaults.standard.string(forKey: "sortColumn").flatMap(ItemOrder.Column.init) ?? .name
-        return ItemOrder(column, ascending: !UserDefaults.standard.bool(forKey: "sortDescending"))
+        return ItemOrder(column, ascending: !UserDefaults.standard.bool(forKey: "sortDescending"), foldersAlwaysFirst: UserDefaults.standard.bool(forKey: "foldersAlwaysFirst"))
     }() {
         didSet {
             guard !isEphemeral else { return }
             UserDefaults.standard.set(order.column.rawValue, forKey: "sortColumn")
             UserDefaults.standard.set(!order.ascending, forKey: "sortDescending")
+            UserDefaults.standard.set(order.foldersAlwaysFirst, forKey: "foldersAlwaysFirst")
         }
     }
 }
