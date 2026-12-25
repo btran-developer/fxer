@@ -318,6 +318,7 @@ extension SelfTest {
         (Settings.ownAgents, Settings.agent, Settings.knownAgentNotes) = ([], nil, [])
 
         await handingOver(browser, work)
+        await sinceLooked(browser, work)
         await quickArrows(browser, work)
     }
 
@@ -366,6 +367,79 @@ extension SelfTest {
         browser.scriptedScreenshots = nil
         browser.copyAgentNote(nil)
         await check("and the note for agents") { copied()?.contains("fxer selection") == true }
+    }
+
+    /// Everything that changed since somebody looked, and the way back.
+    private static func sinceLooked(_ browser: BrowserWindowController, _ work: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, center = OperationCenter.shared, looking = Looking.shared
+        let base = work + "/looked"
+        func write(_ path: String, _ text: String) {
+            try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: base + "/" + path, contents: Data(text.utf8))
+        }
+        func read(_ path: String) -> String? { files.contents(atPath: base + "/" + path).map { String(decoding: $0, as: UTF8.self) } }
+        func keys() -> [String] { model.items.map { "\($0.change?.kind.letter ?? "?") " + ($0.location.map { $0 + "/" } ?? "") + $0.name } }
+        func select(_ name: String) { if let item = model.items.first(where: { $0.name == name }) { list.selectForTest(item.key) } }
+        for (path, text) in [("plan.md", "one\ntwo\n"), (".env", "KEY=1\n"), ("src/main.ts", "let a = 1\n"), ("same.txt", "same")] { write(path, text) }
+
+        await check("a test run keeps nothing by itself") { looking.store == nil && looking.folders.isEmpty }
+        await looking.open(KeptFolders(in: work + "/support"))
+        model.open(base)
+        await check("(the folder)", quiet: true) { model.path == base && model.phase == .ready }
+        await press("g", [.command, .option])
+        await check("Opt-Cmd-G offers to keep track of an ordinary folder, and does nothing yet") {
+            model.changes?.scope == .sinceLooked && model.changes?.isRunning == false && list.shownState == .notKept("looked") && looking.folders.isEmpty
+        }
+        browser.keepTrack(nil)
+        await check("once asked, everything counts as seen") { model.kept?.look != nil && model.items.isEmpty && list.shownState == .allSeen }
+
+        write("plan.md", "one\n2\n")
+        write("src/new.ts", "let b = 2\n")
+        write("same.txt", "same")
+        try? files.removeItem(atPath: base + "/.env")
+        await check("then it lists what is new, changed and deleted, and not what was only saved again") { keys() == ["A src/new.ts", "M plan.md", "D .env"] }
+        select("plan.md")
+        browser.sidePreview.show(list.selectedItems.first, in: nil)
+        await check("with the difference since then") { if case .diff(let diff, _, _) = browser.sidePreview.content { diff.added == 1 && diff.removed == 1 } else { false } }
+
+        select(".env")
+        await check("(a deleted one)", quiet: true) { list.selectedItems.map(\.name) == [".env"] }
+        browser.putBack(nil)
+        await check("a deleted file comes back") { still() && read(".env") == "KEY=1\n" && keys() == ["A src/new.ts", "M plan.md"] }
+        await press("z", .command)
+        await check("Cmd-Z takes that back") { still() && read(".env") == nil && keys().count == 3 }
+        select("plan.md")
+        browser.putBack(nil)
+        await check("so does what was in a file") { still() && read("plan.md") == "one\ntwo\n" && keys() == ["A src/new.ts", "D .env"] }
+        await check("and the next one is selected") { list.selectedItems.map(\.name) == [".env"] }
+        await press("z", .command)
+        await check("(undone)") { still() && read("plan.md") == "one\n2\n" && keys().count == 3 }
+
+        select("new.ts")
+        await press("m", [.command, .shift])
+        await check("Shift-Cmd-M takes one as seen, and goes on to the next") { keys() == ["M plan.md", "D .env"] && list.selectedItems.map(\.name) == ["plan.md"] }
+        write("src/new.ts", "let b = 3\n")
+        await check("changed again, it returns as changed") { keys() == ["M src/new.ts", "M plan.md", "D .env"] || keys() == ["M plan.md", "M src/new.ts", "D .env"] }
+        browser.markAllSeen(nil)
+        await check("all at once") { model.items.isEmpty && list.shownState == .allSeen && model.kept?.look?.lastMarked == 3 }
+        browser.takeBackSeen(nil)
+        await check("which can be taken back") { keys().count == 3 && model.kept?.look?.lastMarked == 0 }
+
+        browser.toggleLooked(nil)
+        await check("and it ends where it began") { model.changes == nil && list.rowKeys.contains("plan.md") }
+        await check("the commands say why they can’t") {
+            [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.markAllSeen), #selector(BrowserWindowController.putBack)].allSatisfy { browser.obstacle(to: $0) != nil }
+        }
+        looking.scriptedAnswer = { false }
+        browser.stopKeepingTrack(nil)
+        try? await Task.sleep(for: .milliseconds(200))
+        await check("stopping asks") { looking.folders.count == 1 }
+        looking.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("and leaves the files alone") { looking.folders.isEmpty && model.kept == nil && read("plan.md") == "one\n2\n" && looking.store?.all().isEmpty == true }
+        looking.scriptedAnswer = nil
+        looking.close()
+        func still() -> Bool { center.active.isEmpty }
     }
 
     /// Arrow keys that come faster than the disk answers. Two folders of the same shape: one is selected, so the column

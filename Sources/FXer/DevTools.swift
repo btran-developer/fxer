@@ -125,7 +125,7 @@ enum DevTools {
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
-            browser.model.showChanges(arguments.contains("--recent") ? .lastHour : .sinceCommit)
+            browser.model.showChanges(arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
         }

@@ -1,0 +1,216 @@
+import Foundation
+import Testing
+@testable import FXCore
+
+/// A folder that is kept, with a Trash of its own.
+private final class Shelf {
+    let temp: TempFolder
+    let folders: KeptFolders
+    let entry: KeptFolders.Entry
+    var copies: KeptCopies
+    let ops: FileOperations
+    var root: String { temp.path + "/work" }
+
+    init(_ files: [String: String]) throws {
+        temp = try TempFolder()
+        for name in ["work", "bin", "support"] { try temp.folder(name) }
+        let bin = temp.path + "/bin", root = temp.path + "/work"
+        for (path, text) in files { try Shelf.write(root + "/" + path, text) }
+        ops = FileOperations(trash: FolderTrash { _ in bin })
+        folders = KeptFolders(in: temp.path + "/support")
+        entry = try folders.add(root)
+        copies = folders.copies(of: entry)
+    }
+
+    static func write(_ full: String, _ text: String) throws {
+        try FileManager.default.createDirectory(atPath: PathTools.parent(of: full)!, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: URL(filePath: full))
+    }
+
+    func write(_ path: String, _ text: String) throws { try Shelf.write(root + "/" + path, text) }
+    func read(_ path: String) -> String? { try? String(contentsOfFile: root + "/" + path, encoding: .utf8) }
+    func delete(_ path: String) throws { try FileManager.default.removeItem(atPath: root + "/" + path) }
+    func look() -> [String] { copies.look()?.changes.map { $0.kind.letter + " " + $0.path } ?? ["nothing"] }
+    func change(_ path: String) -> ChangedFile { copies.look()!.changes.first { $0.path == path }! }
+    func putBack(_ paths: String...) -> FileOperations.Outcome {
+        let changes = copies.look()!.changes.filter { paths.isEmpty || paths.contains($0.path) }
+        return ops.perform(.putBack(changes.compactMap { KeptItem($0, in: root) }))
+    }
+    /// As if FXer had been quit and opened again.
+    func startOver() { copies = folders.copies(of: folders.all()[0]) }
+    /// Files and links with what is in them.
+    func tree() -> [String] {
+        (FileManager.default.subpaths(atPath: root) ?? []).sorted().compactMap { path in
+            guard let stamp = Stamp(root + "/" + path), !stamp.isFolder else { return nil }
+            return path + "=" + (stamp.type == S_IFLNK ? "->" + ((try? FileManager.default.destinationOfSymbolicLink(atPath: root + "/" + path)) ?? "") : read(path) ?? "?")
+        }
+    }
+    func kept() -> Int {
+        let files = temp.path + "/support/Kept/" + entry.id + "/files"
+        return (FileManager.default.subpaths(atPath: files) ?? []).count { Stamp(files + "/" + $0)?.isFolder == false }
+    }
+}
+
+@Suite struct KeptTests {
+    @Test func findsWhatChanged() throws {
+        let shelf = try Shelf(["a.txt": "a", "b.txt": "b", "src/c.txt": "c", ".env": "KEY"])
+        #expect(shelf.look() == [])
+        try shelf.write("a.txt", "A")
+        try shelf.write("src/new/d.txt", "d")
+        try shelf.delete(".env")
+        // Saved again, as another file even, with nothing new in it.
+        try shelf.delete("b.txt")
+        try shelf.write("b.txt", "b")
+        #expect(shelf.look() == ["A src/new/d.txt", "M a.txt", "D .env"])
+        shelf.startOver()
+        #expect(shelf.look() == ["A src/new/d.txt", "M a.txt", "D .env"])
+        // Only for this user, and not in a backup.
+        #expect(Stamp.mode(shelf.temp.path + "/support/Kept/" + shelf.entry.id) == 0o700)
+        #expect(Stamp.mode(shelf.temp.path + "/support/Kept/" + shelf.entry.id + "/list.json") == 0o600)
+    }
+
+    /// The same size and the old date, as some tools leave it.
+    @Test func noticesABackdatedChange() throws {
+        let shelf = try Shelf(["a.txt": "one"]), path = shelf.root + "/a.txt"
+        var info = stat()
+        #expect(lstat(path, &info) == 0)
+        let file = open(path, O_WRONLY)
+        #expect(pwrite(file, "two", 3, 0) == 3)
+        var times = [info.st_atimespec, info.st_mtimespec]
+        #expect(futimens(file, &times) == 0)
+        close(file)
+        #expect(shelf.look() == ["M a.txt"])
+    }
+
+    @Test func leavesOutWhatToolsMake() throws {
+        let shelf = try Shelf(["package.json": "{}", "a.txt": "a"])
+        for path in ["node_modules/x/i.js", "dist/a.js", ".git/HEAD", "docs/build/kept.txt", ".worktrees/w/a.txt", ".DS_Store"] { try shelf.write(path, "x") }
+        try shelf.write(".worktrees/w/.git", "gitdir: /somewhere/.git/worktrees/w")
+        #expect(shelf.look() == ["A docs/build/kept.txt"])
+        #expect(KeptCopies.isLeftOut("web/node_modules/x") && KeptCopies.isLeftOut(".git/index") && !KeptCopies.isLeftOut("build/a"))
+    }
+
+    /// A folder that can't be read, or that counts as generated since, has not lost its files.
+    @Test func hiddenIsNotDeleted() throws {
+        let shelf = try Shelf(["private/a.txt": "a", "build/b.txt": "b"])
+        chmod(shelf.root + "/private", 0)
+        try shelf.write("Makefile", "all:")
+        #expect(shelf.look() == ["A Makefile"])
+        chmod(shelf.root + "/private", 0o700)
+        #expect(shelf.look() == ["A Makefile"])
+    }
+
+    @Test func seen() throws {
+        let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1"])
+        try shelf.write("a.txt", "2")
+        try shelf.delete("b.txt")
+        let old = shelf.copies.look()!.changes
+        #expect(shelf.copies.markSeen(old) == 2)
+        #expect(shelf.look() == [] && shelf.copies.look()?.lastMarked == 2)
+        try shelf.write("a.txt", "3")
+        let back = shelf.putBack()
+        #expect(back.failures.isEmpty && shelf.read("a.txt") == "2")
+
+        // What changed after it was shown is not seen.
+        try shelf.write("a.txt", "4")
+        let shown = shelf.change("a.txt")
+        try shelf.write("a.txt", "five")
+        #expect(shelf.copies.markSeen([shown]) == 0 && shelf.look() == ["M a.txt"])
+        #expect(shelf.copies.look()?.lastMarked == 2)
+        #expect(shelf.copies.takeBackMark() && shelf.look() == ["M a.txt", "D b.txt"])
+        #expect(!shelf.copies.takeBackMark())
+        #expect(shelf.putBack().failures.isEmpty)
+        #expect(shelf.tree() == ["a.txt=1", "b.txt=1", "c.txt=1"])
+        #expect(shelf.kept() == 3)
+    }
+
+    @Test func putsBackAndUndoes() throws {
+        let shelf = try Shelf(["a.txt": "a", "gone/deep/b.txt": "b", "gone/c.txt": "c", "run.sh": "#!"])
+        try shelf.write("run.sh", "#!/bin/sh")
+        chmod(shelf.root + "/run.sh", 0o755)
+        try FileManager.default.createSymbolicLink(atPath: shelf.root + "/link", withDestinationPath: "a.txt")
+        #expect(shelf.copies.markSeen(shelf.copies.look()!.changes) == 2 && shelf.look() == [])
+        let start = shelf.tree()
+        try shelf.write("a.txt", "changed")
+        try shelf.write("made/x.txt", "x")
+        try shelf.delete("gone")
+        try shelf.delete("link")
+        try shelf.write("link", "a file now")
+        try shelf.delete("run.sh")
+        let after = shelf.tree()
+        let outcome = shelf.putBack()
+        #expect(outcome.failures.isEmpty && shelf.tree() == start && shelf.look() == [])
+        #expect(Stamp.mode(shelf.root + "/run.sh") == 0o755)
+        let undone = shelf.ops.revert(outcome.record)
+        #expect(undone.failure == nil && shelf.tree() == after)
+        #expect(shelf.ops.revert(undone.reverted).failure == nil && shelf.tree() == start)
+    }
+
+    /// A link in the place of a folder must not lead what is put back out of the project.
+    @Test func neverLeavesTheFolder() throws {
+        let shelf = try Shelf(["d/a.txt": "a"])
+        try shelf.temp.folder("outside")
+        try shelf.delete("d")
+        try FileManager.default.createSymbolicLink(atPath: shelf.root + "/d", withDestinationPath: shelf.temp.path + "/outside")
+        let outcome = shelf.putBack("d/a.txt")
+        #expect(outcome.failures.count == 1 && (try Disk.children(of: shelf.temp.path + "/outside")).isEmpty)
+        // Both together: the link leaves first.
+        #expect(shelf.putBack().failures.isEmpty && shelf.tree() == ["d/a.txt=a"])
+    }
+
+    @Test func refusals() throws {
+        let temp = try TempFolder(), folders = KeptFolders(in: temp.path + "/support")
+        for name in ["home/work", "support"] { try temp.folder(name) }
+        for i in 0..<5 { try temp.file("home/work/\(i)") }
+        #expect(throws: KeptCopies.Problem.tooWide) { try folders.add(temp.path + "/home", home: temp.path + "/home") }
+        #expect(throws: KeptCopies.Problem.tooWide) { try folders.add(temp.path, home: temp.path + "/home") }
+        #expect(throws: KeptCopies.Problem.tooWide) { try folders.add("/") }
+        #expect(throws: KeptCopies.Problem.unreadable) { try folders.add(temp.path + "/none") }
+        #expect(throws: KeptCopies.Problem.cancelled) { try folders.add(temp.path + "/home/work", isCancelled: { true }) }
+        #expect(throws: KeptCopies.Problem.tooMany(4)) { try KeptCopies(of: temp.path + "/home/work", in: temp.path + "/support/Kept/" + UUID().uuidString, limit: 4).begin() }
+        #expect(folders.all().isEmpty)
+        let entry = try folders.add(temp.path + "/home/work", home: temp.path + "/home")
+        #expect(KeptFolders.around(temp.path + "/home/work/deep", in: folders.all()) == entry && KeptFolders.around(temp.path + "/home/works", in: folders.all()) == nil)
+        #expect(folders.remove(entry) && folders.all().isEmpty && !Disk.exists(temp.path + "/support/Kept/" + entry.id))
+        #expect(try Disk.children(of: temp.path + "/home/work").count == 5)
+    }
+
+    @Test func differences() throws {
+        let shelf = try Shelf(["a.txt": "one\ntwo\n"])
+        try shelf.write("a.txt", "one\n2\n")
+        let copy = try #require(shelf.change("a.txt").kept?.copy)
+        let diff = try #require(Diff.load(from: copy, to: shelf.root + "/a.txt"))
+        #expect(diff.added == 1 && diff.removed == 1 && !diff.isBinary)
+        let gone = try #require(Diff.load(from: copy, to: nil))
+        #expect(gone.added == 0 && gone.removed == 2)
+    }
+
+    /// Whatever an agent does: putting everything back leads to what was seen, and undoing that to what the agent left.
+    @Test func everythingComesBack() throws {
+        for seed in 0..<80 {
+            var random = SortTests.SplitMix(state: UInt64(seed))
+            let names = ["x", "y.txt", "d", "e"]
+            func path() -> String { (0...Int.random(in: 0...2, using: &random)).map { _ in names.randomElement(using: &random)! }.joined(separator: "/") }
+            var files: [String: String] = [:]
+            for i in 0..<8 {
+                let new = path()
+                if !files.keys.contains(where: { $0 == new || $0.hasPrefix(new + "/") || new.hasPrefix($0 + "/") }) { files[new] = "\(seed)-\(i)" }
+            }
+            let shelf = try Shelf(files), start = shelf.tree()
+            for i in 0..<10 {
+                let target = path(), full = shelf.root + "/" + target
+                switch Int.random(in: 0..<4, using: &random) {
+                case 0: try? FileManager.default.removeItem(atPath: full)
+                case 1: try? FileManager.default.moveItem(atPath: full, toPath: shelf.root + "/" + path())
+                case 2: try? shelf.write(target, "\(seed)-\(i)")
+                default: try? shelf.write(target, "changed \(i)")
+                }
+            }
+            let after = shelf.tree(), outcome = shelf.putBack()
+            #expect(outcome.failures.isEmpty && shelf.tree() == start, "seed \(seed): \(outcome.failures)")
+            #expect(shelf.look() == [], "seed \(seed)")
+            let undone = shelf.ops.revert(outcome.record)
+            #expect(undone.failure == nil && shelf.tree() == after, "seed \(seed): \(String(describing: undone.failure))")
+        }
+    }
+}

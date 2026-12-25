@@ -59,7 +59,7 @@ public struct TreeWalker: Sendable {
                 let folder = relative.isEmpty ? root : Disk.join(root, relative)
                 guard relative.isEmpty || Stamp(folder)?.device == disk else { continue }
                 let entries = Self.entries(of: folder)
-                let isProject = entries.contains { Self.projectFiles.contains($0.name) }
+                let isProject = Self.isProject(entries.map(\.name))
                 var batch: [Found] = []
                 for (name, isFolder) in entries {
                     if !includesHidden, name.hasPrefix(".") {
@@ -69,7 +69,7 @@ public struct TreeWalker: Sendable {
                     if name == ".DS_Store" { continue }
                     let path = relative.isEmpty ? name : relative + "/" + name
                     guard isFolder else { batch.append(Found(path: path, isFolder: false)); continue }
-                    if Self.always.contains(name) || (isProject && Self.besideProject.contains(name)) || isPersonal(name, in: folder) {
+                    if Self.isMade(name, inProject: isProject) || isPersonal(name, in: folder) {
                         summary.skipped.insert(name)
                         continue
                     }
@@ -84,6 +84,11 @@ public struct TreeWalker: Sendable {
         }
         return summary
     }
+
+    static func isProject(_ names: [String]) -> Bool { names.contains(where: projectFiles.contains) }
+
+    /// Whether a folder of this name is version control's or made by tools.
+    static func isMade(_ name: String, inProject: Bool) -> Bool { always.contains(name) || (inProject && besideProject.contains(name)) }
 
     private func isPersonal(_ name: String, in folder: String) -> Bool {
         guard folder == home else { return false }

@@ -7,12 +7,13 @@ final class ProjectBar: NSView {
     var onPackage: (() -> Void)?
     var onChanges: (() -> Void)?
     var onWorktree: ((Worktree) -> Void)?
+    var onLooked: (() -> Void)?
     private var worktrees: [Worktree] = []
     private var counting: Task<Void, Never>?
     /// Fills the menu when it opens.
     var runMenu: (() -> NSMenu)?
 
-    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), run = BarButton()
+    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), looked = BarButton(), run = BarButton()
     let stack = NSTextField(labelWithString: "")
     let branch = NSTextField(labelWithString: "")
     private let branchIcon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.branch, accessibilityDescription: nil)!)
@@ -35,6 +36,8 @@ final class ProjectBar: NSView {
         run.set("Run", image: Pictures.symbol(Theme.Icon.run, size: 9.5, [Theme.warm]))
         run.surface = .filled
         changes.surface = .outlined
+        looked.onClick = { [weak self] in self?.onLooked?() }
+        looked.surface = .outlined
         tree.onClick = { [weak self] in
             guard let self else { return }
             let menu = worktreeMenu()
@@ -52,13 +55,13 @@ final class ProjectBar: NSView {
 
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, gap, run], in: .leading)
+        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, looked, gap, run], in: .leading)
         row.spacing = 6
         row.setCustomSpacing(12, after: stack)
         row.setCustomSpacing(4, after: branchIcon)
         row.setCustomSpacing(8, after: branch)
         // In a narrow window the least needed goes first.
-        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (changes, 740), (run, 745)] as [(NSView, Float)] {
+        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (looked, 735), (changes, 740), (run, 745)] as [(NSView, Float)] {
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
             view.setContentHuggingPriority(.init(600), for: .horizontal)
         }
@@ -84,7 +87,11 @@ final class ProjectBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], showsChanges: Bool) {
+    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int, shows scope: BrowserModel.ChangeScope?) {
+        looked.isHidden = count == 0 && scope != .sinceLooked
+        looked.set(count == 1 ? "1 not seen" : "\(count.formatted()) not seen", symbol: Theme.Icon.looked, colour: Theme.secondary)
+        looked.toolTip = "What changed since you looked (⌥⌘G)"
+        looked.isOn = scope == .sinceLooked
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
         package.isHidden = project.packagePath == nil
@@ -134,7 +141,7 @@ final class ProjectBar: NSView {
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
         changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : "What changed (⌘G)"
-        changes.isOn = showsChanges
+        changes.isOn = scope != nil && scope != .sinceLooked
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
     }
@@ -267,6 +274,9 @@ final class ChangesBar: NSView {
     var onScope: ((BrowserModel.ChangeScope) -> Void)?
     let title = NSTextField(labelWithString: "What Changed")
     let status = NSTextField(labelWithString: "")
+    var onSeen: (() -> Void)?
+    var onUnsee: (() -> Void)?
+    let seen = BarButton(), unsee = BarButton()
     let scopes = {
         let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
         made.selectedSegmentBezelColor = Theme.accent
@@ -283,6 +293,11 @@ final class ChangesBar: NSView {
         scopes.controlSize = .small
         scopes.target = self
         scopes.action = #selector(scopeChanged)
+        seen.surface = .outlined
+        seen.set("Mark All as Seen")
+        seen.toolTip = "Compare with how the files are now from here on"
+        seen.onClick = { [weak self] in self?.onSeen?() }
+        unsee.onClick = { [weak self] in self?.onUnsee?() }
         let done = BarButton()
         done.surface = .filled
         done.set("Done")
@@ -290,7 +305,7 @@ final class ChangesBar: NSView {
         done.toolTip = "Back to the folder (esc)"
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [title, scopes, status, gap, done])
+        let row = NSStackView(views: [title, scopes, status, gap, unsee, seen, done])
         row.spacing = 10
         let line = LineView()
         for view in [row, line] {
@@ -308,8 +323,14 @@ final class ChangesBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ scope: BrowserModel.ChangeScope, status text: String) {
-        scopes.isHidden = scope == .sinceCommit
+    /// - Parameter marked: how many files the last mark was about, if it can be taken back.
+    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int) {
+        title.stringValue = scope == .sinceLooked ? "Since You Looked" : "What Changed"
+        seen.isHidden = scope != .sinceLooked || count == 0
+        unsee.isHidden = scope != .sinceLooked || marked == 0
+        unsee.set(marked == 1 ? "1 seen. Take back" : "\(marked.formatted()) seen. Take back", colour: Theme.secondary)
+        unsee.toolTip = "Show again what you marked as seen last"
+        scopes.isHidden = scope != .lastHour && scope != .lastDay
         scopes.selectedSegment = scope == .lastDay ? 1 : 0
         status.stringValue = text
     }

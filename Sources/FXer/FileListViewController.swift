@@ -54,7 +54,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var onEmptyTrash: (() -> Void)?
 
     private var stateView: NSView?
-    private var shownState: FolderState?
+    private(set) var shownState: FolderState?
     private var topWithoutBars: NSLayoutConstraint!
     private var topWithBars: NSLayoutConstraint!
     private var isRestoringSelection = false
@@ -114,6 +114,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         bars.spacing = 0
         bars.setHuggingPriority(.required, for: .vertical)
         changesBar.onClose = { [weak self] in _ = self?.endFilter() }
+        changesBar.onSeen = { NSApp.sendAction(#selector(BrowserWindowController.markAllSeen), to: nil, from: nil) }
+        changesBar.onUnsee = { NSApp.sendAction(#selector(BrowserWindowController.takeBackSeen), to: nil, from: nil) }
         changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
         filterBar.onChange = { [weak self] in self?.model.setFilter($0, subfolders: $1) }
@@ -275,10 +277,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room.
         showKind(model.changes == nil)
-        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], showsChanges: model.changes != nil) }
+        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], looked: model.kept?.look?.changes.count ?? 0, shows: model.changes?.scope) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
-            changesBar.show(changes.scope, status: changes.isRunning ? "Looking…" : count == 0 ? "" : model.status?.isTruncated == true ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files")
+            let look = changes.scope == .sinceLooked ? model.kept?.look : nil
+            let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
+            let text = changes.isRunning ? "Looking…" : count == 0 ? "" : isCut ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files"
+            changesBar.show(changes.scope, status: text, count: count, marked: look?.lastMarked ?? 0)
         }
         layoutBars()
         updateWeather()
@@ -613,6 +618,14 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         case .ready where rows.isEmpty && model.path == TrashPlace.path && !model.isFiltering: show(.emptyTrash)
         case .failed(let error): show(.failed(error))
         case .ready where rows.isEmpty && (model.search?.isRunning == true || model.changes?.isRunning == true): show(nil)
+        case .ready where rows.isEmpty && model.changes?.scope == .sinceLooked && !model.isFiltering:
+            let name = PathTools.name(of: model.lookedRoot)
+            show(switch model.kept?.phase {
+            case nil: .notKept(name)
+            case .copying(let done, let total): .copying(name, done, total)
+            case .unreadable: .keptUnreadable
+            case .ready: .allSeen
+            })
         case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:
             show(model.changes?.scope != .sinceCommit ? .nothingRecent : model.status?.commit == nil ? .noCommits : .clean)
         case .ready where rows.isEmpty && model.isFiltering: show(.noMatches(model.filterText, canWiden: !model.includesSubfolders))
@@ -644,7 +657,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
                 filterBar.subfolders.state = .on
                 model.setFilter(filterBar.field.stringValue, subfolders: true)
             },
-            emptyTrash: { [weak self] in self?.onEmptyTrash?() }
+            emptyTrash: { [weak self] in self?.onEmptyTrash?() },
+            keep: { NSApp.sendAction(#selector(BrowserWindowController.keepTrack), to: nil, from: nil) },
+            stopKeeping: { NSApp.sendAction(#selector(BrowserWindowController.stopKeepingTrack), to: nil, from: nil) }
         ))
         hosted.safeAreaRegions = [] // The bars above are already kept clear of.
         hosted.translatesAutoresizingMaskIntoConstraints = false
