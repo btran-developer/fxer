@@ -17,10 +17,13 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore`: listing, order, paths, history, watching. No UI imports. Tested in `Tests/FXCoreTests`.
 - `Sources/FXCore/Operations`: everything that changes files. `FileOperations` performs and reverts,
   `TreeCopy` copies to a temporary name, `Disk` holds the system calls, `Trash` is swappable for tests.
+  `Compression` and `Extraction` run macOS's `tar` through `ToolRun`; `ArchiveFormat` recognises an archive by its bytes.
+- `Sources/FXCore/Info`: what Get Info shows: `ItemInfo` (at once), `FolderContents` (counted), `Checksum` (on request). `Preview/Thumbnails` is for the icon view.
+- `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
-- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
+- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
@@ -42,6 +45,11 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
   Undoing something from an earlier launch asks first. `Disk.fingerprint` must therefore stay the same from one launch to the next.
 - After changing this code, run `scripts/test.sh`; `nothingIsEverLost` tries random histories.
 
+- The Trash is emptied by Finder, never by FXer: `EmptyTrash` takes a `Consent`, which only a person's answer to its `Question` gives.
+  Cancel is the default button, and there is no shortcut. Tests play Finder with a folder; never run its scripts from a test.
+- Archives are hostile. Give `tar` only what `ArchiveFormat.detect` recognised (it knows a format that takes in files of this Mac), unpack
+  under a temporary name, and let `Extraction.finish` look at everything before it gets its real name.
+
 ## Rules for running other programs
 
 - Git only through `Git.run`: it switches off fsmonitor, hooks, helpers and the network, so that looking at an
@@ -50,6 +58,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - Arguments always as an array. Never build a shell string. The one exception is `RunPlan.script`, for commands the user picked:
   every word is quoted by `PathFormats.quote`, and the terminal is given only the script's path. `namesStayNames` runs hostile names through real shells.
 - A project's commands run only when somebody picks one. Nothing in a project runs by itself, ever.
+- Agents start as interactive sessions, with nothing that makes them ask less: `Agent.skipsQuestions`. Check a command's name in its own documentation.
 - Never show or copy a remote's address: it can hold a password. `GitHubLink.repository` keeps the owner and name only.
 
 ## Rules for settings outside FXer

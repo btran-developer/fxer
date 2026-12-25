@@ -20,13 +20,18 @@ public enum RunPlan: Sendable, Equatable {
     /// Interactive and login, like a terminal's own, so that tools set up in the shell's files are found.
     /// Ends in an ordinary prompt in the project.
     public static func script(for command: RunCommand, shell: String) -> String? {
-        guard command.isSafe, !command.folder.contains("\0") else { return nil }
+        command.isSafe ? script(line: command.line, folder: command.folder, shell: shell) : nil
+    }
+
+    /// `line` is made of quoted words.
+    static func script(line: String, folder: String, shell: String) -> String? {
+        guard !folder.contains("\0") else { return nil }
         return """
         #!\(shell) -li
         rm -f -- "$0"; rmdir -- "${0%/*}"
-        cd -- \(PathFormats.quote(command.folder)) || exit 1
-        printf '\\n\\033[1m%s\\033[0m\\n\\n' \(PathFormats.quote("$ " + command.line))
-        \(command.line)
+        cd -- \(PathFormats.quote(folder)) || exit 1
+        printf '\\n\\033[1m%s\\033[0m\\n\\n' \(PathFormats.quote("$ " + line))
+        \(line)
         exec \(shell) -l
 
         """
@@ -45,6 +50,15 @@ public enum RunPlan: Sendable, Equatable {
 }
 
 extension KnownApp {
+    /// How this terminal, installed at `app`, is given a script. Nil when there is no dependable way.
+    public func plan(forScript path: String, app: String) -> LaunchPlan? {
+        switch runPlan {
+        case .openScript: .open(paths: [path], app: app)
+        case .run(let tool, let before): .run(executable: app + "/" + tool, arguments: before + [path])
+        case .copyInstead: nil
+        }
+    }
+
     public var runPlan: RunPlan {
         switch id {
         case "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty": return .openScript

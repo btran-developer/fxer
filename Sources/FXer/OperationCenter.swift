@@ -146,6 +146,9 @@ final class OperationCenter {
         case .trash(let paths): "Moving \(items(paths)) to the Trash"
         case .rename: "Renaming"
         case .newFolder, .create: "Creating"
+        case .compress(let paths): "Compressing \(items(paths))"
+        case .extract(let paths, _): "Extracting \(items(paths))"
+        case .setLocked, .setPermissions: "Changing"
         }
     }
 

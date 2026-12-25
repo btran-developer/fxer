@@ -42,6 +42,14 @@ public enum Request: Sendable, Equatable {
     case newFolder(in: String)
     /// `src/utils/date.ts`, or `src/utils/` for folders only.
     case create(String, in: String)
+    /// Into a zip file beside them.
+    case compress([String])
+    /// Each archive into the folder it is in, or into another.
+    case extract([String], to: String? = nil)
+    /// The items themselves, never what is in them.
+    case setLocked([String], Bool)
+    /// The nine ordinary bits, such as `0o644`.
+    case setPermissions([String], UInt16)
 }
 
 /// Everything FXer can do to files. Blocking: call it off the main thread.
@@ -65,6 +73,8 @@ public struct FileOperations: Sendable {
         public fileprivate(set) var wasCancelled = false
         /// Where the results ended up, to select them.
         public fileprivate(set) var results: [String] = []
+        /// Parts of an archive that were left out on purpose, in words.
+        public fileprivate(set) var leftOut: [String] = []
     }
 
     public struct RevertOutcome: Sendable {
@@ -93,6 +103,12 @@ public struct FileOperations: Sendable {
         case .rename(let path, let name): run.each([path]) { try run.rename($0, to: name) }
         case .newFolder(let folder): run.each([folder]) { try run.newFolder(in: $0) }
         case .create(let typed, let folder): run.each([folder]) { try run.create(typed, in: $0) }
+        case .compress(let paths): run.each([paths.first ?? ""]) { _ in try run.compress(paths) }
+        case .extract(let archives, let folder):
+            control.update { $0.total = archives.reduce(0) { $0 + (Stamp($1, followingLink: true)?.size ?? 0) } }
+            run.each(archives) { try run.extract($0, into: folder) }
+        case .setLocked(let paths, let isLocked): run.each(paths) { try run.adjust($0) { $0.isLocked = isLocked } }
+        case .setPermissions(let paths, let mode): run.each(paths) { try run.adjust($0) { $0.mode = $0.mode & 0o7000 | mode & 0o777 } }
         }
         return run.outcome
     }
@@ -109,6 +125,10 @@ public struct FileOperations: Sendable {
         case .rename(let path, _): items("Rename", [path])
         case .newFolder: "New Folder"
         case .create: "New Item"
+        case .compress(let paths): items("Compression", paths)
+        case .extract(let paths, _): items("Extraction", paths)
+        case .setLocked(let paths, let isLocked): items(isLocked ? "Locking" : "Unlocking", paths)
+        case .setPermissions(let paths, _): items("Permissions", paths)
         }
     }
 
@@ -139,6 +159,9 @@ public struct FileOperations: Sendable {
                 case .moved(let from, let to, let stamp):
                     guard stamp.isSameItem(as: Stamp(to)) else { throw OperationError.changed(PathTools.name(of: to)) }
                     try run.moveBack(to, to: from)
+                case .adjusted(let path, let stamp, let from, let to):
+                    guard stamp.isSameItem(as: Stamp(path)), Guard(path) == to else { throw OperationError.changed(PathTools.name(of: path)) }
+                    try run.adjust(path) { $0 = from }
                 }
                 left.removeLast()
             } catch {
@@ -188,6 +211,8 @@ public struct FileOperations: Sendable {
                 freed.insert(to)
                 restored.append(from)
                 touched += [from, to]
+            case .adjusted(let path, let stamp, _, let to):
+                guard stamp.isSameItem(as: Stamp(path)), Guard(path) == to else { throw OperationError.changed(PathTools.name(of: path)) }
             }
         }
     }
@@ -312,6 +337,53 @@ private final class Run {
         }
         if let top = made.first { note(.appeared(path: top, fingerprint: Disk.fingerprint(top))) }
         outcome.results.append(Disk.join(folder, parts[0]))
+    }
+
+    // MARK: Archives
+
+    func compress(_ paths: [String]) throws {
+        let made = try Compression(of: paths, control: control)
+        defer { made.discard() }
+        appeared(try made.commit())
+    }
+
+    func extract(_ archive: String, into folder: String?) throws {
+        guard let folder = folder ?? PathTools.parent(of: archive) else { throw OperationError.notAnArchive(archive) }
+        guard PathTools.isFolder(folder) else { throw OperationError.vanished(PathTools.name(of: folder)) }
+        let made = try Extraction(of: archive, in: folder, control: control)
+        defer { made.discard() }
+        appeared(try made.commit())
+        outcome.leftOut += made.leftOut
+    }
+
+    // MARK: Lock and permissions
+
+    /// Changes the item alone. What a link leads to is another item, and links have nothing to change.
+    func adjust(_ path: String, _ change: (inout Guard) -> Void) throws {
+        let name = PathTools.name(of: path)
+        guard let stamp = Stamp(path), let before = Guard(path) else { throw OperationError.vanished(name) }
+        if stamp.type == S_IFLNK { throw OperationError.notKept(name) }
+        guard Disk.isOwn(path) else { throw OperationError.notOwner(name) }
+        var wanted = before
+        change(&wanted)
+        guard wanted != before else { return outcome.results.append(path) }
+        // The lock would refuse new permissions, unless it goes at the same time.
+        if before.isLocked, wanted.isLocked { throw OperationError.locked(name) }
+        let lock = UInt32(UF_IMMUTABLE)
+        do {
+            if before.isLocked { try Disk.check(lchflags(path, stamp.flags & ~lock), path) }
+            if wanted.mode != before.mode { try Disk.check(lchmod(path, mode_t(wanted.mode)), path) }
+            if wanted.isLocked { try Disk.check(lchflags(path, stamp.flags | lock), path) }
+            guard Guard(path) == wanted else { throw OperationError.notKept(name) }
+        } catch {
+            // As it was.
+            lchflags(path, stamp.flags & ~lock)
+            lchmod(path, mode_t(before.mode))
+            lchflags(path, stamp.flags)
+            throw error
+        }
+        note(.adjusted(path: path, stamp: stamp, from: before, to: wanted))
+        outcome.results.append(path)
     }
 
     private func appeared(_ path: String) {
