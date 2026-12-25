@@ -72,12 +72,15 @@ public struct EmptyTrash: Sendable {
         }
     }
 
-    public struct Reply: Sendable { let status: Int32, output: String, errors: String }
+    public struct Reply: Sendable {
+        let status: Int32, output: String, errors: String
+        package init(status: Int32, output: String, errors: String) { (self.status, self.output, self.errors) = (status, output, errors) }
+    }
 
     /// Gives Finder one of the scripts below. Tests bring a pretend Finder, and nothing else ever reaches the real one from there.
     let finder: @Sendable (String) throws -> Reply
 
-    init(finder: @escaping @Sendable (String) throws -> Reply) { self.finder = finder }
+    package init(finder: @escaping @Sendable (String) throws -> Reply) { self.finder = finder }
 
     public static let system = EmptyTrash(finder: askFinder)
 
@@ -117,7 +120,7 @@ public struct EmptyTrash: Sendable {
 
     // Fixed texts: no name of a file ever becomes part of one.
 
-    static let lookScript = """
+    package static let lookScript = """
     tell application "Finder"
         with timeout of 120 seconds
             set found to count items of trash
@@ -146,7 +149,7 @@ public struct EmptyTrash: Sendable {
     return (found as text) & linefeed & (asks as text) & linefeed & (kilobytes as text) & linefeed & (unknown as text)
     """
 
-    static let emptyScript = """
+    package static let emptyScript = """
     tell application "Finder"
         with timeout of 86400 seconds
             empty trash
@@ -154,7 +157,7 @@ public struct EmptyTrash: Sendable {
     end tell
     """
 
-    static let namesScript = """
+    package static let namesScript = """
     set answer to ""
     tell application "Finder"
         with timeout of 120 seconds

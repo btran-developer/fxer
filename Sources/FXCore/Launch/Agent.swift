@@ -93,6 +93,7 @@ public struct Agent: Sendable, Hashable, Codable {
         public let agent: Agent
         /// The program itself, so that it is this one that starts.
         public let path: String
+        package init(agent: Agent, path: String) { (self.agent, self.path) = (agent, path) }
     }
 
     /// Blocking. Those of `agents` that are there, by looking only: nothing is started.

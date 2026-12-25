@@ -11,7 +11,7 @@ final class DropHandler {
 
     func validate(_ info: any NSDraggingInfo, onto folder: String, springs: Bool) -> NSDragOperation {
         guard let action = action(info, onto: folder) else { end(); return [] }
-        if springs { startSpring(folder) } else { end() }
+        if springs, !TrashPlace.contains(folder) { startSpring(folder) } else { end() }
         return action == .move ? .move : .copy
     }
 
@@ -35,11 +35,14 @@ final class DropHandler {
 
     private func action(_ info: any NSDraggingInfo, onto folder: String) -> DropRule.Action? {
         let paths = Self.paths(in: info), mask = info.draggingSourceOperationMask
+        let canMove = mask.contains(.move) || (mask.contains(.generic) && !mask.contains(.copy))
+        // Trashing is the only thing the Trash is for, from whatever disk, and what is in there already stays.
+        if TrashPlace.contains(folder) { return folder == TrashPlace.path && canMove && !paths.isEmpty && !paths.contains(where: TrashPlace.contains) ? .move : nil }
         let target = disk(of: folder), sources = paths.map(disk(of:))
         let isKnown = target != nil && !sources.contains(nil)
         return DropRule.action(
             for: paths, onto: folder, canCopy: mask.contains(.copy),
-            canMove: mask.contains(.move) || (mask.contains(.generic) && !mask.contains(.copy)),
+            canMove: canMove,
             sameDisk: isKnown ? sources.allSatisfy { $0 == target } : nil
         )
     }

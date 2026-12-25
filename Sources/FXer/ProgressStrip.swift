@@ -59,6 +59,7 @@ final class ProgressStrip: NSView {
         label.stringValue = text
         stop.setAccessibilityLabel("Cancel \(shown.title)")
         stop.isEnabled = !shown.control.isCancelled
+        stop.isHidden = !shown.canStop
         // Working out how much there is, or finishing up.
         bar.fraction = progress.fraction.flatMap { $0 < 1 ? $0 : nil }
     }

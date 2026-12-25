@@ -83,6 +83,27 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(terminal, forKey: "terminal") } }
     }
 
+    /// The coding agent used last, by name, and those people added.
+    static var agent: String? = UserDefaults.standard.string(forKey: "agent") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(agent, forKey: "agent") } }
+    }
+
+    static var ownAgents: [Agent] = UserDefaults.standard.data(forKey: "ownAgents").flatMap { try? JSONDecoder().decode([Agent].self, from: $0) }?
+        // Written by hand, one could switch its questions off.
+        .filter { Agent.problem(name: $0.name, command: $0.command, arguments: $0.arguments) == nil } ?? [] {
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(ownAgents), forKey: "ownAgents") } }
+    }
+
+    /// Agents that act without asking, of which that was said.
+    static var knownAgentNotes: [String] = UserDefaults.standard.stringArray(forKey: "knownAgentNotes") ?? [] {
+        didSet { if !isEphemeral { UserDefaults.standard.set(knownAgentNotes, forKey: "knownAgentNotes") } }
+    }
+
+    /// Where the login shell looks for commands, as it said last.
+    static var loginPath: [String]? = UserDefaults.standard.stringArray(forKey: "loginPath") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(loginPath, forKey: "loginPath") } }
+    }
+
     /// Which folders you go to, for Cmd-K. Never leaves this Mac.
     static var habits: FolderHabits = {
         UserDefaults.standard.data(forKey: "folderHabits").flatMap { try? JSONDecoder().decode(FolderHabits.self, from: $0) } ?? FolderHabits()

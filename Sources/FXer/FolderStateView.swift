@@ -8,6 +8,8 @@ enum FolderState: Equatable {
     case noMatches(String, canWiden: Bool)
     case failed(ListingError)
     case clean, noCommits, nothingRecent
+    /// macOS shows what is in there only to apps that may read everything.
+    case privateTrash, emptyTrash
 }
 
 /// A picture, a title and a line, and what can be done about it.
@@ -52,6 +54,7 @@ struct FolderStateView: View {
     let goToNearest: () -> Void
     let retry: () -> Void
     let widen: () -> Void
+    var emptyTrash: () -> Void = {}
 
     var body: some View {
         Group {
@@ -74,6 +77,13 @@ struct FolderStateView: View {
                 Message("Nothing to compare yet", icon: Theme.Icon.empty, text: "There are no commits, and no files either.")
             case .nothingRecent:
                 Message("Quiet in here", icon: Theme.Icon.quiet, text: "No file was modified in that time.")
+            case .emptyTrash:
+                Message("The Trash is empty", picture: Pictures.clearSkies)
+            case .privateTrash:
+                Message("The Trash opens in Finder", icon: Theme.Icon.trash, text: "macOS shows what is in it only to apps with Full Disk Access, which FXer does without.\nWhat you drop on Trash still goes there, and Undo brings it back.") {
+                    Button("Open Trash in Finder") { TrashPlace.openInFinder() }
+                    Button("Empty Trash…", action: emptyTrash)
+                }
             case .failed(let error): failure(error)
             }
         }

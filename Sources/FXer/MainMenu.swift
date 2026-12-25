@@ -54,12 +54,15 @@ enum MainMenu {
             item("Open in Editor", #selector(Browser.openInEditor), "e", [.command, .shift]),
             item("Open in Terminal", #selector(Browser.openInTerminal), "t", [.command, .shift]),
             openIn(),
+            item("Open Agent Here", #selector(Browser.openAgent), "a", [.command, .control]),
+            openInAgent(),
             .separator(),
             item("Rename", #selector(Browser.renameSelection), String(UnicodeScalar(NSF2FunctionKey)!), []),
             item("Duplicate", #selector(Browser.duplicateSelection), "d"),
             item("Compress", #selector(Browser.compressSelection)),
             item("Extract", #selector(Browser.extractSelection)),
             item("Move to Trash", #selector(Browser.trashSelection), "\u{8}"),
+            item("Empty Trash…", #selector(Browser.emptyTrash)),
             item("Add to Sidebar", #selector(Browser.toggleFavourite), "t", [.command, .control]),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
@@ -294,6 +297,41 @@ enum MainMenu {
         }
     }
 
+    private static let agentDelegate = AgentDelegate()
+
+    private static func openInAgent() -> NSMenuItem {
+        let holder = NSMenuItem(title: "Open In Agent", action: nil, keyEquivalent: ""), menu = NSMenu(title: "Open In Agent")
+        holder.submenu = menu
+        menu.delegate = agentDelegate
+        agentDelegate.menus.append(menu)
+        agentDelegate.fill()
+        return holder
+    }
+
+    /// One item for each agent on this Mac, and a way to add another.
+    private final class AgentDelegate: NSObject, NSMenuDelegate {
+        var menus: [NSMenu] = []
+
+        override init() {
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(fill), name: Agents.didChange, object: nil)
+        }
+
+        func menuWillOpen(_ menu: NSMenu) { Agents.shared.refresh(askingShell: true) }
+
+        @objc func fill() {
+            for menu in menus {
+                let agents = Agents.shared.found.map { found in
+                    let entry = item(found.agent.name, #selector(Browser.openInAgent))
+                    entry.representedObject = found.agent.name
+                    return entry
+                }
+                menu.items = (agents.isEmpty ? [NSMenuItem(title: "No agents found", action: nil, keyEquivalent: "")] : agents)
+                    + [.separator(), item("Add Your Own…", #selector(AppDelegate.showSettings))]
+            }
+        }
+    }
+
     /// Leaves out what makes no sense for the files at hand, so that the menu stays short.
     private final class ContextDelegate: NSObject, NSMenuDelegate {
         func menuNeedsUpdate(_ menu: NSMenu) {
@@ -319,6 +357,7 @@ enum MainMenu {
             item("Open in Editor", #selector(Browser.openInEditor)),
             item("Open in Terminal", #selector(Browser.openInTerminal)),
             openIn(),
+            openInAgent(),
             item("Show in Finder", #selector(Browser.showInFinder)),
             item("Get Info", #selector(Browser.getInfo)),
             .separator(),

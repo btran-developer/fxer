@@ -51,6 +51,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     /// A folder was read, or could not be.
     var onSettled: (() -> Void)?
     var onTrashQuiet: (() -> Void)?
+    var onEmptyTrash: (() -> Void)?
 
     private var stateView: NSView?
     private var shownState: FolderState?
@@ -589,6 +590,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     private func showStateIfNeeded() {
         switch model.phase {
+        case .failed where model.path == TrashPlace.path: show(.privateTrash)
+        case .ready where rows.isEmpty && model.path == TrashPlace.path && !model.isFiltering: show(.emptyTrash)
         case .failed(let error): show(.failed(error))
         case .ready where rows.isEmpty && (model.search?.isRunning == true || model.changes?.isRunning == true): show(nil)
         case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:
@@ -621,7 +624,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
                 guard let self else { return }
                 filterBar.subfolders.state = .on
                 model.setFilter(filterBar.field.stringValue, subfolders: true)
-            }
+            },
+            emptyTrash: { [weak self] in self?.onEmptyTrash?() }
         ))
         hosted.safeAreaRegions = [] // The bars above are already kept clear of.
         hosted.translatesAutoresizingMaskIntoConstraints = false

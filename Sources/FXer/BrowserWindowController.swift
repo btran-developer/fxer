@@ -62,6 +62,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
         sidebar.onOpenTab = { [weak self] in AppDelegate.shared.openTab(at: $0, beside: self?.window) }
         sidebar.onPick = { [weak self] in self?.go(to: $0) }
+        sidebar.onEmptyTrash = { [weak self] in self?.emptyTrash(nil) }
+        list.onEmptyTrash = { [weak self] in self?.emptyTrash(nil) }
         sidebar.onDrop = { [weak self] request, place in
             self?.run(request) { [weak self] outcome in
                 // The result is out of sight, so say where it went.
@@ -104,7 +106,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onSettled = { [weak self] in
             guard let self else { return }
             switch model.phase {
-            case .ready: Settings.habits.visit(model.path)
+            case .ready: if model.path != TrashPlace.path { Settings.habits.visit(model.path) }
             case .failed(.notFound): Settings.habits.forget(model.path)
             default: break
             }
@@ -122,7 +124,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     required init?(coder: NSCoder) { fatalError() }
 
     private func locationDidChange() {
-        let title = model.path == "/" ? "Top of the Disk" : PathTools.name(of: model.path)
+        let title = model.path == "/" ? "Top of the Disk" : model.path == TrashPlace.path ? "Trash" : PathTools.name(of: model.path)
         window?.title = title
         scene.name.stringValue = title
         scene.name.toolTip = model.path
@@ -399,6 +401,41 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         launch(paths.map { FileLocation(path: $0) }, in: app)
     }
 
+    // MARK: Agents
+
+    /// The selected folder, or the one on show.
+    private var agentFolder: String { favourite ?? model.path }
+
+    @objc func openAgent(_ sender: Any?) { if let agent = Agents.shared.preferred { start(agent) } }
+
+    @objc func openInAgent(_ sender: NSMenuItem) {
+        if let agent = Agents.shared.found.first(where: { $0.agent.name == sender.representedObject as? String }) { start(agent) }
+    }
+
+    private func start(_ agent: Agent.Installed) {
+        guard let app = Launcher.shared.preferred(.terminal), let window else { return }
+        let folder = agentFolder, name = agent.agent.name
+        Task {
+            guard await Agents.shared.isWanted(agent.agent, in: window) else { return }
+            Settings.agent = name
+            switch await Launcher.shared.start(agent, in: folder, with: app) {
+            case .started: list.pathBar.flash("\(name) started in \(app.known.name)")
+            case .failed(let problem): report("\(name) could not be started.", detail: problem)
+            case .copyInstead:
+                FileClipboard.shared.put(text: agent.line)
+                list.pathBar.flash("Command copied. Paste it in \(app.known.name)")
+                launch([FileLocation(path: folder)], in: app)
+            }
+        }
+    }
+
+    // MARK: Trash
+
+    @objc func emptyTrash(_ sender: Any?) {
+        guard let window else { return }
+        Task { await TrashPlace.empty(in: window) { [weak self] in self?.list.pathBar.flash($0, isGood: $1) } }
+    }
+
     private func launch(_ locations: [FileLocation], in app: Launcher.App) {
         Task {
             if let problem = await Launcher.shared.open(locations, in: app) { report("\(app.known.name) could not be opened.", detail: problem) }
@@ -477,6 +514,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Runs in the background and selects what comes out, if it landed in the folder on show.
     private func run(_ request: Request, done: ((FileOperations.Outcome) -> Void)? = nil) {
+        guard let request = TrashPlace.proper(request) else { return NSSound.beep() }
         let begin = ContinuousClock.now
         OperationCenter.shared.run(request, in: window) { [weak self] outcome in
             self?.model.refresh(selecting: outcome.results)
@@ -590,6 +628,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
         case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
+        case #selector(openAgent): item.title = "Open \(Agents.shared.preferred?.agent.name ?? "Agent") Here"
+        case #selector(openInAgent): item.state = item.representedObject as? String == Agents.shared.preferred?.agent.name ? .on : .off
         case #selector(openInTerminal): item.title = "Open in \(Launcher.shared.preferred(.terminal)?.known.name ?? "Terminal")"
         default: break
         }
@@ -615,7 +655,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
         #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
-        #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
+        #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
     ]
@@ -643,7 +683,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         if Self.onExistingFiles.contains(action), selected.contains(where: \.isDeleted) { return "This file was deleted" }
         if model.changes != nil, [#selector(newFolder), #selector(newItemByPath), #selector(paste(_:)), #selector(pasteMoving)].contains(action) { return "Go back to the folder first" }
+        if TrashPlace.contains(model.path) {
+            if [#selector(newFolder), #selector(newItemByPath), #selector(paste(_:)), #selector(pasteMoving), #selector(duplicateSelection), #selector(compressSelection), #selector(extractSelection)].contains(action) { return "Not in the Trash" }
+            if action == #selector(trashSelection) { return "Already in the Trash" }
+        }
         switch action {
+        case #selector(emptyTrash): return TrashPlace.obstacle
+        case #selector(openAgent), #selector(openInAgent):
+            return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : Agents.shared.preferred == nil ? "No agent found: add yours in Settings" : favourite == nil && selected.count > 1 ? "Select one folder" : nil
         case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
         case #selector(enlargeIcons), #selector(shrinkIcons):
             guard list.showsIcons else { return "Only in the icon view (⌘1)" }

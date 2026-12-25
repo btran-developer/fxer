@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if DevTools.runIfAsked() { return }
         #endif
         Launcher.shared.refresh()
+        Agents.shared.refresh()
         Places.setUp()
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }

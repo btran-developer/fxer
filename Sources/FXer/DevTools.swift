@@ -52,6 +52,10 @@ enum DevTools {
         Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil
+        Settings.agent = nil
+        Settings.ownAgents = []
+        Settings.knownAgentNotes = []
+        Agents.shared.found = Agent.known.prefix(3).map { Agent.Installed(agent: $0, path: "/usr/local/bin/" + $0.command) }
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.

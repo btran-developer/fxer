@@ -76,6 +76,23 @@ final class Launcher {
         }
     }
 
+    /// Only ever for an agent somebody picked.
+    func start(_ agent: Agent.Installed, in folder: String, with app: App) async -> RunResult {
+        do {
+            switch try agent.start(in: folder, terminal: app.known, app: app.path, shell: Self.loginShell) {
+            case .copy: return .copyInstead
+            case .launch(let plan):
+                if let scripted { scripted(plan); return .started }
+                switch plan {
+                case .open(let paths, _): return await open(paths, app.path).map(RunResult.failed) ?? .started
+                case .run(let executable, let arguments): return await Self.run(executable, arguments) ? .started : .copyInstead
+                }
+            }
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
     private func open(_ paths: [String], _ app: String) async -> String? {
         do {
             _ = try await NSWorkspace.shared.open(paths.map { URL(filePath: $0) }, withApplicationAt: URL(filePath: app), configuration: .init())

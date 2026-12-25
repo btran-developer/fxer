@@ -33,6 +33,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     var onLayout: (() -> Void)?
 
     var onDrop: ((Request, _ place: String) -> Void)?
+    var onEmptyTrash: (() -> Void)?
 
     let table = PlacesTableView()
     private let drops = DropHandler()
@@ -99,6 +100,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     @objc func reload() {
         let favourites = Places.all, fixed = Self.fixedVolumes
+        let trash = Row.place(name: "Trash", symbol: Theme.Icon.trash, path: TrashPlace.path)
         loading?.cancel()
         loading = Task {
             // A disconnected server can make these calls hang, so not on the main thread.
@@ -107,7 +109,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                 for place in favourites where PathTools.isFolder(place.path) {
                     rows.append(.place(name: place.name, symbol: place.symbol, path: place.path))
                 }
-                if let fixed { return rows + fixed }
+                if let fixed { return rows + fixed + [trash] }
                 rows.append(.header(Self.volumes))
                 let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsInternalKey]
                 for url in FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: .skipHiddenVolumes) ?? [] {
@@ -116,7 +118,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                     rows.append(.place(name: values?.volumeName ?? PathTools.name(of: path),
                                        symbol: values?.volumeIsInternal == true ? Theme.Icon.internalDisk : Theme.Icon.externalDisk, path: path))
                 }
-                return rows
+                return rows + [trash]
             }.value
             if !Task.isCancelled { show(found) }
         }
@@ -250,6 +252,11 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         if let path = path(at: row) {
             add("Open", #selector(openPlace), path)
             add("Open in New Tab", #selector(openPlaceInTab), path)
+            if path == TrashPlace.path {
+                add("Open in Finder", #selector(openTrashInFinder), path)
+                menu.addItem(.separator())
+                add("Empty Trash…", #selector(emptyTrash), path, isEnabled: TrashPlace.obstacle == nil)
+            }
             guard favouriteRows.contains(row) else { return }
             menu.addItem(.separator())
             add("Move Up", #selector(raisePlace), path, isEnabled: row > favouriteRows.lowerBound)
@@ -267,6 +274,8 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     @objc private func openPlaceInTab(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { onOpenTab?(path) } }
     @objc private func removePlace(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { Places.remove(path) } }
     @objc private func addPlace(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { Places.add([path]) } }
+    @objc private func openTrashInFinder(_ sender: NSMenuItem) { TrashPlace.openInFinder() }
+    @objc private func emptyTrash(_ sender: NSMenuItem) { onEmptyTrash?() }
     @objc private func restorePlaces(_ sender: NSMenuItem) { Places.restore() }
 
     @objc private func raisePlace(_ sender: NSMenuItem) { shift(sender, by: -1) }
