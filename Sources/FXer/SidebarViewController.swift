@@ -52,7 +52,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         table.menu = NSMenu()
         table.menu?.delegate = self
         table.draggingDestinationFeedbackStyle = .sourceList
-        table.onDragEnd = { [weak self] in self?.drops.end() }
+        table.onDragEnd = { [weak self] in self?.drops.end(); self?.folders = [:] }
         drops.onSpring = { [weak self] in self?.onPick?($0) }
         let scroll = QuietScrollView()
         scroll.fadesByMask = true
@@ -152,7 +152,22 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private func newFavourites(_ info: any NSDraggingInfo, _ row: Int, _ operation: NSTableView.DropOperation) -> [String] {
         guard operation == .above ? (favouriteRows.lowerBound...favouriteRows.upperBound).contains(row) : row == 0 else { return [] }
         let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        return urls.allSatisfy(\.hasDirectoryPath) ? urls.map(\.standardizedPath) : []
+        let paths = urls.map(\.standardizedPath)
+        return paths.allSatisfy { isFolder($0) } ? paths : []
+    }
+
+    private var folders: [String: Bool] = [:]
+
+    /// No at first: the answer is fetched off the main thread and is there for the next mouse move. Not every app marks its folders.
+    private func isFolder(_ path: String) -> Bool {
+        if let known = folders[path] { return known }
+        folders[path] = false
+        Task {
+            let found = await Task.detached { PathTools.isFolder(path) }.value
+            // Forgotten when the drag ends.
+            folders[path] = found
+        }
+        return false
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {

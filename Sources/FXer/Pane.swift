@@ -310,10 +310,9 @@ final class ColumnsView: NSView {
 
     private func drag(_ pane: Pane, by moved: CGFloat) {
         guard isLast(pane), let preview else { return set(pane, to: pane.frame.width + moved) }
-        // This edge belongs to the preview too. Columns that gave way get their room back first.
-        let hasGivenWay = zip(panes, arrangement?.columns ?? []).contains { ($0.chosenWidth ?? $0.fittingWidth) > $1 + 0.5 }
+        // This edge belongs to the preview too, and it follows the pointer: what one gives, the other gets.
         Settings.previewWidth = max(ColumnLayout.previewLimit, preview.frame.width - moved)
-        if moved < 0 || !hasGivenWay { set(pane, to: pane.frame.width + moved) } else { arrange() }
+        set(pane, to: pane.frame.width + moved)
     }
 
     private func set(_ pane: Pane, to width: CGFloat) {

@@ -991,7 +991,11 @@ enum SelfTest {
         await press("z", [.command, .shift])
         await check("and Shift-Cmd-Z takes it away again") { places() == ["sort", "both"] }
         let drag = StandInDrag(paths: [base + "/side"], mask: .every)
-        let answer = sidebar.tableView(sidebar.table, validateDrop: drag, proposedRow: 2, proposedDropOperation: .above)
+        var answer = NSDragOperation()
+        for _ in 0..<5 {
+            answer = sidebar.tableView(sidebar.table, validateDrop: drag, proposedRow: 2, proposedDropOperation: .above)
+            try? await Task.sleep(for: .milliseconds(40))
+        }
         if answer != [] { _ = sidebar.tableView(sidebar.table, acceptDrop: drag, row: 2, dropOperation: .above) }
         await check("a folder dropped between two becomes a place, and stays where it is") { answer == .copy && places() == ["sort", "side", "both"] && files.fileExists(atPath: base + "/side/web") }
         await check("and is in the Go menu") { MenuCommands.all(for: browser).contains { $0.title == "side" && $0.menu == "Go" } }
