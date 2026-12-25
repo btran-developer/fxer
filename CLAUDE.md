@@ -20,10 +20,12 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
-- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`. `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
-- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fx` link), `RevealPlan`.
+- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
+- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
+- Columns never scroll sideways: `ColumnLayout` (core, tested) decides what gets narrower, folds to a strip or goes.
+- `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - `DevTools.swift` and `SelfTest.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
@@ -49,7 +51,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 
 ## Rules for settings outside FXer
 
-- `NSFileViewer` and the `fx` link change only when somebody clicks. Never overwrite what is there; put back what was.
+- `NSFileViewer` and the `fxer` link change only when somebody clicks. Never overwrite what is there; put back what was.
 - A debug build is `dev.btran.fxer.debug`, with preferences of its own. Never start a release build to try something: it uses the real ones, and setting HOME does not change that.
 - Tests use a preferences domain and a home of their own. Never set the real `NSFileViewer` from a test or a script.
 - FXer's own Show in Finder uses Finder's service, which does not look at `NSFileViewer`, so it can't lead back here.
@@ -68,4 +70,6 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `docs/features.md` lists every feature. Change it with the app.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
+- Scroll views are `QuietScrollView`: bars only while scrolling, and a fade where there is more.
+- A check that hands a key straight to the app proves little about the keyboard. Use `press(…, queued: true)` and `dragCorner` for what people do with their hands.
 - Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.

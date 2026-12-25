@@ -8,8 +8,12 @@ Try these once with files that don't matter. Everything should also be undone by
 - [ ] Drag files onto a folder, onto the sidebar, and out to another app. Option copies.
 - [ ] Drag files in from Finder, Mail and a browser.
 - [ ] Rest over a folder while dragging. Drop between two columns.
-- [ ] Drag the line between two columns, and double-click it. The scroll bar never covers it.
+- [ ] Drag the line between two columns, and the left edge of the preview. Double-click each.
+- [ ] Drag the window's corner as wide as the screen, in list and columns, with the preview open and closed.
+- [ ] Drag a folder between two places in the sidebar. Drag places into another order. Remove one, then ⌘Z.
 - [ ] Set System Settings ▸ Appearance ▸ Show scroll bars to Always, and try that again.
+- [ ] Press ⌥⌘S, ⌃⌘S, 🌐F and ⌃⌘F. If one does nothing, try ⌃⌘S and ⌃⌘F in Finder: if they do nothing there either,
+      macOS or another app takes them.
 - [ ] Swipe through long lists and wide columns. Rows glide after ⌘Z and after a click on a column title.
 
 ## Other apps
@@ -17,9 +21,16 @@ Try these once with files that don't matter. Everything should also be undone by
 - [ ] FXer's own Show in Finder opens the real Finder with the file selected.
 - [ ] Turn on “Show in Finder in other apps opens FXer” in Settings. Try it from your editor, browser and
       Spotlight. Some need a logout, some always use Finder. Turn it off: Finder is back.
-- [ ] Set up `fx` in Settings. In a new terminal window: `fx`, `fx src`, `fx README.md`.
+- [ ] Set up `fxer` in Settings. In a new terminal window: `fxer`, `fxer src`, `fxer README.md`.
+- [ ] Open a text file over 1 MB, and use the button above it to open it in your editor.
 - [ ] Open in Terminal, and Run with a real project command, in the terminal you use.
 - [ ] Copy in FXer and paste in Finder, and the other way round.
+
+## Worktrees
+
+`scripts/make-worktree-sample.sh FOLDER` makes a small made-up repository to try this with.
+
+- [ ] Open its `bakery-prices`. Click Worktree above the list: four checkouts, with branch and changes. Go to another one.
 
 ## External and network disks
 
