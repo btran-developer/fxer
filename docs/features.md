@@ -52,7 +52,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Back and forward | ⌘[ and ⌘], with selection and scroll position |
 | Jump to a name | Type its first letters |
 | Go to anything | ⌘K or ⇧⌘G: folders, files, commands, paths, manual |
-| FXer Manual | ⌘?, or start with `?` in ⌘K |
+| FXer Manual | ⌥⌘/, or start with `?` in ⌘K |
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |

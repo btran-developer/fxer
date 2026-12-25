@@ -148,7 +148,8 @@ enum MainMenu {
             twin(item("Show Next Tab", #selector(NSWindow.selectNextTab(_:)), "}", [.command, .shift])),
         ])
         NSApp.helpMenu = add("Help", [
-            item("FXer Manual", #selector(AppDelegate.showManual), "?"),
+            // Not Cmd-?, which macOS keeps for the search in this menu. It takes the key away from an item that has it.
+            item("FXer Manual", #selector(AppDelegate.showManual), "/", [.command, .option]),
             item("Welcome to FXer", #selector(AppDelegate.showWelcome)),
             item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/"),
         ])

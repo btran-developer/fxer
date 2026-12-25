@@ -402,6 +402,7 @@ enum SelfTest {
     private static func manual(_ browser: BrowserWindowController) async {
         let manual = await ManualLibrary.loading.value
         await check("the manual fits the app") { ManualCheck.problems(in: manual).isEmpty }
+        for problem in ManualCheck.problems(in: manual) { print("note  \(problem)") }
         await check("Cmd-K finds the same first as without the manual") { ManualCheck.palette(manual).isEmpty }
         let palette = browser.palette
         func first() -> String? { palette.rows.lazy.compactMap { if case .entry(let entry) = $0, entry.isEnabled { entry.title } else { nil } }.first }
@@ -441,7 +442,7 @@ enum SelfTest {
         await press("\u{1b}")
         await check("Escape closes the manual, and the files have the keyboard") { shown.window?.isVisible == false && browser.window?.isKeyWindow == true }
 
-        // macOS uses the same keys for the search in the Help menu.
+        // Through the queue, where macOS would take keys that it wants for itself.
         guard !isHidden else { return }
         var opened: [String] = []
         let watch = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
@@ -449,13 +450,15 @@ enum SelfTest {
             MainActor.assumeIsolated {
                 guard let menu = object as? NSMenu else { return }
                 opened.append(menu.title)
-                menu.cancelTracking()
             }
         }
-        await press("/", [.command, .shift], queued: true)
-        await check("Cmd-? opens the manual") { shown.window?.isKeyWindow == true }
-        await check("and not the Help menu") { opened.isEmpty }
-        if !opened.isEmpty { print("note  menus that opened: \(opened)") }
+        await press("/", [.command, .option], queued: true)
+        for _ in 0..<40 where opened.isEmpty && shown.window?.isKeyWindow != true { try? await Task.sleep(for: .milliseconds(50)) }
+        print("note  after Opt-Cmd-/: menus \(opened), key window \(NSApp.keyWindow?.title ?? "none"), windows \(NSApp.windows.filter(\.isVisible).map { "\(Swift.type(of: $0)) \($0.title)" })")
+        // An open menu has the keyboard, and the test could not go on.
+        if !opened.isEmpty { NSApp.mainMenu?.cancelTrackingWithoutAnimation(); NSApp.helpMenu?.cancelTrackingWithoutAnimation() }
+        await check("Opt-Cmd-/ opens the manual") { shown.window?.isKeyWindow == true }
+        await check("and no menu") { opened.isEmpty }
         NotificationCenter.default.removeObserver(watch)
         if shown.window?.isKeyWindow == true { await press("\u{1b}") }
         await check("the files have the keyboard again") { shown.window?.isVisible == false && browser.window?.isKeyWindow == true }

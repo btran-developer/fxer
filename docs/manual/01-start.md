@@ -60,7 +60,7 @@ You can keep using Finder next to FXer. Both show the same files, and you can co
 There are three ways into this manual:
 
 - **⌘K**, then a few words. Start with `?` to search only the manual, as in `? undo`.
-- **⌘?**, which opens it. Type in the search box, or press ⌘F to get there.
+- **⌥⌘/**, which opens it. Type in the search box, or press ⌘F to get there.
 - **Help ▸ FXer Manual**, if you prefer the mouse.
 
 It is part of the app, so it works without a connection and always describes the version you have.
