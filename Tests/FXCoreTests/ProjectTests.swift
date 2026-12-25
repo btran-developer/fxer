@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import FXCore
 
@@ -91,6 +92,79 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         #expect(tree.gitFolders.count == 2 && sub.gitFolders.count == 1 && (tree.gitFolders + sub.gitFolders).allSatisfy(PathTools.isFolder))
         #expect(GitStatus.load(tree.root)?.branch == "side")
         #expect(GitStatus.load(sub.root)?.commit != nil)
+    }
+
+    /// Where agents put them, and how they name them.
+    @Test func worktreesMadeByAgents() throws {
+        let temp = try TempFolder(), home = temp.path, main = home + "/dev/hangar"
+        try write(temp, "dev/hangar/a.txt")
+        try git(main, "init", "-q", "-b", "main")
+        try git(main, "add", ".")
+        try git(main, "commit", "-qm", "x")
+        let project = try #require(ProjectInfo.detect(at: main, home: home))
+        func all() -> [Worktree] { Worktree.all(of: project, home: home) }
+        #expect(all().isEmpty)
+
+        try temp.folder(".codex/worktrees/ab12")
+        try temp.folder(".codex/worktrees/cd34")
+        try git(main, "worktree", "add", "-q", "--detach", home + "/.codex/worktrees/cd34/hangar")
+        try git(main, "worktree", "add", "-q", "--detach", home + "/.codex/worktrees/ab12/hangar")
+        try git(main, "worktree", "add", "-q", "-b", "agent/fix", ".claude/worktrees/fix")
+        try git(main, "worktree", "lock", ".claude/worktrees/fix")
+        try git(main, "worktree", "add", "-q", "--detach", home + "/.codex/gone")
+        try FileManager.default.removeItem(atPath: home + "/.codex/gone")
+
+        let commit = try #require(GitStatus.load(main)?.commit)
+        #expect(all().map(\.name) == ["hangar", "fix", "hangar", "hangar"])
+        #expect(all().map(\.location) == ["~/dev/hangar", ".claude/worktrees/fix", "~/.codex/worktrees/ab12/hangar", "~/.codex/worktrees/cd34/hangar"])
+        #expect(all().map(\.checkedOut) == ["main", "agent/fix", "at " + commit.prefix(7), "at " + commit.prefix(7)])
+        // The same from inside one of them, with the main one still named by its place.
+        let inside = try #require(ProjectInfo.detect(at: main + "/.claude/worktrees/fix", home: home))
+        #expect(inside.checkout == .worktree && Worktree.all(of: inside, home: home).map(\.location) == all().map(\.location))
+        #expect(Worktree.all(of: inside, home: home).map(\.isCurrent) == [false, true, false, false])
+
+        // To the main folder it is one entry, as git has it, however much happens in there.
+        for number in 0..<20 { try write(temp, "dev/hangar/.claude/worktrees/fix/new\(number).txt") }
+        #expect(GitStatus.load(main)?.changeCount == 1 && GitStatus.load(inside.root)?.changeCount == 20)
+        try write(temp, "dev/hangar/.git/info/exclude", ".claude/worktrees/\n")
+        #expect(GitStatus.load(main)?.changeCount == 0)
+    }
+
+    @Test func longLocationsKeepBothEnds() {
+        let long = Worktree(path: "/x", branch: nil, commit: nil, location: "~/" + String(repeating: "deep/", count: 30) + "hangar", isMain: false, isCurrent: false)
+        #expect(long.shortLocation.count == 52 && long.shortLocation.hasPrefix("~/deep/") && long.shortLocation.hasSuffix("/hangar") && long.checkedOut == "No branch")
+    }
+
+    /// The very first one, while a project is open: its folder appears before it is complete.
+    @Test func aNewWorktreeIsNoticed() async throws {
+        let temp = try TempFolder(), main = temp.path + "/main"
+        try write(temp, "main/a.txt")
+        try git(main, "init", "-q")
+        try git(main, "add", ".")
+        try git(main, "commit", "-qm", "x")
+        let project = try #require(ProjectInfo.detect(at: main)), seen = Mutex<[Int]>([])
+        let watcher = FolderWatcher(path: main + "/.git", isRelevant: Worktree.isNoted) { _ in
+            let count = Worktree.all(of: project).count
+            seen.withLock { $0.append(count) }
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        func wait(for count: Int) async throws { for _ in 0..<100 where seen.withLock({ $0.last }) != count { try await Task.sleep(for: .milliseconds(50)) } }
+        try git(main, "worktree", "add", "-q", "--detach", temp.path + "/one")
+        try await wait(for: 2)
+        #expect(seen.withLock { $0.last } == 2)
+        try git(main, "worktree", "add", "-q", "--detach", temp.path + "/two")
+        try await wait(for: 3)
+        #expect(seen.withLock { $0.last } == 3)
+        try git(main, "worktree", "remove", temp.path + "/one")
+        try await wait(for: 2)
+        #expect(seen.withLock { $0.last } == 2)
+        withExtendedLifetime(watcher) {}
+    }
+
+    @Test func whatIsInsideAnAgentsWorktree() {
+        #expect(Worktree.isInsideOne(".claude/worktrees/fix/src/a.txt") && Worktree.isInsideOne("sub/.claude/worktrees/fix/a"))
+        #expect(!Worktree.isInsideOne(".claude/worktrees/fix") && !Worktree.isInsideOne(".claude/worktrees") && !Worktree.isInsideOne(".claude/settings.json") && !Worktree.isInsideOne("worktrees/a/b/c"))
+        #expect(Worktree.isNoted(at: "worktrees") && Worktree.isNoted(at: "worktrees/fix") && !Worktree.isNoted(at: "worktrees/fix/logs") && !Worktree.isNoted(at: "refs"))
     }
 
     /// A pipe called package.json would block a careless reader for good.

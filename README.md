@@ -63,7 +63,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few seconds. |
 | `scripts/sky-check.sh` | Checks the weather, and the contrast of text on it. Needs no keyboard. |
 | `scripts/snapshot.sh` | Takes a picture of the app, in a debug copy with preferences of its own. |
-| `scripts/make-worktree-sample.sh` | A small made-up repository with three worktrees, to try the worktree menu with. |
+| `scripts/make-worktree-sample.sh` | A small made-up repository with four worktrees, to try the worktree menu with. |
 | `scripts/bench.sh` | Times opening a folder and a repository of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
 | `scripts/sample-project.sh` | Makes a small made-up project, for screenshots. |
 | `scripts/signing-setup.sh` | Once per Mac: a local signing certificate, so macOS keeps folder permissions between builds. |

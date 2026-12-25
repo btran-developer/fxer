@@ -9,6 +9,7 @@ Try these once with files that don't matter. Everything should also be undone by
 - [ ] Drag files in from Finder, Mail and a browser.
 - [ ] Rest over a folder while dragging. Drop between two columns.
 - [ ] Drag the line between two columns, and the left edge of the preview. Double-click each.
+- [ ] Move the pointer slowly over each side and corner of the window. It turns into resize arrows just inside the edge, and dragging there works.
 - [ ] Drag the window's corner as wide as the screen, in list and columns, with the preview open and closed.
 - [ ] Drag a folder between two places in the sidebar. Drag places into another order. Remove one, then ⌘Z.
 - [ ] Set System Settings ▸ Appearance ▸ Show scroll bars to Always, and try that again.

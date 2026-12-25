@@ -44,6 +44,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.collectionBehavior.insert(.fullScreenPrimary)
         super.init(window: window)
 
+        window.edges.attach()
         window.delegate = self
         let toolbar = NSToolbar(identifier: "browser")
         toolbar.delegate = self

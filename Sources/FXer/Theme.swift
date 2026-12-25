@@ -195,6 +195,10 @@ enum Theme {
     static let roomForPreview: CGFloat = 700
     /// How far content fades at an edge with more behind it.
     static let fade: CGFloat = 22
+    /// How far into the window its edges can be taken to resize it.
+    static let edgeGrip: CGFloat = 5
+    static let cornerGrip: CGFloat = 16
+    static let edgeGripOverScroller: CGFloat = 3
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
 

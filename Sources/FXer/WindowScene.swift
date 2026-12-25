@@ -84,6 +84,10 @@ final class WindowScene: NSViewController {
 }
 
 final class BrowserWindow: NSWindow {
+    private(set) lazy var edges = EdgeResizer(self)
+
+    override func sendEvent(_ event: NSEvent) { if !edges.handle(event) { super.sendEvent(event) } }
+
     /// AppKit's Tab order goes through every view, its own passing ones too. When it takes one of those away, the way is
     /// cut there. So those that can take the keyboard are tied to each other directly; hidden ones are skipped as ever.
     override func recalculateKeyViewLoop() {
