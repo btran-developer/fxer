@@ -157,6 +157,11 @@ extension SelfTest {
         model.setFilter("", subfolders: false)
         await check("and ends") { list.rowKeys.contains("anchor.txt") }
 
+        nameless = []
+        audit("icons", browser.window)
+        await check("everything among the icons has a name for VoiceOver: \(nameless.joined(separator: "; "))") { nameless.isEmpty }
+        await check("and files say what they are") { grid.visibleTiles.first?.tile.accessibilityLabel()?.isEmpty == false }
+
         let side = Settings.iconSize
         await select("compass.txt")
         await press("=", .command)
@@ -180,6 +185,12 @@ extension SelfTest {
         let info = InfoPanel.shared.model
         await check("Cmd-I shows the selected file") { InfoPanel.isOpen && info.single?.name == "notes.txt" && info.info?.size == 1 && list.hasKeyboard }
         await check("with the app it opens in") { !info.apps.isEmpty && info.ownApp == nil && info.usualApp != nil }
+        // SwiftUI describes only what is on the screen.
+        if InfoPanel.shared.isVisible {
+            nameless = []
+            audit("Get Info", InfoPanel.shared)
+            await check("everything in it has a name for VoiceOver: \(nameless.joined(separator: "; "))") { nameless.isEmpty }
+        }
         await check("and no checksum unasked") { info.sum == .none }
         info.computeSum()
         await check("the checksum is right") { info.sum == .done("1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9") }
