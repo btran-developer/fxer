@@ -1427,7 +1427,7 @@ enum SelfTest {
     static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
     static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
     static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, "i": 34, "=": 24, "-": 27, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "m": 46, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, "i": 34, "=": 24, "-": 27, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
     ]
 
     /// - Parameter queued: through the app's own queue of events, the way real ones come.

@@ -23,6 +23,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
+- `Sources/FXCore/Keeping`: Since You Looked. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
+  `KeptFolders` says which folders are kept. `Looking` in the app shares them between tabs. Only two moments count, the start and a mark as seen, so nothing depends on noticing a change in time.
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`,
@@ -42,8 +44,9 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 ## Rules for changing files
 
 - Never overwrite: final names are taken with `Disk.rename`, which is exclusive.
-- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`) and originals after a verified
+- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`), copies kept for Since You Looked (`Disk.removeKept`) and originals after a verified
   move across disks (`TreeCopy.removeOriginal`, item by item). Everything else goes through `Trash`.
+- Say that a kept file is deleted only when `lstat` says so. One that can't be read, or is left out this time, is not.
 - Every change adds a step to the `OperationRecord`, so it can be undone. Undo checks before it touches anything.
 - `copyfile` callbacks must quit on `COPYFILE_ERR`: "continue" retries forever on a full disk.
 - `UndoStore` keeps the ledger across launches, tied to this start of the Mac, because disks can be numbered anew after a restart.

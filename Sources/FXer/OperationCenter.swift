@@ -158,6 +158,7 @@ final class OperationCenter {
         case .newFolder, .create: "Creating"
         case .compress(let paths): "Compressing \(items(paths))"
         case .extract(let paths, _): "Extracting \(items(paths))"
+        case .putBack(let kept): "Putting back \(kept.count == 1 ? "1 item" : "\(kept.count) items")"
         case .setLocked, .setPermissions, .setOpener: "Changing"
         }
     }

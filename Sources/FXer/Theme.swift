@@ -275,6 +275,7 @@ enum Theme {
         static let list = "list.bullet"
         static let icons = "square.grid.3x2"
         static let locked = "lock"
+        static let looked = "eye"
         static let manual = "book"
         static let missingFolder = "questionmark.folder"
         static let moved = "arrow.right.doc.on.clipboard"

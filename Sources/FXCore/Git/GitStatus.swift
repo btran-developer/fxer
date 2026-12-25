@@ -33,6 +33,8 @@ public enum ChangeKind: Sendable, Hashable {
 
 public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
     case conflicted, staged, notStaged, untracked, unsure, recent
+    /// Compared with what was last seen. New ones come first, because they can be anywhere.
+    case newSince, changedSince, goneSince
 
     public var title: String {
         switch self {
@@ -42,6 +44,9 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
         case .untracked: "Untracked"
         case .unsure: "Can’t Tell"
         case .recent: "Recently Modified"
+        case .newSince: "New"
+        case .changedSince: "Changed"
+        case .goneSince: "Deleted"
         }
     }
 
@@ -55,6 +60,8 @@ public struct ChangedFile: Sendable, Hashable {
     public let original: String?
     public let kind: ChangeKind
     public let section: ChangeSection
+    /// Only in Since You Looked.
+    public var kept: KeptState?
 }
 
 /// What git knows about a working folder, from one reading.

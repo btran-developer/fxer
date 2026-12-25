@@ -52,6 +52,8 @@ public enum Request: Sendable, Equatable {
     case setPermissions([String], UInt16)
     /// The app that opens this one file. Nil for the usual one of its kind.
     case setOpener(String, Opener?)
+    /// As they were last seen. What is there now goes to the Trash.
+    case putBack([KeptItem])
 }
 
 /// An app that opens a file, noted on the file itself as Finder does it.
@@ -131,6 +133,10 @@ public struct FileOperations: Sendable {
         case .setLocked(let paths, let isLocked): run.each(paths) { try run.adjust($0) { $0.isLocked = isLocked } }
         case .setPermissions(let paths, let mode): run.each(paths) { try run.adjust($0) { $0.mode = $0.mode & 0o7000 | mode & 0o777 } }
         case .setOpener(let path, let opener): run.each([path]) { try run.setOpener($0, opener?.value) }
+        case .putBack(let items):
+            let byPath = Dictionary(items.map { ($0.full, $0) }) { first, _ in first }
+            // New files leave first: one can be where a folder was.
+            run.each(items.filter { $0.copy == nil }.map(\.full) + items.filter { $0.copy != nil }.map(\.full)) { try run.putBack(byPath[$0]!) }
         }
         return run.outcome
     }
@@ -152,6 +158,7 @@ public struct FileOperations: Sendable {
         case .setLocked(let paths, let isLocked): items(isLocked ? "Locking" : "Unlocking", paths)
         case .setPermissions(let paths, _): items("Permissions", paths)
         case .setOpener(let path, _): items("App", [path])
+        case .putBack(let kept): items("Restoring", kept.map(\.full))
         }
     }
 
@@ -382,6 +389,49 @@ private final class Run {
         defer { made.discard() }
         appeared(try made.commit())
         outcome.leftOut += made.leftOut
+    }
+
+    // MARK: As last seen
+
+    func putBack(_ item: KeptItem) throws {
+        try control.checkCancelled()
+        let target = item.full, name = PathTools.name(of: target)
+        guard let folder = PathTools.parent(of: target), let root = PathTools.realPath(item.root) else { throw OperationError.vanished(PathTools.name(of: item.root)) }
+        guard let copy = item.copy else {
+            // Gone already is as good.
+            if Disk.exists(target) { try requireInside(folder, root); try trash(target) }
+            return
+        }
+        guard Disk.exists(copy) else { throw OperationError.vanished(name) }
+        // The nearest folder there still is. A link in its place could lead anywhere.
+        var missing: [String] = [], base = folder
+        while Stamp(base) == nil, let up = PathTools.parent(of: base) {
+            missing.append(base)
+            base = up
+        }
+        guard Stamp(base, followingLink: true)?.isFolder == true else { throw OperationError.exists(PathTools.name(of: base)) }
+        try requireInside(base, root)
+        do {
+            for path in missing.reversed() { try Disk.check(mkdir(path, 0o777), path) }
+            let existing = Stamp(target)
+            if existing?.isLocked == true { throw OperationError.locked(name) }
+            let staged = try TreeCopy(of: copy, in: folder, control: control)
+            defer { staged.discard() }
+            try place(copy, staged, at: target, replacing: existing)
+        } catch {
+            // Only empty folders made a moment ago; anything else makes rmdir refuse.
+            for path in missing { rmdir(path) }
+            throw error
+        }
+        // Its folders came with it, and leave with it.
+        appeared(missing.last ?? target)
+        if !missing.isEmpty { outcome.results[outcome.results.count - 1] = target }
+    }
+
+    private func requireInside(_ folder: String, _ root: String) throws {
+        guard let real = PathTools.realPath(folder), real == root || real.hasPrefix(root == "/" ? "/" : root + "/") else {
+            throw OperationError.changed(PathTools.name(of: folder))
+        }
     }
 
     // MARK: Lock and permissions

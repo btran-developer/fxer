@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
         OperationCenter.shared.restore(from: UndoStore(path: SystemSetup.support + "/undo.json"))
         Task {
+            await Looking.shared.open(KeptFolders(in: SystemSetup.support))
             await reopenSession()
             isReady = true
             let asked = [start].compactMap(\.self) + waiting

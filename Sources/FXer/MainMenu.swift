@@ -130,6 +130,14 @@ enum MainMenu {
         runMenu.delegate = runDelegate
         _ = add("Project", [
             item("What Changed", #selector(Browser.toggleChanges), "g"),
+            item("Since You Looked", #selector(Browser.toggleLooked), "g", [.command, .option]),
+            item("Mark as Seen", #selector(Browser.markSeen), "m", [.command, .shift]),
+            item("Mark All as Seen", #selector(Browser.markAllSeen)),
+            item("Take Back Mark as Seen", #selector(Browser.takeBackSeen)),
+            item("Put Back as Last Seen", #selector(Browser.putBack)),
+            item("Keep Track of This Folder", #selector(Browser.keepTrack)),
+            item("Stop Keeping Track of This Folder…", #selector(Browser.stopKeepingTrack)),
+            .separator(),
             item("Go to Project Root", #selector(Browser.goToProject), up, [.command, .shift]),
             item("Go to Another Worktree…", #selector(Browser.showWorktrees)),
             .separator(),
@@ -365,6 +373,8 @@ enum MainMenu {
             openInAgent(),
             item("Show in Finder", #selector(Browser.showInFinder)),
             item("Get Info", #selector(Browser.getInfo)),
+            onlyWhenPossible(item("Mark as Seen", #selector(Browser.markSeen))),
+            onlyWhenPossible(item("Put Back as Last Seen", #selector(Browser.putBack))),
             .separator(),
             item("Rename", #selector(Browser.renameSelection)),
             item("Duplicate", #selector(Browser.duplicateSelection)),
