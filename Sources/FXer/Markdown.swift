@@ -13,25 +13,46 @@ enum Markdown {
         return try? AttributedString(markdown: body, options: .init(allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible))
     }
 
+    /// How tables look: a grid that copes with any README, or lines between rows with columns as wide as they need.
+    enum Look { case document, manual }
+
     /// - Parameter follows: which links can be clicked. Unless told otherwise, only those to the web: others would open files or apps, or lead nowhere.
-    static func render(_ source: AttributedString, follows: (URL) -> Bool = { ["http", "https"].contains($0.scheme?.lowercased()) }) -> NSAttributedString {
+    static func render(_ source: AttributedString, look: Look = .document, follows: (URL) -> Bool = { ["http", "https"].contains($0.scheme?.lowercased()) }) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        var lastBlock: Int?, lastItem: Int?, tables: [Int: NSTextTable] = [:], wasTable = false, followsTable = false
+        var lastBlock: Int?, lastItem: Int?, tables: [Int: NSTextTable] = [:], wasTable = false, followsTable = false, wasList = false, followsList = false
+        var lastCell: (table: Int, row: Int, column: Int)?
+        let widths = look == .manual ? columnWidths(source) : [:]
         for run in source.runs {
             let parts = run.presentationIntent?.components ?? []
             let block = Block(parts)
             let isNew = lastBlock != block.id
             if isNew, result.length > 0 { result.append(NSAttributedString(string: "\n")) }
+            // Empty cells have no text and so no run. Without them the others would move over.
+            if isNew, let table = block.table, let cell = block.cell {
+                let isSame = lastCell?.table == table.id
+                var next = isSame ? lastCell!.row * table.columns + lastCell!.column + 1 : 0
+                while next < cell.row * table.columns + cell.column {
+                    var empty = block
+                    empty.cell = (next / table.columns, next % table.columns)
+                    empty.isTableHeader = next < table.columns
+                    result.append(NSAttributedString(string: "\u{00a0}\n", attributes: [.paragraphStyle: paragraph(empty, look, widths[table.id], tables: &tables), .font: font(empty, [])]))
+                    next += 1
+                }
+                lastCell = (table.id, cell.row, cell.column)
+            }
             var text = String(source[run.range].characters)
             if run.imageURL != nil { text = "🖼 " + (text.isEmpty ? "picture" : text) }
             if block.isRule { text = "\u{00a0}" }
             if block.isCode, text.hasSuffix("\n") { text.removeLast() }
 
-            let style = paragraph(block, tables: &tables)
+            let style = paragraph(block, look, block.table.flatMap { widths[$0.id] }, tables: &tables)
             // Tables have no room below them of their own.
             if isNew { followsTable = wasTable && block.table == nil; wasTable = block.table != nil }
             if followsTable { style.paragraphSpacingBefore = 14 }
-            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote ? Theme.secondary : Theme.text]
+            // Items of a list stand close together, and what follows does not.
+            if isNew { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
+            if followsList { style.paragraphSpacingBefore += 6 }
+            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote || (look == .manual && block.isTableHeader) ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
             attributes[.font] = font(block, intent)
             if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.text.withAlphaComponent(0.07) }
@@ -57,6 +78,31 @@ enum Markdown {
             lastBlock = block.id
         }
         return result
+    }
+
+    /// The share of each column in percent, by table: as much as its text asks for, but never less than its longest word in a narrow window.
+    private static func columnWidths(_ source: AttributedString) -> [Int: [CGFloat]] {
+        var cells: [Int: [[Int: NSMutableAttributedString]]] = [:]
+        for run in source.runs {
+            let block = Block(run.presentationIntent?.components ?? [])
+            guard let table = block.table, let cell = block.cell else { continue }
+            var columns = cells[table.id] ?? Array(repeating: [:], count: table.columns)
+            guard columns.indices.contains(cell.column) else { continue }
+            let intent = run.inlinePresentationIntent ?? [], written = String(source[run.range].characters)
+            // Code should stay on one line.
+            let text = NSAttributedString(string: intent.contains(.code) ? written.replacing(" ", with: "\u{00a0}") : written, attributes: [.font: font(block, intent)])
+            if columns[cell.column][cell.row] == nil { columns[cell.column][cell.row] = NSMutableAttributedString() }
+            columns[cell.column][cell.row]?.append(text)
+            cells[table.id] = columns
+        }
+        return cells.mapValues { columns in
+            let whole = columns.map { max(40, $0.values.map { $0.size().width }.max() ?? 0) + 16 }, sum = whole.reduce(0, +)
+            let least = columns.map { column in
+                (column.values.flatMap { cell in cell.string.split(separator: " ").map { ($0 as NSString).size(withAttributes: [.font: Theme.font(13.5)]).width } }.max() ?? 0) + 22
+            }
+            let shares = zip(whole, least).map { max($0 / sum, min(0.5, $1 / 326)) }, all = shares.reduce(0, +)
+            return shares.map { $0 / all * 100 }
+        }
     }
 
     private struct Block {
@@ -103,7 +149,7 @@ enum Markdown {
         return intent.contains(.emphasized) ? NSFontManager.shared.convert(base, toHaveTrait: .italicFontMask) : base
     }
 
-    private static func paragraph(_ block: Block, tables: inout [Int: NSTextTable]) -> NSMutableParagraphStyle {
+    private static func paragraph(_ block: Block, _ look: Look, _ widths: [CGFloat]?, tables: inout [Int: NSTextTable]) -> NSMutableParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = 3
         style.paragraphSpacing = block.heading > 0 ? 6 : 10
@@ -145,14 +191,24 @@ enum Markdown {
                 let made = NSTextTable()
                 made.numberOfColumns = place.columns
                 made.collapsesBorders = true
+                if look == .manual { made.setContentWidth(100, type: .percentageValueType) }
                 tables[place.id] = made
                 return made
             }()
             let box = NSTextTableBlock(table: table, startingRow: cell.row, rowSpan: 1, startingColumn: cell.column, columnSpan: 1)
-            box.setWidth(6, type: .absoluteValueType, for: .padding)
-            box.setWidth(1, type: .absoluteValueType, for: .border)
             box.setBorderColor(Theme.line)
-            if block.isTableHeader { box.backgroundColor = Theme.text.withAlphaComponent(0.05) }
+            if look == .manual {
+                box.setWidth(1, type: .absoluteValueType, for: .border, edge: .maxY)
+                box.setWidth(7, type: .absoluteValueType, for: .padding, edge: .minY)
+                box.setWidth(6, type: .absoluteValueType, for: .padding, edge: .maxY)
+                // The text of the first column stands below that of the page.
+                if cell.column > 0 { box.setWidth(16, type: .absoluteValueType, for: .padding, edge: .minX) }
+                if let widths, widths.indices.contains(cell.column) { box.setContentWidth(widths[cell.column], type: .percentageValueType) }
+            } else {
+                box.setWidth(6, type: .absoluteValueType, for: .padding)
+                box.setWidth(1, type: .absoluteValueType, for: .border)
+                if block.isTableHeader { box.backgroundColor = Theme.text.withAlphaComponent(0.05) }
+            }
             style.textBlocks = [box]
             style.paragraphSpacing = 0
         }

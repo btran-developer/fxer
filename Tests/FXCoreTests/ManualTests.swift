@@ -44,11 +44,19 @@ import Testing
         #expect(Manual.shortcuts(in: "Press ⇧⌘., then ⌘K. Or ⌘Return, ⌘, and ⌃⌘1 to ⌃⌘4, not ⌘ alone.") == ["⇧⌘.", "⌘K", "⌘↩", "⌘,", "⌃⌘1", "⌃⌘4"])
     }
 
+    @Test func namedKeys() {
+        func keys(_ text: String) -> [String] { Manual.namedKeys(in: text).map { String(text[$0]) } }
+        #expect(keys("Press Space, → or fn F. Hold Option.") == ["Space", "→", "fn F", "Option"])
+        #expect(keys("⌘↓ and (→) and Spaces and Commands").isEmpty)
+    }
+
     @Test func palette() {
         let search = PaletteSearch(folder: "/none", habits: FolderHabits(), index: nil, commands: ["Rename", "Undo"], manual: small, home: "/none")
         #expect(search.run("rename").manual == [2] && search.run("rename").commands == [0] && !search.run("rename").isQuestion)
         #expect(search.run("how do I undo").isQuestion && search.run("how do I undo").manual == [0])
         #expect(search.run("?").manual == [0, 1, 2] && search.run("? press").manual == [0, 2] && search.run("? rename").commands.isEmpty)
+        let changed = PaletteSearch(folder: "/none", habits: FolderHabits(), index: nil, commands: ["What Changed"], manual: small, home: "/none")
+        #expect(!changed.run("what changed").isQuestion && !changed.run("What ch").isQuestion && changed.run("what is undo").isQuestion)
         #expect(search.run("").manual.isEmpty && search.run(">rename").manual.isEmpty && search.run("re").manual.isEmpty)
     }
 
@@ -71,11 +79,11 @@ import Testing
     /// What people would type, and the page they should land on.
     @Test(arguments: [
         ("how do I undo", "Undo and redo"), ("dotfiles", "Hidden files"), ("cut", "Copy and move"), ("delete", "Delete files"),
-        ("batch rename", "What FXer can't do yet"), ("zip", "What FXer can't do yet"), ("icon view", "What FXer can't do yet"), ("column view", "List or columns"), ("claude code", "Work next to an AI agent"),
+        ("batch rename", "What FXer can’t do yet"), ("zip", "What FXer can’t do yet"), ("icon view", "What FXer can’t do yet"), ("column view", "List or columns"), ("claude code", "Work next to an AI agent"),
         ("permission", "macOS keeps a folder private"), ("greyed out", "Why is something dimmed?"), ("git status", "See what changed"),
-        ("node_modules", "node_modules and other generated folders"), ("command not found", "The terminal can't find the command"),
+        ("node_modules", "node_modules and other generated folders"), ("command not found", "The terminal can’t find the command"),
         ("default editor", "Open in your editor or terminal"), ("newest", "Sort the list"), ("1 MB", "Previews of very large files"),
-        ("limits", "What FXer can't do yet"), ("finder differences", "Coming from Finder"),
+        ("limits", "What FXer can’t do yet"), ("finder differences", "Coming from Finder"),
     ])
     func finds(query: String, title: String) {
         let found = real.search(query, inText: true, limit: 3).map { real.topics[$0].title }

@@ -19,7 +19,7 @@ To select by name, type its first letters while the list has the keyboard.
 ## Go to anything by name
 <!-- find: command palette, jump, quick open, search, spotlight, path, recent folders, cmd k -->
 
-Press ⌘K and type a few letters. They don't have to be next to each other: `usrdat` finds `userData.ts`. You get:
+Press ⌘K and type a few letters. They don’t have to be next to each other: `usrdat` finds `userData.ts`. You get:
 
 - folders you use often
 - files and folders of the project you are in, or of the current folder

@@ -11,7 +11,7 @@ enum ManualLibrary {
 }
 
 /// The manual in a window: chapters at the side, a search over all of them, and one chapter to read.
-final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextViewDelegate, NSMenuItemValidation {
+final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextViewDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
     private(set) static var shared: ManualWindowController?
 
     /// - Parameter topic: where to open it. Without one it is where you left it.
@@ -65,12 +65,11 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         window.contentMinSize = NSSize(width: 620, height: 380)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
-        window.titlebarSeparatorStyle = .none
         window.delegate = self
 
         let split = NSSplitViewController()
         let side = NSSplitViewItem(sidebarWithViewController: sidebar())
-        side.minimumThickness = 210
+        side.minimumThickness = 236
         side.maximumThickness = 320
         side.canCollapse = false
         split.addSplitViewItem(side)
@@ -78,6 +77,11 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         reading.minimumThickness = 380
         split.addSplitViewItem(reading)
         window.contentViewController = split
+        let toolbar = NSToolbar(identifier: "manual")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 900, height: 660))
         window.center()
         window.initialFirstResponder = field
@@ -136,6 +140,10 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
     }
 
     private func reader() -> NSViewController {
+        let layout = ManualLayout()
+        layout.fill = Theme.keyBox
+        layout.corner = Theme.pillCorner
+        page.textContainer?.replaceLayoutManager(layout)
         page.isEditable = false
         page.isSelectable = true
         page.backgroundColor = Theme.page
@@ -168,18 +176,33 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         markRow()
     }
 
+    /// What is on the page: the chapter, and the topic it was opened at.
+    var here: [String] { [manual.chapters[place.chapter].title] + (place.topic.map { [$0.title] } ?? []) }
+
+    /// The rows at the side.
+    var listed: [String] {
+        rows.map { row in
+            switch row {
+            case .chapter(let number): manual.chapters[number].title
+            case .topic(let topic): topic.title
+            }
+        }
+    }
+
+    func open(chapter: Int) { go(to: Place(chapter: chapter)) }
+
     private func display() {
         guard manual.chapters.indices.contains(place.chapter) else { return }
         if shownChapter != place.chapter {
             shownChapter = place.chapter
             let chapter = manual.chapters[place.chapter]
             page.textStorage?.setAttributedString(render(chapter))
-            window?.subtitle = chapter.title
         }
         scroll()
+        window?.toolbar?.validateVisibleItems()
     }
 
-    private func scroll() {
+    func scroll() {
         guard let layout = page.layoutManager, let container = page.textContainer else { return }
         window?.layoutIfNeeded()
         layout.ensureLayout(for: container)
@@ -204,10 +227,20 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         titles = [:]
         func add(_ source: String) {
             guard !source.isEmpty, let parsed = Markdown.parse(source) else { return }
+            let last = result.length > 0 ? result.attribute(.paragraphStyle, at: result.length - 1, effectiveRange: nil) as? NSParagraphStyle : nil
             if result.length > 0 { result.append(NSAttributedString(string: "\n")) }
-            result.append(Markdown.render(parsed) { [manual, place] link in
+            let start = result.length
+            result.append(Markdown.render(parsed, look: .manual) { [manual, place] link in
                 ["http", "https"].contains(link.scheme?.lowercased()) || manual.target(of: link.relativeString, in: place.chapter) != nil
             })
+            // Tables and lists end with less room than a paragraph.
+            if let last, last.paragraphSpacing < 10, start < result.length {
+                let first = (result.string as NSString).paragraphRange(for: NSRange(location: start, length: 0))
+                if let style = (result.attribute(.paragraphStyle, at: start, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle {
+                    style.paragraphSpacingBefore += 10 - last.paragraphSpacing + (last.textBlocks.isEmpty ? 0 : 6)
+                    result.addAttribute(.paragraphStyle, value: style, range: first)
+                }
+            }
         }
         add("# " + chapter.title + "\n\n" + chapter.introduction)
         for topic in chapter.topics {
@@ -216,12 +249,35 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
             let length = (result.string as NSString).range(of: "\n", range: NSRange(location: start, length: result.length - start)).location
             titles[topic.anchor] = NSRange(location: start, length: (length == NSNotFound ? result.length : length) - start)
         }
-        // Shortcuts look like keys.
-        let text = result.string
-        for match in text.matches(of: Manual.shortcut) {
-            result.addAttributes([.backgroundColor: Theme.wash, .kern: 0.5], range: NSRange(match.range, in: text))
+        // For those who read on.
+        if manual.chapters.indices.contains(place.chapter + 1) {
+            let next = manual.chapters[place.chapter + 1]
+            add("---\n\nNext: [\(next.title)](\(next.file))")
         }
+        markKeys(in: result)
         return result
+    }
+
+    /// Shortcuts look like keys, and what is typed gets the same box.
+    private func markKeys(in result: NSMutableAttributedString) {
+        let text = result.string, whole = NSRange(location: 0, length: result.length)
+        var boxes: [NSRange] = []
+        result.enumerateAttribute(.backgroundColor, in: whole) { colour, range, _ in if colour != nil { boxes.append(range) } }
+        result.removeAttribute(.backgroundColor, range: whole)
+        for match in text.matches(of: Manual.shortcut) { boxes.append(NSRange(match.range, in: text)) }
+        for key in Manual.namedKeys(in: text) {
+            let range = NSRange(key, in: text)
+            // Headings stay plain.
+            if let font = result.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont, font.pointSize < 15 { boxes.append(range) }
+        }
+        for range in boxes {
+            result.addAttribute(.manualBox, value: true, range: range)
+            // Room for the edges of the box.
+            result.addAttribute(.kern, value: 3, range: NSRange(location: NSMaxRange(range) - 1, length: 1))
+            if range.location > 0, (text as NSString).substring(with: NSRange(location: range.location - 1, length: 1)) != "\n" {
+                result.addAttribute(.kern, value: 3, range: NSRange(location: range.location - 1, length: 1))
+            }
+        }
     }
 
     func textView(_ textView: NSTextView, clickedOnLink link: Any, at index: Int) -> Bool {
@@ -258,6 +314,28 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
 
     override func cancelOperation(_ sender: Any?) { window?.performClose(sender) }
 
+    // MARK: Toolbar
+
+    private static let back = NSToolbarItem.Identifier("back"), forward = NSToolbarItem.Identifier("forward")
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.sidebarTrackingSeparator, Self.back, Self.forward] }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
+        guard id == Self.back || id == Self.forward else { return nil }
+        let isBack = id == Self.back, item = NSToolbarItem(itemIdentifier: id)
+        item.label = isBack ? "Back" : "Forward"
+        item.toolTip = isBack ? "Back (⌘[)" : "Forward (⌘])"
+        item.image = NSImage(systemSymbolName: isBack ? Theme.Icon.back : Theme.Icon.forward, accessibilityDescription: item.label)
+        item.isBordered = true
+        item.isNavigational = true
+        item.target = self
+        item.action = isBack ? #selector(goBack) : #selector(goForward)
+        return item
+    }
+
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool { item.action == #selector(goBack) ? !earlier.isEmpty : !later.isEmpty }
+
     // MARK: Searching
 
     func find(_ text: String) {
@@ -274,8 +352,10 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         nothing.isHidden = !rows.isEmpty
         isFilling = true
         table.reloadData()
+        // New results begin at the best one, also when the page on show is further down among them.
+        if !text.isEmpty { table.deselectAll(nil) }
         isFilling = false
-        markRow()
+        if text.isEmpty { markRow() }
         if !rows.isEmpty { table.scrollRowToVisible(max(0, table.selectedRow)) }
     }
 
@@ -343,6 +423,36 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         let cell = tableView.makeView(withIdentifier: ManualCell.id, owner: nil) as? ManualCell ?? ManualCell()
         cell.show(title, detail)
         return cell
+    }
+}
+
+nonisolated private extension NSAttributedString.Key {
+    /// A key, or something to type.
+    static let manualBox = NSAttributedString.Key("dev.btran.fxer.manualBox")
+}
+
+/// Draws small round boxes behind keys. A plain background would be as high as the line, with sharp corners.
+nonisolated private final class ManualLayout: NSLayoutManager {
+    var fill = NSColor.clear, corner: CGFloat = 0
+
+    override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
+        if let storage = textStorage, let container = textContainers.first {
+            storage.enumerateAttribute(.manualBox, in: characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)) { value, range, _ in
+                guard value != nil, let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont else { return }
+                // All of it, also when only a part is drawn anew.
+                var whole = NSRange()
+                _ = storage.attribute(.manualBox, at: range.location, longestEffectiveRange: &whole, in: NSRange(location: 0, length: storage.length))
+                let glyphs = glyphRange(forCharacterRange: whole, actualCharacterRange: nil)
+                enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
+                    let first = self.glyphIndex(for: NSPoint(x: rect.minX + 1, y: rect.midY), in: container)
+                    let baseline = self.lineFragmentRect(forGlyphAt: first, effectiveRange: nil).minY + self.location(forGlyphAt: first).y
+                    let box = NSRect(x: rect.minX - 3, y: baseline - font.capHeight - 4.5, width: rect.width + 3, height: font.capHeight + 9)
+                    self.fill.setFill()
+                    NSBezierPath(roundedRect: box.offsetBy(dx: origin.x, dy: origin.y), xRadius: self.corner, yRadius: self.corner).fill()
+                }
+            }
+        }
+        super.drawBackground(forGlyphRange: glyphs, at: origin)
     }
 }
 

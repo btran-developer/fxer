@@ -5,7 +5,7 @@ FXer notices when a folder belongs to a project: when it has git, or a file such
 ## The project bar
 <!-- find: header, branch, git, language, ahead, behind, worktree, root -->
 
-In a project, a slim bar above the files shows its name, what it is made with, the branch, and how many files changed. ↑ counts the commits you haven't pushed and ↓ those you haven't pulled, as of the last time git fetched.
+In a project, a slim bar above the files shows its name, what it is made with, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
 
 - Click the name, or press ⇧⌘↑, to go to the top folder of the project.
 - Click the number of changes to see them.
@@ -41,19 +41,19 @@ To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy
 | --- | --- |
 | M | Changed since the last commit |
 | A | Added, and will be part of the next commit |
-| U | New, and git doesn't know it yet |
+| U | New, and git doesn’t know it yet |
 | R | Renamed |
 | D | Deleted. You see these in What Changed |
 | ! | In conflict, and needs your decision |
 | Dot | Something inside this folder changed |
-| ? | FXer can't tell. This happens with some Git LFS files |
+| ? | FXer can’t tell. This happens with some Git LFS files |
 
 In a folder full of projects, each project has a small badge for its main language, such as JS, Py or Rs.
 
-## Run a project's commands
+## Run a project’s commands
 <!-- find: npm, scripts, make, just, cargo, test, build, start, dev server, terminal -->
 
-Press ⌥⌘R, or click **Run** in the project bar. You see the project's own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal. A few terminals, such as Warp, can't be handed a command. Then FXer copies it, and you paste it there.
+Press ⌥⌘R, or click **Run** in the project bar. You see the project’s own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal. A few terminals, such as Warp, can’t be handed a command. Then FXer copies it, and you paste it there.
 
 Nothing in a project ever runs by itself.
 

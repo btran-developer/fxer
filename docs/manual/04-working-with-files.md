@@ -44,7 +44,7 @@ Press F2, or click the name of a selected file once more, slowly. The name is se
 ## Delete files
 <!-- find: trash, remove, bin, recycle, empty trash, put back, restore -->
 
-⌘⌫ moves the selection to the Trash. FXer doesn't ask, because ⌘Z brings it back.
+⌘⌫ moves the selection to the Trash. FXer doesn’t ask, because ⌘Z brings it back.
 
 ## Undo and redo
 <!-- find: revert, mistake, restore, oops, history, bring back, accident -->

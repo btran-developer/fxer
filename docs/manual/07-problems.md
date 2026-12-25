@@ -1,4 +1,4 @@
-# When something isn't right
+# When something isn’t right
 
 ## macOS keeps a folder private
 <!-- find: permission, privacy, access denied, full disk access, can't open folder, not allowed, locked -->
@@ -7,19 +7,19 @@ macOS asks before it lets an app see folders such as Desktop, Documents and Down
 
 Click **Open Privacy Settings** there and allow FXer. Then go back and click **Try Again**. macOS may want to quit FXer first. Your tabs come back when you open it again.
 
-## A change doesn't show up
+## A change doesn’t show up
 <!-- find: refresh, reload, network, smb, server, nas, stale, not updating, missing file -->
 
-FXer notices changes by itself, but a network disk doesn't always report them. Press ⌘R to read the folder again.
+FXer notices changes by itself, but a network disk doesn’t always report them. Press ⌘R to read the folder again.
 
 If a file is still missing, it may be hidden. ⇧⌘. shows hidden files.
 
-## Undo says it can't
+## Undo says it can’t
 <!-- find: can't undo, has changed since, undo failed, undo empty -->
 
 FXer only undoes a step if the files are still as it left them. If one was edited, moved or deleted in the meantime, everything stays as it is and the message names the file. That step is then dropped, so ⌘Z goes on to the one before it.
 
-If there is nothing to undo at all, your Mac may have restarted. Undo doesn't last beyond that.
+If there is nothing to undo at all, your Mac may have restarted. Undo doesn’t last beyond that.
 
 ## “Show in Finder” still opens Finder
 <!-- find: other apps, not working, reveal, default -->
@@ -28,14 +28,14 @@ If there is nothing to undo at all, your Mac may have restarted. Undo doesn't la
 - Check that it is still on in Settings (⌘,). macOS or another app can change it back. FXer asks you about that when it starts.
 - Some apps always use Finder, above all when they open a folder rather than show a file.
 
-## The terminal can't find the command
+## The terminal can’t find the command
 <!-- find: command not found, fxer, path, zsh -->
 
-Open a new terminal window first, because an open one doesn't notice the new command.
+Open a new terminal window first, because an open one doesn’t notice the new command.
 
-If Settings says that no folder of yours is on the shell's PATH, make the folder `~/.local/bin`, add it to PATH in your shell's settings, and click **Set Up…** again.
+If Settings says that no folder of yours is on the shell’s PATH, make the folder `~/.local/bin`, add it to PATH in your shell’s settings, and click **Set Up…** again.
 
 ## No editor or terminal found
 <!-- find: missing editor, not listed, open in empty -->
 
-FXer lists the editors and terminals it knows how to start. If yours isn't there, open the file from Finder, or make that app the default for its kind of file. Return then opens the file in it.
+FXer lists the editors and terminals it knows how to start. If yours isn’t there, open the file from Finder, or make that app the default for its kind of file. Return then opens the file in it.

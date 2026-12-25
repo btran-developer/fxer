@@ -8,7 +8,7 @@ Press Space to look inside the selected file. The arrow keys move to the next on
 - **Code** is shown in colour.
 - **Markdown** is shown as a page. Switch to **Source** at the top to see it as written.
 - **JSON** is laid out so that you can read it.
-- **Everything else**, such as pictures and PDFs, uses Apple's Quick Look. ⌘Y uses it for any file.
+- **Everything else**, such as pictures and PDFs, uses Apple’s Quick Look. ⌘Y uses it for any file.
 
 To keep the preview open beside the list, press ⇧⌘P.
 

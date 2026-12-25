@@ -27,6 +27,8 @@ enum Theme {
     static let panel = NSColor.controlBackgroundColor
     static let line = NSColor.separatorColor
     static let wash = NSColor.quaternarySystemFill
+    /// Behind keys in the manual.
+    static let keyBox = NSColor.labelColor.withAlphaComponent(0.08)
 
     // For git, stacks and code.
     static let orange = colour(0xA85500, 0xF0A35E)

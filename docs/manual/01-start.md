@@ -2,7 +2,7 @@
 
 FXer shows the files on your Mac, like Finder. It also knows when a folder is a project, and helps you get around it.
 
-You don't have to read this manual from front to back. Press ⌘K in any window with files and type what you want to do, such as “rename” or “hidden files”. You get the command itself, and the page of this manual that explains it.
+You don’t have to read this manual from front to back. Press ⌘K in any window with files and type what you want to do, such as “rename” or “hidden files”. You get the command itself, and the page of this manual that explains it.
 
 ## Five keys worth knowing
 <!-- find: basics, tour, shortcuts, learn, tips, quick start -->
@@ -52,4 +52,4 @@ It is part of the app, so it works without a connection and always describes the
 ## Why is something dimmed?
 <!-- find: greyed out, grayed, disabled, unavailable, can't click, not available -->
 
-A dimmed command can't run right now. Press ⌘K and type its name: the reason is written next to it, such as “Nothing selected” or “Not in a project”.
+A dimmed command can’t run right now. Press ⌘K and type its name: the reason is written next to it, such as “Nothing selected” or “Not in a project”.

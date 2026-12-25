@@ -1,10 +1,10 @@
 # Features and limits
 
-Everything FXer can do, and what it can't do yet. This is a list to look things up in; the other pages explain how to use them.
+Everything FXer can do, and what it can’t do yet. This is a list to look things up in; the other pages explain how to use them.
 
 Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys.
 
-## What FXer can't do yet
+## What FXer can’t do yet
 <!-- find: missing, limits, limitations, not supported, icon view, gallery, tags, get info, compress, zip, batch rename, empty trash, put back, contents, commit -->
 
 | Not there | Until then |
@@ -32,7 +32,7 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
-| Git LFS | A ? means FXer can't tell whether the file changed |
+| Git LFS | A ? means FXer can’t tell whether the file changed |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
 | iCloud Drive, network and external disks | Little tested so far. Keep a backup of what you move there |
@@ -99,7 +99,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Difference | Space or ⇧⌘P in What Changed |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
-| Run | ⌥⌘R. The project's own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |
+| Run | ⌥⌘R. The project’s own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |
 
 ## Other apps, in short
 
@@ -135,4 +135,4 @@ The first of these are also on the screen under Help ▸ Welcome to FXer.
 
 - Light and dark follow your Mac.
 - Rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
-- Everything you can use has a name for VoiceOver, and FXer's own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
+- Everything you can use has a name for VoiceOver, and FXer’s own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
