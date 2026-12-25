@@ -49,6 +49,9 @@ enum SelfTest {
             while let next = view, next !== table, next !== browser.sidebar.table, seen < 50 { view = next.nextValidKeyView; seen += 1 }
             return view === browser.sidebar.table
         }
+        var stop: NSView? = table.nextValidKeyView, way: [String] = []
+        while let next = stop, next !== table, way.count < 20 { way.append(String(describing: Swift.type(of: next))); stop = next.nextValidKeyView }
+        print("note  Tab leads from the list to: \(way)")
         await press("b")
         await check("typing selects") { names() == ["beta"] }
         await press("\r")
@@ -771,7 +774,7 @@ enum SelfTest {
         await press(down)
         await check("down in between") { model.path == base + "/a" && selected() == ["a name long enough to need a wider column than the others do.txt"] && shown() == ["columns", "a"] }
         await check("dividers have a strip of their own") { view.panes.allSatisfy { $0.divider.frame.minX >= $0.scroll.frame.maxX && $0.divider.frame.width >= 8 } }
-        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == Theme.columnWidths.lowerBound && view.panes[1].frame.width == Theme.columnWidths.upperBound }
+        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == view.panes[0].fittingWidth && view.panes[0].frame.width < Theme.columnWidths.upperBound && view.panes[1].frame.width == Theme.columnWidths.upperBound }
         if view.panes.count == 2 {
             view.panes[1].divider.onDrag?(-100)
             await check("dragging a divider sets the width") { view.panes[1].frame.width == Theme.columnWidths.upperBound - 100 }

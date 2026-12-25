@@ -15,7 +15,11 @@ final class PreviewView: NSView {
 
     let title = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
-    let mode = NSSegmentedControl(labels: ["Read", "Source"], trackingMode: .selectOne, target: nil, action: nil)
+    let mode = {
+        let made = NSSegmentedControl(labels: ["Read", "Source"], trackingMode: .selectOne, target: nil, action: nil)
+        made.selectedSegmentBezelColor = Theme.accent
+        return made
+    }()
     let code = CodeView()
     let prose = CodeTextView(usingTextLayoutManager: false)
     private let proseScroll = NSScrollView()

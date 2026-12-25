@@ -219,8 +219,8 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
 
         icon.image = IconProvider.shared.icon(for: item) { [weak self] image in
             guard let self, shownPath == item.path else { return }
-            icon.image = image
-            showColours()
+            // The lighter folder stays in a chosen row.
+            icon.image = image === Pictures.folder && backgroundStyle == .emphasized ? Pictures.chosenFolder : image
         }
         showColours()
     }
@@ -232,17 +232,19 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
 
     private func showColours() {
         let isOnBlue = backgroundStyle == .emphasized
-        title.textColor = isOnBlue ? Theme.onAccent : titleColour
-        target.textColor = isOnBlue ? Theme.onAccentSecondary : targetColour
+        // Setting a colour draws the text again, even when it is the same one.
+        func ink(_ label: NSTextField, _ colour: NSColor) { if label.textColor !== colour { label.textColor = colour } }
+        ink(title, isOnBlue ? Theme.onAccent : titleColour)
+        if !target.isHidden { ink(target, isOnBlue ? Theme.onAccentSecondary : targetColour) }
         if isStruck {
             title.attributedStringValue = NSAttributedString(string: title.stringValue, attributes: [
-                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: title.textColor!, .font: title.font!,
+                .strikethroughStyle: NSUnderlineStyle.single.rawValue, .foregroundColor: isOnBlue ? Theme.onAccent : titleColour, .font: title.font!,
             ])
         }
         if hasDrop { drop.contentTintColor = isOnBlue ? Theme.onAccent : Theme.mark }
         if isOnBlue, icon.image === Pictures.folder { icon.image = Pictures.chosenFolder }
         if !isOnBlue, icon.image === Pictures.chosenFolder { icon.image = Pictures.folder }
-        mark.textColor = isOnBlue ? Theme.onAccent : markColour
+        if !mark.stringValue.isEmpty { ink(mark, isOnBlue ? Theme.onAccent : markColour) }
         if hasStack { stack.isOnBlue = isOnBlue }
         if hasArrow { arrow.contentTintColor = isOnBlue ? Theme.onAccent : Theme.secondary }
     }

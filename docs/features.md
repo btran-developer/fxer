@@ -19,7 +19,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Jump by typing | Type a few letters | Selects the first name that starts like that. | 🤖 |
 | Sidebar | Click; Tab moves there and back | Home, Desktop, Documents, Downloads, dev, Applications and all disks. Hide it with ⌃⌘S. | 🤖 keys, ✋ mouse, disks |
 | Places | Go menu: ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⌥⌘L Downloads, ⇧⌘A Applications | Goes there. | ✋ |
-| Path at the bottom | Click any part | Goes there. In a narrow window the first parts become “…”. The right side counts items and selected size. | ✋ |
+| Path at the bottom | Click any part; drops of rain stand between them | Goes there. In a narrow window the first parts become “…”. The right side counts items and selected size. | ✋ |
 | Tabs and windows | ⌘T, ⌘N, ⌘W | A new tab or window shows the same folder. | 🤖 |
 | Live updates | Change files elsewhere | They appear by themselves; selection and scroll position stay. ⌘R reads again. | 🤖 |
 
@@ -33,7 +33,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Columns | ⌘3 | Each folder opens a column to the right, a file shows its preview at the end. → goes in, ← goes back. | 🤖 |
 | Column width | Drag the line between columns; double-click it | As wide as the names, within limits; dragging sets it, double-clicking fits it. The line has its own strip, so a scroll bar can't cover it. | 🤖 simulated, ✋ mouse |
 | Hidden files | ⇧⌘. | Shows or hides them everywhere. In projects, useful ones such as `.github` and `.env` always show. | 🤖 |
-| Full screen | ⌃⌘F | | ✋ |
+| Full screen | ⌃⌘F | The sky fills the screen, too. | ✋ |
 
 Each tab remembers its view. What Changed and subfolder results are always a list.
 **Limits:** no icon or gallery view. Widths of single columns last until the tab is closed.
@@ -52,7 +52,7 @@ Each tab remembers its view. What Changed and subfolder results are always a lis
 | Undo, redo | ⌘Z ⇧⌘Z | Up to 100 steps. The menu names the step. Refused if something has changed since, and it says what. | 🤖 |
 | Name already there | Paste or drop | Keep Both, Merge Folders, Replace, Skip or Cancel, for one or for all. Replaced files go to the Trash. | 🤖 answers, ✋ the dialog |
 | Drag and drop | Drag to a folder, column, sidebar or other app | Moves on the same disk, copies to another one. Option copies, Command moves. Holding over a folder opens it. | 🤖 simulated, ✋ mouse |
-| Long operations | Copy something large | Progress and a stop button appear after half a second. Stopping leaves no half files. | 🤖 on disk images, ✋ real drives |
+| Long operations | Copy something large | Progress and a stop button appear after half a second. A small sun says when it is done. Stopping leaves no half files. | 🤖 on disk images, ✋ real drives |
 | Several files | Select several | All of the above works on all of them. | 🤖 |
 
 **FXer never overwrites or deletes for good.** What it replaces or removes goes to the Trash.
@@ -86,9 +86,9 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 
 | Feature | How | What should happen | |
 | --- | --- | --- | --- |
-| Project bar | Open a project | Name, what it is made with, branch, commits ahead or behind, number of changes. | 🤖 |
+| Project bar | Open a project | Name, what it is made with, branch, commits ahead or behind, and the weather: “All clean”, “5 changes”, or “2 conflicts” in red. | 🤖 |
 | Project root | ⇧⌘↑ | | 🤖 |
-| Marks beside files | Look at the letters | M changed, A added, U new, R renamed, D deleted, ! conflict, a dot for changes inside a folder. ? means FXer can't tell, for some Git LFS files. | 🤖 |
+| Marks beside files | Look at the letters | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder. ? means FXer can't tell, for some Git LFS files. | 🤖 |
 | What changed | ⌘G, or click the number | Conflicts, Staged, Not Staged, Untracked. Without git: files from the last hour or day. | 🤖 |
 | The difference | Space or ⇧⌘P in What Changed | Added and removed lines, in colour. | 🤖 |
 | Generated folders | Look at the last row | `node_modules`, `dist` and the like fold into one quiet row with their size. → or Return unfolds it. View ▸ Quiet Folders turns it off. | 🤖 |
@@ -134,6 +134,7 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 
 | Setting | Default |
 | --- | --- |
+| Scenery: Full, Soft or Off | Full |
 | Return key: opens, or renames as in Finder | Opens |
 | Editor (⇧⌘E), Terminal (⇧⌘T) | The first one found |
 | “Show in Finder” in other apps opens FXer | Off |
@@ -151,9 +152,29 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 - Generated folders fold together, and useful dotfiles show in projects.
 - “Replace” keeps the old file in the Trash.
 
+## The weather
+
+The sky behind the sidebar and the toolbar shows the state of the project you are in. It says nothing that the words in the project bar don't say, too.
+
+| Sky | What git says | In the project bar |
+| --- | --- | --- |
+| Clear, with the sun out | Nothing to commit | A sun, “All clean” |
+| Light rain | Changes that are not committed yet | A rain cloud, “5 changes” |
+| Storm | Files in conflict, which need your decision | A storm cloud, “2 conflicts” in red |
+| Still, a few clouds | No project, no git, or git can't tell | None, or its own words |
+
+| Feature | How | What should happen | |
+| --- | --- | --- | --- |
+| Change of weather | Change a file, commit it | The sky crosses over in a second. Otherwise nothing in it ever moves, and with Reduce Motion it changes at once. | 🤖, ✋ how it feels |
+| Night | Dark mode | The same weather at night, with a pale moon when it is clear. | 🤖 |
+| Clouds and text | Make the window small, hide the sidebar | Clouds make way for names and never cross them. Text stays readable in every weather, by day and by night. | 🤖 measured, ✋ how it looks |
+| Scenery | Settings, or View ▸ Scenery | Full, Soft (fainter) or Off (plain colours; the words and small icons stay). Off by itself while the Mac increases contrast or reduces transparency. | 🤖, ✋ the Mac's own settings |
+
+All of it was drawn for FXer. The font of the titles is Zen Maru Gothic, under the SIL Open Font License, which is inside the app.
+
 ## Look, feel and access
 
 - Light and dark follow the Mac. Rows glide after sorting, undo and live changes. Reduce Motion turns that off. 🤖 the movement, ✋ how it feels
-- Everything usable has a name for VoiceOver, and FXer's own colours were measured for contrast. 🤖, ✋ with VoiceOver itself
+- Everything usable has a name for VoiceOver, and every colour of text is measured for contrast where it is used, on the sky as well. 🤖, ✋ with VoiceOver itself
 
 What needs a real mouse, drive, network or iCloud is listed step by step in [daily-use-checklist.md](daily-use-checklist.md).

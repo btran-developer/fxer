@@ -201,7 +201,11 @@ final class ChangesBar: NSView {
     var onScope: ((BrowserModel.ChangeScope) -> Void)?
     let title = NSTextField(labelWithString: "What Changed")
     let status = NSTextField(labelWithString: "")
-    let scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
+    let scopes = {
+        let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
+        made.selectedSegmentBezelColor = Theme.accent
+        return made
+    }()
 
     init() {
         super.init(frame: .zero)

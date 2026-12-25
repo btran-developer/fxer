@@ -11,6 +11,12 @@ final class SelectedRowView: NSTableRowView {
         set { super.isEmphasized = newValue }
     }
 
+    /// Most rows are not chosen. Those have nothing to draw, which scrolling notices.
+    override var wantsUpdateLayer: Bool { !isSelected && !isTargetForDropOperation }
+    override func updateLayer() { layer?.contents = nil }
+    override var isSelected: Bool { didSet { if isSelected != oldValue { needsDisplay = true } } }
+    override var isTargetForDropOperation: Bool { didSet { if isTargetForDropOperation != oldValue { needsDisplay = true } } }
+
     override func drawSelection(in dirtyRect: NSRect) {
         guard selectionHighlightStyle != .none else { return }
         // Columns can be wider than the list. The end of the row is where it can be seen.

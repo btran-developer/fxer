@@ -54,9 +54,7 @@ enum DevTools {
             KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
         }
         // No personal places or disk names in pictures.
-        SidebarViewController.fixedRows = [.header("Favourites")]
-            + SidebarViewController.favourites.map { .place(name: $0.name, symbol: $0.symbol, path: $0.path) }
-            + [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
+        SidebarViewController.fixedRows = sampleRows
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
 
         Task {
@@ -76,6 +74,12 @@ enum DevTools {
             exit(0)
         }
         return true
+    }
+
+    static var sampleRows: [SidebarViewController.Row] {
+        [.header("Favourites")]
+            + SidebarViewController.favourites.map { .place(name: $0.name, symbol: $0.symbol, path: $0.path) }
+            + [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
     }
 
     private static func snapshot(_ folder: String, to output: String, select: String?) async {
@@ -129,10 +133,14 @@ enum DevTools {
         }
         if arguments.contains("--real") {
             guard let window = arguments.contains("--panel") ? browser.previewPanel : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
+            // Takes the keyboard for a moment, so only when nobody is using the Mac.
+            if arguments.contains("--active") { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
+            if arguments.contains("--full-screen") { window.toggleFullScreen(nil); try? await Task.sleep(for: .seconds(3)) }
             // Movements have to be over.
             try? await Task.sleep(for: .seconds(1.2))
-            guard let image = realPicture(of: window) else { fail("the window server gave no picture") }
-            let bitmap = NSBitmapImageRep(cgImage: image)
+            // With what floats above it: the palette, or the toolbar in full screen, which is a window of its own there.
+            let isWhole = arguments.contains("--full-screen") || arguments.contains("--whole")
+            guard let bitmap = isWhole ? wholePicture(of: browser.window!) : realPicture(of: window).map({ NSBitmapImageRep(cgImage: $0) }) else { fail("the window server gave no picture") }
             do { try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: output)) } catch { fail("\(error)") }
             print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
             return
@@ -169,6 +177,21 @@ enum DevTools {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
         // Only this window, without its shadow, at full resolution.
         return unsafeBitCast(symbol, to: Function.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
+    }
+
+    private static func wholePicture(of main: NSWindow) -> NSBitmapImageRep? {
+        let scale = main.backingScaleFactor, area = main.frame
+        guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(area.width * scale), pixelsHigh: Int(area.height * scale), bitsPerSample: 8, samplesPerPixel: 4,
+                                            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        context.cgContext.scaleBy(x: scale, y: scale)
+        for window in NSApp.orderedWindows.reversed() + NSApp.windows.filter({ !NSApp.orderedWindows.contains($0) }) where window.isVisible && window.frame.intersects(area) {
+            guard let image = realPicture(of: window) else { continue }
+            context.cgContext.draw(image, in: window.frame.offsetBy(dx: -area.minX, dy: -area.minY))
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap
     }
 
     private static func snapshotConflict(_ folder: String, _ item: String, to output: String) async {
@@ -220,6 +243,29 @@ enum DevTools {
         let sorted = times.dropFirst().sorted()
         print(String(format: "rows: %d, first: %.1f ms, then median: %.1f ms, slowest: %.1f ms",
                      browser.model.items.count, times[0], sorted[sorted.count / 2], sorted.last!))
+
+        // One frame each: what dragging the window's corner and scrolling ask for.
+        func frames(_ what: String, _ step: (Int) -> Void) async {
+            var times: [Double] = []
+            for index in 0..<120 {
+                let begin = ContinuousClock.now
+                step(index)
+                browser.window?.displayIfNeeded()
+                CATransaction.flush()
+                times.append((ContinuousClock.now - begin) / .milliseconds(1))
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            times.sort()
+            print(String(format: "%@: median %.1f ms a frame, 95%%: %.1f ms, slowest: %.1f ms", what, times[60], times[114], times[119]))
+        }
+        guard let window = browser.window else { return }
+        let frame = window.frame
+        await frames("resizing") { index in
+            let more = CGFloat(index < 60 ? index : 120 - index) * 6
+            window.setFrame(NSRect(x: frame.minX, y: frame.minY, width: frame.width + more, height: frame.height + more / 2), display: true)
+        }
+        let list = browser.list.table
+        await frames("scrolling") { index in list.scroll(NSPoint(x: 0, y: CGFloat(index) * 400)) }
     }
 
     /// From opening a repository to its rows, and to git's answer showing in the header.

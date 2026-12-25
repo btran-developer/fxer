@@ -123,7 +123,9 @@ final class Pane: NSView, BrowserModelDelegate {
     var fittingWidth: CGFloat {
         let longest = rows.compactMap(\.item).sorted { $0.name.utf16.count > $1.name.utf16.count }.prefix(20)
         let font = Theme.font(13)
-        let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width }.max() ?? 120
+        // Folders of projects have a mark after their name.
+        let mark: CGFloat = model.project == nil ? 22 + Theme.rowGap : 0
+        let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width + ($0.isFolder ? mark : 0) }.max() ?? 120
         // Icon, gaps, the mark, the arrow and the table's own margins.
         return min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Theme.columnWidths.lowerBound), Theme.columnWidths.upperBound)
     }

@@ -10,6 +10,9 @@ enum SkyCheck {
     static func run(_ browser: BrowserWindowController, in root: String) async {
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
+        // All of them, as on a real Mac.
+        SidebarViewController.fixedRows = DevTools.sampleRows
+        browser.sidebar.reload()
         await weather(browser, root + "/sky")
         await setting(browser)
         await contrast(browser)

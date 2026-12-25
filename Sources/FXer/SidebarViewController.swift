@@ -70,6 +70,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         scroll.documentView = table
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
         scroll.automaticallyAdjustsContentInsets = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         view = NSView(frame: NSRect(x: 0, y: 0, width: 190, height: 600))

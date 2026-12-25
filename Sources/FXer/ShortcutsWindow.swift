@@ -51,6 +51,7 @@ struct ShortcutsView: View {
             }
         }
         .padding(28)
+        .background(Color(nsColor: Theme.page))
     }
 }
 
