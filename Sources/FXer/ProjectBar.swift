@@ -299,6 +299,11 @@ final class ChangesBar: NSView {
         seen.toolTip = "Compare with how the files are now from here on"
         seen.onClick = { [weak self] in self?.onSeen?() }
         unsee.onClick = { [weak self] in self?.onUnsee?() }
+        // Even while this bar is hidden, what can't get narrower keeps the window wide.
+        for (view, priority) in [(unsee, 250), (seen, 300)] as [(NSView, Float)] {
+            view.isHidden = true
+            view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
+        }
         let done = BarButton()
         done.surface = .filled
         done.set("Done")
