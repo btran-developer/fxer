@@ -334,6 +334,13 @@ final class ColumnsView: NSView {
         let made = ColumnLayout(panes.map { $0.chosenWidth ?? $0.fittingWidth }, active: index,
                                 preview: showsPreview ? Settings.previewWidth.map { CGFloat($0) } ?? ColumnLayout.previewWidth(in: total) : nil, total: total)
         arrangement = made
+        for (pane, width) in zip(panes, made.columns) where width > ColumnLayout.strip {
+            pane.isHidden = false
+            pane.setStrip(false)
+        }
+        // AppKit gives the keyboard of a view that is hidden to its neighbour, and that would open the neighbour's folder.
+        if let focused = window?.firstResponder as? NSView, let active,
+           zip(panes, made.columns).contains(where: { $1 <= ColumnLayout.strip && focused.isDescendant(of: $0) }) { window?.makeFirstResponder(active.table) }
         var x: CGFloat = 0
         for (pane, width) in zip(panes, made.columns) {
             pane.isHidden = width == 0

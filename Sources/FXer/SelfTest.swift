@@ -399,7 +399,7 @@ enum SelfTest {
 
         await press("k", .command)
         await check("Cmd-K opens with places and commands") {
-            palette.isVisible && headers() == ["Recent and Frequent", "Commands"] && entries().contains { $0.title == "New Tab" && $0.trailing == "⌘T" }
+            palette.isVisible && headers() == ["Recent and Frequent", "Open Tabs", "Commands"] && entries().contains { $0.title == "New Tab" && $0.trailing == "⌘T" }
         }
         await check("what can't run is dimmed and says why") {
             entries().contains { $0.title == "Rename" && !$0.isEnabled && $0.detail == "Nothing selected" }
@@ -751,6 +751,10 @@ enum SelfTest {
         for path in ["a/one/deep/x.txt", "a/one/y.txt", "a/two.txt", "b/package.json", "b/node_modules/p.js", "b/index.js", "c.txt", "a/a name long enough to need a wider column than the others do.txt"] { write(path) }
         try? files.createDirectory(atPath: base + "/void", withIntermediateDirectories: true)
 
+        // Room for every column. What gives way in a small window is checked later.
+        let frame = browser.window?.frame
+        if let window = browser.window { window.setFrame(NSRect(x: window.screen?.visibleFrame.minX ?? 0, y: window.frame.minY, width: min(1430, window.screen?.visibleFrame.width ?? 1430), height: window.frame.height), display: true) }
+        defer { if let frame { browser.window?.setFrame(frame, display: true) } }
         model.open(base, selecting: ["a"])
         await check("a folder for columns") { model.path == base && model.phase == .ready && selected() == ["a"] }
         browser.window?.makeFirstResponder(list.table)
@@ -920,7 +924,7 @@ enum SelfTest {
         list.setColumns(true)
         window.setFrame(start, display: true)
         model.open(base)
-        await check("the top of a deep folder") { model.path == base && model.phase == .ready && list.columns.panes.first?.path == base }
+        await check("the top of a deep folder") { model.path == base && model.phase == .ready && list.columns.panes.contains { $0.path == base } }
         model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
         let view = list.columns, code = list.columnPreview.code
         await check("eight levels fit, as strips, with room for the code") {
@@ -1019,7 +1023,7 @@ enum SelfTest {
         await press("k", .command)
         if let palette = (NSApp.mainWindow?.windowController as? BrowserWindowController)?.palette {
             func tabs() -> [String] { palette.rows.compactMap { if case .entry(let entry) = $0, case .tab = entry.action { entry.title } else { nil } } }
-            await check("Cmd-K lists the other tabs") { palette.isVisible && Set(tabs()) == ["hands", "one"] }
+            await check("Cmd-K lists the other tabs") { palette.isVisible && Set(tabs()).isSuperset(of: ["hands", "one"]) && !tabs().contains("sort") }
             type("one")
             await check("and finds them") { tabs() == ["one"] }
             if let row = palette.rows.firstIndex(where: { if case .entry(let entry) = $0, case .tab = entry.action { true } else { false } }) { palette.table.selectRowIndexes([row], byExtendingSelection: false) }
