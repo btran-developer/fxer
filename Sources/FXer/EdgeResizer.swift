@@ -140,10 +140,10 @@ final class EdgeResizer: NSResponder {
     }
 
     /// The arrow, or what the view there wants, which was not told while the pointer was in the zone.
+    /// Never with `invalidateCursorRects`: macOS then shows the resize arrows again, while `NSCursor.current` says they are gone.
     private func restore(at place: NSPoint) {
         NSCursor.arrow.set()
-        guard let below = surroundings.window(place), let content = below.contentView, let frame = content.superview else { return }
-        below.invalidateCursorRects(for: content)
+        guard let below = surroundings.window(place), let frame = below.contentView?.superview else { return }
         let point = below.convertPoint(fromScreen: place)
         guard let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                              windowNumber: below.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) else { return }

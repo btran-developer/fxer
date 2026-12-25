@@ -182,6 +182,8 @@ final class ColumnDivider: NSView {
     }
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+    /// Asked for by `EdgeResizer`, when the pointer comes from the window's edge.
+    override func cursorUpdate(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -251,6 +253,8 @@ final class ColumnStrip: NSView {
     }
 
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    /// Asked for by `EdgeResizer`, when the pointer comes from the window's edge.
+    override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

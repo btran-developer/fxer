@@ -171,7 +171,7 @@ enum EdgeCheck {
     }
 
     /// Needs a Mac that nobody is using. Without the permission to post events, which this never asks for, it moves the pointer
-    /// itself and tells the window where it came in, but not that it left. Then it can't drag.
+    /// itself and tells the window where it came in, but not that it left. Drags are then handed to the window as well.
     static func onScreen(_ folder: String) async -> Never {
         let browser = AppDelegate.shared.openWindow(at: folder)
         guard let window = browser.window as? BrowserWindow, let main = NSScreen.screens.first else { exit(1) }
@@ -180,16 +180,25 @@ enum EdgeCheck {
         let before = NSEvent.mouseLocation
         func global(_ point: NSPoint) -> CGPoint { CGPoint(x: point.x, y: main.frame.maxY - point.y) }
         let canPost = CGPreflightPostEventAccess()
-        print(canPost ? "moving the real pointer" : "moving the real pointer without events: no dragging (Privacy & Security > Accessibility)")
+        print(canPost ? "moving the real pointer" : "moving the real pointer, with events only from here (Privacy & Security > Accessibility)")
         func post(_ type: CGEventType, _ point: NSPoint, pause: Int = 40) async {
             if canPost { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: global(point), mouseButton: .left)?.post(tap: .cghidEventTap) } else {
                 CGWarpMouseCursorPosition(global(point))
-                if window.frame.contains(point) { window.edges.mouseMoved(with: event(.mouseMoved, point, in: window)) }
+                switch type {
+                case .leftMouseDown: window.sendEvent(event(.leftMouseDown, point, in: window))
+                case .leftMouseDragged: window.sendEvent(event(.leftMouseDragged, point, in: window))
+                case .leftMouseUp: window.sendEvent(event(.leftMouseUp, point, in: window))
+                default: if window.frame.contains(point) { window.edges.mouseMoved(with: event(.mouseMoved, point, in: window)) }
+                }
             }
             try? await Task.sleep(for: .milliseconds(pause))
         }
         /// What is really on the screen, whoever set it.
         func shown() -> Data? { NSCursor.currentSystem?.image.tiffRepresentation }
+        func pointer(_ name: String, _ isRight: Bool) {
+            check(name, isRight)
+            if !isRight { print("     at \(NSEvent.mouseLocation), on the screen \(NSCursor.currentSystem?.image.size ?? .zero), for FXer \(NSCursor.current.image.size), edges \(window.edges.edges.rawValue), active \(NSApp.isActive)") }
+        }
         window.setFrame(start, display: true)
         try? await Task.sleep(for: .milliseconds(800))
         for place in places {
@@ -201,23 +210,18 @@ enum EdgeCheck {
                     let usual = shown()
                     await post(.mouseMoved, point(place, 2, of: start), pause: 150)
                     let arrows = shown()
-                    check("the screen shows arrows before going \(how)", usual != nil && arrows != nil && arrows != usual)
+                    pointer("the screen shows arrows before going \(how)", usual != nil && arrows != nil && arrows != usual)
                     if isSlow { for step in 1...20 { await post(.mouseMoved, point(place, 2 + (depth - 2) * CGFloat(step) / 20, of: start), pause: 16) } } else { await post(.mouseMoved, point(place, depth, of: start)) }
                     try? await Task.sleep(for: .milliseconds(150))
-                    check("and none after going \(how)", shown() != arrows && !showsArrows && window.isMovable)
+                    pointer("and none after going \(how)", shown() == usual && !showsArrows && window.isMovable)
                 }
             }
-        }
-        if !canPost {
-            await post(.mouseMoved, before)
-            window.close()
-            print("\(count - failures) of \(count) right, with the real pointer but without events")
-            exit(failures == 0 ? 0 : 1)
         }
         for place in places {
             for depth in [1, 4] as [CGFloat] {
                 window.setFrame(start, display: true)
-                await post(.mouseMoved, NSPoint(x: start.midX, y: start.midY))
+                await post(.mouseMoved, NSPoint(x: start.midX, y: start.midY), pause: 150)
+                let usual = shown()
                 // In steps, as a hand comes.
                 let goal = point(place, depth, of: start)
                 for step in 1...10 { await post(.mouseMoved, NSPoint(x: start.midX + (goal.x - start.midX) * CGFloat(step) / 10, y: start.midY + (goal.y - start.midY) * CGFloat(step) / 10)) }
@@ -229,14 +233,15 @@ enum EdgeCheck {
                 await post(.leftMouseUp, end)
                 try? await Task.sleep(for: .milliseconds(150))
                 check("dragging \(place.name) resizes", window.frame.width == start.width + (place.x == 0.5 ? 0 : 40) && window.frame.height == start.height + (place.y == 0.5 ? 0 : 40))
-                let arrows = shown()
+                await post(.mouseMoved, NSPoint(x: start.midX, y: start.midY), pause: 150)
+                pointer("no arrows after dragging \(place.name) and back to the middle", shown() == usual && !showsArrows)
                 await post(.mouseMoved, NSPoint(x: end.x + (place.x - 0.5) * 120, y: end.y + (place.y - 0.5) * 120), pause: 150)
-                check("no arrows after dragging \(place.name) and going on", shown() != arrows && !showsArrows)
+                pointer("no arrows after dragging \(place.name) and going on", shown() == usual && !showsArrows)
             }
         }
         await post(.mouseMoved, before)
         window.close()
-        print("\(count - failures) of \(count) right, with the real pointer")
+        print("\(count - failures) of \(count) right, with the real pointer\(canPost ? "" : " but events only from here")")
         exit(failures == 0 ? 0 : 1)
     }
 }
