@@ -348,7 +348,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             active.isAhead = false
             let selection = isAhead ? active.selectedKeys : state.selection, anchor = isAhead ? scrollAnchor() : nil
             replaceRows(makeRows(active), selecting: selection)
-            if selectsFirst { selectsFirst = false; if table.selectedRow < 0 { selectFirst() } }
+            if selectsFirst {
+                selectsFirst = false
+                // While steps wait, nothing is selected: Cmd-Delete typed behind them is not meant for what they only pass.
+                if table.selectedRow < 0, active.stepsRight == 0 { selectFirst() }
+            }
             keyboardView.layoutSubtreeIfNeeded()
             if isAhead {
                 restore(anchor)
@@ -478,7 +482,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         switch (isRight, isEarly) {
         case (true, true): active.stepsRight += 1
         case (true, false): goRight()
-        case (false, _) where active.stepsRight > 0: active.stepsRight -= 1
+        case (false, _) where active.stepsRight > 0:
+            active.stepsRight -= 1
+            if active.stepsRight == 0, model.phase == .ready, table.selectedRow < 0 { selectFirst() }
         case (false, _): model.goUp()
         }
         return true
@@ -1056,11 +1062,16 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
+    /// Right arrows are waiting, so this folder is only passed through.
+    var isPassing: Bool { active.stepsRight > 0 }
+
     /// Takes the steps that were asked for while the folder was being read.
     private func catchUp(_ pane: Pane) {
         var steps = pane.stepsRight
         pane.stepsRight = 0
-        guard pane === active, model.phase == .ready else { return }
+        // Whoever has selected something meanwhile wants to stay.
+        guard steps > 0, pane === active, model.phase == .ready, table.selectedRow < 0 else { return }
+        selectFirst()
         while steps > 0 {
             let before = active
             goRight()

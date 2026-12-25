@@ -346,6 +346,30 @@ extension SelfTest {
         await start("and once more")
         for _ in 0..<6 { await press(right) }
         await check("they end at a file") { at() == base + "/there/one/deep x.txt" && model.phase == .ready }
+
+        // Cmd-Delete right behind them: at once, and in the moment when the rows are there and the steps are not taken yet.
+        let there = ["one", "one/deep", "one/deep/x.txt", "one/y.txt", "two.txt"].map { base + "/there/" + $0 }
+        func isWhole() -> Bool { there.allSatisfy(files.fileExists) && OperationCenter.shared.active.isEmpty }
+        await start("at the start for Cmd-Delete")
+        for _ in 0..<2 { await press(right) }
+        await press("\u{8}", .command)
+        await check("Cmd-Delete right behind two arrows") { at() == base + "/there/one deep" && model.phase == .ready }
+        await check("trashes nothing") { isWhole() }
+        await start("and again")
+        let arrival = list.onArrival
+        var chosen: [String] = [], refused: [String?] = []
+        list.onArrival = {
+            arrival?()
+            guard model.path == base + "/there" else { return }
+            chosen = list.selectedItems.map(\.name)
+            refused = [#selector(BrowserWindowController.trashSelection), #selector(BrowserWindowController.cut(_:)), #selector(BrowserWindowController.renameSelection),
+                       #selector(BrowserWindowController.newFolder)].map(browser.obstacle(to:))
+            browser.trashSelection(nil)
+        }
+        for _ in 0..<2 { await press(right) }
+        await check("nor while the steps are still waiting") { at() == base + "/there/one deep" && model.phase == .ready }
+        list.onArrival = arrival
+        await check("when nothing is selected and commands say why") { isWhole() && chosen.isEmpty && refused.count == 4 && !refused.contains(nil) }
         list.setStyle(usual)
     }
 

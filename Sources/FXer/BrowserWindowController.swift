@@ -681,7 +681,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
         let selected = list.selectedItems
         let unreadable: String? = switch model.phase {
-        case .ready: nil
+        case .ready: list.isPassing ? "Still opening a folder" : nil
         case .loading: "Still reading this folder"
         case .failed: "This folder can’t be read"
         }
