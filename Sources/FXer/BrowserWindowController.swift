@@ -85,11 +85,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             table.menu = MainMenu.context()
         }
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
-<<<<<<< HEAD
         palette.onTopic = { ManualWindowController.show($0) }
-=======
         palette.onTab = { $0.makeKeyAndOrderFront(nil) }
->>>>>>> origin/main
         palette.onCommand = { [weak self] item in
             guard let action = item.action else { return }
             self?.window?.makeKey()
