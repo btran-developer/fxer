@@ -11,6 +11,8 @@ mkdir "$DIR/files"
 EXTENSIONS=(txt swift ts json png md log yml)
 for i in $(seq 1 "${COUNT:-10000}"); do : > "$DIR/files/File $i.${EXTENSIONS[$((i % 8))]}"; done
 "$BIN" --measure --folder "$DIR/files"
+echo "as icons:"
+"$BIN" --measure --icons --folder "$DIR/files"
 # The same in a repository with a project in it, some changes and a generated folder.
 mkdir "$DIR/project"
 cp -R "$DIR/files" "$DIR/project/repo"

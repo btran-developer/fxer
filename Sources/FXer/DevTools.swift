@@ -284,7 +284,7 @@ enum DevTools {
             let more = CGFloat(index < 60 ? index : 120 - index) * 6
             window.setFrame(NSRect(x: frame.minX, y: frame.minY, width: frame.width + more, height: frame.height + more / 2), display: true)
         }
-        let list = browser.list.table
+        let list: NSView = browser.list.isGridShown ? browser.list.grid : browser.list.table
         await frames("scrolling") { index in list.scroll(NSPoint(x: 0, y: CGFloat(index) * 400)) }
     }
 

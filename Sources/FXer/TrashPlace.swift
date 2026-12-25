@@ -21,6 +21,7 @@ enum TrashPlace {
         case .move(let paths, to: path): .trash(paths)
         case .copy(_, let folder) where contains(folder), .move(_, let folder) where contains(folder): nil
         case .trash(let paths) where paths.contains(where: contains): nil
+        case .extract(let paths, _) where paths.contains(where: contains), .compress(let paths) where paths.contains(where: contains): nil
         default: request
         }
     }

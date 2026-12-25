@@ -1,4 +1,4 @@
-# Everything FXer does (0.5.2)
+# Everything FXer does (0.6.0)
 
 Work through this at your own pace, with files that don't matter first. Written from the app's menus and code.
 
@@ -17,7 +17,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Enclosing folder | ⌘↑, the ↑ button | Goes up, with the folder you came from selected. | 🤖 |
 | Back, forward | ⌘[ ⌘], the arrow buttons | Selection and scroll position come back. | 🤖 |
 | Jump by typing | Type a few letters | Selects the first name that starts like that. | 🤖 |
-| Sidebar | Click; Tab moves there and back | Your favourites and all disks. Hide it with ⌥⌘S; ⌃⌘S works too, unless macOS or another app takes it. | 🤖 keys, ✋ mouse, disks |
+| Sidebar | Click; Tab moves there and back | Your favourites, all disks and the Trash. Hide it with ⌥⌘S; ⌃⌘S works too, unless macOS or another app takes it. | 🤖 keys, ✋ mouse, disks |
 | Your own places | Drag a folder between two places; ⌃⌘T or right-click ▸ Add to Sidebar | It appears there and in the Go menu. Nothing on the disk moves. | 🤖 simulated, ✋ mouse |
 | Arrange places | Drag them; right-click ▸ Move Up, Move Down, Remove from Sidebar | ⌘Z takes it back. Right-click the empty part to add this folder, or restore the standard places. | 🤖 menu, ✋ dragging |
 | Places | Go menu: ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads (⌥⌘L too), ⇧⌘A Applications | Goes there, also when it is not in the sidebar. | ✋ |
@@ -32,6 +32,8 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 
 | Feature | How | What should happen | |
 | --- | --- | --- | --- |
+| Icons | ⌘1, or the picker at the top right | Pictures of your files, with the same marks, filter, folded folders, keys and dragging as the list. Arrow keys go in all four directions. | 🤖, ✋ mouse and trackpad |
+| Size of icons | ⌘+ and ⌘−, or the slider at the lower right | From 48 to 256 points, kept from then on. | 🤖 keys, ✋ the slider |
 | List | ⌘2, or the picker at the top right | Name, date, size, kind. Click a title to sort, or ⌃⌘1 to ⌃⌘4; again reverses. By name and kind, folders come first. By date and size they mix with the files, so the newest or largest is on top. | 🤖 keys, ✋ mouse |
 | Folders first | View ▸ Folders First | Folders on top by date and size as well. Off by default. | 🤖 |
 | Columns | ⌘3 | Each folder opens a column to the right. The preview has a fixed place at the end. → goes in, ← goes back. | 🤖 |
@@ -44,7 +46,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Scroll bars | Scroll | They show only while scrolling, unless System Settings says Always. A soft fade at an edge means there is more. | 🤖 |
 
 Each tab remembers its view. What Changed and subfolder results are always a list.
-**Limits:** no icon or gallery view. Widths of single columns last until the tab is closed.
+**Limits:** no gallery view. Icons stand in the order of the list and can’t be placed by hand. Widths of single columns last until the tab is closed.
 
 ## Working with files
 
@@ -56,15 +58,35 @@ Each tab remembers its view. What Changed and subfolder results are always a lis
 | Rename | F2, or a slow second click on the name | The name is selected without its extension. Return keeps, Escape cancels. | 🤖 F2, ✋ click |
 | New folder | ⇧⌘N | Appears, ready to be named. | 🤖 |
 | New file by path | ⌥⌘N | `src/utils/date.ts` makes the file and missing folders; end with `/` for a folder. | 🤖 |
-| Move to Trash | ⌘⌫ | No question, because undo brings it back. | 🤖 test Trash, ✋ in daily use |
+| Compress | File menu, right-click, ⌘K | Makes a zip beside the selection: one item gives its name, several become `Archive.zip`. | 🤖 |
+| Open an archive | Return, double-click, or Extract | Unpacks beside the archive, in a folder of its own unless it holds only one thing. Works for zip, tar, gz, bz2 and xz. | 🤖 keys, ✋ mouse |
+| What was left out | Extract an archive with unsafe parts | Anything that would land outside its folder is left out, and FXer says what. An archive with a password is refused. | 🤖 |
+| Move to Trash | ⌘⌫ or drop on Trash in the sidebar | No question, because undo brings it back. | 🤖 test Trash, ✋ in daily use |
+| Trash | Click Trash in the sidebar | macOS shows what is in it only to apps with Full Disk Access. FXer doesn’t ask for that, says so, and opens the Trash in Finder for you. | 🤖 test Trash, ✋ the real one |
+| Empty Trash | File ▸ Empty Trash…, or right-click Trash | Says how many items and how much, and that it is for good. Return and Escape cancel. Finder does the emptying, so the first time macOS asks whether FXer may control Finder. | 🤖 with a pretend Finder, ✋ the real one |
 | Undo, redo | ⌘Z ⇧⌘Z | Up to 100 steps. The menu names the step. Refused if something has changed since, and it says what. | 🤖 |
 | Name already there | Paste or drop | Keep Both, Merge Folders, Replace, Skip or Cancel, for one or for all. Replaced files go to the Trash. | 🤖 answers, ✋ the dialog |
 | Drag and drop | Drag to a folder, column, sidebar or other app | Moves on the same disk, copies to another one. Option copies, Command moves. Holding over a folder opens it. | 🤖 simulated, ✋ mouse |
 | Long operations | Copy something large | Progress and a stop button appear after half a second. A small sun says when it is done. Stopping leaves no half files. | 🤖 on disk images, ✋ real drives |
 | Several files | Select several | All of the above works on all of them. | 🤖 |
 
-**FXer never overwrites or deletes for good.** What it replaces or removes goes to the Trash.
-**Limits:** no batch rename, no compress, no Get Info, no tags, no Empty Trash and no Put Back. Use Finder for those.
+**FXer never overwrites or deletes for good.** What it replaces or removes goes to the Trash, and only Empty Trash, after its question, ends there.
+**Limits:** no batch rename, no tags and no Put Back. Archives with a password, 7z and rar need another app. Undoing an extraction moves what it made to the Trash.
+
+## Get Info (⌘I)
+
+A light panel beside the window. It follows the selection, and with nothing selected it shows the folder you are in.
+
+| Feature | How | What should happen | |
+| --- | --- | --- | --- |
+| Facts | ⌘I, right-click ▸ Get Info | Size, place, dates, where a link leads, size of a picture, and in a project the last commit. Folders are counted while you watch. | 🤖 |
+| Several items | Select several | Their number and size together. | 🤖 |
+| Opens in | The menu in the panel | Another app for this one file. “Usual” goes back. ⌘Z works. | 🤖, ✋ opening it |
+| Permissions | The three menus | You, the group, everyone else, in words, with `rw-r--r--` and `644` beside. “Can be run as a program” is the `+x` of the terminal. ⌘Z works. | 🤖 |
+| Locked | Tick it | The file can’t be changed, moved or deleted until it is unlocked. Works for several. ⌘Z works. | 🤖 |
+| SHA-256 | Calculate | Only when you click. Large files show progress and can be stopped. Copy puts it on the clipboard. | 🤖 |
+
+**Limits:** changes apply to the item itself, not to what is in a folder. Owner and group can’t be changed, and what belongs to somebody else can only be looked at. The usual app for a whole kind of file is still set in Finder.
 
 ## Preview
 
@@ -73,6 +95,7 @@ Each tab remembers its view. What Changed and subfolder results are always a lis
 | Preview | Space | Code in colour, Markdown as a page (Read or Source), JSON laid out. Arrow keys move on while it is open. Other files use Quick Look. | 🤖 |
 | Wrapped lines | The ↵ button above the code | Long lines go on below. Off, the code scrolls sideways. Kept from then on. | 🤖 |
 | Large files | Look at a text file over 1 MB | A coloured bar says how much is shown, out of how much, and opens the file in your editor. | 🤖, ✋ the editor |
+| Archives | Space on a zip or tar | Lists what is in it, without unpacking anything. | 🤖 |
 | Beside the list | ⇧⌘P | Stays there and follows the selection. | 🤖 |
 | Quick Look | ⌘Y | Apple's own preview, for any file. | ✋ |
 
@@ -115,6 +138,9 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | --- | --- | --- | --- |
 | Open in editor | ⇧⌘E | Your chosen editor, with the selection or this folder. | 🤖 the request, ✋ the app |
 | Open in terminal | ⇧⌘T | Your chosen terminal, in this folder. | 🤖 the request, ✋ the app |
+| Coding agent | ⌃⌘A, right-click ▸ Open In Agent | Starts it in your terminal, in the selected folder or the one you are in, with its usual questions before it acts. FXer remembers the one used last. | 🤖 the request, ✋ the terminal |
+| Agents that ask little | Start one for the first time | FXer says once that it may act without asking, and you decide. | 🤖 |
+| Your own agent | Settings ▸ Add Your Own… | A name and a command, as you would type it. Options that switch an agent’s questions off are refused. | 🤖 |
 | Another one | File ▸ Open In | Every known editor and terminal on this Mac. | 🤖 the request, ✋ the app |
 | Copy path | ⇧⌘C | The full path. | 🤖 |
 | Copy As | Edit ▸ Copy As, or right-click | Path in the project, path for the shell, name, Markdown link, GitHub link. | 🤖, ✋ a real GitHub link |
@@ -148,7 +174,7 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | --- | --- |
 | Scenery: Full, Soft or Off | Full |
 | Return key: opens, or renames as in Finder | Opens |
-| Editor (⇧⌘E), Terminal (⇧⌘T) | The first one found |
+| Editor (⇧⌘E), Terminal (⇧⌘T), Agent (⌃⌘A) | The first one found |
 | “Show in Finder” in other apps opens FXer | Off |
 | Command `fxer` | Not set up |
 | Recent folders: Forget | Remembered, on this Mac only |

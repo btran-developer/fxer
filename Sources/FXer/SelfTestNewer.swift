@@ -238,6 +238,13 @@ extension SelfTest {
         await check("inside, nothing is made or trashed again") {
             browser.obstacle(to: #selector(BrowserWindowController.newFolder)) != nil && browser.obstacle(to: #selector(BrowserWindowController.trashSelection)) == "Already in the Trash"
         }
+        files.createFile(atPath: bin + "/old.zip", contents: Data("z".utf8))
+        said = []
+        center.scriptedReport = { said.append($0) }
+        await select("old.zip")
+        await press("o", .command)
+        await check("and no archive is extracted there") { said.count == 1 && still() }
+        center.scriptedReport = nil
         await go(work)
 
         let finder = PretendFinder(bin)

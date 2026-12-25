@@ -154,6 +154,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func openFile(_ item: FileItem) {
         if ArchiveFormat.looksLikeOne(item.name), !item.isBrokenLink {
+            if TrashPlace.contains(item.path) { return report("“\(item.name)” is in the Trash.", detail: "Move it out to extract it. What it holds would only land in the Trash, too.") }
             // Beside the archive, and in view. From ⌘K that can be another folder.
             if let folder = PathTools.parent(of: item.path), folder != model.path { model.open(folder, selecting: [item.name]) }
             return run(.extract([item.path]))
@@ -178,6 +179,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     private func report(_ text: String, detail: String) {
+        if let scripted = OperationCenter.shared.scriptedReport { return scripted(text + "\n" + detail) }
         guard let window else { return }
         let alert = NSAlert()
         alert.messageText = text

@@ -512,6 +512,19 @@ private final class Bench {
         _ = bench.ops.perform(.setLocked([path], false))
     }
 
+    /// What is only noted on a file must not get in the way of undoing how it came to be.
+    @Test func changesOnACopyLeaveItsUndoAlone() throws {
+        let bench = try Bench(), folder = bench.here + "/there"
+        try bench.write("here/a.txt", "1")
+        try bench.write("here/there/b.txt", "2")
+        let copied = bench.ops.perform(.copy([bench.here + "/a.txt"], to: folder)), path = folder + "/a.txt"
+        for request in [Request.setOpener(path, Opener(identifier: "com.example.one", path: "/Applications/One.app")), .setPermissions([path], 0o600), .setLocked([path], true)] {
+            let done = bench.ops.perform(request)
+            #expect(done.failures.isEmpty && bench.ops.revert(done.record).failure == nil)
+        }
+        #expect(bench.ops.revert(copied.record).failure == nil && Stamp(path) == nil && bench.read("here/a.txt") == "1")
+    }
+
     @Test func survivesARestartOfFXer() throws {
         let bench = try Bench(), path = bench.here + "/a", store = UndoStore(path: bench.temp.path + "/undo/ledger.json")
         try bench.write("here/a", "1", mode: 0o644)

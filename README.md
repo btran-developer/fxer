@@ -60,7 +60,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | --- | --- |
 | `scripts/build.sh` | Release build. `--debug` adds the developer launch options, `--open` starts it. |
 | `scripts/test.sh` | Unit tests. |
-| `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few seconds. |
+| `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few minutes. `--without-keyboard` runs a part of it in a hidden window. |
 | `scripts/sky-check.sh` | Checks the weather, and the contrast of text on it. Needs no keyboard. |
 | `scripts/snapshot.sh` | Takes a picture of the app, in a debug copy with preferences of its own. |
 | `scripts/make-worktree-sample.sh` | A small made-up repository with four worktrees, to try the worktree menu with. |
@@ -83,7 +83,9 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Undo, redo | ⌘Z ⇧⌘Z |
 | Enclosing folder | ⌘↑ |
 | Back, forward | ⌘[ ⌘] |
-| List, columns | ⌘2 ⌘3 |
+| Icons, list, columns | ⌘1 ⌘2 ⌘3 |
+| Larger, smaller icons | ⌘+ ⌘− |
+| Get Info | ⌘I |
 | Preview, Quick Look | Space, ⌘Y |
 | Preview beside the list | ⇧⌘P |
 | What changed in the project | ⌘G |
@@ -93,6 +95,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Show a result in its folder | ⌘Return |
 | Filter | ⌘F |
 | Open in editor, in terminal | ⇧⌘E ⇧⌘T |
+| Start your coding agent here | ⌃⌘A |
 | Copy path | ⇧⌘C |
 | Hidden files | ⇧⌘. |
 | Refresh | ⌘R |

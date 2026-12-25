@@ -17,6 +17,15 @@ Try these once with files that don't matter. Everything should also be undone by
       macOS or another app takes them.
 - [ ] Swipe through long lists and wide columns. Rows glide after ⌘Z and after a click on a column title.
 
+## New in 0.6.0
+
+- [ ] ⌘1: click, drag a frame around several, drag one onto a folder, click slowly twice on a name. Move the slider.
+- [ ] Double-click a zip you downloaded. Compress a folder and send it to somebody.
+- [ ] ⌘I, then walk through some files with the arrow keys. Choose another app for one file and open it. ⌘Z.
+- [ ] Drop a file on Trash in the sidebar, then ⌘Z.
+- [ ] Empty Trash…: FXer says what macOS will ask, then macOS asks. Cancel the first time. **What you empty is gone.**
+- [ ] ⌃⌘A in a project: your agent starts in your terminal, in that folder, and asks before it changes anything.
+
 ## Other apps
 
 - [ ] FXer's own Show in Finder opens the real Finder with the file selected.
