@@ -34,6 +34,14 @@ earlier columns fold into slim strips, so nothing scrolls sideways. ⌘2 is the 
 
 ![Columns](docs/screenshots/columns.png)
 
+**⌘1 shows icons**, with pictures as large as you like: a slider at the bottom right, or ⌘+ and ⌘−.
+
+![Icons](docs/screenshots/icons.png)
+
+**⌘I is Get Info**: a small panel that follows what you select, with size, app, permissions and lock.
+
+![Get Info](docs/screenshots/info.png)
+
 **It picks up where you left off.** Windows, tabs and selection come back, and what you did before quitting can still be
 undone, until the Mac restarts. FXer asks first, and touches nothing that has changed since.
 
