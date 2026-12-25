@@ -12,7 +12,27 @@ enum SystemSetup {
         return FileViewerSetting(own: own, notes: UserDefaults(suiteName: place + "-notes")!, domain: place)
     }()
 
-    static let command = ShellCommand(script: (Bundle.main.resourcePath ?? "") + "/fx")
+    static let command = ShellCommand(script: (Bundle.main.resourcePath ?? "") + "/" + ShellCommand.name)
+
+    static let usualFolders = [".local/bin", "bin", ".bin"].map { NSHomeDirectory() + "/" + $0 } + ["/usr/local/bin", "/opt/homebrew/bin"]
+
+    /// Until 0.5.0 the command was `fx`, like some other tools. Only a link to this very app is ever offered to change.
+    static func offerNewCommand(in window: NSWindow?) async {
+        guard !Settings.keepsOldCommand, let window, window.attachedSheet == nil else { return }
+        let command = command, folders = usualFolders
+        guard let old = await Task.detached(operation: { command.oldLink(in: folders) }).value else { return }
+        let alert = NSAlert()
+        alert.messageText = "The terminal command is now called “fxer”."
+        alert.informativeText = "Other tools are called “fx”, too. FXer can replace its own link at \((old as NSString).abbreviatingWithTildeInPath) with one called “fxer”. Nothing else changes."
+        alert.addButton(withTitle: "Use “fxer”")
+        alert.addButton(withTitle: "Keep “fx”")
+        guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { Settings.keepsOldCommand = true; return }
+        guard let problem = command.replaceOld(old) else { return }
+        let failed = NSAlert()
+        failed.messageText = "The command could not be renamed."
+        failed.informativeText = problem
+        await failed.beginSheetModal(for: window)
+    }
 
     static func searchPath() async -> [String]? {
         guard let shell = Launcher.loginShell else { return nil }
@@ -66,7 +86,7 @@ struct ViewerToggle: View {
     }
 }
 
-/// The `fx` command: says where it would go, and only then puts it there.
+/// The `fxer` command: says where it would go, and only then puts it there.
 struct CommandInstaller: View {
     private enum Step: Equatable { case unknown, looking, known(ShellCommand.State), noAnswer, problem(String) }
     @State private var step = Step.unknown
@@ -74,7 +94,7 @@ struct CommandInstaller: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Text("Command **fx** for the terminal")
+                Text("Command **fxer** for the terminal")
                 Spacer(minLength: 16)
                 switch step {
                 case .looking: ProgressView().controlSize(.small)
@@ -89,18 +109,17 @@ struct CommandInstaller: View {
         }
         .onAppear {
             // Without asking the shell: only whether it is there.
-            let usual = [".local/bin", "bin", ".bin"].map { NSHomeDirectory() + "/" + $0 } + ["/usr/local/bin", "/opt/homebrew/bin"]
-            if case .installed(let link) = SystemSetup.command.state(path: usual) { step = .known(.installed(link)) }
+            if case .installed(let link) = SystemSetup.command.state(path: SystemSetup.usualFolders) { step = .known(.installed(link)) }
         }
     }
 
     private var text: String {
         switch step {
-        case .unknown: "fx opens the current folder here, and fx some/file shows that file."
+        case .unknown: "fxer opens the current folder here, and fxer some/file shows that file."
         case .looking: "Asking your shell where it looks for commands…"
         case .known(.ready(let link)): "This adds one link, at \(tilde(link)), and changes nothing else."
         case .known(.installed(let link)): "It is at \(tilde(link)). Open a new terminal window if it isn’t found yet."
-        case .known(.taken(let other)): "There already is another fx, at \(tilde(other)). It was left alone."
+        case .known(.taken(let other)): "There already is another fxer, at \(tilde(other)). It was left alone."
         case .known(.noFolder): "No folder of yours is on the shell’s PATH. Make ~/.local/bin, add it to PATH in your shell’s settings, and try again."
         case .noAnswer: "Your shell did not say where it looks for commands. Nothing was changed."
         case .problem(let text): text

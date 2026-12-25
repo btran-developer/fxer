@@ -45,6 +45,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.tabbingMode = .preferred
         window.tabbingIdentifier = "browser"
         window.isRestorable = false
+        window.collectionBehavior.insert(.fullScreenPrimary)
         super.init(window: window)
 
         window.delegate = self
@@ -58,6 +59,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.autorecalculatesKeyViewLoop = false
         window.recalculateKeyViewLoop()
 
+        sidebar.onOpenTab = { [weak self] in AppDelegate.shared.openTab(at: $0, beside: self?.window) }
         sidebar.onPick = { [weak self] in self?.go(to: $0) }
         sidebar.onDrop = { [weak self] request, place in
             self?.run(request) { [weak self] outcome in
@@ -83,6 +85,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             table.menu = MainMenu.context()
         }
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
+        palette.onTab = { $0.makeKeyAndOrderFront(nil) }
         palette.onCommand = { [weak self] item in
             guard let action = item.action else { return }
             self?.window?.makeKey()
@@ -96,6 +99,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             menu.items = MainMenu.runItems(for: self)
             return menu
         }
+        list.projectBar.onWorktree = { [weak self] in self?.go(toWorktree: $0) }
         list.onSettled = { [weak self] in
             guard let self else { return }
             switch model.phase {
@@ -187,7 +191,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if isInFilter { window.makeFirstResponder(list.table) }
         findProject()
         MainMenu.fillRun(for: self)
-        palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands())
+        palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands(), tabs: AppDelegate.shared.openTabs(besides: window))
         checkGitHub { [weak self] in
             guard let self, palette.isVisible else { return }
             palette.update(obstacle: gitHubObstacle, to: #selector(copyGitHubLink))
@@ -277,6 +281,32 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     @objc func showRunMenu(_ sender: Any?) { list.projectBar.run.performClick(nil) }
 
+    @objc func showWorktrees(_ sender: Any?) { list.projectBar.tree.performClick(nil) }
+
+    /// To the same folder over there, or the nearest one it has.
+    private func go(toWorktree tree: Worktree) {
+        let inside = model.project.flatMap { PathFormats.relative(model.path, to: $0.root) } ?? "."
+        Task {
+            let path = await Task.detached { inside == "." ? tree.path : PathTools.nearestExistingFolder(to: tree.path + "/" + inside) }.value
+            go(to: path == tree.path || path.hasPrefix(tree.path + "/") ? path : tree.path)
+        }
+    }
+
+    // MARK: Sidebar
+
+    /// The one selected folder, or the one on show.
+    private var favourite: String? {
+        let selected = list.selectedItems
+        return selected.isEmpty ? model.path : selected.count == 1 && selected[0].isFolder ? selected[0].path : nil
+    }
+
+    @objc func toggleFavourite(_ sender: Any?) {
+        guard let path = favourite else { return }
+        let name = Places.place(path).name, isThere = Places.paths.contains(path)
+        if isThere { Places.remove(path) } else { Places.add([path]) }
+        list.pathBar.flash(isThere ? "“\(name)” removed from the sidebar" : "“\(name)” added to the sidebar")
+    }
+
     /// Offers all generated folders on show, with their sizes, before anything moves.
     @objc func trashGenerated(_ sender: Any?) {
         let folders = model.quiet
@@ -321,7 +351,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         return .init(path: model.path, columns: list.wantsColumns, selection: isPlain ? view.selection.sorted() : [], scroll: isPlain ? view.scrollOffset : nil)
     }
 
-    /// Asked for by another app or the `fx` command.
+    /// Asked for by another app or the `fxer` command.
     func show(_ folder: String, selecting names: Set<String>) {
         if names.isEmpty { return go(to: folder) }
         model.open(folder, selecting: names)
@@ -495,11 +525,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     @objc func undoLast(_ sender: Any?) {
-        if let editor = textEditor { editor.undoManager?.undo() } else { OperationCenter.shared.undo(in: window) }
+        if let editor = textEditor { editor.undoManager?.undo() } else if Places.undoTitle != nil { Places.undo() } else { OperationCenter.shared.undo(in: window) }
     }
 
     @objc func redoLast(_ sender: Any?) {
-        if let editor = textEditor { editor.undoManager?.redo() } else { OperationCenter.shared.redo(in: window) }
+        if let editor = textEditor { editor.undoManager?.redo() } else if Places.redoTitle != nil { Places.redo() } else { OperationCenter.shared.redo(in: window) }
     }
 
     /// Not the preview's text, which can only be read.
@@ -538,6 +568,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "What Changed"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
+        case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
         case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
         case #selector(openInTerminal): item.title = "Open in \(Launcher.shared.preferred(.terminal)?.known.name ?? "Terminal")"
         default: break
@@ -551,6 +582,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let isUndo = item.action == #selector(undoLast), verb = isUndo ? "Undo" : "Redo"
         item.title = verb
         if let manager = textEditor?.undoManager { return isUndo ? manager.canUndo : manager.canRedo }
+        if let title = isUndo ? Places.undoTitle : Places.redoTitle { item.title = "\(verb) \(title)"; return obstacle(to: item.action) == nil }
         let center = OperationCenter.shared
         guard let next = isUndo ? center.ledger.undo.last : center.ledger.redo.last else { return false }
         // It asks first when that was before FXer was last quit.
@@ -562,7 +594,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
         #selector(showAsList), #selector(showAsColumns), #selector(viewPicked),
-        #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu),
+        #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace),
@@ -593,10 +625,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         switch action {
         case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
+        case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
+        case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil
         case #selector(runCommand): return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : nil
         case #selector(trashGenerated): return model.quiet.isEmpty ? "No generated folders here" : nil
-        case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty ? "Nothing to undo" : nil
-        case #selector(redoLast): return center.isReverting ? "Busy undoing" : center.ledger.redo.isEmpty ? "Nothing to redo" : nil
+        case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty && Places.undoTitle == nil ? "Nothing to undo" : nil
+        case #selector(redoLast): return center.isReverting ? "Busy undoing" : center.ledger.redo.isEmpty && Places.redoTitle == nil ? "Nothing to redo" : nil
         case #selector(goBack): return model.history.canGoBack ? nil : "No earlier folder"
         case #selector(goForward): return model.history.canGoForward ? nil : "No later folder"
         case #selector(goUp): return model.parentPath != nil ? nil : "Already at the top"

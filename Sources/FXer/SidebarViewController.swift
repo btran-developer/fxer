@@ -16,15 +16,18 @@ final class PlacesTableView: NSTableView {
     }
 }
 
-final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
+final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
     enum Row: Equatable {
         case header(String)
         case place(name: String, symbol: String, path: String)
     }
 
     var onPick: ((String) -> Void)?
-    /// Replaced by the snapshot tool, so pictures show no personal names.
-    static var fixedRows: [Row]?
+    var onOpenTab: ((String) -> Void)?
+    /// Replaced by the developer tools, so pictures show no personal names.
+    static var fixedVolumes: [Row]?
+    private nonisolated static let favourites = "Favourites", volumes = "Volumes"
+    private static let dragged = NSPasteboard.PasteboardType("dev.btran.fxer.place")
 
     var onDrop: ((Request, _ place: String) -> Void)?
 
@@ -32,18 +35,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private let drops = DropHandler()
     private(set) var rows: [Row] = []
     private var currentPath = ""
-
-    static let favourites: [(name: String, symbol: String, path: String)] = {
-        let home = NSHomeDirectory()
-        return [
-            ("Home", Theme.Icon.home, home),
-            ("Desktop", Theme.Icon.desktop, home + "/Desktop"),
-            ("Documents", Theme.Icon.document, home + "/Documents"),
-            ("Downloads", Theme.Icon.downloads, home + "/Downloads"),
-            ("dev", Theme.Icon.development, home + "/dev"),
-            ("Applications", Theme.Icon.applications, "/Applications"),
-        ]
-    }()
+    private var loading: Task<Void, Never>?
 
     override func loadView() {
         table.style = .sourceList
@@ -56,14 +48,16 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         table.target = self
         table.action = #selector(clicked)
         table.setAccessibilityLabel("Places")
-        table.registerForDraggedTypes([.fileURL])
+        table.registerForDraggedTypes([.fileURL, Self.dragged])
+        table.menu = NSMenu()
+        table.menu?.delegate = self
         table.draggingDestinationFeedbackStyle = .sourceList
         table.onDragEnd = { [weak self] in self?.drops.end() }
         drops.onSpring = { [weak self] in self?.onPick?($0) }
-        let scroll = NSScrollView()
+        let scroll = QuietScrollView()
+        scroll.fadesByMask = true
         scroll.documentView = table
         scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
         view = scroll
     }
 
@@ -73,20 +67,22 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
             center.addObserver(self, selector: #selector(reload), name: name, object: nil)
         }
+        NotificationCenter.default.addObserver(self, selector: #selector(reload), name: Places.didChange, object: nil)
         reload()
     }
 
     @objc func reload() {
-        if let fixed = Self.fixedRows { return show(fixed) }
-        let favourites = Self.favourites
-        Task {
+        let favourites = Places.all, fixed = Self.fixedVolumes
+        loading?.cancel()
+        loading = Task {
             // A disconnected server can make these calls hang, so not on the main thread.
             let found = await Task.detached { () -> [Row] in
-                var rows: [Row] = [.header("Favourites")]
+                var rows: [Row] = [.header(Self.favourites)]
                 for place in favourites where PathTools.isFolder(place.path) {
                     rows.append(.place(name: place.name, symbol: place.symbol, path: place.path))
                 }
-                rows.append(.header("Volumes"))
+                if let fixed { return rows + fixed }
+                rows.append(.header(Self.volumes))
                 let keys: [URLResourceKey] = [.volumeNameKey, .volumeIsInternalKey]
                 for url in FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: .skipHiddenVolumes) ?? [] {
                     let values = try? url.resourceValues(forKeys: Set(keys))
@@ -96,7 +92,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
                 }
                 return rows
             }.value
-            show(found)
+            if !Task.isCancelled { show(found) }
         }
     }
 
@@ -138,19 +134,105 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     // MARK: Drops
 
+    /// The rows between the two headings.
+    private var favouriteRows: Range<Int> { 1..<max(1, rows.indices.dropFirst().first { self.tableView(table, isGroupRow: $0) } ?? rows.count) }
+
+    private func path(at row: Int) -> String? {
+        if rows.indices.contains(row), case .place(_, _, let path) = rows[row] { path } else { nil }
+    }
+
+    func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
+        guard favouriteRows.contains(row), let path = path(at: row) else { return nil }
+        let item = NSPasteboardItem()
+        item.setString(path, forType: Self.dragged)
+        return item
+    }
+
+    /// Folders held over the gap between two favourites, or over their heading, would become favourites themselves.
+    private func newFavourites(_ info: any NSDraggingInfo, _ row: Int, _ operation: NSTableView.DropOperation) -> [String] {
+        guard operation == .above ? (favouriteRows.lowerBound...favouriteRows.upperBound).contains(row) : row == 0 else { return [] }
+        let urls = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.allSatisfy(\.hasDirectoryPath) ? urls.map(\.standardizedPath) : []
+    }
+
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {
-        // Near the edge of a row AppKit offers the gap between two. Places have no order to change, so take the row itself.
+        if info.draggingPasteboard.string(forType: Self.dragged) != nil {
+            drops.end()
+            table.setDropRow(min(max(row, favouriteRows.lowerBound), favouriteRows.upperBound), dropOperation: .above)
+            return .move
+        }
+        if !newFavourites(info, row, operation).isEmpty {
+            drops.end()
+            table.setDropRow(max(row, favouriteRows.lowerBound), dropOperation: .above)
+            let mask = info.draggingSourceOperationMask
+            return [NSDragOperation.copy, .link, .generic].first(where: mask.contains) ?? []
+        }
+        // Files can only go into a place, so near its edge take the row itself.
         let row = operation == .on ? row : table.row(at: table.convert(info.draggingLocation, from: nil))
-        guard rows.indices.contains(row), case .place(_, _, let path) = rows[row] else { drops.end(); return [] }
+        guard let path = path(at: row) else { drops.end(); return [] }
         table.setDropRow(row, dropOperation: .on)
         return drops.validate(info, onto: path, springs: path != currentPath)
     }
 
     func tableView(_ tableView: NSTableView, acceptDrop info: any NSDraggingInfo, row: Int, dropOperation operation: NSTableView.DropOperation) -> Bool {
+        let next = favouriteRows.contains(row) ? path(at: row) : nil
+        if let moved = info.draggingPasteboard.string(forType: Self.dragged) {
+            // Only what is in the list: any app can put a text on the pasteboard.
+            guard Places.paths.contains(moved) else { return false }
+            Places.move(moved, before: next)
+            return true
+        }
+        let new = newFavourites(info, row, operation)
+        if !new.isEmpty {
+            Task { Places.add(await Task.detached { new.filter(PathTools.isFolder) }.value, before: next) }
+            return true
+        }
         guard rows.indices.contains(row), case .place(let name, _, let path) = rows[row],
               let request = drops.accept(info, onto: path) else { return false }
         onDrop?(request, name)
         return true
+    }
+
+    // MARK: Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) { fill(menu, for: table.clickedRow) }
+
+    func fill(_ menu: NSMenu, for row: Int) {
+        menu.removeAllItems()
+        func add(_ title: String, _ action: Selector, _ path: String, isEnabled: Bool = true) {
+            let item = NSMenuItem(title: title, action: isEnabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.representedObject = path
+            menu.addItem(item)
+        }
+        if let path = path(at: row) {
+            add("Open", #selector(openPlace), path)
+            add("Open in New Tab", #selector(openPlaceInTab), path)
+            guard favouriteRows.contains(row) else { return }
+            menu.addItem(.separator())
+            add("Move Up", #selector(raisePlace), path, isEnabled: row > favouriteRows.lowerBound)
+            add("Move Down", #selector(lowerPlace), path, isEnabled: row < favouriteRows.upperBound - 1)
+            menu.addItem(.separator())
+            add("Remove from Sidebar", #selector(removePlace), path)
+        } else {
+            let isThere = Places.paths.contains(currentPath)
+            add(isThere ? "This Folder Is in the Sidebar" : "Add “\(Places.place(currentPath).name)” to Sidebar", #selector(addPlace), currentPath, isEnabled: !isThere)
+            add("Restore Standard Places", #selector(restorePlaces), "", isEnabled: Places.paths != Places.standard.map(\.path))
+        }
+    }
+
+    @objc private func openPlace(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { onPick?(path) } }
+    @objc private func openPlaceInTab(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { onOpenTab?(path) } }
+    @objc private func removePlace(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { Places.remove(path) } }
+    @objc private func addPlace(_ sender: NSMenuItem) { if let path = sender.representedObject as? String { Places.add([path]) } }
+    @objc private func restorePlaces(_ sender: NSMenuItem) { Places.restore() }
+
+    @objc private func raisePlace(_ sender: NSMenuItem) { shift(sender, by: -1) }
+    @objc private func lowerPlace(_ sender: NSMenuItem) { shift(sender, by: 2) }
+
+    private func shift(_ sender: NSMenuItem, by step: Int) {
+        guard let path = sender.representedObject as? String, let row = favouriteRows.first(where: { self.path(at: $0) == path }) else { return }
+        Places.move(path, before: favouriteRows.contains(row + step) ? self.path(at: row + step) : nil)
     }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {

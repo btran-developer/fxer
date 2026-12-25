@@ -26,7 +26,9 @@ BIN="$(swift build -c "$CONFIG" --show-bin-path "${SWIFT_FLAGS[@]}" 2>/dev/null)
 APP="$OUT/FXer.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp scripts/AppIcon.icns scripts/fx "$APP/Contents/Resources/"
+cp scripts/AppIcon.icns scripts/fxer "$APP/Contents/Resources/"
+# Links made by FXer 0.5.0 lead to this name. They keep working for whoever keeps them.
+cp scripts/fxer "$APP/Contents/Resources/fx"
 cp "$BIN" "$APP/Contents/MacOS/FXer"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 # An identity of its own, so that a debug copy never shares preferences with the FXer in daily use, or gets its requests.

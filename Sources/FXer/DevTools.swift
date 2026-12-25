@@ -8,7 +8,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
+///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
@@ -43,6 +43,8 @@ enum DevTools {
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
         Settings.showsColumns = arguments.contains("--columns")
+        Settings.wrapsCode = !arguments.contains("--no-wrap")
+        Settings.previewWidth = nil
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.
@@ -50,9 +52,8 @@ enum DevTools {
             KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
         }
         // No personal places or disk names in pictures.
-        SidebarViewController.fixedRows = [.header("Favourites")]
-            + SidebarViewController.favourites.map { .place(name: $0.name, symbol: $0.symbol, path: $0.path) }
-            + [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
+        Settings.favourites = Places.standard.map(\.path)
+        SidebarViewController.fixedVolumes = [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
 
         Task {
@@ -72,13 +73,24 @@ enum DevTools {
     private static func snapshot(_ folder: String, to output: String, select: String?) async {
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))
-        if let select { browser.model.open(folder, selecting: [select]) }
+        // Down from a folder above, as with the right arrow.
+        if let top = CommandLine.arguments.firstIndex(of: "--from").map({ CommandLine.arguments[$0 + 1] }), let inside = PathFormats.relative(folder, to: top) {
+            browser.model.open(top)
+            try? await Task.sleep(for: .milliseconds(500))
+            for name in inside.split(separator: "/") {
+                browser.list.selectForTest(String(name))
+                try? await Task.sleep(for: .milliseconds(350))
+                browser.list.enterForTest()
+                try? await Task.sleep(for: .milliseconds(350))
+            }
+            if let select { browser.list.selectForTest(select) }
+        } else if let select { browser.model.open(folder, selecting: [select]) }
         // Long enough for icons, which arrive after the rows.
         try? await Task.sleep(for: .seconds(1))
         let arguments = CommandLine.arguments
         func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
         var frame = browser.window?.contentView?.superview
-        if let width = value("--width").flatMap({ Double($0) }), let window = browser.window { window.setContentSize(NSSize(width: width, height: 640)) }
+        if let width = value("--width").flatMap({ Double($0) }), let window = browser.window { window.setContentSize(NSSize(width: width, height: value("--height").flatMap { Double($0) } ?? 640)) }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {

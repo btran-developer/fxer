@@ -60,6 +60,7 @@ enum MenuCommands {
         case NSDownArrowFunctionKey: "↓"
         case NSF1FunctionKey...NSF12FunctionKey: "F\(scalar - NSF1FunctionKey + 1)"
         case 8: "⌫"
+        case 9: "⇥"
         case 13: "↩"
         case 27: "esc"
         default: key.uppercased()
