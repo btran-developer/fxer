@@ -256,8 +256,8 @@ enum DevTools {
             }
         }
         times.sort()
-        print(String(format: "palette: %d names, %d keystrokes, median: %.1f ms, 95%%: %.1f ms, slowest: %.1f ms; typing held up at most %.1f ms; index made in %.0f ms",
-                     index.count, times.count, times[times.count / 2], times[times.count * 95 / 100], times.last!, blocked.max()!, building))
+        print(String(format: "palette: %d names, %d topics, %d keystrokes, median: %.1f ms, 95%%: %.1f ms, slowest: %.1f ms; typing held up at most %.1f ms; index made in %.0f ms",
+                     index.count, ManualLibrary.manual?.topics.count ?? 0, times.count, times[times.count / 2], times[times.count * 95 / 100], times.last!, blocked.max()!, building))
         exit(0)
     }
 
