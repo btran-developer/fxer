@@ -16,6 +16,14 @@ final class EdgeResizer: NSResponder {
         var isInUse: (NSWindow) -> Bool = { NSApp.isActive && $0.isVisible }
         /// FXer's window that a click there would reach. None when that is another app's.
         var window: (NSPoint) -> NSWindow? = { NSApp.window(withWindowNumber: NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)) }
+        /// The pointer that macOS shows, whatever FXer takes it for.
+        var shown: () -> Look? = { NSCursor.currentSystem.map { Look($0) } }
+    }
+
+    /// Enough to tell the arrows from every other pointer.
+    struct Look: Hashable {
+        let width, height, x, y: CGFloat
+        init(_ pointer: NSCursor) { (width, height, x, y) = (pointer.image.size.width, pointer.image.size.height, pointer.hotSpot.x, pointer.hotSpot.y) }
     }
 
     init(_ window: NSWindow) {
@@ -137,6 +145,26 @@ final class EdgeResizer: NSResponder {
         edges = []
         isShowingPointer = false
         restore(at: place)
+        confirm()
+    }
+
+    /// macOS can go on showing the arrows while `NSCursor.current` says they are gone. Asking for the arrow once more is then skipped as done,
+    /// so another pointer goes first, and in a step of its own, because only the last one of each step gets to the screen.
+    /// It is the one that shows already, so nobody sees that. Text, links and dividers have pointers of their own and are left alone.
+    private var confirming: Task<Void, Never>?
+    private func confirm() {
+        confirming?.cancel()
+        confirming = Task { [weak self] in
+            for _ in 0..<Theme.pointerChecksAfter {
+                try? await Task.sleep(for: Theme.pointerCheck)
+                guard !Task.isCancelled, let self, !isShowingPointer, surroundings.isInUse(window), NSCursor.current === NSCursor.arrow else { return }
+                guard let shown = surroundings.shown(), let same = Self.arrows.first(where: { Look($0) == shown }) else { continue }
+                same.set()
+                try? await Task.sleep(for: .milliseconds(1))
+                // In the zone again: then they belong there.
+                if !isShowingPointer { restore(at: surroundings.pointer()) }
+            }
+        }
     }
 
     /// The arrow, or what the view there wants, which was not told while the pointer was in the zone.

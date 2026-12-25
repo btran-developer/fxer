@@ -230,6 +230,8 @@ enum Theme {
     static let patience = Duration.milliseconds(1500)
     /// How often to look whether the pointer has left a window's edge, while it shows arrows.
     static let pointerCheck = Duration.milliseconds(40)
+    /// And how many times to look afterwards whether they are really gone: about half a second.
+    static let pointerChecksAfter = 12
     /// Before `fxer selection` hears of another selection, so that a held arrow key is one change.
     static let selectionPause = Duration.milliseconds(120)
 
