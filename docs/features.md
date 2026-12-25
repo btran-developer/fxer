@@ -96,7 +96,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | New folder | ⇧⌘N |
 | New file or folder by path | ⌥⌘N |
 | Compress | File menu or right-click. Makes a zip beside the selection |
-| Extract | Return or double-click on a zip, tar, gz, bz2 or xz file. Unpacks beside it, and leaves out what isn’t safe |
+| Extract | Return or double-click on a zip, tar, gz, bz2 or xz file. Unpacks beside it. Leaves out links that lead elsewhere, and refuses unsafe archives |
 | Get Info | ⌘I. Size, dates, picture size, last commit. Follows the selection |
 | Change in Get Info | The app for one file, permissions, lock. ⌘Z takes it back |
 | Check a download | SHA-256 in Get Info |

@@ -50,7 +50,9 @@ To open an archive, select it and press Return, or double-click it. FXer unpacks
 
 To look inside first, press Space.
 
-Archives from the internet can’t reach your other files. If a part would land outside its folder, FXer leaves it out and tells you. ⌘Z moves what was made to the Trash.
+An archive can’t reach your other files. FXer leaves out links that lead out of it, and tells you. If an archive tries to write anywhere else, FXer doesn’t unpack it at all.
+
+⌘Z moves the new zip file, or what was unpacked, to the Trash.
 
 ## Get Info
 <!-- find: information, details, properties, size of a folder, folder size, dimensions, created, permissions, chmod, executable, lock, unlock, open with, default app, checksum, sha256, hash -->
@@ -77,14 +79,14 @@ macOS shows what is in the Trash only to apps that may read everything on your M
 
 Choose **File ▸ Empty Trash…**, or right-click **Trash** in the sidebar. FXer says how many items there are and how much space they take. Return and Escape both cancel, so you have to click **Empty Trash** to go on.
 
-**This is the one thing in FXer that ⌘Z can’t bring back.**
+**These files are gone for good. ⌘Z can’t bring them back.**
 
 Finder does the emptying. So the first time, macOS asks whether FXer may control Finder. If you said no, you can change it in System Settings, under **Privacy & Security ▸ Automation**, or empty the Trash in Finder.
 
 ## Undo and redo
 <!-- find: revert, mistake, restore, oops, history, bring back, accident -->
 
-⌘Z undoes the last thing you did to your files: a move, a copy, a rename, a new folder, a change in Get Info or a trip to the Trash. ⇧⌘Z does it again. The Edit menu says which step is next, and FXer remembers up to 100.
+⌘Z undoes the last thing you did to your files: a move, a copy, a rename, a new folder, a zip file made or unpacked, a change in Get Info or a trip to the Trash. ⇧⌘Z does it again. The Edit menu says which step is next, and FXer remembers up to 100.
 
 Undo also works after you quit and open FXer again. It then asks first and tells you when the step happened. After your Mac restarts, the steps are gone.
 

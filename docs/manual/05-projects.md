@@ -49,11 +49,11 @@ In a project without git, the list shows the files from the last hour or the las
 
 Press ⌃⌘A (Control, Command and A). Your agent starts in your terminal, in the selected folder or in the one you are in. FXer finds the agents on your Mac and uses the one you used last. To pick another, choose **File ▸ Open In Agent**, or right-click a folder.
 
-Agents start with their usual questions before they act. Some ask little by themselves. FXer tells you so before you start one for the first time.
+FXer never switches off the questions an agent asks before it acts. Some, such as Amp and OpenCode, act without asking unless their own settings say otherwise. FXer tells you so before you start one of these for the first time.
 
 If yours isn’t listed, open Settings (⌘,) and click **Add Your Own…** Give it a name and the command you would type in a terminal. FXer refuses options that it knows switch an agent’s questions off.
 
-A few terminals, such as Warp, can’t be handed a command. Then FXer copies it, and you paste it there.
+A few terminals, such as Warp, can’t be handed a command. The same goes if your shell is not zsh or bash. Then FXer opens the folder in your terminal and copies the command, and you paste it there.
 
 ## Work next to an AI agent
 <!-- find: claude code, codex, cursor, amp, ai, agent, review, watch, assistant -->
@@ -87,7 +87,7 @@ In a folder full of projects, each project has a small badge for its main langua
 ## Run a project’s commands
 <!-- find: npm, scripts, make, just, cargo, test, build, start, dev server, terminal -->
 
-Press ⌥⌘R, or click **Run** in the project bar. You see the project’s own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal. A few terminals, such as Warp, can’t be handed a command. Then FXer copies it, and you paste it there.
+Press ⌥⌘R, or click **Run** in the project bar. You see the project’s own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal. A few terminals, such as Warp, can’t be handed a command. The same goes if your shell is not zsh or bash. Then FXer opens the folder in your terminal and copies the command, and you paste it there.
 
 Nothing in a project ever runs by itself.
 

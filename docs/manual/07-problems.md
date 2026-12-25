@@ -21,7 +21,9 @@ FXer says why, and leaves nothing half-unpacked behind.
 
 - **It has a password, or is a rar or 7z file.** FXer can’t open these. Use another app.
 - **It is damaged.** Often the download was cut short, so try it again.
-- **It holds two names that differ only in capitals.** Most Macs can keep only one of them.
+- **It holds two names that differ only in capitals or accents.** Most Macs can keep only one of them.
+- **It tries to reach files outside its own folder.** An ordinary archive doesn’t, so be careful with it.
+- **What is in it doesn’t fit on the disk.** Make some room and try again.
 
 ## A file is locked
 <!-- find: locked, unlock, can't rename, can't move, can't delete, read only -->
