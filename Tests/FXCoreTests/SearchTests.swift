@@ -100,4 +100,17 @@ import Testing
         #expect(index.count == 100_000)
         #expect(index.search("file99999", limit: 5).first?.relative.hasSuffix("file99999.swift") == true)
     }
+
+    /// Folders come first in Cmd-K, so letters strewn over the way to one must not beat the file with that very name.
+    @Test func aFolderDoesNotMatchByAccident() {
+        var habits = FolderHabits()
+        // The letters of "newt" are in here: at the end of 10wOCn, in files, and where work and target begin.
+        for path in ["/private/tmp/fxer-ui-test.10wOCn/files/work/target", "/private/tmp/fxer-ui-test.10wOC1N/files/work/target"] { habits.visit(path) }
+        #expect(habits.search("newt").isEmpty)
+        let index = FileIndex(root: "/crowd", found: [.init(path: "shelf 39/newt", isFolder: true)])
+        let results = PaletteSearch(folder: "/crowd", habits: habits, index: index, commands: ["New Tab"], home: "/none").run("newt")
+        #expect(results.folders.isEmpty && results.files.first?.location.path == "/crowd/shelf 39/newt")
+        // By its name, part of the way in one piece, or where the names on the way begin.
+        for query in ["target", "work", "work/target", "fwt", "wt"] { #expect(habits.search(query).count == 2, "\(query)") }
+    }
 }
