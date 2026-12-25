@@ -33,6 +33,9 @@ enum SkyCheck {
         Settings.favourites = Places.standard.map(\.path)
         browser.sidebar.reload()
         await check("the standard places are there", { "\(browser.sidebar.rows.count) rows" }) { browser.sidebar.rows.count == Places.standard.count + 4 }
+        let sizes = [Weather.still, .clear, .rain, .storm].flatMap { weather in Artwork.clouds(in: weather).map { ($0, CloudPictures.picture(of: $0, weather, night: false)) } }
+        let wrong = sizes.filter { cloud, picture in picture.map { CGFloat($0.width) != cloud.bounds.width * 2 || CGFloat($0.height) != cloud.bounds.height * 2 } ?? true }
+        report("every painted cloud is there, in the size it is given", wrong.isEmpty, wrong.map(\.0.name).joined(separator: ", "))
         await weather(browser, root + "/sky")
         await setting(browser)
         await contrast(browser)

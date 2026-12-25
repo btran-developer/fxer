@@ -4,10 +4,12 @@ source "$(dirname "$0")/env.sh"
 FLAGS=(-c release --scratch-path .build-bench -Xswiftc -DFXER_TOOLS "${SWIFT_FLAGS[@]}")
 swift build --product FXer "${FLAGS[@]}"
 BIN="$(swift build --show-bin-path "${FLAGS[@]}" 2>/dev/null)/FXer"
-# Without an app around it, the program looks for the manual beside itself. Cmd-K searches it too.
+# Without an app around it, the program looks for the clouds and the manual beside itself. Cmd-K searches it too.
 MANUAL="$(dirname "$BIN")/Contents/Resources/Manual"
 mkdir -p "$MANUAL"
 cp docs/manual/*.md docs/features.md "$MANUAL/"
+mkdir -p "$MANUAL/../Clouds"
+cp Resources/Clouds/*.png "$MANUAL/../Clouds/"
 
 DIR="$(mktemp -d /private/tmp/fxer-bench.XXXXXX)"
 trap 'rm -rf "$DIR"' EXIT

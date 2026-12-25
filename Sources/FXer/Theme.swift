@@ -75,14 +75,14 @@ enum Theme {
     static let chosenFolder = (back: colour(0x9CD0F2, 0x9CD0F2), front: colour(0xD5ECFB, 0xD5ECFB), light: colour(0xFFFFFF, 0xFFFFFF))
 
     /// The cloud in empty folders, on the sheet and not on the sky.
-    static let messageCloud = [colour(0x8FB4D1, 0x2B4A60), colour(0xB9D3E7, 0x3F667D), colour(0xDCEAF5, 0x5B8BA3)]
+    static let messageCloud = [colour(0x6F9CC4, 0x2B4A60), colour(0xA3C2DC, 0x3F667D), colour(0xDCEAF5, 0x5B8BA3), colour(0xF3F8FC, 0x8DB9CC)]
     static let messageRay = colour(0xFFF0BF, 0x24394A)
 
     /// One kind of weather, by day or by night.
     struct Sky {
         /// At the top, at 55 % and at the bottom.
         var stops: [NSColor]
-        /// Shade, middle and light.
+        /// From the deepest shade to the brightest light.
         var cloud: [NSColor]
         var ray = NSColor.clear
         var sun: NSColor?
@@ -95,22 +95,22 @@ enum Theme {
         func all(_ hexes: UInt32...) -> [NSColor] { hexes.map { colour($0, $0) } }
         switch (weather, night) {
         case (.clear, false):
-            return Sky(stops: all(0x62AAE4, 0xA9D6F4, 0xFDF3D6), cloud: all(0xB9D6EC, 0xE4F0F8, 0xFFFFFF), ray: colour(0xFFF6D2, 0).withAlphaComponent(0.45), sun: colour(0xFFF3BF, 0))
+            return Sky(stops: all(0x62AAE4, 0xA9D6F4, 0xFDF3D6), cloud: all(0x82B2D8, 0xB5D3EA, 0xE6F1F8, 0xFFF9E8, 0xFFFFFF), ray: colour(0xFFF6D2, 0).withAlphaComponent(0.45), sun: colour(0xFFF3BF, 0))
         case (.rain, false):
-            return Sky(stops: all(0x86B7DF, 0xB9DBEF, 0xF6F2E2), cloud: all(0x9DBDD6, 0xD9E8F2, 0xFFFFFF), streak: .white.withAlphaComponent(0.7))
+            return Sky(stops: all(0x86B7DF, 0xB9DBEF, 0xF6F2E2), cloud: all(0x6F9CC4, 0xA3C2DC, 0xDCE8F2, 0xFFFAEE, 0xFFFFFF), ray: colour(0xFFF6D2, 0).withAlphaComponent(0.45), streak: .white.withAlphaComponent(0.7))
         case (.storm, false):
             // Darker than in the design, where the sidebar could not be read.
-            return Sky(stops: all(0x3C5269, 0x486079, 0x506980), cloud: all(0x33475B, 0x566F86, 0x6F889D), streak: .white.withAlphaComponent(0.55), isDark: true)
+            return Sky(stops: all(0x3C5269, 0x486079, 0x506980), cloud: all(0x2C3E51, 0x41576C, 0x5A7288, 0x7F97AB, 0x9DB2C3), streak: .white.withAlphaComponent(0.55), isDark: true)
         case (.still, false):
-            return Sky(stops: all(0x9CC6E6, 0xCFE6F3, 0xEEF4F2), cloud: all(0xC3DBEA, 0xE6F0F6, 0xFFFFFF))
+            return Sky(stops: all(0x9CC6E6, 0xCFE6F3, 0xEEF4F2), cloud: all(0x8FB6D4, 0xBAD4E7, 0xE4EFF6, 0xFFFBF1, 0xFFFFFF))
         case (.clear, true):
-            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x1E4056, 0x336077, 0x5B8BA3), ray: colour(0, 0xB9E2F7).withAlphaComponent(0.1), sun: colour(0, 0xE6F1F8), isDark: true)
+            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x143044, 0x21465C, 0x34637B, 0x5F90A8, 0x9CC6D6), ray: colour(0, 0xB9E2F7).withAlphaComponent(0.1), sun: colour(0, 0xE6F1F8), isDark: true)
         case (.rain, true):
-            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x1E4056, 0x336077, 0x5B8BA3), streak: colour(0, 0xA9D3EA).withAlphaComponent(0.7), isDark: true)
+            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x143044, 0x21465C, 0x34637B, 0x5F90A8, 0x8DB9CC), ray: colour(0, 0xB9E2F7).withAlphaComponent(0.1), streak: colour(0, 0xA9D3EA).withAlphaComponent(0.7), isDark: true)
         case (.storm, true):
-            return Sky(stops: all(0x0A1119, 0x172431, 0x2E4150), cloud: all(0x16232F, 0x2A3D4D, 0x435A6C), streak: colour(0, 0xA9C3D6).withAlphaComponent(0.6), isDark: true)
+            return Sky(stops: all(0x0A1119, 0x172431, 0x2E4150), cloud: all(0x121D28, 0x1D2C39, 0x2C3F4E, 0x435A6C, 0x5C7486), streak: colour(0, 0xA9C3D6).withAlphaComponent(0.6), isDark: true)
         case (.still, true):
-            return Sky(stops: all(0x0E1D2D, 0x19364C, 0x30596D), cloud: all(0x1F4055, 0x305A70, 0x4F7D94), isDark: true)
+            return Sky(stops: all(0x0E1D2D, 0x19364C, 0x30596D), cloud: all(0x143044, 0x21465C, 0x34637B, 0x5486A0, 0x7FAEC2), isDark: true)
         }
     }
 

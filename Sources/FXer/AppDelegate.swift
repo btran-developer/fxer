@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         #if DEBUG || FXER_TOOLS
         if DevTools.runIfAsked() { return }
         #endif
+        CloudPictures.atLaunch()
         Launcher.shared.refresh()
         Agents.shared.refresh()
         Places.setUp()
