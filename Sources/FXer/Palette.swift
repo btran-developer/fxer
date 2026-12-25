@@ -312,7 +312,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         })
         if new.isEmpty { new = [.entry(Entry(title: "No matches", detail: "", trailing: "", action: .nothing, isEnabled: false))] }
 
-        let keepsPlace = shownText == text, selected = table.selectedRow
+        let keepsPlace = shownText == text && waitingToOpen == nil, selected = table.selectedRow
         rows = new
         shownText = text
         table.reloadData()
@@ -362,6 +362,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     }
 
     private func move(_ step: Int) {
+        waitingToOpen = nil
         var row = table.selectedRow + step
         while rows.indices.contains(row), !isSelectable(row) { row += step }
         guard rows.indices.contains(row) else { return }

@@ -437,6 +437,35 @@ enum SelfTest {
         type("utils")
         await press("\r") // At once, before the rows for it can be there.
         await check("Return right after typing opens the match") { model.path == project + "/src/utils" && !palette.isVisible && focused(table) }
+        // A folder visited before fits a little, and is all there is until the many names here are read.
+        let crowd = root + "/crowd"
+        try? files.createDirectory(atPath: root + "/large map", withIntermediateDirectories: true)
+        for folder in 0..<40 {
+            try? files.createDirectory(atPath: crowd + "/shelf \(folder)", withIntermediateDirectories: true)
+            for file in 0..<100 { files.createFile(atPath: crowd + "/shelf \(folder)/box \(file)", contents: nil) }
+        }
+        try? files.createDirectory(atPath: crowd + "/shelf 39/lamp", withIntermediateDirectories: true)
+        for path in [root + "/large map", crowd] {
+            model.open(path)
+            await check("visits \(PathTools.name(of: path))") { model.path == path && model.phase == .ready }
+        }
+        await press("k", .command)
+        type("lamp")
+        await press("\r")
+        await press(down)
+        try? await Task.sleep(for: Theme.patience + .milliseconds(500))
+        await check("an arrow key takes a waiting Return back") { palette.isVisible && model.path == crowd }
+        await press("\u{1b}")
+        // Another folder and back, so that the names are read anew.
+        for path in [root + "/large map", crowd] {
+            model.open(path)
+            await check("goes to \(PathTools.name(of: path))") { model.path == path && model.phase == .ready }
+            await press("k", .command)
+            if path != crowd { await press("\u{1b}") }
+        }
+        type("lamp")
+        await press("\r")
+        await check("Return at once waits for the names, and opens the best match") { model.path == crowd + "/shelf 39/lamp" && !palette.isVisible }
         model.open(project)
         await check("back to the project") { model.path == project && model.phase == .ready }
         await press("k", .command)
