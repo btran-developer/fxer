@@ -138,6 +138,7 @@ enum SelfTest {
         await projects(browser, root)
         await columns(browser, root)
         await daily(browser, root)
+        await manual(browser)
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -369,6 +370,51 @@ enum SelfTest {
         }
         center.scriptedAnswer = nil
         center.scriptedReport = nil
+    }
+
+    // MARK: Manual
+
+    private static func manual(_ browser: BrowserWindowController) async {
+        let manual = await ManualLibrary.loading.value
+        await check("the manual fits the app") { ManualCheck.problems(in: manual).isEmpty }
+        await check("Cmd-K finds the same first as without the manual") { ManualCheck.palette(manual).isEmpty }
+        let palette = browser.palette
+        func first() -> String? { palette.rows.lazy.compactMap { if case .entry(let entry) = $0, entry.isEnabled { entry.title } else { nil } }.first }
+        browser.window?.makeKeyAndOrderFront(nil)
+        browser.window?.makeFirstResponder(browser.list.table)
+        await press("k", .command)
+        type("new folder")
+        await check("New Folder comes first in Cmd-K") { palette.isVisible && first() == "New Folder" }
+        await press("\u{1b}")
+        await press("k", .command)
+        type("how do I undo")
+        await check("a question is answered by the manual") { first() == "Undo and redo" }
+        await press("\r")
+        await check("Return opens the manual there") {
+            ManualWindowController.shared?.window?.isKeyWindow == true && ManualWindowController.shared?.here.last == "Undo and redo"
+        }
+        guard let shown = ManualWindowController.shared else { return }
+        let start = shown.here
+        await press("f", .command)
+        await check("Cmd-F goes to the search") { shown.field.currentEditor() != nil }
+        type("rename")
+        await check("it searches while you type") { shown.listed.first == "Rename" }
+        await press(down)
+        await check("Down opens the first result and the search keeps the keyboard") { shown.here.last == "Rename" && shown.field.currentEditor() != nil }
+        let second = shown.listed.dropFirst().first
+        await press(down)
+        await check("Down again opens the next") { shown.here.last == second }
+        await press(up)
+        await check("Up goes back to it") { shown.here.last == "Rename" }
+        await press("\u{1b}")
+        await check("Escape empties the search") { shown.field.stringValue.isEmpty && shown.window?.isVisible == true }
+        for _ in 0..<3 { await press("[", .command) }
+        await check("Cmd-[ goes back to where it began") { shown.here == start }
+        await press("]", .command)
+        await check("Cmd-] goes forward") { shown.here.last == "Rename" }
+        audit("the manual", shown.window)
+        await press("\u{1b}")
+        await check("Escape closes the manual, and the files have the keyboard") { shown.window?.isVisible == false && browser.window?.isKeyWindow == true }
     }
 
     // MARK: Palette, filter, Copy As, Open In

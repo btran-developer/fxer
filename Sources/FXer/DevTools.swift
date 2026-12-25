@@ -10,8 +10,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
-///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text]     a topic's title, or its beginning
-///     FXer --check-manual     compares the manual with the menus; needs no keyboard
+///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
+///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -116,7 +116,11 @@ enum DevTools {
             let manual = await ManualLibrary.loading.value
             ManualWindowController.show(manual.topics.first { $0.title.lowercased().hasPrefix(title.lowercased()) })
             try? await Task.sleep(for: .seconds(1))
-            if let text = value("--find") { ManualWindowController.shared?.find(text) }
+            let shown = ManualWindowController.shared
+            if let width = value("--width").flatMap({ Double($0) }) { shown?.window?.setContentSize(NSSize(width: width, height: value("--height").flatMap { Double($0) } ?? 660)) }
+            shown?.window?.layoutIfNeeded()
+            if let chapter = manual.chapters.firstIndex(where: { $0.title.lowercased().hasPrefix(title.lowercased()) }) { shown?.open(chapter: chapter) } else { shown?.scroll() }
+            if let text = value("--find") { shown?.find(text) }
             try? await Task.sleep(for: .seconds(1))
             frame = ManualWindowController.shared?.window?.contentView?.superview
         }
@@ -308,9 +312,24 @@ enum DevTools {
             draw(view).draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver,
                             fraction: 1, respectFlipped: true, hints: nil)
         }
+        // Text that scrolls below a title bar is missing altogether, and the bar with it.
+        for page in all(frame, { $0 is ManualTextView }) {
+            guard let scroll = page.enclosingScrollView else { continue }
+            let whole = scroll.convert(scroll.bounds, to: frame)
+            Theme.page.setFill()
+            whole.fill()
+            all(frame) { ($0 as? NSTextField)?.stringValue == frame.window?.title }.forEach(place)
+            NSGraphicsContext.saveGraphicsState()
+            var area = whole
+            area.size.height -= scroll.contentInsets.top
+            if frame.isFlipped { area.origin.y += scroll.contentInsets.top }
+            area.clip()
+            place(page)
+            NSGraphicsContext.restoreGraphicsState()
+        }
         for glass in all(frame, { String(describing: type(of: $0)).hasSuffix("GlassEffectView") && !$0.isHiddenOrHasHiddenAncestor }) {
             let area = glass.convert(glass.bounds, to: frame)
-            let table = all(glass) { $0 is NSTableView }.first
+            let table = all(glass) { $0 is NSTableView }.first as? NSTableView
             // The sidebar's surface hides the smeared blur around it too.
             if table != nil {
                 NSColor.windowBackgroundColor.setFill()
@@ -321,7 +340,20 @@ enum DevTools {
             shape.fill()
             NSColor.separatorColor.setStroke()
             shape.stroke()
-            if let table { place(table) }
+            // A sidebar's selection comes out black, so it is painted too.
+            if let table {
+                let chosen = table.selectedRowIndexes.compactMap { table.rowView(atRow: $0, makeIfNecessary: false) }
+                for row in chosen {
+                    row.isSelected = false
+                    NSColor.unemphasizedSelectedContentBackgroundColor.setFill()
+                    NSBezierPath(roundedRect: row.convert(row.bounds, to: frame).insetBy(dx: 10, dy: 0), xRadius: 8, yRadius: 8).fill()
+                }
+                place(table)
+                chosen.forEach { $0.isSelected = true }
+            }
+            for field in all(glass, { $0 is NSSearchField }) {
+                field.superview?.subviews.filter { $0 is NSTextField && !$0.isHidden }.forEach(place)
+            }
         }
         all(frame) { String(describing: type(of: $0)) == "NSToolbarItemViewer" }.forEach(place)
         for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {

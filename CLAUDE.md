@@ -68,7 +68,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
   `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
   How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
-  `scripts/check-manual.sh` compares shortcuts and commands with the menus, and needs no keyboard. The unit tests check the links.
+  `scripts/check-manual.sh` compares shortcuts and commands with the menus, and tries the links, the search and ⌘K. It needs no keyboard.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
 - Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.
