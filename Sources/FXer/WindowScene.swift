@@ -169,8 +169,29 @@ final class PlacesSplit: NSSplitViewController {
 
     /// AppKit's own only knows its own kind of sidebar.
     override func toggleSidebar(_ sender: Any?) {
-        if Motion.isOn, view.window?.isVisible == true { side.animator().isCollapsed.toggle() } else { side.isCollapsed.toggle() }
+        let isHidden = !(wanted ?? side.isCollapsed)
+        guard Motion.isOn, view.window?.isVisible == true else { side.isCollapsed = isHidden; return }
+        wanted = isHidden
+        slides += 1
+        NSAnimationContext.runAnimationGroup { _ in side.animator().isCollapsed = isHidden } completionHandler: { [weak self] in
+            MainActor.assumeIsolated { self?.didSlide() }
+        }
     }
+
+    private func didSlide() {
+        slides -= 1
+        // The end of an earlier slide must not undo what was asked for since.
+        guard slides == 0, let last = wanted else { return }
+        wanted = nil
+        if side.isCollapsed != last { side.isCollapsed = last }
+    }
+
+    /// Where the sidebar goes while it slides.
+    private var wanted: Bool?
+    private var slides = 0
+
+    /// Without AppKit's kind of sidebar it says that it can't, and the menu, the keys and the toolbar pass it by.
+    nonisolated override func responds(to selector: Selector!) -> Bool { selector == #selector(NSSplitViewController.toggleSidebar(_:)) || super.responds(to: selector) }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         item.action == #selector(toggleSidebar(_:)) ? true : super.validateUserInterfaceItem(item)
@@ -182,14 +203,9 @@ final class PlacesSplit: NSSplitViewController {
     }
 }
 
-/// It has no sidebar. AppKit would let it answer for one all the same, before the window's own is asked.
-private final class SheetSplit: NSSplitViewController {
-    override func responds(to selector: Selector!) -> Bool { selector != #selector(toggleSidebar(_:)) && super.responds(to: selector) }
-}
-
 /// Holds the list and the preview beside it.
 final class SheetViewController: NSViewController {
-    let split: NSSplitViewController = SheetSplit()
+    let split = NSSplitViewController()
     fileprivate let clip = NSView()
     fileprivate var onLayout: (() -> Void)?
     private var leading: NSLayoutConstraint!

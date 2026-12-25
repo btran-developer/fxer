@@ -24,6 +24,9 @@ enum SkyCheck {
             browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
             await check("the places \(isHidden ? "go" : "come back") when the list asks for it") { places?.splitViewItems.first?.isCollapsed == isHidden }
         }
+        for _ in 0..<2 { browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil) }
+        try? await Task.sleep(for: .seconds(1))
+        await check("asked twice in a hurry, they stay") { places?.splitViewItems.first?.isCollapsed == false && browser.sidebar.view.convert(browser.sidebar.view.bounds, to: nil).minX == 0 && browser.sidebar.view.frame.width >= 184 }
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.
