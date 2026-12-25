@@ -19,6 +19,23 @@ final class FileTableView: NSTableView {
 
     private var slowClick: Task<Void, Never>?
 
+    /// Shows these rows as pictures while the table itself is hidden.
+    weak var grid: IconGrid?
+
+    override func reloadData() {
+        super.reloadData()
+        grid?.reloadData()
+    }
+
+    override func selectRowIndexes(_ indexes: IndexSet, byExtendingSelection extend: Bool) {
+        super.selectRowIndexes(indexes, byExtendingSelection: extend)
+        grid?.follow(selection: selectedRowIndexes)
+    }
+
+    override func scrollRowToVisible(_ row: Int) {
+        if let grid { grid.show(row: row) } else { super.scrollRowToVisible(row) }
+    }
+
     /// A second, unhurried click on the name of the selected item renames it, as in Finder.
     override func mouseDown(with event: NSEvent) {
         slowClick?.cancel()
@@ -54,15 +71,24 @@ final class FileTableView: NSTableView {
 
     override func keyDown(with event: NSEvent) {
         slowClick?.cancel()
-        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let isPlain = event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift])
         switch event.charactersIgnoringModifiers {
-        case "\r" where modifiers.isEmpty, "\u{3}" where modifiers.isEmpty: Settings.returnRenames ? onRename?() : onOpen?()
-        case "\u{1b}" where modifiers.isEmpty: if onCancel?() != true { super.keyDown(with: event) }
-        case " " where modifiers.isEmpty: onQuickLook?()
-        case "\u{F703}" where modifiers.isEmpty: if onFold?(true) != true { super.keyDown(with: event) }
-        case "\u{F702}" where modifiers.isEmpty: if onFold?(false) != true { super.keyDown(with: event) }
-        default: super.keyDown(with: event)
+        case "\u{F703}" where isPlain && onFold?(true) == true: break
+        case "\u{F702}" where isPlain && onFold?(false) == true: break
+        default: if !handle(event) { super.keyDown(with: event) }
         }
+    }
+
+    /// The keys that mean the same in every view. False when it is none of them.
+    func handle(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return false }
+        switch event.charactersIgnoringModifiers {
+        case "\r", "\u{3}": Settings.returnRenames ? onRename?() : onOpen?()
+        case "\u{1b}": return onCancel?() == true
+        case " ": onQuickLook?()
+        default: return false
+        }
+        return true
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -78,7 +104,7 @@ final class FileTableView: NSTableView {
 }
 
 /// Icon, name and, for links, where they point.
-final class NameCell: NSTableCellView, NSTextFieldDelegate {
+final class NameCell: NSTableCellView, Renaming {
     static let id = NSUserInterfaceItemIdentifier("name")
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
@@ -122,8 +148,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     /// The letter git gives it, such as `M`.
     private let mark = NSTextField(labelWithString: "")
     private var shownPath = ""
-    private var editor: NSTextField?
-    private var onEdited: ((String?) -> Void)?
+    private var editor: NameEditor?
 
     struct Decoration: Equatable {
         var change: ChangeKind?
@@ -269,12 +294,13 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     /// Puts a text field over the name. `done` gets the new name once, or nil when cancelled.
     func edit(selecting length: Int, done: @escaping (String?) -> Void) {
         endEditing(nil)
-        let field = NSTextField(string: title.stringValue)
-        field.font = title.font
-        field.cell?.isScrollable = true
-        field.cell?.wraps = false
-        field.delegate = self
-        field.setAccessibilityLabel("New name")
+        let made = NameEditor(title.stringValue, font: title.font) { [weak self] in
+            self?.editor = nil
+            self?.title.isHidden = false
+            self?.target.alphaValue = 1
+            done($0)
+        }
+        let field = made.field
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(field)
         NSLayoutConstraint.activate([
@@ -284,38 +310,11 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
         ])
         title.isHidden = true
         target.alphaValue = 0
-        editor = field
-        onEdited = done
-        window?.makeFirstResponder(field)
-        field.currentEditor()?.selectedRange = NSRange(location: 0, length: length)
+        editor = made
+        made.begin(selecting: length)
     }
 
-    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
-        switch command {
-        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)): endEditing(textView.string)
-        case #selector(NSResponder.cancelOperation(_:)): endEditing(nil)
-        default: return false
-        }
-        return true
-    }
-
-    /// Clicking elsewhere keeps what was typed, as in Finder.
-    func controlTextDidEndEditing(_ notification: Notification) { endEditing(editor?.stringValue) }
-
-    func endEditing(_ name: String?) {
-        guard let field = editor, let done = onEdited else { return }
-        // Cleared first: removing the field reports the end of editing once more.
-        editor = nil
-        onEdited = nil
-        title.isHidden = false
-        target.alphaValue = 1
-        let hadFocus = field.currentEditor() != nil
-        field.removeFromSuperview()
-        if hadFocus, let table = sequence(first: superview, next: { $0?.superview }).first(where: { $0 is NSTableView }) {
-            window?.makeFirstResponder(table)
-        }
-        done(name)
-    }
+    func endEditing(_ name: String?) { editor?.end(name) }
 }
 
 /// A plain text column: date, size or kind.

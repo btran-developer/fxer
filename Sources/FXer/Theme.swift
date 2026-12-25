@@ -209,6 +209,7 @@ enum Theme {
     static let edgeGrip: CGFloat = 5
     static let cornerGrip: CGFloat = 16
     static let edgeGripOverScroller: CGFloat = 3
+    static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
 
@@ -266,6 +267,7 @@ enum Theme {
         static let inCloud = "icloud.and.arrow.down"
         static let link = "link"
         static let list = "list.bullet"
+        static let icons = "square.grid.3x2"
         static let locked = "lock"
         static let missingFolder = "questionmark.folder"
         static let moved = "arrow.right.doc.on.clipboard"
@@ -274,6 +276,7 @@ enum Theme {
         static let preview = "sidebar.trailing"
         static let problem = "exclamationmark.triangle"
         static let quiet = "moon.zzz"
+        static let quietOpen = "moon"
         static let recent = "clock"
         static let run = "play.fill"
         static let sameContent = "lock.doc"

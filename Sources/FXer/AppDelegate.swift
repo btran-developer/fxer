@@ -78,7 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// All windows and tabs. Folders that are gone lead to the nearest one there is, and a disk that does not answer is not waited for.
     private func reopenSession() async {
-        if let saved = Settings.session ?? Settings.lastFolder.map({ SavedSession(windows: [.init(frame: "", tabs: [.init(path: $0, columns: false, selection: [], scroll: nil)], front: 0)]) }) { await reopen(saved) }
+        if let saved = Settings.session ?? Settings.lastFolder.map({ SavedSession(windows: [.init(frame: "", tabs: [.init(path: $0, style: .list, selection: [], scroll: nil)], front: 0)]) }) { await reopen(saved) }
     }
 
     func reopen(_ saved: SavedSession) async {
@@ -89,11 +89,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             for (index, tab) in tabs.enumerated() {
                 guard let tab else { continue }
                 if let first {
-                    let controller = add(BrowserWindowController(path: tab.path, columns: tab.columns, view: tab.view))
+                    let controller = add(BrowserWindowController(path: tab.path, style: tab.style, view: tab.view))
                     if let window = controller.window { (first.window?.tabbedWindows?.last ?? first.window)?.addTabbedWindow(window, ordered: .above) }
                     if index == window.front { front = controller.window }
                 } else {
-                    first = openWindow(at: tab.path, columns: tab.columns, view: tab.view, frame: window.frame.isEmpty ? nil : NSRectFromString(window.frame))
+                    first = openWindow(at: tab.path, style: tab.style, view: tab.view, frame: window.frame.isEmpty ? nil : NSRectFromString(window.frame))
                     front = first?.window
                 }
             }
@@ -197,8 +197,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: Windows and tabs
 
     @discardableResult
-    func openWindow(at path: String, columns: Bool = Settings.showsColumns, view: NavigationHistory.ViewState = .init(), frame wanted: NSRect? = nil) -> BrowserWindowController {
-        let controller = add(BrowserWindowController(path: path, columns: columns, view: view))
+    func openWindow(at path: String, style: FolderStyle = Settings.style, view: NavigationHistory.ViewState = .init(), frame wanted: NSRect? = nil) -> BrowserWindowController {
+        let controller = add(BrowserWindowController(path: path, style: style, view: view))
         guard let window = controller.window else { return controller }
         // Tabbing is automatic for windows that prefer it; a new window should stay a window.
         window.tabbingMode = .disallowed
@@ -229,9 +229,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func openTab(at path: String, beside window: NSWindow?, selecting names: Set<String> = []) {
-        let columns = (window?.windowController as? BrowserWindowController)?.list.wantsColumns ?? Settings.showsColumns
+        let style = (window?.windowController as? BrowserWindowController)?.list.style ?? Settings.style
         guard let window else { openWindow(at: path, view: .init(selection: names)); return }
-        let controller = add(BrowserWindowController(path: path, columns: columns, view: .init(selection: names)))
+        let controller = add(BrowserWindowController(path: path, style: style, view: .init(selection: names)))
         guard let tab = controller.window else { return }
         window.addTabbedWindow(tab, ordered: .above)
         tab.makeKeyAndOrderFront(nil)

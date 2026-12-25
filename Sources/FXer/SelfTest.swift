@@ -916,7 +916,7 @@ enum SelfTest {
         // The corner, with the mouse.
         let before = window.frame, start = NSRect(x: screen.minX, y: screen.maxY - 520, width: 900, height: 500), room = screen.width - 910
         for (columns, preview) in [(false, false), (false, true), (true, false), (true, true)] {
-            list.setColumns(columns)
+            list.setStyle(columns ? .columns : .list)
             if Settings.showsPreview != preview { browser.toggleSidePreview(nil) }
             model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
             window.setFrame(start, display: true)
@@ -930,7 +930,7 @@ enum SelfTest {
         if Settings.showsPreview { browser.toggleSidePreview(nil) }
 
         // Columns, deep down.
-        list.setColumns(true)
+        list.setStyle(.columns)
         window.setFrame(start, display: true)
         model.open(base)
         await check("the top of a deep folder") { model.path == base && model.phase == .ready && list.columns.panes.contains { $0.path == base } }
@@ -965,7 +965,7 @@ enum SelfTest {
         await check("its edge can be moved") { abs(view.preview!.frame.width - (held - 60)) < 2 && Settings.previewWidth != nil }
         view.panes.last?.divider.onFit?()
         await check("and a double click puts it back") { Settings.previewWidth == nil && abs(view.preview!.frame.width - held) < 2 }
-        list.setColumns(false)
+        list.setStyle(.list)
 
         // Scroll bars.
         model.open(root)
@@ -1126,13 +1126,13 @@ enum SelfTest {
         await check("nothing happens for what is not there") { front()?.model.path == base + "/c" && (browser.window?.tabbedWindows?.count ?? 1) == 2 }
 
         // Tabs come back.
-        front()?.list.setColumns(true)
-        await check("columns in one tab only") { front()?.list.wantsColumns == true && !browser.list.wantsColumns }
-        Settings.showsColumns = false
+        front()?.list.setStyle(.columns)
+        await check("columns in one tab only") { front()?.list.style == .columns && browser.list.style == .list }
+        Settings.style = .list
         browser.list.selectForTest("a.txt")
         let session = app.session()
         await check("windows and tabs are noted") {
-            session.windows.contains { $0.tabs.map(\.path) == [base, base + "/c"] && $0.tabs.map(\.columns) == [false, true] && $0.front == 1 && $0.tabs[0].selection == ["a.txt"] }
+            session.windows.contains { $0.tabs.map(\.path) == [base, base + "/c"] && $0.tabs.map(\.style) == [.list, .columns] && $0.front == 1 && $0.tabs[0].selection == ["a.txt"] }
         }
         front()?.window?.close()
         let known = all()
@@ -1141,7 +1141,7 @@ enum SelfTest {
         let new = all().filter { made in !known.contains { $0 === made } }
         await check("and come back, with view and selection, a deleted folder as the nearest one") {
             let tabs = (front()?.window?.tabbedWindows ?? []).compactMap { $0.windowController as? BrowserWindowController }
-            return tabs.count == 2 && tabs[0].model.path == base && tabs[0].list.selectedItems.map(\.name) == ["a.txt"] && tabs[1].model.path == base && tabs[1].list.wantsColumns && front() === tabs[1]
+            return tabs.count == 2 && tabs[0].model.path == base && tabs[0].list.selectedItems.map(\.name) == ["a.txt"] && tabs[1].model.path == base && tabs[1].list.style == .columns && front() === tabs[1]
         }
         for controller in (front()?.window?.tabbedWindows ?? []).compactMap({ $0.windowController as? BrowserWindowController }) + new { controller.window?.close() }
         browser.window?.makeKeyAndOrderFront(nil)

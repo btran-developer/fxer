@@ -65,10 +65,10 @@ import Testing
     @Test func sessions() throws {
         let temp = try TempFolder()
         try temp.folder("here")
-        let tab = SavedSession.Tab(path: temp.path + "/here", columns: true, selection: ["x"], scroll: 12), saved = SavedSession(windows: [.init(frame: "{{1, 2}, {3, 4}}", tabs: [tab], front: 0)])
+        let tab = SavedSession.Tab(path: temp.path + "/here", style: .columns, selection: ["x"], scroll: 12), saved = SavedSession(windows: [.init(frame: "{{1, 2}, {3, 4}}", tabs: [tab], front: 0)])
         #expect(try JSONDecoder().decode(SavedSession.self, from: JSONEncoder().encode(saved)) == saved)
         #expect(SavedSession.place(for: tab) == tab)
-        #expect(SavedSession.place(for: .init(path: temp.path + "/gone/deep", columns: true, selection: ["x"], scroll: 1)) == .init(path: temp.path, columns: true, selection: [], scroll: nil))
+        #expect(SavedSession.place(for: .init(path: temp.path + "/gone/deep", style: .columns, selection: ["x"], scroll: 1)) == .init(path: temp.path, style: .columns, selection: [], scroll: nil))
     }
 }
 

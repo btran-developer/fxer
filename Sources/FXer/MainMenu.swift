@@ -94,8 +94,13 @@ enum MainMenu {
             scenery.submenu?.addItem(entry)
         }
         _ = add("View", [
+            item("As Icons", #selector(Browser.showAsIcons), "1"),
             item("As List", #selector(Browser.showAsList), "2"),
             item("As Columns", #selector(Browser.showAsColumns), "3"),
+            item("Larger Icons", #selector(Browser.enlargeIcons), "+"),
+            // Without Shift, as on most keyboards.
+            twin(item("Larger Icons", #selector(Browser.enlargeIcons), "=")),
+            item("Smaller Icons", #selector(Browser.shrinkIcons), "-"),
             .separator(),
             item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
             item("Quiet Folders in Projects", #selector(AppDelegate.toggleQuietFolders)),

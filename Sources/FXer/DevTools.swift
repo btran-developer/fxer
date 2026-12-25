@@ -8,7 +8,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
+///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
@@ -47,7 +47,8 @@ enum DevTools {
         Settings.habits = FolderHabits()
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
-        Settings.showsColumns = arguments.contains("--columns")
+        Settings.style = arguments.contains("--columns") ? .columns : arguments.contains("--icons") ? .icons : .list
+        Settings.iconSize = value("--icon-size").flatMap { Double($0) } ?? IconLayout.usual
         Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil
@@ -348,12 +349,12 @@ enum DevTools {
     }
 
     private static func soak(_ folder: String, _ seconds: Int) async -> Never {
-        let browser = AppDelegate.shared.openWindow(at: folder, columns: false)
+        let browser = AppDelegate.shared.openWindow(at: folder, style: .list)
         AppDelegate.shared.openTab(at: folder, beside: browser.window)
         try? await Task.sleep(for: .seconds(3))
         let held = pictures(in: browser.window!)
         print("pictures in the window: \(held.reduce(0) { $0 + $1.bytes } / 1_000_000) MB, the largest:", held.prefix(8).map { "\($0.what) \($0.bytes / 100_000 * 100) KB" }.joined(separator: ", "))
-        browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setColumns(true)
+        browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setStyle(.columns)
         func spent() -> Double {
             var usage = rusage()
             getrusage(RUSAGE_SELF, &usage)

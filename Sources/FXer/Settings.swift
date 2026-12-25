@@ -45,9 +45,19 @@ enum Settings {
     }
 
     /// What a new window starts with. Each tab keeps its own.
-    static var showsColumns: Bool = UserDefaults.standard.bool(forKey: "showsColumns") {
-        didSet { if !isEphemeral { UserDefaults.standard.set(showsColumns, forKey: "showsColumns") } }
+    static var style: FolderStyle = UserDefaults.standard.string(forKey: "style").flatMap(FolderStyle.init) ?? (UserDefaults.standard.bool(forKey: "showsColumns") ? .columns : .list) {
+        didSet { if !isEphemeral { UserDefaults.standard.set(style.rawValue, forKey: "style") } }
     }
+
+    /// Of the pictures in the icon view, in points.
+    static var iconSize: Double = (UserDefaults.standard.object(forKey: "iconSize") as? Double).map { min(max($0, IconLayout.sizes.lowerBound), IconLayout.sizes.upperBound) } ?? IconLayout.usual {
+        didSet {
+            guard iconSize != oldValue else { return }
+            if !isEphemeral { UserDefaults.standard.set(iconSize, forKey: "iconSize") }
+            NotificationCenter.default.post(name: iconSizeDidChange, object: nil)
+        }
+    }
+    static let iconSizeDidChange = Notification.Name("Settings.iconSizeDidChange")
 
     /// Long lines of code go on below instead of beyond the edge.
     static var wrapsCode: Bool = UserDefaults.standard.object(forKey: "wrapsCode") as? Bool ?? true {

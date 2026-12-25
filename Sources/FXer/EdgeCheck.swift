@@ -37,7 +37,7 @@ enum EdgeCheck {
         let start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
         for kind in ["list", "columns", "list with preview"] {
             Settings.showsPreview = kind == "list with preview"
-            let browser = BrowserWindowController(path: folder, columns: kind == "columns")
+            let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : .list)
             let window = browser.window as! BrowserWindow
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))

@@ -17,9 +17,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     let previewPanel = PreviewPanel()
     let scene: WindowScene
 
-    init(path: String, columns: Bool = Settings.showsColumns, view: NavigationHistory.ViewState = .init()) {
+    init(path: String, style: FolderStyle = Settings.style, view: NavigationHistory.ViewState = .init()) {
         model = BrowserModel(path: path, view: view)
-        list = FileListViewController(model: model, columns: columns)
+        list = FileListViewController(model: model, style: style)
 
         let holder = NSViewController()
         holder.view = sidePreview
@@ -55,7 +55,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.backgroundColor = Theme.plainSky
-        window.initialFirstResponder = list.table
+        window.initialFirstResponder = list.keyboardView
         // Otherwise AppKit works out the Tab order anew for every row it makes, a third of the time a folder takes to show.
         window.autorecalculatesKeyViewLoop = false
         window.recalculateKeyViewLoop()
@@ -134,7 +134,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func go(to path: String) {
         model.open(path)
-        window?.makeFirstResponder(list.table)
+        window?.makeFirstResponder(list.keyboardView)
     }
 
     // MARK: Actions
@@ -198,7 +198,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if palette.isVisible { return palette.close() }
         guard let window else { return }
         // Commands are about the files, so the list gets the keyboard back from the filter first.
-        if isInFilter { window.makeFirstResponder(list.table) }
+        if isInFilter { window.makeFirstResponder(list.keyboardView) }
         findProject()
         MainMenu.fillRun(for: self)
         palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands(), tabs: AppDelegate.shared.openTabs(besides: window))
@@ -218,7 +218,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func open(_ place: PaletteSearch.Place, reveal: Bool) {
         let location = place.location
-        window?.makeFirstResponder(list.table)
+        window?.makeFirstResponder(list.keyboardView)
         if reveal, let parent = PathTools.parent(of: location.path) { return self.reveal(location.path, in: parent) }
         if place.isFolder { return go(to: location.path) }
         if location.line != nil, let editor = Launcher.shared.preferred(.editor) {
@@ -236,7 +236,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func reveal(_ path: String, in folder: String) {
         let name = PathTools.name(of: path)
         model.open(folder, selecting: [name])
-        window?.makeFirstResponder(list.table)
+        window?.makeFirstResponder(list.keyboardView)
         if name.hasPrefix("."), !Settings.showsHidden { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
     }
 
@@ -271,7 +271,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func toggleChanges(_ sender: Any?) {
         guard let project = model.project else { return }
         if model.changes != nil { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
-        window?.makeFirstResponder(list.table)
+        window?.makeFirstResponder(list.keyboardView)
     }
 
     /// The item carries the command, which its title shows in full.
@@ -358,14 +358,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let view = model.phase == .ready ? list.currentViewState() : model.history.current.view
         // What Changed and filters show other rows.
         let isPlain = model.changes == nil && !model.isFiltering
-        return .init(path: model.path, columns: list.wantsColumns, selection: isPlain ? view.selection.sorted() : [], scroll: isPlain ? view.scrollOffset : nil)
+        return .init(path: model.path, style: list.style, selection: isPlain ? view.selection.sorted() : [], scroll: isPlain ? view.scrollOffset : nil)
     }
 
     /// Asked for by another app or the `fxer` command.
     func show(_ folder: String, selecting names: Set<String>) {
         if names.isEmpty { return go(to: folder) }
         model.open(folder, selecting: names)
-        window?.makeFirstResponder(list.table)
+        window?.makeFirstResponder(list.keyboardView)
         if !Settings.showsHidden, names.contains(where: { $0.hasPrefix(".") && !QuietFolders.isUsefulHidden($0) }) { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
     }
 
@@ -547,14 +547,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Not the preview's text, which can only be read.
     private var textEditor: NSTextView? { (NSApp.keyWindow?.firstResponder as? NSTextView).flatMap { $0.isEditable || $0.isFieldEditor ? $0 : nil } }
 
-    @objc func showAsList(_ sender: Any?) { setColumns(false) }
-    @objc func showAsColumns(_ sender: Any?) { setColumns(true) }
-    @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setColumns(sender.selectedIndex == 1) }
+    @objc func showAsIcons(_ sender: Any?) { setStyle(.icons) }
+    @objc func showAsList(_ sender: Any?) { setStyle(.list) }
+    @objc func showAsColumns(_ sender: Any?) { setStyle(.columns) }
+    @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setStyle(FolderStyle.allCases[sender.selectedIndex]) }
+    @objc func enlargeIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: true) { Settings.iconSize = size } }
+    @objc func shrinkIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: false) { Settings.iconSize = size } }
 
-    private func setColumns(_ wanted: Bool) {
-        list.setColumns(wanted)
-        viewPicker?.selectedIndex = wanted ? 1 : 0
-        if !isInFilter { window?.makeFirstResponder(list.table) }
+    private func setStyle(_ wanted: FolderStyle) {
+        list.setStyle(wanted)
+        viewPicker?.selectedIndex = FolderStyle.allCases.firstIndex(of: wanted)!
+        if !isInFilter { window?.makeFirstResponder(list.keyboardView) }
     }
 
     private weak var viewPicker: NSToolbarItemGroup?
@@ -575,8 +578,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if item.action == #selector(undoLast) || item.action == #selector(redoLast) { return validateUndo(item) }
         let reason = obstacle(to: item.action)
         switch item.action {
-        case #selector(showAsList): item.state = list.wantsColumns ? .off : .on
-        case #selector(showAsColumns): item.state = list.wantsColumns ? .on : .off
+        case #selector(showAsIcons): item.state = list.style == .icons ? .on : .off
+        case #selector(showAsList): item.state = list.style == .list ? .on : .off
+        case #selector(showAsColumns): item.state = list.style == .columns ? .on : .off
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
         case #selector(compressSelection):
             let selected = list.selectedItems
@@ -608,7 +612,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// These make sense while typing in the filter, where the files are still in view.
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
-        #selector(showAsList), #selector(showAsColumns), #selector(viewPicked),
+        #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
         #selector(toggleChanges), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
@@ -627,7 +631,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let center = OperationCenter.shared
         guard window?.attachedSheet == nil else { return "Finish the open question first" }
         if action == #selector(showPalette), palette.isVisible { return nil }
-        if [#selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
+        if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
         let selected = list.selectedItems
@@ -640,6 +644,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if model.changes != nil, [#selector(newFolder), #selector(newItemByPath), #selector(paste(_:)), #selector(pasteMoving)].contains(action) { return "Go back to the folder first" }
         switch action {
         case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
+        case #selector(enlargeIcons), #selector(shrinkIcons):
+            guard list.showsIcons else { return "Only in the icon view (⌘1)" }
+            let isLarger = action == #selector(enlargeIcons)
+            return IconLayout.size(after: Settings.iconSize, larger: isLarger) == nil ? "They can’t be any \(isLarger ? "larger" : "smaller")" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
         case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
         case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil
@@ -719,11 +727,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     private func viewTool() -> NSToolbarItem {
-        let images = [(Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
-        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["List", "Columns"], target: self, action: #selector(viewPicked))
+        let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
+        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns"], target: self, action: #selector(viewPicked))
         group.label = "View"
-        group.toolTip = "List (⌘2) or columns (⌘3)"
-        group.selectedIndex = list.wantsColumns ? 1 : 0
+        group.toolTip = "Icons (⌘1), list (⌘2) or columns (⌘3)"
+        group.selectedIndex = FolderStyle.allCases.firstIndex(of: list.style)!
         viewPicker = group
         return group
     }
@@ -857,8 +865,8 @@ extension BrowserWindowController: @preconcurrency QLPreviewPanelDataSource, QLP
     nonisolated func previewPanel(_ panel: QLPreviewPanel!, handle event: NSEvent!) -> Bool {
         nonisolated(unsafe) let event = event!
         return MainActor.assumeIsolated {
-            guard event.type == .keyDown, [125, 126].contains(event.keyCode) else { return false }
-            list.table.keyDown(with: event)
+            guard event.type == .keyDown, [123, 124, 125, 126].contains(event.keyCode), list.style == .icons || event.keyCode > 124 else { return false }
+            list.keyboardView.keyDown(with: event)
             return true
         }
     }
