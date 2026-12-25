@@ -8,6 +8,10 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
+- `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
+  names of steps run only those. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs some of the steps by itself (`.github/workflows`).
+- `scripts/release.sh` builds the app to install, only from what passed all of `scripts/check.sh` unchanged, and tags it.
+- `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.
 - Use the scripts, not bare `swift build`: with only the Command Line Tools, SwiftPM's default build system
   fails, Swift Testing is off the search path, and the SDK must be pinned to macOS 26.
@@ -91,6 +95,8 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 ## Conventions
 
+- `Tests/FXCoreTests/RuleTests.swift` holds the rules of this file that can be read off the source: who may delete, start programs, name the window or the app, and
+  how long a file may get. Its lists should only get shorter. A new rule of that kind goes there, too.
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
 - The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both.
 - The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.
