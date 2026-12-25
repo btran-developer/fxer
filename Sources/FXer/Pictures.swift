@@ -32,21 +32,26 @@ enum Pictures {
         return image
     }
 
-    /// A cloud with a ray of light, where there is nothing to list.
-    static let clearSkies: NSImage = NSImage(size: NSSize(width: 132, height: 78), flipped: true) { _ in
+    /// A cloud with soft light falling through, where there is nothing to list.
+    static let clearSkies: NSImage = NSImage(size: NSSize(width: 148, height: 88), flipped: false) { area in
         guard let context = NSGraphicsContext.current?.cgContext else { return false }
-        for ray in [[(100, 0), (124, 0), (62, 78), (24, 78)], [(84, 0), (91, 0), (14, 70), (2, 70)]] as [[(CGFloat, CGFloat)]] {
-            context.addLines(between: ray.map { CGPoint(x: $0.0, y: $0.1) })
-            context.closePath()
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, options: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        let ray = Theme.messageRay.usingColorSpace(.sRGB)!
+        func gradient(_ strengths: [CGFloat]) -> CGGradient? { CGGradient(colorsSpace: space, colors: strengths.map { ray.withAlphaComponent($0).cgColor } as CFArray, locations: nil) }
+        // Two shafts beside each other, across the light, that end softly on all sides.
+        if let across = gradient([0, 0.7, 0.7, 0, 0, 1, 1, 1, 0]), let along = gradient([0, 0.9, 1, 0.9, 0]) {
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            context.drawLinearGradient(across, start: CGPoint(x: 40, y: 72), end: CGPoint(x: 100, y: 12), options: options)
+            context.setBlendMode(.destinationIn)
+            context.drawLinearGradient(along, start: CGPoint(x: 0, y: area.maxY), end: .zero, options: options)
+            context.drawLinearGradient(along, start: .zero, end: CGPoint(x: area.maxX, y: 0), options: options)
+            context.endTransparencyLayer()
         }
-        context.setFillColor(Theme.messageRay.cgColor)
-        context.fillPath()
-        guard let cloud = CloudPictures.colour(Artwork.stillTop, Theme.messageCloud) else { return true }
-        let size = Artwork.stillTop.bounds.size
-        // Pictures count y upwards.
-        context.translateBy(x: 0, y: 78)
-        context.scaleBy(x: 1, y: -1)
-        context.draw(cloud, in: CGRect(x: 66 - size.width / 2, y: 34 - size.height / 2, width: size.width, height: size.height))
+        let cloud = Artwork.rainNear, size = cloud.bounds.size, share = 0.36
+        if let picture = CloudPictures.colour(cloud, Theme.messageCloud) {
+            context.interpolationQuality = .high
+            context.draw(picture, in: CGRect(x: area.midX - size.width * share / 2, y: area.midY - size.height * share / 2, width: size.width * share, height: size.height * share))
+        }
         return true
     }
 
