@@ -12,7 +12,15 @@ enum Theme {
         func make(_ hex: UInt32) -> NSColor {
             NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
         }
-        return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? make(dark) : make(light) }
+        // Asked for with every text that is drawn, so both are made once and the usual names are known without a search.
+        let light = make(light), dark = make(dark)
+        return NSColor(name: nil) { appearance in
+            switch appearance.name {
+            case .aqua: light
+            case .darkAqua: dark
+            default: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+            }
+        }
     }
 
     static let text = colour(0x16293A, 0xE8F1F7)
@@ -209,6 +217,8 @@ enum Theme {
     static let textFade = 0.15
     /// From one kind of weather to another.
     static let weatherFade = 1.0
+    /// How long Return in ⌘K waits for the names of files, the first time.
+    static let patience = Duration.milliseconds(1500)
 
     // MARK: Scenery
 

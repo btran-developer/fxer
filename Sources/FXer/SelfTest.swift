@@ -411,6 +411,8 @@ enum SelfTest {
         await press("\u{1b}")
         await check("Escape closes it and the list has the keyboard") { !palette.isVisible && focused(table) }
 
+        // As the first time after the start, when no names are known. A recent folder matches, but badly.
+        palette.forgetNames()
         await press("k", .command)
         type("utils")
         await press("\r") // At once, before the rows for it can be there.

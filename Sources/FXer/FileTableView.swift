@@ -342,7 +342,13 @@ final class DetailCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    override var backgroundStyle: NSView.BackgroundStyle { didSet { label.textColor = backgroundStyle == .emphasized ? Theme.onAccentSecondary : Theme.secondary } }
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            // Setting a colour draws the text again, even when it is the same one.
+            let ink = backgroundStyle == .emphasized ? Theme.onAccentSecondary : Theme.secondary
+            if label.textColor !== ink { label.textColor = ink }
+        }
+    }
 
     func show(_ text: String) { label.stringValue = text }
 }
