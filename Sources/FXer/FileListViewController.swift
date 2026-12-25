@@ -620,12 +620,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         case .ready where rows.isEmpty && (model.search?.isRunning == true || model.changes?.isRunning == true): show(nil)
         case .ready where rows.isEmpty && model.changes?.scope == .sinceLooked && !model.isFiltering:
             let name = PathTools.name(of: model.lookedRoot)
-            show(switch model.kept?.phase {
+            let state: FolderState = switch model.kept?.phase {
             case nil: .notKept(name)
             case .copying(let done, let total): .copying(name, done, total)
             case .unreadable: .keptUnreadable
             case .ready: .allSeen
-            })
+            }
+            show(state)
         case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:
             show(model.changes?.scope != .sinceCommit ? .nothingRecent : model.status?.commit == nil ? .noCommits : .clean)
         case .ready where rows.isEmpty && model.isFiltering: show(.noMatches(model.filterText, canWiden: !model.includesSubfolders))

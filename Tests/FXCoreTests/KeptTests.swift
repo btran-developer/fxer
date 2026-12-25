@@ -100,6 +100,19 @@ private final class Shelf {
         #expect(shelf.look() == ["A Makefile"])
     }
 
+    /// A folder in the place of a file has not left the file as it was.
+    @Test func aFolderInItsPlace() throws {
+        let shelf = try Shelf(["a": "a", "b": "b"])
+        for path in ["a", "b"] { try shelf.delete(path) }
+        try shelf.write("a/new.txt", "new")
+        try shelf.temp.folder("work/b")
+        #expect(shelf.look() == ["A a/new.txt", "D a", "D b"])
+        let after = shelf.tree(), outcome = shelf.putBack()
+        #expect(outcome.failures.isEmpty && shelf.tree() == ["a=a", "b=b"] && shelf.look() == [])
+        #expect(shelf.ops.revert(outcome.record).failure == nil && shelf.tree() == after)
+        #expect(shelf.copies.markSeen(shelf.copies.look()!.changes) == 3 && shelf.look() == [])
+    }
+
     @Test func seen() throws {
         let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1"])
         try shelf.write("a.txt", "2")
@@ -153,7 +166,8 @@ private final class Shelf {
         try shelf.delete("d")
         try FileManager.default.createSymbolicLink(atPath: shelf.root + "/d", withDestinationPath: shelf.temp.path + "/outside")
         let outcome = shelf.putBack("d/a.txt")
-        #expect(outcome.failures.count == 1 && (try Disk.children(of: shelf.temp.path + "/outside")).isEmpty)
+        #expect(outcome.failures.count == 1)
+        #expect(try Disk.children(of: shelf.temp.path + "/outside").isEmpty)
         // Both together: the link leaves first.
         #expect(shelf.putBack().failures.isEmpty && shelf.tree() == ["d/a.txt=a"])
     }

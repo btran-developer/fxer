@@ -69,7 +69,7 @@ final class BrowserModel {
     /// The folder around this one whose files are kept as they were last seen.
     private(set) var kept: KeptFolder?
     /// The next row, once those that are about to leave the list have left.
-    private var selectionAfterwards: Set<String>?
+    private var selectionAfterwards: (leaving: Set<String>, next: String)?
 
     /// Rows there would be without a filter.
     private(set) var unfilteredCount = 0
@@ -390,13 +390,15 @@ final class BrowserModel {
         changeTask?.cancel()
         changeTask = nil
         changes = nil
+        selectionAfterwards = nil
     }
 
-    /// Before marking or putting back: the row that takes the place of these.
+    /// Before marking or putting back: the row that takes the place of these. Empty when some of them stay after all.
     func selectNext(after leaving: Set<String>) {
+        selectionAfterwards = nil
         guard let last = items.lastIndex(where: { leaving.contains($0.key) }) else { return }
         let next = items[(last + 1)...].first { !leaving.contains($0.key) } ?? items[..<last].last { !leaving.contains($0.key) }
-        selectionAfterwards = next.map { [$0.key] }
+        selectionAfterwards = next.map { (leaving, $0.key) }
     }
 
     private func loadChanges() {
@@ -429,8 +431,11 @@ final class BrowserModel {
             changes?.isRunning = false
             applyFilter()
             // Only once the rows it takes the place of are gone.
-            let wanted = selectionAfterwards.flatMap { wanted in items.contains { wanted.contains($0.key) } ? wanted : nil }
-            selectionAfterwards = nil
+            var wanted: Set<String>?
+            if let after = selectionAfterwards, !items.contains(where: { after.leaving.contains($0.key) }) {
+                if items.contains(where: { $0.key == after.next }) { wanted = [after.next] }
+                selectionAfterwards = nil
+            }
             delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: wanted))
         }
     }

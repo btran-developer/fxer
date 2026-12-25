@@ -171,9 +171,11 @@ public final class KeptCopies: @unchecked Sendable {
         return ChangedFile(path: path, original: nil, kind: kind, section: section, kept: KeptState(copy: copy.map(place), now: now))
     }
 
+    /// Also when a folder has taken its place.
     private func isGone(_ path: String) -> Bool {
         var info = stat()
-        return lstat(Disk.join(root, path), &info) != 0 && (errno == ENOENT || errno == ENOTDIR)
+        if lstat(Disk.join(root, path), &info) == 0 { return FileMark(info) == nil }
+        return errno == ENOENT || errno == ENOTDIR
     }
 
     private func isSame(_ path: String, _ mark: FileMark, _ file: File) -> Bool {

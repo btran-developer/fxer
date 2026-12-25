@@ -318,7 +318,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         model.selectNext(after: Set(list.selectedItems.map(\.key)))
         Task {
             guard let count = await kept.markSeen(changes) else { return report("FXer could not note what you have seen.", detail: "There may not be enough space on the disk. Everything is still listed.") }
-            if count < changes.count { list.pathBar.flash("\(changes.count - count) changed again and stay in the list") }
+            if count < changes.count { model.selectNext(after: []); list.pathBar.flash("\(changes.count - count) changed again and stay in the list") }
         }
     }
 
@@ -334,6 +334,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         model.selectNext(after: Set(list.selectedItems.map(\.key)))
         run(.putBack(items)) { [weak self] outcome in
             kept.refresh()
+            if !outcome.failures.isEmpty || outcome.wasCancelled { self?.model.selectNext(after: []) }
             if outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash(items.count == 1 ? "Put back. ⌘Z undoes it" : "\(items.count) put back. ⌘Z undoes it", isGood: true) }
         }
     }
