@@ -182,9 +182,14 @@ final class PlacesSplit: NSSplitViewController {
     }
 }
 
+/// It has no sidebar. AppKit would let it answer for one all the same, before the window's own is asked.
+private final class SheetSplit: NSSplitViewController {
+    override func responds(to selector: Selector!) -> Bool { selector != #selector(toggleSidebar(_:)) && super.responds(to: selector) }
+}
+
 /// Holds the list and the preview beside it.
 final class SheetViewController: NSViewController {
-    let split = NSSplitViewController()
+    let split: NSSplitViewController = SheetSplit()
     fileprivate let clip = NSView()
     fileprivate var onLayout: (() -> Void)?
     private var leading: NSLayoutConstraint!

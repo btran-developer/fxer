@@ -65,6 +65,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.
 
 - Rows need no Tab stops: `autorecalculatesKeyViewLoop` is off, because it costs a third of the time a folder takes to show.
+  So call `recalculateKeyViewLoop` whenever views that take the keyboard come or go. `BrowserWindow` ties them to each other.
 - Never touch the disk on the main thread. Reading goes through `FolderReader`, which can be cancelled.
 - Every action is in the menu bar with its shortcut.
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.

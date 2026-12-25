@@ -849,7 +849,12 @@ enum SelfTest {
     // MARK: What a person found by hand in 0.5.0
 
     private static func handson(_ browser: BrowserWindowController, _ root: String) async {
-        guard let window = browser.window, let split = window.contentViewController as? NSSplitViewController else { return }
+        guard let window = browser.window, let split = browser.scene.children.first as? NSSplitViewController, let screen = window.screen?.visibleFrame else {
+            // Never without a word: everything below would be missing, and the run would still look good.
+            checks += 1
+            failures += 1
+            return print("FAIL  the window is not put together as expected, so nothing found by hand was checked")
+        }
         let files = FileManager.default, model = browser.model, list = browser.list, base = root + "/hands"
         func write(_ path: String, _ text: String = "x", age: Double = 0) {
             let path = base + "/" + path
@@ -907,7 +912,6 @@ enum SelfTest {
             await check("and shows it") { !side.isCollapsed }
         }
         // The corner, with the mouse.
-        guard let screen = window.screen?.visibleFrame else { return }
         let before = window.frame, start = NSRect(x: screen.minX, y: screen.maxY - 520, width: 900, height: 500), room = screen.width - 910
         for (columns, preview) in [(false, false), (false, true), (true, false), (true, true)] {
             list.setColumns(columns)

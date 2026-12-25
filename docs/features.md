@@ -39,7 +39,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Preview's width | Drag its left edge; double-click it | Kept from then on. A wider window gives it the spare room. | 🤖 simulated, ✋ mouse |
 | Column width | Drag the line between columns; double-click it | As wide as the names, within limits; dragging sets it, double-clicking fits it. The line has its own strip, so a scroll bar can't cover it. | 🤖 simulated, ✋ mouse |
 | Hidden files | ⇧⌘. | Shows or hides them everywhere. In projects, useful ones such as `.github` and `.env` always show. | 🤖 |
-| Full screen | 🌐F or ⌃⌘F | The sky fills the screen, too. macOS shows the first shortcut in the menu. | 🤖 simulated, ✋ real keys |
+| Full screen | 🌐F or ⌃⌘F | The sky fills the screen beside and below the list; the toolbar has a plain background there. macOS shows the first shortcut in the menu. | 🤖 simulated, ✋ real keys |
 | Scroll bars | Scroll | They show only while scrolling, unless System Settings says Always. A soft fade at an edge means there is more. | 🤖 |
 
 Each tab remembers its view. What Changed and subfolder results are always a list.

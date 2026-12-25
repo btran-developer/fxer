@@ -18,6 +18,12 @@ enum SkyCheck {
             try? await Task.sleep(for: .milliseconds(500))
             await check("and after \(what)") { leads(from: browser.list.table, to: browser.sidebar.table) && leads(from: browser.sidebar.table, to: browser.list.table) }
         }
+        // As a key or the menu does it, with the keyboard in the list.
+        let places = browser.scene.children.first as? NSSplitViewController
+        for isHidden in [true, false] {
+            browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
+            await check("the places \(isHidden ? "go" : "come back") when the list asks for it") { places?.splitViewItems.first?.isCollapsed == isHidden }
+        }
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.
