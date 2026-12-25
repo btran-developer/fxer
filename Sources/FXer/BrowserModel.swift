@@ -51,7 +51,7 @@ final class BrowserModel {
 
     // MARK: Project state
 
-    nonisolated enum ChangeScope { case sinceCommit, lastHour, lastDay }
+    nonisolated enum ChangeScope { case sinceCommit, lastHour, lastDay, sinceLooked }
 
     private(set) var project: ProjectInfo?
     private(set) var repository: Repository?
@@ -66,6 +66,10 @@ final class BrowserModel {
     }
     private var changeTask: Task<Void, Never>?
     var status: GitStatus? { repository?.status }
+    /// The folder around this one whose files are kept as they were last seen.
+    private(set) var kept: KeptFolder?
+    /// The next row, once those that are about to leave the list have left.
+    private var selectionAfterwards: (leaving: Set<String>, next: String)?
 
     /// Rows there would be without a filter.
     private(set) var unfilteredCount = 0
@@ -91,6 +95,8 @@ final class BrowserModel {
         history = NavigationHistory(path)
         history.save(view)
         NotificationCenter.default.addObserver(self, selector: #selector(repositoryDidChange), name: Repository.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keptDidChange), name: KeptFolder.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(keptFoldersDidChange), name: Looking.didChange, object: nil)
     }
 
     /// The tab is closing.
@@ -102,6 +108,7 @@ final class BrowserModel {
         stopSearch()
         changeTask?.cancel()
         setProject(nil)
+        setKept(nil)
     }
 
     // MARK: Navigation
@@ -164,6 +171,7 @@ final class BrowserModel {
     func refresh() {
         searchAgain()
         repository?.refresh(because: "asked to, or FXer came to the front")
+        kept?.refresh()
         if changes != nil { loadChanges() }
         if phase == .loading { needsUpdate = true } else { load(arriving: false) }
     }
@@ -190,7 +198,7 @@ final class BrowserModel {
     /// Catches up with what others changed.
     private func follow() {
         searchAgain()
-        if let scope = changes?.scope, scope != .sinceCommit { loadChanges() }
+        if let scope = changes?.scope, scope == .lastHour || scope == .lastDay { loadChanges() }
         // One read at a time; changes during it are picked up by one more.
         if loadTask != nil { needsUpdate = true } else { load(arriving: false) }
     }
@@ -224,6 +232,7 @@ final class BrowserModel {
             patience?.cancel()
             loadTask = nil
             if case .success = result { setProject(found) } else { setProject(nil) }
+            setKept(Looking.shared.folder(around: path))
             finish(result, arriving: arriving, view: view)
         }
     }
@@ -296,6 +305,28 @@ final class BrowserModel {
         old?.detach()
     }
 
+    private func setKept(_ new: KeptFolder?) {
+        guard new !== kept else { return }
+        let old = kept
+        kept = new
+        new?.attach()
+        old?.detach()
+    }
+
+    @objc private func keptFoldersDidChange() {
+        guard phase == .ready else { return }
+        setKept(Looking.shared.folder(around: path))
+        keptChanged()
+    }
+
+    @objc private func keptDidChange(_ notification: Notification) {
+        if notification.object as AnyObject? === kept, phase == .ready { keptChanged() }
+    }
+
+    private func keptChanged() {
+        if changes?.scope == .sinceLooked { loadChanges() } else { delegate?.projectDidChange() }
+    }
+
     /// `src/` for a folder in the repository, empty at its top.
     private var prefix: String {
         guard let project, let inside = PathFormats.relative(path, to: project.root), inside != "." else { return "" }
@@ -311,6 +342,7 @@ final class BrowserModel {
 
     @objc private func repositoryDidChange(_ notification: Notification) {
         guard notification.object as AnyObject? === repository, phase == .ready else { return }
+        if changes?.scope == .sinceLooked { delegate?.projectDidChange(); return }
         if changes != nil { return loadChanges() }
         let before = quiet.map(\.name)
         applyFilter()
@@ -332,8 +364,11 @@ final class BrowserModel {
 
     // MARK: What changed
 
+    /// What Since You Looked is about here, kept or not yet: the project, or else the folder.
+    var lookedRoot: String { kept?.root ?? project?.root ?? path }
+
     func showChanges(_ scope: ChangeScope) {
-        guard project != nil else { return }
+        guard project != nil || scope == .sinceLooked else { return }
         filterText = ""
         includesSubfolders = false
         stopSearch()
@@ -355,20 +390,31 @@ final class BrowserModel {
         changeTask?.cancel()
         changeTask = nil
         changes = nil
+        selectionAfterwards = nil
+    }
+
+    /// Before marking or putting back: the row that takes the place of these. Empty when some of them stay after all.
+    func selectNext(after leaving: Set<String>) {
+        selectionAfterwards = nil
+        guard let last = items.lastIndex(where: { leaving.contains($0.key) }) else { return }
+        let next = items[(last + 1)...].first { !leaving.contains($0.key) } ?? items[..<last].last { !leaving.contains($0.key) }
+        selectionAfterwards = next.map { (leaving, $0.key) }
     }
 
     private func loadChanges() {
-        guard let project, let scope = changes?.scope else { return }
+        guard let scope = changes?.scope, let root = scope == .sinceLooked ? kept?.root ?? path : project?.root else { return }
         if scope == .sinceCommit, status == nil { return } // Git is still reading, and tells when it is done.
         changeTask?.cancel()
-        let root = project.root, order = order
-        let listed = (status?.changes ?? []).prefix(5_000)
+        // Still copying, or its first look isn't over. It tells when it is.
+        if scope == .sinceLooked, let kept, kept.look == nil, kept.phase == .ready { return }
+        let order = order
+        let listed = (scope == .sinceLooked ? kept?.look?.changes ?? [] : status?.changes ?? []).prefix(5_000)
         changeTask = Task {
             let stop = Flag()
             let items = await withTaskCancellationHandler {
                 await withCheckedContinuation { continuation in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        guard scope == .sinceCommit else {
+                        guard scope == .sinceCommit || scope == .sinceLooked else {
                             let since = Date.now - (scope == .lastHour ? 3_600 : 86_400)
                             let found = RecentFiles.find(in: root, since: since, isCancelled: { stop.isSet })
                             return continuation.resume(returning: found.map { $0.item(in: root) })
@@ -384,7 +430,13 @@ final class BrowserModel {
             changes?.items = items
             changes?.isRunning = false
             applyFilter()
-            delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: nil))
+            // Only once the rows it takes the place of are gone.
+            var wanted: Set<String>?
+            if let after = selectionAfterwards, !items.contains(where: { after.leaving.contains($0.key) }) {
+                if items.contains(where: { $0.key == after.next }) { wanted = [after.next] }
+                selectionAfterwards = nil
+            }
+            delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: wanted))
         }
     }
 

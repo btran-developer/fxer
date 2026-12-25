@@ -263,8 +263,11 @@ final class PreviewView: NSView {
 
     private nonisolated static func load(_ item: FileItem, root: String?) -> Content {
         let path = item.path
-        if let change = item.change, let root, change.section == .staged || change.section == .notStaged {
-            guard let diff = Diff.load(change, in: root) else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
+        let isGit = item.change?.section == .staged || item.change?.section == .notStaged
+        let isSinceLooked = item.change?.section == .changedSince || item.change?.section == .goneSince
+        if isSinceLooked, item.change?.kept?.copy == nil { return .message("No difference to show", detail: "FXer kept no copy of this file.", symbol: Theme.Icon.unknown) }
+        if let change = item.change, isSinceLooked || (isGit && root != nil) {
+            guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
             if !diff.lines.isEmpty {
                 let language = Language.of(fileName: item.name)
                 let spans = diff.lines.count > 5_000 ? [] : Highlighter.spans(in: diff, language: language)

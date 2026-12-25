@@ -63,6 +63,11 @@ public struct Worktree: Sendable, Hashable {
         return (PathTools.realPath(path) ?? path) == (PathTools.realPath(note) ?? note)
     }
 
+    /// Whether this folder is a second checkout of some repository, whichever tool made it.
+    static func isOne(_ folder: String) -> Bool {
+        SmallFile.text(folder + "/.git", limit: 5_000)?.contains("/worktrees/") == true
+    }
+
     private static func head(in folder: String) -> (branch: String?, commit: String?) {
         guard let head = SmallFile.text(folder + "/HEAD", limit: 5_000)?.trimmingCharacters(in: .whitespacesAndNewlines) else { return (nil, nil) }
         if head.hasPrefix("ref: refs/heads/") { return (String(head.dropFirst("ref: refs/heads/".count)), nil) }

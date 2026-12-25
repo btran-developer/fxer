@@ -64,9 +64,40 @@ FXer works with any agent, because it watches the files and not the tool.
 2. Keep FXer open next to it. New and changed files appear by themselves. If the project has git, a letter says what happened to them.
 3. When the agent is done, press ⌘G, turn on the preview with ⇧⌘P, and go through the changes with ↓.
 
-To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
+To tell an agent about a file, [let it see your selection](#let-an-agent-see-what-you-selected), or press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
 
-⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use the agent or git.
+⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use [Since You Looked](#see-what-changed-since-you-looked), the agent or git.
+
+## See what changed since you looked
+<!-- find: since you looked, seen, unseen, mark as seen, review, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, keep track -->
+
+An agent worked on your files, and you want to know what it did since you last checked. FXer can show just that, and put any of it back. It works with every agent, and with everything else that changes files. It doesn’t need git, and it also covers files that git leaves out, such as `.env`.
+
+1. Go to the project **before** the agent starts, and press ⌥⌘G. Click **Keep Track of This Folder**. From now on, everything in it counts as seen.
+2. Let the agent work. FXer can be closed meanwhile.
+3. Press ⌥⌘G again. You see each file that is new, changed or deleted. Press Space to see the lines that differ, or turn on the preview with ⇧⌘P and go through them with ↓.
+4. Fine as it is? Press ⇧⌘M, **Mark as Seen**. The file leaves the list, and returns only when it changes again. **Mark All as Seen** takes the whole list at once.
+5. Not what you wanted? Right-click it and choose **Put Back as Last Seen**. A changed or deleted file returns as it was, and a new one goes to the Trash. So does a folder that now stands where the file was, with everything in it. ⌘Z undoes that.
+
+If you marked something too early, choose **Project ▸ Take Back Mark as Seen**. It takes back the last mark.
+
+FXer remembers the state you last marked as seen, and not the steps in between. If an agent changes a file five times before you look, you can go back to the start, but not to the third version. So mark what is good before you ask for the next thing.
+
+Your files are copied inside your Mac only, where no other user can read them. The copies take almost no space at first, because they share it with your files until those change. This includes files with secrets, such as `.env`. **Project ▸ Stop Keeping Track of This Folder…** deletes the copies and leaves your files alone. Settings (⌘,) lists all folders that FXer keeps track of.
+
+This doesn’t replace a backup: the copies are on the same disk as your files.
+
+## Let an agent see what you selected
+<!-- find: fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
+
+Select files in FXer, go to your agent and say “look at what I selected in FXer”. It works with any agent that can run commands on your Mac. Set it up once:
+
+1. Add the [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal) in Settings (⌘,).
+2. Choose **Project ▸ Copy Note for Agents**, and paste the note into the file where your agent keeps your instructions. That is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Most others read an `AGENTS.md` in the project. FXer never changes these files itself.
+
+The agent then runs `fxer selection` and gets the full path of each selected file. With `fxer show report.md` it can bring a file up in FXer for you. Some agents ask you before they run a command for the first time.
+
+For a chat that can’t run commands, select the files, press ⇧⌘C and paste. For a picture of your screen, choose **Edit ▸ Copy Path of Latest Screenshot**, or type “screenshot” in ⌘K.
 
 ## The letters beside files
 <!-- find: M, A, U, R, D, badge, status, marks, dot, drop, question mark, colours, symbols -->

@@ -8,7 +8,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
+///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
+///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
@@ -97,6 +98,13 @@ enum DevTools {
     }
 
     private static func snapshot(_ folder: String, to output: String, select: String?) async {
+        // For Since You Looked: keeps track of the folder from now on, and leaves that many seconds to change something in it.
+        if let seconds = CommandLine.arguments.firstIndex(of: "--keep").flatMap({ $0 + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[$0 + 1]) : nil }) {
+            await Looking.shared.open(KeptFolders(in: NSTemporaryDirectory() + "fxer-look-" + UUID().uuidString))
+            print(await Looking.shared.keep(folder) ?? "keeping")
+            fflush(stdout)
+            try? await Task.sleep(for: .seconds(seconds))
+        }
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))
         // Down from a folder above, as with the right arrow.
@@ -126,7 +134,7 @@ enum DevTools {
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
-            browser.model.showChanges(arguments.contains("--recent") ? .lastHour : .sinceCommit)
+            browser.model.showChanges(arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
         }

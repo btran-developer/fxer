@@ -120,6 +120,22 @@ enum Disk {
         return try work()
     }
 
+    /// Replaces one of FXer's own notes: whole or not at all, and never readable by others, not even for a moment.
+    @discardableResult
+    static func writeOwn(_ data: Data, to path: String) -> Bool {
+        guard let folder = PathTools.parent(of: path) else { return false }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let new = path + ".new"
+        unlink(new)
+        let fd = open(new, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return false }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do { try handle.write(contentsOf: data) } catch { unlink(new); return false }
+        if Darwin.rename(new, path) == 0 { return true }
+        unlink(new)
+        return false
+    }
+
     static func isOwn(_ path: String) -> Bool {
         var info = stat()
         return lstat(path, &info) == 0 && info.st_uid == geteuid()
@@ -184,6 +200,15 @@ enum Disk {
     static func removeOwn(_ path: String, inside temporary: String) {
         precondition(PathTools.name(of: temporary).hasPrefix(temporaryPrefix) && path.hasPrefix(temporary + "/")
             && !path.split(separator: "/").contains(".."), "only temporary copies may be deleted")
+        removeAll(path)
+    }
+
+    /// A copy that FXer kept for "Since You Looked", or all of one folder. Never the folder of all of them.
+    static func removeKept(_ path: String) {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard let kept = parts.lastIndex(of: KeptFolders.name), parts.count > kept + 1, UUID(uuidString: parts[kept + 1]) != nil, !parts.contains("..") else {
+            preconditionFailure("only kept copies may be deleted")
+        }
         removeAll(path)
     }
 

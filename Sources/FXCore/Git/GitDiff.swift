@@ -36,6 +36,17 @@ public struct Diff: Sendable, Equatable {
         return diff
     }
 
+    /// Blocking. Between a kept copy and the file now, which can be gone. Nil when git is missing or too slow.
+    public static func load(from copy: String, to path: String?) -> Diff? {
+        // Not in the project's folder: this has nothing to do with its repository or what that names.
+        guard let output = Git(in: "/").run(
+            ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--unified=3", "--", copy, path ?? "/dev/null"], limit: limit
+        ), output.status <= 1 || output.isTruncated else { return nil }
+        var diff = parse(output.text)
+        diff.isTruncated = output.isTruncated
+        return diff
+    }
+
     /// Counts lines within each hunk, because a removed line `-- x` looks just like a header.
     static func parse(_ text: String) -> Diff {
         var diff = Diff(), old = 0, new = 0, oldLeft = 0, newLeft = 0
