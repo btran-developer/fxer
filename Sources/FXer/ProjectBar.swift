@@ -144,7 +144,7 @@ final class ProjectBar: NSView {
             let item = NSMenuItem(title: SmallFile.displayable(tree.name), action: #selector(pickWorktree), keyEquivalent: "")
             item.target = self
             item.representedObject = tree
-            item.subtitle = SmallFile.displayable(tree.branch ?? "No branch") + (tree.isMain ? "  ·  main folder" : "")
+            item.subtitle = SmallFile.displayable(tree.checkedOut + (tree.isMain ? "  ·  main folder" : "") + "  ·  " + tree.shortLocation)
             item.state = tree.isCurrent ? .on : .off
             item.toolTip = tree.path
             menu.addItem(item)
