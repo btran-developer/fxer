@@ -381,7 +381,12 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         updateFilterStatus()
         if active.isColumn { columns.arrange() }
         selectionChanged()
-        if case .arrived = change { onSettled?(); onArrival?() }
+        if case .arrived = change {
+            onSettled?()
+            onArrival?()
+            // Not from in here, where the model is still telling what it found.
+            if active.stepsRight > 0 { Task { [weak self, pane = active] in self?.catchUp(pane) } }
+        }
         if let name = renameWhenShown, selectedItems.map(\.name) == [name] {
             renameWhenShown = nil
             beginRename()
@@ -467,7 +472,15 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             return true
         }
         guard active.isColumn else { return false }
-        if isRight { goRight() } else { model.goUp() }
+        // A folder that is still being read has nothing selected yet, and a key that came early must not be lost:
+        // the next one would then act a folder higher up than it was meant.
+        let isEarly = active.stepsRight > 0 || active.selectsFirst && model.phase == .loading && rows.isEmpty
+        switch (isRight, isEarly) {
+        case (true, true): active.stepsRight += 1
+        case (true, false): goRight()
+        case (false, _) where active.stepsRight > 0: active.stepsRight -= 1
+        case (false, _): model.goUp()
+        }
         return true
     }
 
@@ -945,6 +958,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         let path = model.path, hadFocus = hasFocus
         var list = columns.panes
         nextTask?.cancel()
+        list.forEach { $0.stepsRight = 0 }
         show(nil)
         if list.isEmpty, let start = firstColumn, path.hasPrefix(start == "/" ? "/" : start + "/") { list = [newColumn(at: start)] }
         firstColumn = nil
@@ -1039,6 +1053,20 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         } else {
             model.open(folder.path)
             active.selectsFirst = true
+        }
+    }
+
+    /// Takes the steps that were asked for while the folder was being read.
+    private func catchUp(_ pane: Pane) {
+        var steps = pane.stepsRight
+        pane.stepsRight = 0
+        guard pane === active, model.phase == .ready else { return }
+        while steps > 0 {
+            let before = active
+            goRight()
+            steps -= 1
+            guard active !== before else { return } // At a file, or at the end.
+            if active.selectsFirst { return active.stepsRight = steps }
         }
     }
 

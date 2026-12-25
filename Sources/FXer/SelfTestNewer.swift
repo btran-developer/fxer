@@ -316,6 +316,37 @@ extension SelfTest {
         agents.found = usual
         Launcher.shared.scripted = nil
         (Settings.ownAgents, Settings.agent, Settings.knownAgentNotes) = ([], nil, [])
+
+        await quickArrows(browser, work)
+    }
+
+    /// Arrow keys that come faster than the disk answers. Two folders of the same shape: one is selected, so the column
+    /// beside it is there, and then the other, whose column can't be there yet when the keys come.
+    private static func quickArrows(_ browser: BrowserWindowController, _ work: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, base = work + "/quick"
+        for path in ["here/one", "there/one/deep"] { try? files.createDirectory(atPath: base + "/" + path, withIntermediateDirectories: true) }
+        for path in ["there/one/deep/x.txt", "there/one/y.txt", "there/two.txt"] { files.createFile(atPath: base + "/" + path, contents: Data("x".utf8)) }
+        let usual = list.style
+        list.setStyle(.columns)
+        func at() -> String { model.path + " " + list.selectedItems.map(\.name).joined(separator: ",") }
+        func start(_ what: String) async {
+            model.open(base, selecting: ["here"])
+            await check(what, quiet: true) { at() == base + " here" && model.phase == .ready && list.columns.panes.last?.path == base + "/here" }
+            browser.window?.makeFirstResponder(list.table)
+            list.selectForTest("there")
+        }
+        await start("at the start")
+        for _ in 0..<3 { await press(right) }
+        await check("three right arrows at once go in three times") { at() == base + "/there/one/deep x.txt" && model.phase == .ready }
+        await start("at the start again")
+        await press(right)
+        await press(right)
+        await press(left)
+        await check("and a left arrow takes one back") { model.path == base + "/there" && model.phase == .ready && list.selectedItems.map(\.name) == ["one"] }
+        await start("and once more")
+        for _ in 0..<6 { await press(right) }
+        await check("they end at a file") { at() == base + "/there/one/deep x.txt" && model.phase == .ready }
+        list.setStyle(usual)
     }
 
     private static func menuItem(_ action: Selector) -> NSMenuItem? {

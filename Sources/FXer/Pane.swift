@@ -16,6 +16,8 @@ final class Pane: NSView, BrowserModelDelegate {
     var isAhead = false
     /// Once the rows are there, the first is selected.
     var selectsFirst = false
+    /// Right arrows pressed before the rows were there. They count once they are.
+    var stepsRight = 0
     /// The folder in here that the next column shows.
     var leadsTo: String?
     var path: String
