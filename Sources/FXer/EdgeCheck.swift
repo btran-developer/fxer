@@ -33,6 +33,7 @@ enum EdgeCheck {
 
     static func hidden(_ folder: String) async -> Never {
         NSApp.setActivationPolicy(.prohibited)
+        setlinebuf(stdout)
         let area = NSScreen.main!.visibleFrame
         let start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
         for kind in ["list", "columns", "icons", "list with preview", "all buttons and preview"] {
@@ -45,6 +46,25 @@ enum EdgeCheck {
             if kind.hasPrefix("all") { browser.list.changesBar.show(.sinceLooked, status: "1,234 files", count: 1234, marked: 1234) }
             drags(kind, window, window.edges, from: start)
             await pointers(kind, window, window.edges, from: start)
+        }
+        for kind in ["list", "icons", "columns"] {
+            Settings.showsPreview = kind != "columns"
+            let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : kind == "icons" ? .icons : .list)
+            let window = browser.window as! BrowserWindow
+            window.setFrame(start, display: true)
+            try? await Task.sleep(for: .milliseconds(600))
+            if kind == "columns" {
+                browser.model.open(folder + "/some")
+                try? await Task.sleep(for: .milliseconds(600))
+            }
+            await dividers(kind, window)
+            withExtendedLifetime(browser) {}
+        }
+        ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
+        if let window = ManualWindowController.shared?.window {
+            window.setFrame(start, display: true)
+            window.layoutIfNeeded()
+            await dividers("manual", window)
         }
         let panel = PreviewPanel()
         panel.setFrame(start, display: true)
@@ -199,6 +219,245 @@ enum EdgeCheck {
         window.setFrame(start, display: true)
     }
 
+    /// Where the pointer is, for windows that are never shown.
+    private final class Hand {
+        var place = NSPoint.zero, isPressed = false
+        weak var top: NSWindow?
+    }
+
+    private struct Line {
+        let name: String
+        let view: NSView
+        /// In the window.
+        var x: () -> CGFloat
+        /// Of the part that a drag to the right makes wider.
+        var width: () -> CGFloat
+        var heights: [CGFloat]
+        /// Which way its part grows, and how far there is room for.
+        var by: CGFloat
+    }
+
+    private static func lines(in window: NSWindow) -> [Line] {
+        func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
+        let title = window.contentLayoutRect.maxY + 20
+        return all(window.contentView!).flatMap { view -> [Line] in
+            if let split = view as? NSSplitView, split.arrangedSubviews.count == 2, !split.isSubviewCollapsed(split.arrangedSubviews[0]), !split.isSubviewCollapsed(split.arrangedSubviews[1]) {
+                let isSide = split.superview == nil || split.convert(NSPoint.zero, to: nil).x < 100
+                return [Line(name: isSide ? "sidebar" : "preview", view: split, x: { split.convert(NSPoint(x: split.arrangedSubviews[0].frame.maxX + split.dividerThickness / 2, y: 0), to: nil).x },
+                             width: { split.layoutSubtreeIfNeeded(); return split.arrangedSubviews[0].frame.width }, heights: isSide ? [60, 200, 330, title] : [60, 200, 330], by: isSide ? 40 : -20)]
+            }
+            if let line = view as? ColumnDivider, let pane = line.superview, line.window != nil, pane.frame.width > 60 {
+                return [Line(name: "column at \(Int(pane.convert(pane.bounds, to: nil).minX))", view: line, x: { window.layoutIfNeeded(); return line.convert(NSPoint(x: line.bounds.midX, y: 0), to: nil).x },
+                             width: { window.layoutIfNeeded(); return pane.frame.width }, heights: [60, 200, 330], by: 20)]
+            }
+            return []
+        }
+    }
+
+    private static func resizer(of window: NSWindow) -> EdgeResizer? { (window as? ResizingWindow)?.edges }
+
+    /// The arrows show exactly where a press resizes. "Shown" is the pointer that FXer asks for; what macOS makes of it only the screen can say.
+    private static func dividers(_ kind: String, _ window: NSWindow) async {
+        guard let resizer = resizer(of: window), let frame = window.contentView?.superview else { return check("\(kind): has the rule for dividers", false) }
+        let hand = Hand()
+        hand.top = window
+        resizer.surroundings = .init(pointer: { hand.place }, isPressed: { hand.isPressed }, isInUse: { _ in true }, window: { _ in hand.top }, shown: { .init(.arrow) })
+        defer { resizer.surroundings = .init() }
+        func screen(_ x: CGFloat, _ y: CGFloat) -> NSPoint { window.convertPoint(toScreen: NSPoint(x: x, y: y)) }
+        func hit(_ x: CGFloat, _ y: CGFloat) -> NSView? { frame.hitTest(frame.convert(NSPoint(x: x, y: y), from: nil)) }
+        func shows() -> Bool { NSCursor.current === NSCursor.resizeLeftRight }
+        func move(_ x: CGFloat, _ y: CGFloat) {
+            hand.place = screen(x, y)
+            resizer.mouseMoved(with: event(.mouseMoved, hand.place, in: window))
+        }
+        /// As the window does it, which does nothing itself as long as it was never shown. The rest of the drag waits in the queue.
+        func drag(_ x: CGFloat, _ y: CGFloat, by distance: CGFloat) async {
+            // From the run loop, as a real press comes. AppKit's loop inside a task of Swift's upsets its bookkeeping, and closing the window crashes.
+            await withCheckedContinuation { done in
+                RunLoop.main.perform { MainActor.assumeIsolated { press(x, y, by: distance) }; done.resume() }
+            }
+        }
+        func press(_ x: CGFloat, _ y: CGFloat, by distance: CGFloat) {
+            let target = hit(x, y), from = screen(x, y), to = screen(x + distance, y)
+            let down = event(.leftMouseDown, from, in: window)
+            guard !resizer.handle(down), let target else { return }
+            if target is ColumnDivider {
+                target.mouseDown(with: down)
+                target.mouseDragged(with: event(.leftMouseDragged, to, in: window))
+            } else {
+                for type in [NSEvent.EventType.leftMouseDragged, .leftMouseDragged, .leftMouseUp] { NSApp.postEvent(event(type, to, in: window), atStart: false) }
+                target.mouseDown(with: down)
+                while NSApp.nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: nil, inMode: .eventTracking, dequeue: true) != nil {}
+            }
+            hand.place = to
+            resizer.didSend(event(.leftMouseUp, to, in: window))
+        }
+        let found = lines(in: window)
+        check("\(kind): dividers found: \(found.map(\.name).joined(separator: ", "))", found.count == (kind == "manual" ? 1 : kind == "columns" ? 3 : 2))
+        for line in found {
+            let name = "\(kind), \(line.name)"
+            for y in line.heights {
+                var wrong: [String] = [], reach: [CGFloat] = []
+                let isInToolbar = y > window.contentLayoutRect.maxY
+                for offset in stride(from: CGFloat(-14), through: 14, by: 0.5) {
+                    let x = line.x()
+                    // From the line itself, so that arrows that stay on are found.
+                    move(x, y)
+                    let onLine = shows()
+                    move(x + offset, y)
+                    let view = hit(x + offset, y), takes = view === line.view || isInToolbar && view.map { "\(type(of: $0))".contains("Separator") } ?? false
+                    if takes { reach.append(offset) }
+                    if !onLine || shows() != takes { wrong.append("\(offset): \(shows() ? "arrows" : "none") over \(view.map { "\(type(of: $0))" } ?? "nothing")") }
+                    // AppKit says that the pointer is over something else by this event alone.
+                    NSCursor.resizeLeftRight.set()
+                    if !takes {
+                        move(x, y)
+                        hand.place = screen(x + offset, y)
+                        resizer.cursorUpdate(with: NSEvent.enterExitEvent(with: .cursorUpdate, location: NSPoint(x: x + offset, y: y), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                                           context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!)
+                        if shows() { wrong.append("\(offset): arrows stay on") }
+                    }
+                }
+                check("\(name), height \(Int(y)): arrows exactly where it takes the click (\(reach.first ?? 0) to \(reach.last ?? 0))", wrong.isEmpty && reach.count > 8)
+                if !wrong.isEmpty { print("     \(wrong.count) wrong: \(wrong.prefix(4).joined(separator: "; "))") }
+                move(line.x() + 200 * (line.x() > 500 ? -1 : 1), y)
+                check("\(name), height \(Int(y)): no arrows far away", !shows())
+                for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar {
+                    let before = line.width(), x = line.x()
+                    move(x + offset, y)
+                    await drag(x + offset, y, by: line.by)
+                    let after = line.width()
+                    check("\(name), height \(Int(y)): a press at \(offset) resizes, \(Int(before)) to \(Int(after))", abs(after - before - line.by) < 1.5)
+                    move(x + offset + line.by * 4, y)
+                    check("\(name), height \(Int(y)): no arrows after that drag", !shows() && !resizer.isOnDivider && window.isMovable)
+                    move(line.x(), y)
+                    await drag(line.x(), y, by: before - after)
+                }
+            }
+            // The button stays down and the pointer runs ahead, past where the divider can go.
+            let x = line.x(), y: CGFloat = 200
+            move(x, y)
+            hand.isPressed = true
+            _ = resizer.handle(event(.leftMouseDown, screen(x, y), in: window))
+            hand.place = screen(x + 60, y)
+            try? await Task.sleep(for: Theme.pointerCheck * 3)
+            check("\(name): arrows all through a drag", shows())
+            hand.isPressed = false
+            resizer.didSend(event(.leftMouseUp, hand.place, in: window))
+            check("\(name): none once the button is up elsewhere", !shows())
+            for (how, place, other) in [("jumps out of the window", NSPoint(x: -300, y: y), window as NSWindow?), ("goes over another window", NSPoint(x: x, y: y), nil)] {
+                hand.top = window
+                move(x, y)
+                let had = shows()
+                hand.top = other
+                hand.place = window.convertPoint(toScreen: place)
+                try? await Task.sleep(for: Theme.pointerCheck * 3)
+                check("\(name): gone when the pointer \(how), unannounced", had && !shows())
+            }
+            move(x, y)
+            check("\(name): none where another window covers it", !shows())
+            hand.top = window
+            if line.name == "preview", let split = line.view as? NSSplitView {
+                let bar = NSScroller(frame: NSRect(x: split.arrangedSubviews[0].bounds.maxX - 15, y: 0, width: 15, height: 400))
+                split.arrangedSubviews[0].addSubview(bar)
+                let edge = line.x() - 0.5
+                check("\(name): a scroll bar beside it keeps its clicks", hit(edge - 3, y) is NSScroller && hit(edge - 12, y) is NSScroller && hit(edge - 1, y) === split)
+                move(edge - 3, y)
+                check("\(name): and has no arrows", !shows())
+                bar.removeFromSuperview()
+            }
+            if line.name == "sidebar", kind == "columns", let split = line.view as? NSSplitView {
+                for (to, width, isHidden) in [(CGFloat(700), CGFloat(320), false), (150, 184, false), (20, 184, true)] {
+                    await drag(line.x(), y, by: to - line.x())
+                    split.layoutSubtreeIfNeeded()
+                    check("\(name): dragged to \(Int(to)) it is \(isHidden ? "hidden" : "\(Int(width)) wide") (\(split.arrangedSubviews[0].frame.width))", split.isSubviewCollapsed(split.arrangedSubviews[0]) == isHidden && (isHidden || split.arrangedSubviews[0].frame.width == width))
+                }
+                var wrong = 0
+                for y in line.heights { for x in stride(from: CGFloat(6), through: 260, by: 1) {
+                    move(x, y)
+                    let view = hit(x, y), takes = view is any Dividing || view.map { "\(type(of: $0))".contains("Separator") } ?? false
+                    if shows() != takes { wrong += 1 }
+                    if takes, !(view is ColumnDivider), x.truncatingRemainder(dividingBy: 4) == 0 { print("     hidden sidebar: \(view.map { "\(type(of: $0))" } ?? "") takes clicks at \(x), \(y)") }
+                } }
+                check("\(name): hidden, the arrows still agree with the clicks", wrong == 0)
+            }
+        }
+        // Straight from an arrow to text: the text says which pointer it wants.
+        if kind == "manual", let page = ManualWindowController.shared?.page, let line = found.first {
+            let y: CGFloat = 200, x = page.convert(NSPoint(x: page.bounds.midX, y: 0), to: nil).x
+            check("\(kind): there is text to go to", hit(x, y) === page)
+            move(line.x(), y)
+            move(x, y)
+            check("\(kind): from the divider to text, the pointer is the text's", NSCursor.current === NSCursor.iBeam)
+        }
+        NSCursor.arrow.set()
+    }
+
+    /// Dragging each divider, letting go, and moving away slowly, fast, or not at all once there. Judged by what macOS shows.
+    private static func dividersOnScreen(_ kind: String, _ folder: String, _ start: NSRect, canPost: Bool) async {
+        Settings.showsPreview = kind == "list" || kind == "icons"
+        Settings.style = kind == "columns" ? .columns : kind == "icons" ? .icons : .list
+        var window: NSWindow
+        if kind == "manual" {
+            ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
+            guard let own = ManualWindowController.shared?.window else { return check("manual: opens", false) }
+            own.makeKeyAndOrderFront(nil)
+            window = own
+        } else {
+            let browser = AppDelegate.shared.openWindow(at: folder)
+            window = browser.window!
+            try? await Task.sleep(for: .milliseconds(600))
+            if kind == "columns" { browser.model.open(folder + "/some") }
+        }
+        window.setFrame(start, display: true)
+        try? await Task.sleep(for: .milliseconds(800))
+        guard let resizer = resizer(of: window), let main = NSScreen.screens.first else { return check("\(kind): has the rule for dividers", false) }
+        func warp(_ place: NSPoint) { CGWarpMouseCursorPosition(CGPoint(x: place.x, y: main.frame.maxY - place.y)) }
+        func screen(_ x: CGFloat, _ y: CGFloat) -> NSPoint { window.convertPoint(toScreen: NSPoint(x: x, y: y)) }
+        func send(_ type: CGEventType, _ place: NSPoint) {
+            if canPost { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: place.x, y: main.frame.maxY - place.y), mouseButton: .left)?.post(tap: .cghidEventTap); return }
+            warp(place)
+            let made: NSEvent.EventType = switch type { case .leftMouseDown: .leftMouseDown; case .leftMouseDragged: .leftMouseDragged; case .leftMouseUp: .leftMouseUp; default: .mouseMoved }
+            NSApp.postEvent(event(made, place, in: window), atStart: false)
+        }
+        func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+        func isShown() -> Bool { NSCursor.currentSystem.map { EdgeResizer.Look($0) == EdgeResizer.Look(.resizeLeftRight) } ?? false }
+        for line in lines(in: window) {
+            for side in [1, -1] as [CGFloat] {
+                for isSlow in [true, false] {
+                    for offset in [-4, 0, 3.5] as [CGFloat] {
+                        let name = "\(kind), \(line.name), taken at \(offset), then \(isSlow ? "slowly" : "in one jump") to the \(side > 0 ? "right" : "left")"
+                        let y: CGFloat = 200, x = line.x()
+                        // In from the side, step by step.
+                        for step in 0...8 { send(.mouseMoved, screen(x + offset - 40 + 5 * CGFloat(step), y)); await pause(16) }
+                        await pause(150)
+                        let had = isShown(), before = line.width()
+                        // Back and forth, as a hand does. The first events wait in the queue, where AppKit's own loop finds them.
+                        send(.leftMouseDown, screen(x + offset, y))
+                        for part in [0.5, 1, 0.6, 1] as [CGFloat] {
+                            send(.leftMouseDragged, screen(x + offset + line.by * part, y))
+                            if canPost { await pause(30) }
+                        }
+                        send(.leftMouseUp, screen(x + offset + line.by, y))
+                        await pause(120)
+                        check("\(name): arrows before, and the drag resizes, \(Int(before)) to \(Int(line.width()))", had && abs(line.width() - before - line.by) < 2)
+                        let from = x + offset + line.by
+                        if isSlow { for step in 1...20 { send(.mouseMoved, screen(from + side * 4 * CGFloat(step), y)); await pause(16) } } else { send(.mouseMoved, screen(from + side * 80, y)) }
+                        var seen: [Bool] = []
+                        for wait in [60, 90, 350, 1000] { await pause(wait); seen.append(isShown()) }
+                        check("\(name): no arrows 60, 150, 500 and 1500 ms later", !seen.contains(true))
+                        if seen.contains(true) { print("     \(seen.map { $0 ? "arrows" : "-" }.joined(separator: " ")), for FXer \(NSCursor.current.image.size), on divider \(resizer.isOnDivider), at \(NSEvent.mouseLocation)") }
+                        // And back to where it was.
+                        let now = line.x()
+                        send(.mouseMoved, screen(now, y)); await pause(60)
+                        send(.leftMouseDown, screen(now, y)); send(.leftMouseDragged, screen(now - line.by, y)); send(.leftMouseUp, screen(now - line.by, y)); await pause(120)
+                    }
+                }
+            }
+        }
+        window.close()
+    }
+
     /// Needs a Mac that nobody is using. Without the permission to post events, which this never asks for, it moves the pointer
     /// itself and tells the window where it came in, but not that it left. Drags are then handed to the window as well.
     static func onScreen(_ folder: String) async -> Never {
@@ -268,8 +527,9 @@ enum EdgeCheck {
                 pointer("no arrows after dragging \(place.name) and going on", shown() == usual && !showsArrows)
             }
         }
-        await post(.mouseMoved, before)
         window.close()
+        for kind in ["list", "icons", "columns", "manual"] { await dividersOnScreen(kind, folder, start, canPost: canPost) }
+        await post(.mouseMoved, before)
         print("\(count - failures) of \(count) right, with the real pointer\(canPost ? "" : " but events only from here")")
         exit(failures == 0 ? 0 : 1)
     }

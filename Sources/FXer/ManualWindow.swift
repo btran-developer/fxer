@@ -59,7 +59,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
 
     private init(_ manual: Manual) {
         self.manual = manual
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
+        let window = ResizingWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 660), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
         super.init(window: window)
         window.title = "FXer Manual"
         window.contentMinSize = NSSize(width: 620, height: 380)
@@ -70,7 +70,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         window.titlebarAppearsTransparent = true
         window.delegate = self
 
-        let split = NSSplitViewController()
+        let split = GripSplitViewController()
         let side = NSSplitViewItem(sidebarWithViewController: sidebar())
         side.minimumThickness = 236
         side.maximumThickness = 320
@@ -80,6 +80,8 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         reading.minimumThickness = 380
         split.addSplitViewItem(reading)
         window.contentViewController = split
+        window.edges.takesEdges = false
+        window.edges.attach()
         let toolbar = NSToolbar(identifier: "manual")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -198,6 +200,9 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
     }
 
     #if DEBUG || FXER_TOOLS
+    /// Without showing it.
+    static func prepareForCheck(_ manual: Manual) { shared = shared ?? ManualWindowController(manual) }
+
     /// For pictures: the chosen row as it looks with the keyboard, without taking it from anybody.
     func showAsFocused() {
         if table.selectedRow < 0 { step(1) }

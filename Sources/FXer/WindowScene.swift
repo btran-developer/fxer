@@ -83,11 +83,18 @@ final class WindowScene: NSViewController {
     }
 }
 
-final class BrowserWindow: NSWindow {
+/// With `EdgeResizer`, which shows the pointers that resize.
+class ResizingWindow: NSWindow {
     private(set) lazy var edges = EdgeResizer(self)
 
-    override func sendEvent(_ event: NSEvent) { if !edges.handle(event) { super.sendEvent(event) } }
+    override func sendEvent(_ event: NSEvent) {
+        guard !edges.handle(event) else { return }
+        super.sendEvent(event)
+        edges.didSend(event)
+    }
+}
 
+final class BrowserWindow: ResizingWindow {
     /// AppKit's Tab order goes through every view, its own passing ones too. When it takes one of those away, the way is
     /// cut there. So those that can take the keyboard are tied to each other directly; hidden ones are skipped as ever.
     override func recalculateKeyViewLoop() {
@@ -135,27 +142,24 @@ final class TitleLabel: NSTextField {
 }
 
 /// Lines between parts would cut through the sky.
-private final class ClearSplitView: NSSplitView {
+private final class ClearSplitView: GripSplitView {
     override var dividerColor: NSColor { .clear }
 }
 
 /// On the sheet they are lines of its own colour.
-private final class SheetSplitView: NSSplitView {
+private final class SheetSplitView: GripSplitView {
     override var dividerColor: NSColor { Theme.line }
 }
 
 /// The places and the sheet, side by side. Not a sidebar in AppKit's sense, whose glass would lie on the sky like a second window.
-final class PlacesSplit: NSSplitViewController {
+final class PlacesSplit: GripSplitViewController {
     private let side: NSSplitViewItem
     private let sheet: SheetViewController
 
     init(sidebar: NSViewController, sheet: SheetViewController) {
         self.sheet = sheet
         side = NSSplitViewItem(viewController: sidebar)
-        super.init(nibName: nil, bundle: nil)
-        splitView = ClearSplitView()
-        splitView.isVertical = true
-        splitView.dividerStyle = .thin
+        super.init(ClearSplitView())
         side.minimumThickness = 184
         side.maximumThickness = 320
         side.canCollapse = true
@@ -209,7 +213,7 @@ final class PlacesSplit: NSSplitViewController {
 
 /// Holds the list and the preview beside it.
 final class SheetViewController: NSViewController {
-    let split = NSSplitViewController()
+    let split = GripSplitViewController(SheetSplitView())
     fileprivate let clip = NSView()
     fileprivate var onLayout: (() -> Void)?
     private var leading: NSLayoutConstraint!
@@ -219,9 +223,6 @@ final class SheetViewController: NSViewController {
 
     init(_ items: [NSSplitViewItem]) {
         super.init(nibName: nil, bundle: nil)
-        split.splitView = SheetSplitView()
-        split.splitView.isVertical = true
-        split.splitView.dividerStyle = .thin
         items.forEach(split.addSplitViewItem)
         addChild(split)
     }

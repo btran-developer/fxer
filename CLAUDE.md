@@ -34,6 +34,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
   Run both before a release: only the second sees the pointer that macOS really shows. Cursor rectangles are applied anew only when the arrows are still on the screen.
   macOS doesn't always say that the pointer left, so while its arrows show, it looks for itself. Run `--edges` after changing anything that takes width: a bar that can't get narrower keeps the whole window wide, even when hidden.
+- One rule for the pointer at dividers: `EdgeResizer` shows the arrows exactly where a click would reach a `Dividing` view, so AppKit's own cursor rectangles are off in `GripSplitView`.
+  AppKit still does the dragging. A new divider conforms to `Dividing`, and a window with dividers is a `ResizingWindow` with `edges.attach()`. Both checks above try every divider.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
 - `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
 - `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.

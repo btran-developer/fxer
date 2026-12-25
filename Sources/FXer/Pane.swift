@@ -157,7 +157,7 @@ final class Pane: NSView, BrowserModelDelegate {
 }
 
 /// Between two columns. Drag it, or double-click it to fit the names.
-final class ColumnDivider: NSView {
+final class ColumnDivider: NSView, Dividing {
     static let width: CGFloat = 9
     var onDrag: ((CGFloat) -> Void)?
     var onFit: (() -> Void)?
@@ -181,9 +181,6 @@ final class ColumnDivider: NSView {
         NSRect(x: bounds.maxX - (isHovered ? 5.5 : 5), y: 0, width: thickness, height: bounds.height).fill()
     }
 
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
-    /// Asked for by `EdgeResizer`, when the pointer comes from the window's edge.
-    override func cursorUpdate(with event: NSEvent) { NSCursor.resizeLeftRight.set() }
     override func mouseEntered(with event: NSEvent) { isHovered = true }
     override func mouseExited(with event: NSEvent) { isHovered = false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

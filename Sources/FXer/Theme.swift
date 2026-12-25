@@ -211,6 +211,9 @@ enum Theme {
     static let edgeGripOverScroller: CGFloat = 3
     /// How far AppKit's own zone reaches outside the window.
     static let edgeGripOutside: CGFloat = 3
+    /// How far to each side of its line a divider can be taken: nine points in all, as between columns and in the toolbar.
+    static let dividerGrip: CGFloat = 4
+    static let dividerGripOverScroller: CGFloat = 2
     static let infoWidth: CGFloat = 310
     static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6

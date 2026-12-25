@@ -4,15 +4,25 @@ import FXCore
 /// Resizing by the window's edges. AppKit's own zone reaches some three points into the window, and at the rounded corners of macOS 26
 /// it is mostly outside of what can be seen. This one is wider and all inside, with the pointer that says so.
 /// Beyond the window's edge everything stays AppKit's.
+///
+/// It also shows the arrows of every divider inside the window, by one rule: where a click would reach the divider, and nowhere else.
+/// The divider itself does the dragging.
 final class EdgeResizer: NSResponder {
     private unowned let window: NSWindow
     private var drag: (edges: WindowEdges, frame: NSRect, pointer: NSPoint)?
     private(set) var edges: WindowEdges = []
+    /// Whether the pointer is on a divider inside the window.
+    private(set) var isOnDivider = false
+    /// The button went down on a divider, so the arrows stay wherever the pointer goes.
+    private var holdsDivider = false
+    /// For a window whose edges stay AppKit's.
+    var takesEdges = true
     var surroundings = Surroundings()
 
     /// What only the screen knows. The checks bring their own, because their windows are never shown.
     struct Surroundings {
         var pointer: () -> NSPoint = { NSEvent.mouseLocation }
+        var isPressed: () -> Bool = { NSEvent.pressedMouseButtons & 1 == 1 }
         var isInUse: (NSWindow) -> Bool = { NSApp.isActive && $0.isVisible }
         /// FXer's window that a click there would reach. None when that is another app's.
         var window: (NSPoint) -> NSWindow? = { NSApp.window(withWindowNumber: NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)) }
@@ -45,11 +55,19 @@ final class EdgeResizer: NSResponder {
     func handle(_ event: NSEvent) -> Bool {
         switch event.type {
         case .leftMouseDown:
-            let edges = edges(at: event.locationInWindow)
-            guard !edges.isEmpty else { return false }
-            begin(edges, event)
-            return true
+            switch zone(at: event.locationInWindow) {
+            case .edges(let edges):
+                begin(edges, event)
+                return true
+            case .divider:
+                show(.divider)
+                holdsDivider = true
+                return false
+            case nil: return false
+            }
         case .leftMouseDragged:
+            // Dragging can bring the divider's own view a new pointer.
+            if holdsDivider { show(.divider) }
             guard drag != nil else { return false }
             move(event)
             return true
@@ -59,17 +77,42 @@ final class EdgeResizer: NSResponder {
             return true
         case .cursorUpdate:
             // The view below would put its own pointer back.
-            let edges = edges(at: event.locationInWindow)
-            guard drag != nil || !edges.isEmpty else { return false }
-            show(drag?.edges ?? edges)
+            guard let found = drag.map({ .edges($0.edges) }) ?? (holdsDivider ? .divider : zone(at: event.locationInWindow)) else { return false }
+            show(found)
             return true
         default: return false
         }
     }
 
+    /// After the window has seen it. A split view returns from the press only when the button is up; a column's divider at once.
+    func didSend(_ event: NSEvent) {
+        guard holdsDivider, event.type == .leftMouseUp || event.type == .leftMouseDown && !surroundings.isPressed() else { return }
+        holdsDivider = false
+        settle(at: surroundings.pointer())
+    }
+
+    private enum Zone: Equatable {
+        case edges(WindowEdges), divider
+    }
+
+    private func zone(at point: NSPoint) -> Zone? {
+        let edges = edges(at: point)
+        if !edges.isEmpty { return .edges(edges) }
+        return isDivider(at: point) ? .divider : nil
+    }
+
+    /// AppKit's own piece of the sidebar's divider, in the toolbar. It takes clicks there, too.
+    private static let toolbarSeparator: AnyClass? = NSClassFromString("NSSeparatorToolbarItemView")
+
+    /// Whether a click at a point in the window would reach a divider.
+    func isDivider(at point: NSPoint) -> Bool {
+        guard window.attachedSheet == nil, let frame = window.contentView?.superview, let hit = frame.hitTest(frame.convert(point, from: nil)) else { return false }
+        return hit is any Dividing || Self.toolbarSeparator.map { hit.isKind(of: $0) } ?? false
+    }
+
     /// Of a point in the window. None where macOS or a control comes first.
     func edges(at point: NSPoint) -> WindowEdges {
-        guard canResize else { return [] }
+        guard takesEdges, canResize else { return [] }
         let found = WindowEdges.at(point, in: window.frame.size, side: Theme.edgeGrip, corner: Theme.cornerGrip)
         guard !found.isEmpty, let frame = window.contentView?.superview else { return [] }
         switch frame.hitTest(frame.convert(point, from: nil)) {
@@ -117,9 +160,16 @@ final class EdgeResizer: NSResponder {
         // The pointer only moves without its button once the drag is over, even if nobody said so.
         if drag != nil, event.type == .mouseMoved { drag = nil }
         guard drag == nil else { return }
-        let found = edges(at: event.locationInWindow)
-        if !found.isEmpty { return show(found) }
+        if holdsDivider {
+            guard !surroundings.isPressed() else { return }
+            holdsDivider = false
+        }
         let place = window.convertPoint(toScreen: event.locationInWindow)
+        if let found = zone(at: event.locationInWindow) {
+            // A palette or a second window may lie over the divider.
+            if found == .divider, !isOnDivider, surroundings.window(place) !== window { return isShowingPointer ? letGo(at: place) : () }
+            return show(found)
+        }
         if isShowingPointer { return settle(at: place) }
         // AppKit's own arrows, when the pointer jumped from its zone past ours.
         if event.type != .mouseMoved, Self.arrows.contains(where: { $0 === NSCursor.current }) { restore(at: place) }
@@ -128,22 +178,28 @@ final class EdgeResizer: NSResponder {
     /// Arrows only where a drag would resize: in our zone, and in AppKit's just outside the edge.
     private func settle(at place: NSPoint) {
         guard drag == nil, isShowingPointer else { return }
+        if holdsDivider {
+            guard !surroundings.isPressed() else { return }
+            holdsDivider = false
+        }
         let point = window.convertPoint(fromScreen: place)
-        if canResize, surroundings.isInUse(window) {
+        if surroundings.isInUse(window) {
             let bounds = NSRect(origin: .zero, size: window.frame.size), outer = Theme.edgeGripOutside
             guard bounds.contains(point) else {
-                if bounds.insetBy(dx: -outer, dy: -outer).contains(point) { return }
+                if !isOnDivider, canResize, bounds.insetBy(dx: -outer, dy: -outer).contains(point) { return }
                 return letGo(at: place)
             }
-            let found = surroundings.window(place) === window ? edges(at: point) : []
-            if found == edges, !found.isEmpty { return }
-            if !found.isEmpty { return show(found) }
+            if surroundings.window(place) === window, let found = zone(at: point) {
+                if found != (isOnDivider ? .divider : .edges(edges)) { show(found) }
+                return
+            }
         }
         letGo(at: place)
     }
 
     private func letGo(at place: NSPoint) {
         edges = []
+        isOnDivider = false
         isShowingPointer = false
         restore(at: place)
         confirm()
@@ -159,7 +215,7 @@ final class EdgeResizer: NSResponder {
             for _ in 0..<Theme.pointerChecksAfter {
                 try? await Task.sleep(for: Theme.pointerCheck)
                 guard !Task.isCancelled, let self, !isShowingPointer, surroundings.isInUse(window), NSCursor.current === NSCursor.arrow else { return }
-                guard let shown = surroundings.shown(), Self.arrows.contains(where: { Look($0) == shown }) else { continue }
+                guard let shown = surroundings.shown(), (Self.arrows + [.resizeLeftRight]).contains(where: { Look($0) == shown }) else { continue }
                 surroundings.renew(window)
             }
         }
@@ -171,15 +227,19 @@ final class EdgeResizer: NSResponder {
         NSCursor.arrow.set()
         guard let below = surroundings.window(place), let frame = below.contentView?.superview else { return }
         let point = below.convertPoint(fromScreen: place)
-        guard let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                             windowNumber: below.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) else { return }
+        // Text throws an exception at any other kind of event, and that takes a running task down with it.
+        guard let event = NSEvent.enterExitEvent(with: .cursorUpdate, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                 windowNumber: below.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil) else { return }
         frame.hitTest(frame.convert(point, from: nil))?.cursorUpdate(with: event)
     }
 
-    private func show(_ found: WindowEdges) {
-        edges = found
+    private func show(_ found: Zone) {
+        switch found {
+        case .edges(let found): (edges, isOnDivider) = (found, false)
+        case .divider: (edges, isOnDivider) = ([], true)
+        }
         isShowingPointer = true
-        pointer(for: found).set()
+        (isOnDivider ? .resizeLeftRight : pointer(for: edges)).set()
     }
 
     /// Every pointer that resizes a window. AppKit hands out the same objects each time.
@@ -215,7 +275,7 @@ final class EdgeResizer: NSResponder {
 
     private func begin(_ edges: WindowEdges, _ event: NSEvent) {
         if window.isVisible, !window.isKeyWindow { window is NSPanel ? window.orderFront(nil) : window.makeKeyAndOrderFront(nil) }
-        show(edges)
+        show(.edges(edges))
         if event.clickCount == 2, let area = window.screen?.visibleFrame {
             window.setFrame(edges.stretch(window.frame, to: area), display: true)
             return settle(at: place(of: event))
@@ -230,7 +290,7 @@ final class EdgeResizer: NSResponder {
         let frame = drag.edges.resize(drag.frame, by: CGVector(dx: now.x - drag.pointer.x, dy: now.y - drag.pointer.y), min: window.minSize, max: window.maxSize,
                                       ceiling: screen?.visibleFrame.maxY ?? .greatestFiniteMagnitude, fromCentre: event.modifierFlags.contains(.option))
         if frame != window.frame { window.setFrame(frame, display: true) }
-        show(drag.edges)
+        show(.edges(drag.edges))
     }
 
     private func end(_ event: NSEvent) {
