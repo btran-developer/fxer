@@ -27,6 +27,9 @@ APP="$OUT/FXer.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp scripts/AppIcon.icns scripts/fx "$APP/Contents/Resources/"
+# The manual is the same text that is read on GitHub.
+mkdir "$APP/Contents/Resources/Manual"
+cp docs/manual/*.md docs/features.md "$APP/Contents/Resources/Manual/"
 cp "$BIN" "$APP/Contents/MacOS/FXer"
 cp scripts/Info.plist "$APP/Contents/Info.plist"
 # An identity of its own, so that a debug copy never shares preferences with the FXer in daily use, or gets its requests.

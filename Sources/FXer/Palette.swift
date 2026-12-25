@@ -2,7 +2,7 @@ import AppKit
 import FXCore
 import Synchronization
 
-/// Cmd-K: one box for folders, files, commands and paths.
+/// Cmd-K: one box for folders, files, commands, paths and the manual.
 ///
 /// Every search runs in the background on a snapshot. Typing never waits for one, and a newer one cancels it.
 final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
@@ -10,6 +10,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         enum Action {
             case place(PaletteSearch.Place)
             case command(MenuCommands.Command)
+            case topic(Manual.Topic)
             case nothing
         }
 
@@ -27,6 +28,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
 
     var onOpen: ((PaletteSearch.Place, _ reveal: Bool) -> Void)?
     var onCommand: ((NSMenuItem) -> Void)?
+    var onTopic: ((Manual.Topic) -> Void)?
 
     private final class Panel: NSPanel {
         var onReveal: (() -> Void)?
@@ -238,7 +240,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     // MARK: Searching
 
     private func search() -> PaletteSearch {
-        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.title))
+        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.title), manual: ManualLibrary.manual)
     }
 
     func controlTextDidChange(_ notification: Notification) {
@@ -277,6 +279,13 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
             return Entry(title: PathTools.name(of: location.path), detail: detail, trailing: line, action: .place(place))
         }
 
+        let manual = ManualLibrary.manual
+        let pages = results.manual.compactMap { number -> Entry? in
+            guard let manual, manual.topics.indices.contains(number) else { return nil }
+            let topic = manual.topics[number]
+            return Entry(title: topic.title, detail: manual.chapters[topic.chapter].title, trailing: "", action: .topic(topic))
+        }
+        if results.isQuestion { section("Manual", pages) }
         section("Path", results.places.map { placeEntry($0, relativeTo: nil) })
         if let missing = results.missing {
             section("Path", [Entry(title: "Nothing there", detail: short(missing), trailing: "", action: .nothing, isEnabled: false)])
@@ -287,6 +296,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
             let command = commands[number]
             return Entry(title: command.title, detail: command.obstacle ?? command.menu, trailing: command.keys, action: .command(command), isEnabled: command.obstacle == nil)
         })
+        if !results.isQuestion { section("Manual", pages) }
         if new.isEmpty { new = [.entry(Entry(title: "No matches", detail: "", trailing: "", action: .nothing, isEnabled: false))] }
 
         let keepsPlace = shownText == text, selected = table.selectedRow
@@ -338,6 +348,9 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
             guard !reveal else { NSSound.beep(); return }
             close()
             onCommand?(command.item)
+        case .topic(let topic):
+            close()
+            onTopic?(topic)
         }
     }
 
@@ -496,6 +509,9 @@ private final class PaletteCell: NSTableCellView {
         case .command(let command):
             shown = ""
             icon.image = command.item.image?.isTemplate == true ? command.item.image : NSImage(systemSymbolName: Theme.Icon.command, accessibilityDescription: nil)
+        case .topic:
+            shown = ""
+            icon.image = NSImage(systemSymbolName: Theme.Icon.manual, accessibilityDescription: nil)
         case .nothing:
             shown = ""
             icon.image = NSImage(systemSymbolName: Theme.Icon.unknown, accessibilityDescription: nil)

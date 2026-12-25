@@ -10,6 +10,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
+///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text]     a topic's title, or its beginning
+///     FXer --check-manual     compares the manual with the menus; needs no keyboard
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -24,6 +26,11 @@ enum DevTools {
         func value(_ flag: String) -> String? {
             guard let i = arguments.firstIndex(of: flag), i + 1 < arguments.count else { return nil }
             return arguments[i + 1]
+        }
+        if arguments.contains("--check-manual") {
+            Settings.isEphemeral = true
+            Task { exit(await ManualCheck.report() ? 0 : 1) }
+            return true
         }
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
@@ -104,6 +111,14 @@ enum DevTools {
             arguments.contains("--welcome") ? WelcomeWindow.show() : SettingsWindow.show()
             try? await Task.sleep(for: .seconds(1))
             frame = (WelcomeWindow.window ?? SettingsWindow.window)?.contentView
+        }
+        if let title = value("--manual") {
+            let manual = await ManualLibrary.loading.value
+            ManualWindowController.show(manual.topics.first { $0.title.lowercased().hasPrefix(title.lowercased()) })
+            try? await Task.sleep(for: .seconds(1))
+            if let text = value("--find") { ManualWindowController.shared?.find(text) }
+            try? await Task.sleep(for: .seconds(1))
+            frame = ManualWindowController.shared?.window?.contentView?.superview
         }
         if let text = value("--palette") {
             for path in ["website", "website/src", "website", "design notes"] { Settings.habits.visit((PathTools.parent(of: folder) ?? "") + "/" + path) }

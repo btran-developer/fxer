@@ -140,6 +140,7 @@ enum MainMenu {
             item("Zoom", #selector(NSWindow.performZoom(_:))),
         ])
         NSApp.helpMenu = add("Help", [
+            item("FXer Manual", #selector(AppDelegate.showManual), "?"),
             item("Welcome to FXer", #selector(AppDelegate.showWelcome)),
             item("Keyboard Shortcuts", #selector(AppDelegate.showShortcuts), "/"),
         ])

@@ -89,6 +89,9 @@ enum Theme {
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
 
+    /// Lines of the manual get no longer than this, because long ones are hard to read.
+    static let readingWidth: CGFloat = 620
+
     // MARK: Movement
 
     static let glide = 0.19
@@ -123,6 +126,7 @@ enum Theme {
         static let link = "link"
         static let list = "list.bullet"
         static let locked = "lock"
+        static let manual = "book"
         static let missingFolder = "questionmark.folder"
         static let moved = "arrow.right.doc.on.clipboard"
         static let next = "chevron.right"

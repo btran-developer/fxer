@@ -13,7 +13,8 @@ enum Markdown {
         return try? AttributedString(markdown: body, options: .init(allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible))
     }
 
-    static func render(_ source: AttributedString) -> NSAttributedString {
+    /// - Parameter follows: which links can be clicked. Unless told otherwise, only those to the web: others would open files or apps, or lead nowhere.
+    static func render(_ source: AttributedString, follows: (URL) -> Bool = { ["http", "https"].contains($0.scheme?.lowercased()) }) -> NSAttributedString {
         let result = NSMutableAttributedString()
         var lastBlock: Int?, lastItem: Int?, tables: [Int: NSTextTable] = [:], wasTable = false, followsTable = false
         for run in source.runs {
@@ -36,9 +37,8 @@ enum Markdown {
             if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.text.withAlphaComponent(0.07) }
             if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
             if let link = run.link {
-                // Others would open files or apps, or lead nowhere.
                 attributes[.foregroundColor] = Theme.blue
-                if ["http", "https"].contains(link.scheme?.lowercased()) { attributes[.link] = link; attributes[.toolTip] = link.absoluteString }
+                if follows(link) { attributes[.link] = link; attributes[.toolTip] = link.absoluteString }
             }
             if isNew, var marker = block.marker {
                 for (written, box) in [("[ ] ", "☐"), ("[x] ", "☑"), ("[X] ", "☑")] where text.hasPrefix(written) {

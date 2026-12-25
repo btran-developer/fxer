@@ -26,7 +26,7 @@ private struct WelcomeView: View {
             ViewerToggle()
             CommandInstaller()
             HStack {
-                Text("All of this is in Settings, too.").font(.callout).foregroundStyle(.secondary)
+                Text("All of this is in Settings, too. ⌘? opens the manual.").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button("Start", action: close).keyboardShortcut(.defaultAction).controlSize(.large)
             }

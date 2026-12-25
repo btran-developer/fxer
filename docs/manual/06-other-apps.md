@@ -1,0 +1,49 @@
+# Editors, terminals and other apps
+
+## Open in your editor or terminal
+<!-- find: vs code, cursor, zed, xcode, iterm, ghostty, warp, open with, default editor -->
+
+- ⇧⌘E opens the selected files in your editor, or this folder if nothing is selected.
+- ⇧⌘T opens your terminal in this folder.
+
+FXer finds the editors and terminals on your Mac and starts with the first one. Choose your own in Settings (⌘,). For a one-time choice, use **File ▸ Open In**.
+
+## Copy a path
+<!-- find: pathname, clipboard, relative path, shell, markdown link, github link, url, quote, escape -->
+
+⇧⌘C copies the full path. **Edit ▸ Copy As** has other forms, and so does a right-click on the file:
+
+| Choose | To get |
+| --- | --- |
+| Path in Project | `src/main.ts` |
+| Path for the Shell | A path with quotes where a shell needs them |
+| File Name | `main.ts` |
+| Markdown Link | A link, ready for a README |
+| GitHub Link | The file's page on GitHub |
+
+## Open FXer from the terminal
+<!-- find: fxer command, fx, command line, cli, shell, path, install -->
+
+Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer shows where the link will go before it adds it, and changes nothing else. Then, in a new terminal window:
+
+| Type | To |
+| --- | --- |
+| `fxer` | Open the current folder |
+| `fxer src` | Open a folder |
+| `fxer README.md` | Show a file, selected in its folder |
+
+**Remove** in Settings takes the command away again.
+
+## Open FXer from other apps
+<!-- find: show in finder, reveal, default file manager, replace finder, browser downloads -->
+
+Many apps have a command called “Show in Finder”. Turn on **“Show in Finder” in other apps opens FXer** in Settings (⌘,), and those files are shown here instead. Turning it off puts back what you had before.
+
+Some apps notice the change only after you log out and in again. A few always use Finder, and FXer can't change that.
+
+You can also drop a file or folder on FXer's icon in the Dock.
+
+## Go to the real Finder
+<!-- find: show in finder, apple finder -->
+
+Choose **File ▸ Show in Finder**. Finder opens with the file selected. Use this for the few things FXer doesn't do yet. They are listed under [What FXer can't do yet](features.md#what-fxer-cant-do-yet).

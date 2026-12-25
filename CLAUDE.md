@@ -65,7 +65,10 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - Every action is in the menu bar with its shortcut.
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.
 - Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. The self-test measures contrast.
-- `docs/features.md` lists every feature. Change it with the app.
+- The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
+  `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
+  How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
+  `scripts/check-manual.sh` compares shortcuts and commands with the menus, and needs no keyboard. The unit tests check the links.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
 - Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.

@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var controllers: [BrowserWindowController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        ManualLibrary.load()
         #if DEBUG || FXER_TOOLS
         if DevTools.runIfAsked() { return }
         #endif
@@ -171,6 +172,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
     @objc func showWelcome(_ sender: Any?) { WelcomeWindow.show() }
+    @objc func showManual(_ sender: Any?) { ManualWindowController.show() }
     @objc func showShortcuts(_ sender: Any?) { ShortcutsWindow.toggle() }
 
     /// Catches what live updates can miss, such as changes on network disks.

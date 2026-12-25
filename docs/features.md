@@ -1,159 +1,136 @@
-# Everything FXer does (0.5.0)
+# Features and limits
 
-Work through this at your own pace, with files that don't matter first. Written from the app's menus and code.
+Everything FXer can do, and what it can't do yet. This is a list to look things up in; the other pages explain how to use them.
 
-**How each part was tested**
+Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts (⌘/).
 
-- 🤖 Checked by the automatic test in the real window, with real key presses.
-- ✋ Never tried by a person, or only checked in part: a real mouse, another app, or a real drive is needed. Please look at these closely.
+## What FXer can't do yet
+<!-- find: missing, limits, limitations, not supported, icon view, gallery, tags, get info, compress, zip, batch rename, empty trash, put back, contents, commit -->
 
-Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts (⌘/). An action that can't run is dimmed; ⌘K says why.
+| Not there | Until then |
+| --- | --- |
+| Icon view and gallery view | Use the list or columns, with the preview beside them |
+| Compress and extract archives | Finder |
+| Get Info, locking files, permissions | Finder |
+| Tags | Finder |
+| Renaming many files at once | Finder |
+| Empty Trash and Put Back | Finder. ⌘Z brings back what FXer moved |
+| Searching the text inside files | Your editor, with ⇧⌘E |
+| Committing, pulling and switching branches | Your terminal, with ⇧⌘T |
 
-## Finding your way
+**File ▸ Show in Finder** takes you to the same file there.
 
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Open | Return, double-click, ⌘O, ⌘↓ | Folders open here, files in their app. Several folders each get a tab. | 🤖 keys, ✋ mouse and other apps |
-| Enclosing folder | ⌘↑, the ↑ button | Goes up, with the folder you came from selected. | 🤖 |
-| Back, forward | ⌘[ ⌘], the arrow buttons | Selection and scroll position come back. | 🤖 |
-| Jump by typing | Type a few letters | Selects the first name that starts like that. | 🤖 |
-| Sidebar | Click; Tab moves there and back | Home, Desktop, Documents, Downloads, dev, Applications and all disks. Hide it with ⌃⌘S. | 🤖 keys, ✋ mouse, disks |
-| Places | Go menu: ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⌥⌘L Downloads, ⇧⌘A Applications | Goes there. | ✋ |
-| Path at the bottom | Click any part | Goes there. In a narrow window the first parts become “…”. The right side counts items and selected size. | ✋ |
-| Tabs and windows | ⌘T, ⌘N, ⌘W | A new tab or window shows the same folder. | 🤖 |
-| Live updates | Change files elsewhere | They appear by themselves; selection and scroll position stay. ⌘R reads again. | 🤖 |
+## Known limits
+<!-- find: restrictions, maximum, how many, 1 MB, network, icloud, external disk, undo limit -->
 
-**Limits:** the sidebar's places are fixed for now. Network disks may need ⌘R.
+| About | Limit |
+| --- | --- |
+| Sidebar | The folders in it are fixed |
+| Columns | Widths you set last until the tab is closed |
+| Text preview | The first 1 MB. Colours up to 400 KB |
+| ⌘K | Up to 200,000 names in one project |
+| Filter with subfolders | Up to 5,000 results |
+| Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
+| Git LFS | A ? means FXer can't tell whether the file changed |
+| “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
+| Network disks | Changes may need ⌘R |
+| iCloud Drive, network and external disks | Little tested so far. Keep a backup of what you move there |
 
-## Views
+## Getting around, in short
 
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| List | ⌘2, or the picker at the top right | Name, date, size, kind. Click a title to sort, or ⌃⌘1 to ⌃⌘4; again reverses. | 🤖 keys, ✋ mouse |
-| Columns | ⌘3 | Each folder opens a column to the right, a file shows its preview at the end. → goes in, ← goes back. | 🤖 |
-| Column width | Drag the line between columns; double-click it | As wide as the names, within limits; dragging sets it, double-clicking fits it. The line has its own strip, so a scroll bar can't cover it. | 🤖 simulated, ✋ mouse |
-| Hidden files | ⇧⌘. | Shows or hides them everywhere. In projects, useful ones such as `.github` and `.env` always show. | 🤖 |
-| Full screen | ⌃⌘F | | ✋ |
+| Feature | How |
+| --- | --- |
+| Open | Return, double-click, ⌘O or ⌘↓. Several folders each get a tab |
+| Go up | ⌘↑ or the ↑ button, with the folder you came from selected |
+| Back and forward | ⌘[ and ⌘], with selection and scroll position |
+| Jump to a name | Type its first letters |
+| Go to anything | ⌘K or ⇧⌘G: folders, files, commands, paths, manual |
+| Open at a line | `src/main.ts:12:5` in ⌘K |
+| Show in its folder | ⌘Return, in ⌘K or in results |
+| Filter | ⌘F, with Subfolders to look deeper |
+| Sidebar | Usual folders and all disks. ⌃⌘S hides it |
+| Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⌥⌘L Downloads, ⇧⌘A Applications |
+| Path at the bottom | Click any part. It also counts items and the selected size |
+| Tabs and windows | ⌘T, ⌘N, ⌘W. They come back after you quit |
+| Live updates | Changes from other apps appear by themselves. ⌘R reads the folder again |
 
-Each tab remembers its view. What Changed and subfolder results are always a list.
-**Limits:** no icon or gallery view. Widths of single columns last until the tab is closed.
+## Views and previews, in short
 
-## Working with files
+| Feature | How |
+| --- | --- |
+| List | ⌘2. Name, date, size and kind |
+| Columns | ⌘3. Drag the line between them, or double-click it to fit |
+| Sort | Click a title, or ⌃⌘1 to ⌃⌘4 |
+| Hidden files | ⇧⌘. |
+| Preview | Space: code in colour, Markdown as a page, JSON laid out |
+| Preview beside the list | ⇧⌘P |
+| Quick Look | ⌘Y, for any file |
+| Full screen | ⌃⌘F |
 
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Copy, paste | ⌘C ⌘V | Pasting in the same folder makes a copy. | 🤖, ✋ with Finder |
-| Cut, move | ⌘X ⌘V, or ⌘C then ⌥⌘V | Cut files are dimmed and move only on paste. Escape cancels. | 🤖 |
-| Duplicate | ⌘D | | 🤖 |
-| Rename | F2, or a slow second click on the name | The name is selected without its extension. Return keeps, Escape cancels. | 🤖 F2, ✋ click |
-| New folder | ⇧⌘N | Appears, ready to be named. | 🤖 |
-| New file by path | ⌥⌘N | `src/utils/date.ts` makes the file and missing folders; end with `/` for a folder. | 🤖 |
-| Move to Trash | ⌘⌫ | No question, because undo brings it back. | 🤖 test Trash, ✋ in daily use |
-| Undo, redo | ⌘Z ⇧⌘Z | Up to 100 steps. The menu names the step. Refused if something has changed since, and it says what. | 🤖 |
-| Name already there | Paste or drop | Keep Both, Merge Folders, Replace, Skip or Cancel, for one or for all. Replaced files go to the Trash. | 🤖 answers, ✋ the dialog |
-| Drag and drop | Drag to a folder, column, sidebar or other app | Moves on the same disk, copies to another one. Option copies, Command moves. Holding over a folder opens it. | 🤖 simulated, ✋ mouse |
-| Long operations | Copy something large | Progress and a stop button appear after half a second. Stopping leaves no half files. | 🤖 on disk images, ✋ real drives |
-| Several files | Select several | All of the above works on all of them. | 🤖 |
+## Files, in short
 
-**FXer never overwrites or deletes for good.** What it replaces or removes goes to the Trash.
-**Limits:** no batch rename, no compress, no Get Info, no tags, no Empty Trash and no Put Back. Use Finder for those.
+| Feature | How |
+| --- | --- |
+| Copy and paste | ⌘C and ⌘V, also to and from Finder |
+| Move | ⌘X and ⌘V, or ⌘C and ⌥⌘V |
+| Duplicate | ⌘D |
+| Drag and drop | Moves on the same disk, copies to another. Option copies, Command moves |
+| Name already taken | Keep Both, Merge Folders, Replace, Skip or Cancel, for one or for all |
+| Rename | F2, or a slow second click on the name |
+| New folder | ⇧⌘N |
+| New file or folder by path | ⌥⌘N |
+| Move to Trash | ⌘⌫ |
+| Undo and redo | ⌘Z and ⇧⌘Z, also after you quit |
+| Large copies | Progress and a stop button. Stopping leaves no half-copied files |
 
-## Preview
+## Projects, in short
 
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Preview | Space | Code in colour, Markdown as a page (Read or Source), JSON laid out. Arrow keys move on while it is open. Other files use Quick Look. | 🤖 |
-| Beside the list | ⇧⌘P | Stays there and follows the selection. | 🤖 |
-| Quick Look | ⌘Y | Apple's own preview, for any file. | ✋ |
+Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET, Docker Compose, Make and just.
 
-**Limits:** text is shown up to 1 MB, and says so. Files that are only in iCloud are not downloaded for a preview.
+| Feature | How |
+| --- | --- |
+| Project bar | Name, what it is made with, branch, commits ahead or behind, number of changes |
+| Go to Project Root | ⇧⌘↑, or click the name |
+| Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a dot for changes inside a folder |
+| Badges on folders | The main language of each project, such as JS or Rs |
+| What Changed | ⌘G. Without git, files from the last hour or day |
+| Difference | Space or ⇧⌘P in What Changed |
+| Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
+| Clean up | Project ▸ Move Generated Folders to Trash |
+| Run | ⌥⌘R. The project's own commands, in your terminal, only when you pick one |
 
-## Finding things
+## Other apps, in short
 
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Go to anything | ⌘K, ⇧⌘G | Folders you use, files of this project, every command, or a path. `>` shows commands only. | 🤖 |
-| A path with a line | ⌘K, paste `src/main.ts:12:5` | Opens your editor at that line. | 🤖 the request, ✋ the editor |
-| Show in its folder | ⌘Return, in ⌘K or in results | Goes to the folder with the file selected. | 🤖 |
-| Filter | ⌘F | Filters as you type, with a count. ↓ goes to the list, Escape ends. | 🤖 |
-| Subfolders | Tick Subfolders in the filter | Finds names below this folder, skips generated folders and says so. | 🤖 |
+| Feature | How |
+| --- | --- |
+| Open in Editor | ⇧⌘E |
+| Open in Terminal | ⇧⌘T |
+| Open In | File menu or right-click: every known editor and terminal on this Mac |
+| Copy the full path | ⇧⌘C |
+| Copy As | Path in Project, Path for the Shell, File Name, Markdown Link, GitHub Link |
+| Show in Finder | File menu or right-click |
+| The `fxer` command | Settings ▸ Set Up… |
+| “Show in Finder” in other apps | Settings. Off until you turn it on |
+| Dock icon | Drop a file or folder on it |
 
-**Limits:** searches names, not contents. Up to 200,000 files in ⌘K and 5,000 results in the filter.
+## Settings, in short
+<!-- find: preferences, options, defaults, configure -->
 
-## In a project
+Open them with ⌘,
 
-A slim bar appears in any folder with git or a project file: Node, Swift, Rust, Go, Python, Java, Ruby, .NET, Docker Compose, Make, just.
-
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Project bar | Open a project | Name, what it is made with, branch, commits ahead or behind, number of changes. | 🤖 |
-| Project root | ⇧⌘↑ | | 🤖 |
-| Marks beside files | Look at the letters | M changed, A added, U new, R renamed, D deleted, ! conflict, a dot for changes inside a folder. ? means FXer can't tell, for some Git LFS files. | 🤖 |
-| What changed | ⌘G, or click the number | Conflicts, Staged, Not Staged, Untracked. Without git: files from the last hour or day. | 🤖 |
-| The difference | Space or ⇧⌘P in What Changed | Added and removed lines, in colour. | 🤖 |
-| Generated folders | Look at the last row | `node_modules`, `dist` and the like fold into one quiet row with their size. → or Return unfolds it. View ▸ Quiet Folders turns it off. | 🤖 |
-| Clean up | Project ▸ Move Generated Folders to Trash… | Asks first, with sizes, and warns about files git tracks. Undo works. | 🤖 |
-| Run | Run button, ⌥⌘R | Shows the exact commands. Yours runs in your terminal, only when you pick one. | 🤖 the request, ✋ the terminal |
-| Marks on folders | Look at a folder of projects | A small badge such as JS or Rs. | 🤖 |
-
-**Limits:** FXer only reads git. It doesn't stage, commit, pull or switch branches.
-
-## Editors, terminals and paths
-
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Open in editor | ⇧⌘E | Your chosen editor, with the selection or this folder. | 🤖 the request, ✋ the app |
-| Open in terminal | ⇧⌘T | Your chosen terminal, in this folder. | 🤖 the request, ✋ the app |
-| Another one | File ▸ Open In | Every known editor and terminal on this Mac. | 🤖 the request, ✋ the app |
-| Copy path | ⇧⌘C | The full path. | 🤖 |
-| Copy As | Edit ▸ Copy As, or right-click | Path in the project, path for the shell, name, Markdown link, GitHub link. | 🤖, ✋ a real GitHub link |
-
-## With the rest of the Mac
-
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Show in Finder | File menu, right-click | The real Finder opens with the file selected. | ✋ never run |
-| Other apps open FXer | Settings, off by default | “Show in Finder” in other apps selects the file in FXer. Turning it off puts back what was there. If macOS resets it, FXer asks at launch. | 🤖 the switch and requests, ✋ real apps |
-| `fx` | Settings ▸ Set Up… | Says where the link goes, then adds it. `fx`, `fx src`, `fx README.md`. Remove takes it away. | 🤖 the script, ✋ setting it up |
-| Dock icon | Drop a file or folder on it | Opens it like `fx`. | ✋ |
-
-**Limits:** some apps always use Finder, above all when they open a folder rather than show a file. Some need a logout.
-
-## Starting and quitting
-
-| Feature | How | What should happen | |
-| --- | --- | --- | --- |
-| Welcome | First start, Help ▸ Welcome to FXer | One screen: Return key, editor, terminal and the two options above. Return or Escape closes it. | 🤖 |
-| Where you left off | Quit and open again | Windows, tabs, view, selection and scroll position come back. A folder that is gone becomes the nearest one there is. | 🤖 |
-| Quitting while busy | ⌘Q during a copy | Asks first. Finished items stay, unfinished ones are left as they were. | 🤖 stopping, ✋ the question |
-| Undo from last time | ⌘Z after opening again | Asks first and says when it was. Works until the Mac restarts. | 🤖 |
-
-**Limits:** redo is not kept. Undo ends with a restart because macOS can number disks differently, and FXer could no longer be sure.
-
-## Settings (⌘,)
-
-| Setting | Default |
+| Setting | At first |
 | --- | --- |
 | Return key: opens, or renames as in Finder | Opens |
-| Editor (⇧⌘E), Terminal (⇧⌘T) | The first one found |
+| Editor and terminal | The first one found |
 | “Show in Finder” in other apps opens FXer | Off |
-| Command `fx` | Not set up |
-| Recent folders: Forget | Remembered, on this Mac only |
+| Command `fxer` | Not set up |
+| Recent folders | Remembered, on this Mac only. **Forget** clears them |
 
-## Different from Finder, on purpose
+The first of these are also on the screen under Help ▸ Welcome to FXer.
 
-- Return opens. Settings can make it rename.
-- ⌘X cuts files. Finder only moves with ⌥⌘V, which works here too.
-- Folders come before files.
-- ⌘K goes to anything. In Finder it connects to a server.
-- ⌘G shows what changed. ⇧⌘T opens the terminal, and ⇧⌘P the preview.
-- Space shows FXer's own preview for text, and Quick Look for the rest (⌘Y always).
-- Generated folders fold together, and useful dotfiles show in projects.
-- “Replace” keeps the old file in the Trash.
+## Look and accessibility
+<!-- find: dark mode, light mode, theme, voiceover, reduce motion, contrast -->
 
-## Look, feel and access
-
-- Light and dark follow the Mac. Rows glide after sorting, undo and live changes. Reduce Motion turns that off. 🤖 the movement, ✋ how it feels
-- Everything usable has a name for VoiceOver, and FXer's own colours were measured for contrast. 🤖, ✋ with VoiceOver itself
-
-What needs a real mouse, drive, network or iCloud is listed step by step in [daily-use-checklist.md](daily-use-checklist.md).
+- Light and dark follow your Mac.
+- Rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
+- Everything you can use has a name for VoiceOver, and FXer's own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
