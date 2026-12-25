@@ -116,13 +116,16 @@ import Testing
 private final class PretendFinder: Sendable {
     let folder: String
     let asks: Bool
+    /// Whether it says what is in there, item by item.
+    let tells: Bool
     let scripts = Mutex<[String]>([])
     /// Happens between two scripts.
     let meanwhile: @Sendable (String) -> Void
 
-    init(_ folder: String, asks: Bool = false, meanwhile: @escaping @Sendable (String) -> Void = { _ in }) {
+    init(_ folder: String, asks: Bool = false, tells: Bool = false, meanwhile: @escaping @Sendable (String) -> Void = { _ in }) {
         self.folder = folder
         self.asks = asks
+        self.tells = tells
         self.meanwhile = meanwhile
     }
 
@@ -135,7 +138,9 @@ private final class PretendFinder: Sendable {
             case EmptyTrash.lookScript:
                 let sizes = names.compactMap { Stamp(self.folder + "/" + $0) }
                 let known = sizes.filter { !$0.isFolder }.reduce(0) { $0 + $1.size }
-                return .init(status: 0, output: "\(names.count)\n\(self.asks)\n\(Double(known) / 1024)\n\(sizes.count(where: \.isFolder))\n", errors: "")
+                return .init(status: 0, output: "\(names.count)\n\(self.asks)\n\(Double(known) / 1024)\n\(sizes.count(where: \.isFolder))\n" + (self.tells ? names.map { name in
+                    Stamp(self.folder + "/" + name).map { $0.isFolder ? "missing value" : "\($0.size)" } ?? "?"
+                }.joined(separator: "\n") + "\n" + names.map { "file:///trash/\($0)" }.joined(separator: "\n") : ""), errors: "")
             case EmptyTrash.emptyScript:
                 for name in names where Stamp(self.folder + "/" + name)?.isLocked == false { try FileManager.default.removeItem(atPath: self.folder + "/" + name) }
                 return .init(status: 0, output: "", errors: "")
@@ -189,6 +194,44 @@ private final class PretendFinder: Sendable {
         try temp.file("trash/later")
         #expect(throws: EmptyTrash.Failure.changed(.init(count: 3, size: 2048, isSizeComplete: false, finderAsksToo: false))) { try trash.empty(consent) }
         #expect(try Disk.children(of: path).count == 3)
+    }
+
+    /// As many as before, and still not the same.
+    @Test(arguments: [true, false]) func oneForAnotherWasNotAgreedTo(_ tells: Bool) throws {
+        let temp = try filled(), path = temp.path + "/trash", finder = PretendFinder(path, tells: tells), trash = finder.trash
+        let consent = try #require(trash.question(about: try trash.look())?.answered(.empty))
+        try FileManager.default.removeItem(atPath: path + "/a")
+        try temp.file("trash/other", bytes: tells ? 2048 : 2049)
+        #expect { try trash.empty(consent) } throws: { if case .changed(let now) = $0 as? EmptyTrash.Failure { now.count == 2 } else { false } }
+        #expect(try Disk.children(of: path) .sorted() == ["folder", "other"] && !finder.scripts.withLock { $0 }.contains(EmptyTrash.emptyScript))
+        // The next question says why it comes, and its answer counts.
+        let second = try #require(trash.question(about: try trash.look(), again: true))
+        #expect(second.message.hasPrefix("Something else is in the Trash now. 2 items"))
+        #expect(try trash.empty(#require(second.answered(.empty))) == .empty)
+    }
+
+    @Test func aFileOfTheSameNameIsAnother() throws {
+        let temp = try filled(), path = temp.path + "/trash", trash = PretendFinder(path, tells: true).trash
+        let consent = try #require(trash.question(about: try trash.look())?.answered(.empty))
+        try FileManager.default.removeItem(atPath: path + "/a")
+        try temp.file("trash/a", bytes: 5)
+        #expect(throws: EmptyTrash.Failure.self) { try trash.empty(consent) }
+        #expect(try Disk.children(of: path).count == 2)
+    }
+
+    @Test func whatIsGoneNeedsNoQuestion() throws {
+        let temp = try filled(), path = temp.path + "/trash", trash = PretendFinder(path, tells: true).trash
+        let consent = try #require(trash.question(about: try trash.look())?.answered(.empty))
+        try FileManager.default.removeItem(atPath: path + "/a")
+        #expect(try trash.empty(consent) == .empty)
+    }
+
+    /// Neither may an answer that was cut short or names one item twice pass for a full one.
+    @Test func whatFinderSaysOfTheItems() throws {
+        func look(_ output: String) throws -> EmptyTrash.Contents { try EmptyTrash { _ in .init(status: 0, output: output, errors: "") }.look() }
+        #expect(try look("2\ntrue\n1\n1\n1024\nmissing value\nfile:///a\nfile:///b%0A/\n").items == ["file:///a": "1024", "file:///b%0A/": "missing value"])
+        #expect(try look("2\ntrue\n1\n1\n1024\nmissing value\nfile:///a\n").items == nil)
+        #expect(try look("2\ntrue\n1\n1\n1024\n5\nfile:///a\nfile:///a\n").items == nil)
     }
 
     @Test func refusals() throws {

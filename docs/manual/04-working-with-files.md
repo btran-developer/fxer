@@ -77,7 +77,7 @@ macOS shows what is in the Trash only to apps that may read everything on your M
 ## Empty the Trash
 <!-- find: empty trash, delete for good, delete permanently, free space, finder control, automation -->
 
-Choose **File ▸ Empty Trash…**, or right-click **Trash** in the sidebar. FXer says how many items there are and how much space they take. Return and Escape both cancel, so you have to click **Empty Trash** to go on.
+Choose **File ▸ Empty Trash…**, or right-click **Trash** in the sidebar. FXer says how many items there are and how much space they take. Return and Escape both cancel, so you have to click **Empty Trash** to go on. If something else gets into the Trash meanwhile, FXer asks again.
 
 **These files are gone for good. ⌘Z can’t bring them back.**
 

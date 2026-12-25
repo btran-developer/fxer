@@ -32,7 +32,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Columns | Widths you set last until the tab is closed. The preview’s width is kept |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
 | Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
-| Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone |
+| Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone. Something added in the very last moment, or to a folder already in the Trash, goes too |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |

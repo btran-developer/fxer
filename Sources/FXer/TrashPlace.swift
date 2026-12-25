@@ -43,9 +43,9 @@ enum TrashPlace {
         if scriptedAnswer == nil { guard await mayAskFinder(window) else { return } }
         say("Asking Finder what is in the Trash…", false)
         do {
-            var contents = try await inBackground { try emptier.look() }
+            var isAgain = false, contents = try await inBackground { try emptier.look() }
             while true {
-                guard let question = emptier.question(about: contents) else { return say("The Trash is empty already", false) }
+                guard let question = emptier.question(about: contents, again: isAgain) else { return say("The Trash is empty already", false) }
                 guard let consent = question.answered(await ask(question, in: window)) else { return }
                 do {
                     let outcome = try await OperationCenter.shared.during("Emptying the Trash") { try emptier.empty(consent) }
@@ -55,6 +55,7 @@ enum TrashPlace {
                 } catch EmptyTrash.Failure.changed(let now) {
                     // More is in there than was agreed to, so the same question with the new numbers.
                     contents = now
+                    isAgain = true
                 }
             }
         } catch EmptyTrash.Failure.notAllowed {
