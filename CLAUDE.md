@@ -40,6 +40,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - One rule for the pointer at dividers: `EdgeResizer` shows the arrows exactly where a click would reach a `Dividing` view, so AppKit's own cursor rectangles are off in `GripSplitView`.
   AppKit still does the dragging. A new divider conforms to `Dividing`, and a window with dividers is a `ResizingWindow` with `edges.attach()`. Both checks above try every divider.
   It also brings the arrow back after text, links and the borders of titles, because macOS tells only its tracking area. A view that shows another pointer by a cursor rectangle must be known to `hasOwnPointer`.
+  Text that begins at a divider is a `ClearingTextView`, whose scroll view starts beside the grip. `--edges` measures every grip: nine points.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
 - `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
 - `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.

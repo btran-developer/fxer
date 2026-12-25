@@ -20,8 +20,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** before a release: `test.sh`, `check-manual.sh`, `ui-test.sh`, `sky-check.sh`, `FXer --edges`, `FXer --edges-on-screen`, `bench.sh`. (7ed5692)
 - **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
   both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
-- **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; the fault was found
-  only on the person's screen. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
+- **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; only the
+  on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
+- **Ask why the neighbour passed.** The preview's divider passed on the screen where the manual's failed, because no file was selected there.
+  With Markdown in it, it had the same fault. → **Do:** test with the content that comes closest. (0.7.2, `ClearingTextView`)
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
   a press with the arrows showing dragged a folder.
 
@@ -37,16 +39,18 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   special pointer shows. (780afcd)
 - The area that shows a pointer and the area that takes the click drift apart when two pieces of code decide. → **Do:** decide both by `hitTest`.
   (3803798, `Dividing`)
-- A made-up `mouseMoved` event given to a text view's `cursorUpdate(with:)` throws, and the app can crash. → **Do:** make it with
-  `NSEvent.enterExitEvent(with: .cursorUpdate, …)`. (3803798)
-- A text view has a tracking area of its own and sets the text pointer over a neighbour's grip, after everybody else. A hidden test that calls only
-  our own handler can't see it. → **Do:** keep text clear of a grip, and try it with the real pointer. (0.7.2, `ManualWindow`)
+- A made-up `mouseMoved` event given to a text view's `cursorUpdate(with:)` throws. Inside a Swift task the crash comes only later, when a window
+  closes, and points elsewhere. → **Do:** make it with `NSEvent.enterExitEvent(with: .cursorUpdate, …)`. (3803798)
+- A text view has a tracking area of its own over all that shows of it, and sets the text pointer over a neighbour's grip after everybody else.
+  → **Do:** begin its scroll view beside the grip (`ClearingTextView`), instead of setting the arrows once more. In a hidden window it ignores
+  `mouseMoved`: call `updateTrackingAreas()`, then its `cursorUpdate` after your own handler. (0.7.2, `EdgeCheck.dividers`)
 
 ## Windows, split views and layout (AppKit)
 
 - A bar that can't get narrower keeps the whole window wide, even while hidden. → **Do:** let its parts give way, and run `--edges`. (7ed5692)
-- A split view's divider can have a drawn line of zero width, so a grip computed from that line silently falls back to AppKit's narrow one.
-  → **Do:** test how wide the grip really is, not only that pointer and click agree. (0.7.2, `GripSplitView`)
+- Beside AppKit's own kind of sidebar a divider's drawn line has a place but no width, and `isEmpty` is then true. → **Do:** go by its place, and
+  test how wide the grip really is. (0.7.2, `GripSplitView`)
+- `textContainerInset` is one number for both sides, and AppKit rounds the origin it makes of it: half points move the text. (`ClearingTextView`)
 - Two places that measure a grid's width differently invalidate its layout for ever. → **Do:** measure it once. (`IconGrid`)
 - Setting one `column.width` in code after a drag can make a table wider than its view, because AppKit already gave the space to the last column.
   → **Do:** put all widths back. (0.7.2, `EdgeCheck`)
@@ -96,8 +100,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   the merge itself. (1b7393e, f13a391)
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
-- AppKit's mouse loops (split views, resizing) run inside a Swift task crash later, when the window closes. → **Do:** start them from
-  `RunLoop.main.perform`, with the rest of the drag already in the queue. (`EdgeCheck.swift`)
+- AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start
+  them from `RunLoop.main.perform`. (`EdgeCheck.swift`)
 - A window that was never shown has no number, ignores `sendEvent` and has no real pointer. → **Do:** hand events to the view or `EdgeResizer`
   directly, and name what this leaves unproven.
 - Hidden windows have no text input: Return and Escape reach a field only through `doCommand`. (`SelfTestNewer`)
@@ -105,6 +109,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Crashing test copies make macOS ask the person whether to reopen their windows. The next test copy then hangs.
   → **Do:** start it with `-ApplePersistenceIgnoreState YES`, tell the person, and close only your own copies.
 - An app comes to the front only when started with `open -n -W … --args`, not by its binary. (`ui-test.sh`)
+- `bench.sh` and `sky-check.sh` need no keyboard, but do show windows: not while the screen is in use.
 - `CGEvent.postToPid` does nothing, silently, without the Accessibility permission, so a test with it proves nothing.
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.

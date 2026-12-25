@@ -29,6 +29,27 @@ class GripSplitView: NSSplitView, Dividing {
     }
 }
 
+/// Text that begins at a divider. It has a tracking area of its own, which would put the text pointer over the grip, so it stays clear
+/// of it: its scroll view begins `clearance` further in, and the letters stay where they were.
+class ClearingTextView: NSTextView {
+    /// Even, because AppKit rounds where the text begins, and half of it is taken from each side.
+    static let clearance = Theme.dividerGrip + 2
+
+    /// - Parameter wanted: the room on each side, from the divider on.
+    func setRoom(_ wanted: NSSize) {
+        // What the scroll view lost is taken from both sides, because a text view knows only one number for them.
+        let inset = NSSize(width: wanted.width - Self.clearance / 2, height: wanted.height)
+        if textContainerInset != inset { textContainerInset = inset }
+        isClearing = true
+    }
+
+    private var isClearing = false
+    override var textContainerOrigin: NSPoint {
+        let usual = super.textContainerOrigin
+        return isClearing ? NSPoint(x: usual.x - Self.clearance / 2, y: usual.y) : usual
+    }
+}
+
 /// Both use it as their own: a split view's controller is its delegate.
 class GripSplitViewController: NSSplitViewController {
     init(_ view: GripSplitView = GripSplitView()) {
@@ -42,6 +63,8 @@ class GripSplitViewController: NSSplitViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     override func splitView(_ splitView: NSSplitView, effectiveRect proposed: NSRect, forDrawnRect drawn: NSRect, ofDividerAt index: Int) -> NSRect {
-        drawn.isEmpty ? proposed : drawn.insetBy(dx: -Theme.dividerGrip, dy: 0)
+        guard drawn.height > 0, !splitView.isSubviewCollapsed(splitView.arrangedSubviews[index]) else { return proposed }
+        // Beside AppKit's own kind of sidebar the line has a place, but no width.
+        return NSRect(x: drawn.minX, y: drawn.minY, width: max(drawn.width, splitView.dividerThickness), height: drawn.height).insetBy(dx: -Theme.dividerGrip, dy: 0)
     }
 }

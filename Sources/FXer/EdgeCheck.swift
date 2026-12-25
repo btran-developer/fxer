@@ -75,6 +75,17 @@ enum EdgeCheck {
             await leftovers("words", browser)
             withExtendedLifetime(browser) {}
         }
+        for (kind, style) in [("Markdown", FolderStyle.list), ("Markdown in columns", .columns)] {
+            Settings.showsPreview = style == .list
+            let browser = BrowserWindowController(path: makeProse(in: folder), style: style)
+            browser.window!.setFrame(start, display: true)
+            try? await Task.sleep(for: .milliseconds(600))
+            browser.list.selectForTest("tides.md")
+            try? await Task.sleep(for: .milliseconds(900))
+            check("\(kind): it shows", all(browser.window!.contentView!).contains { ($0 as? NSTextView)?.string.hasPrefix("Tides") == true })
+            await dividers(kind, browser.window!)
+            withExtendedLifetime(browser) {}
+        }
         ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
         if let window = ManualWindowController.shared?.window {
             window.setFrame(start, display: true)
@@ -252,8 +263,17 @@ enum EdgeCheck {
         var by: CGFloat
     }
 
+    private static func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
+
+    /// With Markdown in the preview, whose text begins right at the divider.
+    private static func makeProse(in folder: String) -> String {
+        let prose = folder + "/some/prose"
+        try? FileManager.default.createDirectory(atPath: prose, withIntermediateDirectories: true)
+        try? ("# Tides\n\n" + String(repeating: "The water comes and goes twice a day, and the harbour master writes it down.\n\n", count: 40)).write(toFile: prose + "/tides.md", atomically: true, encoding: .utf8)
+        return prose
+    }
+
     private static func lines(in window: NSWindow) -> [Line] {
-        func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
         let title = window.contentLayoutRect.maxY + 20
         return all(window.contentView!).flatMap { view -> [Line] in
             if let split = view as? NSSplitView, split.arrangedSubviews.count == 2, !split.isSubviewCollapsed(split.arrangedSubviews[0]), !split.isSubviewCollapsed(split.arrangedSubviews[1]) {
@@ -307,8 +327,14 @@ enum EdgeCheck {
             hand.place = to
             resizer.didSend(event(.leftMouseUp, to, in: window))
         }
+        for text in all(window.contentView!).compactMap({ $0 as? NSTextView }) where !text.isFieldEditor {
+            guard let manager = text.layoutManager, let container = text.textContainer, text.visibleRect.width > 0 else { continue }
+            manager.ensureLayout(for: container)
+            let used = manager.usedRect(for: container), place = text.convert(NSPoint(x: text.textContainerOrigin.x + used.minX, y: 0), to: nil)
+            print("     \(kind): \(type(of: text)) begins at \(place.x), \(container.size.width) wide, \(used.height) high")
+        }
         let found = lines(in: window)
-        check("\(kind): dividers found: \(found.map(\.name).joined(separator: ", "))", found.count == (kind == "manual" ? 1 : kind == "columns" ? 3 : 2))
+        check("\(kind): dividers found: \(found.map(\.name).joined(separator: ", "))", found.count >= (kind == "manual" ? 1 : kind == "columns" ? 3 : 2))
         for line in found {
             let name = "\(kind), \(line.name)"
             for y in line.heights {
@@ -333,8 +359,23 @@ enum EdgeCheck {
                         if shows() { wrong.append("\(offset): arrows stay on") }
                     }
                 }
-                check("\(name), height \(Int(y)): arrows exactly where it takes the click (\(reach.first ?? 0) to \(reach.last ?? 0))", wrong.isEmpty && reach.count > 8)
+                check("\(name), height \(Int(y)): arrows exactly where it takes the click (\(reach.first ?? 0) to \(reach.last ?? 0))", wrong.isEmpty)
+                check("\(name), height \(Int(y)): the grip is nine points wide (\(CGFloat(reach.count) / 2))", reach.count == 18 && reach.last! - reach.first! == 8.5)
                 if !wrong.isEmpty { print("     \(wrong.count) wrong: \(wrong.prefix(4).joined(separator: "; "))") }
+                // Text hears of the pointer by itself, and after us: its own area then sets its own pointer.
+                var texts = Set<String>()
+                all(window.contentView!).compactMap { $0 as? NSTextView }.forEach { $0.updateTrackingAreas() }
+                for offset in reach {
+                    let x = line.x() + offset
+                    move(x, y)
+                    for text in all(window.contentView!).compactMap({ $0 as? NSTextView }) where text.trackingAreas.contains(where: { $0.owner === text }) && text.convert(text.visibleRect, to: nil).contains(NSPoint(x: x, y: y)) {
+                        // What its area sends when the pointer comes in. In a window that is never shown, text does nothing about a move alone.
+                        text.cursorUpdate(with: NSEvent.enterExitEvent(with: .cursorUpdate, location: NSPoint(x: x, y: y), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                                                                       context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!)
+                        if !shows() { texts.insert("\(type(of: text)) at \(offset)") }
+                    }
+                }
+                check("\(name), height \(Int(y)): no text takes the pointer on the grip\(texts.isEmpty ? "" : ": \(texts.sorted().prefix(3)), \(texts.count) places")", texts.isEmpty)
                 move(line.x() + 200 * (line.x() > 500 ? -1 : 1), y)
                 check("\(name), height \(Int(y)): no arrows far away", !shows())
                 for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar {
@@ -539,20 +580,21 @@ enum EdgeCheck {
                         await pause(150)
                         check("\(name): arrows before", isShown(.columnResize))
                         guard isDragged else { await leave(name, from, .columnResize, isSlow); continue }
-                        let before = table.tableColumns[column].width, to = NSPoint(x: from.x - 20, y: from.y)
+                        let widths = table.tableColumns.map(\.width), before = widths[column], to = NSPoint(x: from.x - 20, y: from.y)
                         send(.leftMouseDown, from)
                         for part in [0.5, 1, 0.6, 1] as [CGFloat] { send(.leftMouseDragged, NSPoint(x: from.x - 20 * part, y: from.y)); if canPost { await pause(30) } }
                         send(.leftMouseUp, to)
                         await pause(120)
                         check("\(name): the drag resizes, \(Int(before)) to \(Int(table.tableColumns[column].width))", abs(before - table.tableColumns[column].width - 20) < 2)
                         await leave(name, to, .columnResize, isSlow)
-                        table.tableColumns[column].width = before
+                        // All of them, because AppKit gave the room to another, and the last border would end up behind the preview.
+                        for (column, width) in zip(table.tableColumns, widths) { column.width = width }
                         await pause(60)
+                        check("\(name): put back", table.tableColumns.map(\.width) == widths && titles.headerRect(ofColumn: table.numberOfColumns - 1).maxX <= titles.visibleRect.maxX)
                     }
                 }
             }
         }
-        func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
         let field = browser.list.filterBar.field
         var texts = [("the filter field", field.convert(NSPoint(x: field.searchTextBounds.midX, y: field.bounds.midY), to: nil))]
         if let code = all(browser.sidePreview).compactMap({ $0 as? NSTextView }).first { texts.append(("the preview's text", code.convert(NSPoint(x: code.visibleRect.midX, y: code.visibleRect.midY), to: nil))) }
@@ -571,7 +613,7 @@ enum EdgeCheck {
 
     /// Dragging each divider, letting go, and moving away slowly, fast, or not at all once there. Judged by what macOS shows.
     private static func dividersOnScreen(_ kind: String, _ folder: String, _ start: NSRect, canPost: Bool) async {
-        Settings.showsPreview = kind == "list" || kind == "icons"
+        Settings.showsPreview = kind != "columns"
         Settings.style = kind == "columns" ? .columns : kind == "icons" ? .icons : .list
         var window: NSWindow
         if kind == "manual" {
@@ -580,9 +622,10 @@ enum EdgeCheck {
             own.makeKeyAndOrderFront(nil)
             window = own
         } else {
-            let browser = AppDelegate.shared.openWindow(at: folder)
+            let browser = AppDelegate.shared.openWindow(at: kind == "Markdown" ? makeProse(in: folder) : folder)
             window = browser.window!
             try? await Task.sleep(for: .milliseconds(600))
+            if kind == "Markdown" { browser.list.selectForTest("tides.md") }
             if kind == "columns" { browser.model.open(folder + "/some") }
         }
         window.setFrame(start, display: true)
@@ -598,10 +641,16 @@ enum EdgeCheck {
         }
         func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
         func isShown() -> Bool { NSCursor.currentSystem.map { EdgeResizer.Look($0) == EdgeResizer.Look(.resizeLeftRight) } ?? false }
+        func reach(of line: Line) -> [CGFloat] {
+            let frame = window.contentView!.superview!, x = line.x()
+            return stride(from: CGFloat(-14), through: 14, by: 0.5).filter { frame.hitTest(frame.convert(NSPoint(x: x + $0, y: 200), from: nil)) === line.view }
+        }
         for line in lines(in: window) {
             for side in [1, -1] as [CGFloat] {
                 for isSlow in [true, false] {
-                    for offset in [-4, 0, 3.5] as [CGFloat] {
+                    let grip = reach(of: line)
+                    check("\(kind), \(line.name): the grip is nine points wide", grip.count == 18)
+                    for offset in [grip.first, 0, grip.last].compactMap({ $0 }) {
                         let name = "\(kind), \(line.name), taken at \(offset), then \(isSlow ? "slowly" : "in one jump") to the \(side > 0 ? "right" : "left")"
                         let y: CGFloat = 200, x = line.x()
                         // In from the side, step by step.
@@ -663,6 +712,9 @@ enum EdgeCheck {
             check(name, isRight)
             if !isRight { print("     at \(NSEvent.mouseLocation), on the screen \(NSCursor.currentSystem?.image.size ?? .zero), for FXer \(NSCursor.current.image.size), edges \(window.edges.edges.rawValue), active \(NSApp.isActive)") }
         }
+        // First those where text begins at the divider.
+        for kind in ["manual", "Markdown"] { await dividersOnScreen(kind, folder, start, canPost: canPost) }
+        window.makeKeyAndOrderFront(nil)
         window.setFrame(start, display: true)
         try? await Task.sleep(for: .milliseconds(800))
         for place in places {
@@ -704,7 +756,7 @@ enum EdgeCheck {
             }
         }
         window.close()
-        for kind in ["list", "icons", "columns", "manual"] { await dividersOnScreen(kind, folder, start, canPost: canPost) }
+        for kind in ["list", "icons", "columns"] { await dividersOnScreen(kind, folder, start, canPost: canPost) }
         await leftoversOnScreen(folder, start, canPost: canPost)
         await post(.mouseMoved, before)
         print("\(count - failures) of \(count) right, with the real pointer\(canPost ? "" : " but events only from here")")

@@ -172,7 +172,7 @@ final class CodeView: NSView {
     }
 }
 
-final class CodeTextView: NSTextView {
+final class CodeTextView: ClearingTextView {
     var lines: [CodeView.Line] = []
     var rows: ((NSRect) -> [(line: Int, y: CGFloat, height: CGFloat)])?
 

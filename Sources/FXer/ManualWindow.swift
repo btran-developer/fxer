@@ -166,7 +166,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         view.addSubview(pageScroll)
         NSLayoutConstraint.activate([
             pageScroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), pageScroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            pageScroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor), pageScroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            pageScroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: ManualTextView.clearance), pageScroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
         ])
         let controller = NSViewController()
         controller.view = view
@@ -490,10 +490,9 @@ nonisolated private final class ManualLayout: NSLayoutManager {
 }
 
 /// Keeps its lines at a readable length, in the middle of a wide window.
-final class ManualTextView: NSTextView {
+final class ManualTextView: ClearingTextView {
     override func setFrameSize(_ size: NSSize) {
-        let side = max(28, (size.width - Theme.readingWidth) / 2)
-        if textContainerInset.width != side { textContainerInset = NSSize(width: side, height: 20) }
+        setRoom(NSSize(width: max(28, (size.width + Self.clearance - Theme.readingWidth) / 2), height: 20))
         super.setFrameSize(size)
     }
 }

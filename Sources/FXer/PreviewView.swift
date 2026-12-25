@@ -77,7 +77,7 @@ final class PreviewView: NSView {
         let line = LineView()
 
         prose.isEditable = false
-        prose.textContainerInset = NSSize(width: 18, height: 16)
+        prose.setRoom(NSSize(width: 18, height: 16))
         prose.backgroundColor = Theme.page
         prose.autoresizingMask = [.width]
         prose.isVerticallyResizable = true
@@ -99,7 +99,9 @@ final class PreviewView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [code, proseScroll, archive, messageBox] { fill(view) }
+        for view in [code, archive, messageBox] { fill(view) }
+        // The code has its line numbers at the divider.
+        fill(proseScroll, from: CodeTextView.clearance)
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         end.priority = .init(999)
         noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
@@ -123,12 +125,12 @@ final class PreviewView: NSView {
         bounds.fill()
     }
 
-    private func fill(_ view: NSView) {
+    private func fill(_ view: NSView, from start: CGFloat = 0) {
         view.translatesAutoresizingMaskIntoConstraints = false
         body.addSubview(view)
         NSLayoutConstraint.activate([
             view.topAnchor.constraint(equalTo: body.topAnchor), view.bottomAnchor.constraint(equalTo: body.bottomAnchor),
-            view.leadingAnchor.constraint(equalTo: body.leadingAnchor), view.trailingAnchor.constraint(equalTo: body.trailingAnchor),
+            view.leadingAnchor.constraint(equalTo: body.leadingAnchor, constant: start), view.trailingAnchor.constraint(equalTo: body.trailingAnchor),
         ])
     }
 
@@ -233,7 +235,8 @@ final class PreviewView: NSView {
             if quickLook == nil, let made = QLPreviewView(frame: body.bounds, style: .compact) {
                 made.shouldCloseWithWindow = false
                 quickLook = made
-                fill(made)
+                // Quick Look can bring a pointer for text, too.
+                fill(made, from: CodeTextView.clearance)
             }
             quickLook?.previewItem = url as NSURL
             shown = quickLook ?? messageBox
