@@ -87,7 +87,8 @@ public struct PaletteSearch: Sendable {
 
         results.folders = habits.search(fileQuery, limit: 5).filter { $0 != folder }.prefix(4).map(\.self)
         results.commands = commands.search(query, limit: 20).map(\.index)
-        results.isQuestion = Manual.isQuestion(query)
+        // `what changed` is the beginning of a command and not a question.
+        results.isQuestion = Manual.isQuestion(query) && !commands.names.contains { $0.lowercased().hasPrefix(query.lowercased()) }
         // Two letters begin too many words.
         if let manual, query.count > 2 { results.manual = manual.search(query, inText: results.isQuestion, limit: 3) }
         let taken = Set(results.folders + results.places.map(\.location.path))
