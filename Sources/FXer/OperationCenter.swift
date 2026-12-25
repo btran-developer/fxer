@@ -75,6 +75,7 @@ final class OperationCenter {
             let outcome = await inBackground { operations.perform(request, control: operation.control, resolve: resolve) }
             end(operation)
             ledger.add(outcome.record)
+            if !outcome.record.isEmpty { Places.forgetSteps() }
             AppDelegate.shared.refreshAll()
             done?(outcome)
             if reportsFailures { report(outcome.failures.map(\.error.message), title: "Some items were left as they were.", in: window) }

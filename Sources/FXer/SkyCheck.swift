@@ -15,11 +15,15 @@ enum SkyCheck {
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.
-        SidebarViewController.fixedRows = DevTools.sampleRows
+        Settings.favourites = Places.standard.map(\.path)
         browser.sidebar.reload()
+        await check("the standard places are there", { "\(browser.sidebar.rows.count) rows" }) { browser.sidebar.rows.count == Places.standard.count + 3 }
         await weather(browser, root + "/sky")
         await setting(browser)
         await contrast(browser)
+        report("lists and files fade into the sheet, the palette into its own colour, and the places into the sky",
+               scrolls(in: browser.scene.sheet.view).allSatisfy { !$0.fadesByMask && $0.fadeColour == Theme.page } && scrolls(in: browser.palette.contentView).allSatisfy { $0.fadeColour == Theme.palette }
+                   && scrolls(in: browser.sidebar.view).allSatisfy(\.fadesByMask))
         NSApp.appearance = appearance
         Settings.scenery = before
         colours()
@@ -165,6 +169,10 @@ enum SkyCheck {
         scene.show(Weather(browser.model.status))
     }
 
+    private static func scrolls(in view: NSView) -> [QuietScrollView] {
+        view.subviews.flatMap { scrolls(in: $0) + (($0 as? QuietScrollView).map { [$0] } ?? []) }
+    }
+
     private static func labels(in view: NSView) -> [NSTextField] {
         view.subviews.flatMap { labels(in: $0) + (($0 as? NSTextField).map { [$0] } ?? []) }
     }
@@ -194,11 +202,18 @@ enum SkyCheck {
             ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary)]), ("a panel", Theme.panel, words + [("tertiary", Theme.tertiary)]),
             ("a row chosen without the keyboard", Theme.chosen, words + signs), ("a chosen row", Theme.accent, [("onAccent", Theme.onAccent), ("onAccentSecondary", Theme.onAccentSecondary)]),
             ("a button", Theme.wash, words), ("code", Theme.code, words + signs), ("added lines", Theme.added, words + signs), ("removed lines", Theme.removed, words + signs),
+            ("a folded column", Theme.wash, words), ("the same under the pointer", Theme.chosen, words), ("the same with files over it", Theme.accent, [("onAccent", Theme.onAccent)]),
+            ("the bar above a file that is cut", Theme.notice, words + [("orange", Theme.orange)]),
         ]
         var weak: [String] = []
         for name in [NSAppearance.Name.aqua, .darkAqua] {
             NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
-                for (place, back, inks) in pairs {
+                // Badges and lit buttons let some of what is behind them through.
+                func over(_ front: NSColor, _ share: Double, _ back: NSColor) -> NSColor { back.usingColorSpace(.sRGB)!.blended(withFraction: share, of: front.usingColorSpace(.sRGB)!)! }
+                let badges = signs.map { sign in ("a badge", over(sign.1, Theme.badge, Theme.page), [sign, ("“+1”", Theme.secondary)]) }
+                let through = [("a badge on a chosen row", over(.black, Theme.badgeOnAccent.alphaComponent, Theme.accent), [("onAccent", Theme.onAccent)]),
+                               ("a button that is on", over(Theme.accentLine, 0.2, Theme.page), [words[0]])]
+                for (place, back, inks) in pairs + badges + through {
                     for (what, ink) in inks where ratio(light(ink), light(back)) < 4.5 {
                         weak.append("\(what) on \(place), \(name == .aqua ? "light" : "dark"): \(String(format: "%.2f", ratio(light(ink), light(back))))")
                     }

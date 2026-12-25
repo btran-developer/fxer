@@ -19,7 +19,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private var showsColumns: Bool { wantsColumns && model.changes == nil && model.search == nil }
     /// Where the columns began when a list last took their place.
     private var firstColumn: String?
-    private let columnPreview = PreviewView(isColumn: true)
+    let columnPreview = PreviewView(isColumn: true)
     private var nextTask: Task<Void, Never>?
     /// The keys and clicks of every table lead to the same actions.
     var configure: ((FileTableView) -> Void)? { didSet { configure?(whole.table) } }
@@ -169,6 +169,17 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             return cell.isOnName(cell.convert(point, from: pane.table))
         }
         table.onDragEnd = { [weak self] in self?.drops.end() }
+        pane.strip.onOpen = { [weak self, weak pane] in if let pane { self?.enter(pane) } }
+        pane.strip.onDragEnd = { [weak self] in self?.drops.end() }
+        pane.strip.validate = { [weak self, weak pane] info in
+            guard let self, let pane, model.phase == .ready else { return [] }
+            return drops.validate(info, onto: pane.path, springs: true)
+        }
+        pane.strip.accept = { [weak self, weak pane] info in
+            guard let self, let pane, let request = drops.accept(info, onto: pane.path) else { return false }
+            onDrop?(request)
+            return true
+        }
         table.onFold = { [weak self] in self?.fold($0) ?? false }
         guard pane.isColumn else { return }
         table.headerView = nil
@@ -256,7 +267,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room.
         showKind(model.changes == nil)
-        if let project = model.project { projectBar.show(project, status: model.status, showsChanges: model.changes != nil) }
+        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], showsChanges: model.changes != nil) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
             changesBar.show(changes.scope, status: changes.isRunning ? "Looking…" : count == 0 ? "" : model.status?.isTruncated == true ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files")
@@ -377,6 +388,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     func selectForTest(_ key: String) {
         if let row = rows.firstIndex(where: { $0.key == key }) { table.selectRowIndexes([row], byExtendingSelection: false) }
     }
+    func enterForTest() { goRight() }
     var rowKeys: [String] { rows.map(\.key) }
     #endif
 
@@ -710,7 +722,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange old: [NSSortDescriptor]) {
         guard tableView === whole.table, let first = tableView.sortDescriptors.first, let key = first.key,
               let column = ItemOrder.Column(rawValue: key) else { return }
-        let order = ItemOrder(column, ascending: first.ascending)
+        let order = ItemOrder(column, ascending: first.ascending, foldersAlwaysFirst: model.order.foldersAlwaysFirst)
+        allModels.forEach { $0.setOrder(order) }
+    }
+
+    func setFoldersFirst(_ wanted: Bool) {
+        var order = model.order
+        order.foldersAlwaysFirst = wanted
         allModels.forEach { $0.setOrder(order) }
     }
 
@@ -807,7 +825,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             whole.path = model.path
             if let first = columns.panes.first { firstColumn = first.path }
             columns.panes.forEach { $0.stop(sparing: model) }
-            columns.show([], preview: nil)
+            columns.show([], active: nil, preview: nil, needsPreview: false)
             columnPreview.stop()
             if hadFocus { view.window?.makeFirstResponder(whole.table) }
         }
@@ -876,8 +894,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             restore(selection: wanted, in: next)
         }
         layOut(columns: true)
-        columns.show(list, preview: nil)
-        columns.reveal(next)
+        // The preview keeps its place, and follows in a moment.
+        columns.show(list, active: next, preview: isPreviewed?() == true ? nil : columns.preview, needsPreview: false)
         view.window?.recalculateKeyViewLoop()
         if hadFocus { view.window?.makeFirstResponder(next.table) }
     }
@@ -911,7 +929,6 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             showDecorations(in: pane)
         }
         pane.sayWhy()
-        if isFirst { columns.reveal(active) }
     }
 
     /// After a click or Tab in another column.
@@ -951,21 +968,15 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         let before = Array(columns.panes[...index]), after = columns.panes[(index + 1)...]
         let item = selectedItems.count == 1 ? selectedItems[0] : nil
         let folder = item.flatMap { $0.isFolder ? $0.path : nil }
-        var preview: NSView?
-        if let item, folder == nil, isPreviewed?() != true {
-            preview = columnPreview
-            columnPreview.show(item, in: model.project?.root)
-        } else {
-            columnPreview.stop()
-        }
+        let preview: NSView? = isPreviewed?() == true ? nil : columnPreview, isFile = item != nil && folder == nil
+        if preview == nil { columnPreview.stop() } else { columnPreview.show(item, in: model.project?.root, count: selectedItems.count) }
         if let folder, let next = after.first, next.path == folder {
             after.dropFirst().forEach { $0.stop(sparing: model) }
-            columns.show(before + [next], preview: nil)
+            columns.show(before + [next], active: active, preview: preview, needsPreview: false)
         } else {
             after.forEach { $0.stop(sparing: model) }
-            columns.show(before + (folder.map { [newColumn(at: $0)] } ?? []), preview: preview)
+            columns.show(before + (folder.map { [newColumn(at: $0)] } ?? []), active: active, preview: preview, needsPreview: isFile)
         }
-        columns.reveal(active)
         view.window?.recalculateKeyViewLoop()
     }
 

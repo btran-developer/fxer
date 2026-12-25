@@ -35,6 +35,7 @@ private struct WelcomeView: View {
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             HabitPickers()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            CodeFolderOffer()
             ViewerToggle()
             CommandInstaller()
             HStack {
@@ -71,6 +72,25 @@ private struct SkyBackground: NSViewRepresentable {
     func updateNSView(_ view: SkyView, context: Context) { if context.environment.colorScheme != context.coordinator.scheme { context.coordinator.scheme = context.environment.colorScheme; view.appearanceDidChange() } }
     func makeCoordinator() -> Shown { Shown() }
     final class Shown { var scheme: ColorScheme? }
+}
+
+/// Only there when a folder that looks like the one for code is found, and not in the sidebar yet.
+private struct CodeFolderOffer: View {
+    @State private var found: String?
+    @State private var isAdded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let found {
+                HStack {
+                    Text("Your code seems to be in **\((found as NSString).abbreviatingWithTildeInPath)**")
+                    Spacer(minLength: 16)
+                    if isAdded { Text("In the sidebar").foregroundStyle(Theme.quiet) } else { Button("Add to Sidebar") { Places.add([found]); isAdded = true }.tint(Color(nsColor: Theme.accentLine)) }
+                }
+            }
+        }
+        .task { found = await Places.findCodeFolder() }
+    }
 }
 
 enum WelcomeWindow {

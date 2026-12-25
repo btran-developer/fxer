@@ -15,7 +15,7 @@ final class StackMarks {
         guard asked.insert(item.path).inserted else { return known[item.path]?.stacks ?? [] }
         let path = item.path
         Task {
-            let found = await withCheckedContinuation { continuation in queue.async { continuation.resume(returning: Stack.detect(at: path)) } }
+            let found = await withCheckedContinuation { continuation in queue.async { continuation.resume(returning: Stack.overview(of: path)) } }
             asked.remove(path)
             if known.count > 5_000 { known = [:] }
             known[path] = (item.modified, found)
@@ -26,6 +26,8 @@ final class StackMarks {
 
     func known(_ path: String) -> String? { known[path]?.stacks.lazy.compactMap(\.mark).first }
 
+    func languages(_ path: String) -> [String] { known[path]?.stacks.compactMap(\.mark) ?? [] }
+
     /// Showing the home folder must not make macOS ask about Documents, nor a disk list wake up servers.
     private static func mayLook(into path: String) -> Bool {
         let home = NSHomeDirectory(), parent = PathTools.parent(of: path)
@@ -34,13 +36,21 @@ final class StackMarks {
     }
 }
 
-/// `JS` in a small rounded box.
+/// `JS` or, with other languages next to it, `JS +2` in a small rounded box.
 final class StackPill: NSView {
-    private var text = "", colour = Theme.secondary
+    private var text = "", more = "", colour = Theme.secondary
+    private var width: NSLayoutConstraint!
+    /// With others beside it.
+    static let widest: CGFloat = 38
+    private static let font = Theme.font(9.5, .bold), quiet = Theme.digits(9.5, .medium)
     var isOnBlue = false { didSet { if isOnBlue != oldValue { needsDisplay = true } } }
 
-    func show(_ text: String, _ colour: NSColor) {
+    /// - Parameter others: how many more there are.
+    func show(_ text: String, _ colour: NSColor, others: Int) {
         self.text = text
+        more = others > 0 ? " +\(others)" : ""
+        if width == nil { width = widthAnchor.constraint(equalToConstant: 22); width.isActive = true }
+        width.constant = others > 0 ? Self.widest : 22
         self.colour = colour
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
@@ -49,12 +59,16 @@ final class StackPill: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let colour = isOnBlue ? Theme.onAccent : colour
-        colour.withAlphaComponent(isOnBlue ? 0.25 : 0.15).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: Theme.pillCorner, yRadius: Theme.pillCorner).fill()
-        let font = Theme.font(9.5, .bold)
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: colour]
+        let shape = NSBezierPath(roundedRect: bounds, xRadius: Theme.pillCorner, yRadius: Theme.pillCorner)
+        // As on the sheet, also in a row that is chosen while the keyboard is elsewhere.
+        if !isOnBlue { Theme.page.setFill(); shape.fill() }
+        (isOnBlue ? Theme.badgeOnAccent : colour.withAlphaComponent(Theme.badge)).setFill()
+        shape.fill()
+        let font = Self.font
+        let text = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: colour])
+        text.append(NSAttributedString(string: more, attributes: [.font: Self.quiet, .foregroundColor: isOnBlue ? colour : Theme.secondary]))
         // Centred by the height of its capitals, and not of the whole line.
-        let width = text.size(withAttributes: attributes).width
-        text.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - font.capHeight) / 2, width: width + 1, height: 20), options: [], attributes: attributes)
+        let width = text.size().width
+        text.draw(with: NSRect(x: (bounds.width - width) / 2, y: (bounds.height - font.capHeight) / 2, width: width + 1, height: 20), options: [], context: nil)
     }
 }

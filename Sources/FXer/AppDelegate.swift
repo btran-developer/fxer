@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if DevTools.runIfAsked() { return }
         #endif
         Launcher.shared.refresh()
+        Places.setUp()
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
@@ -36,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             waiting = []
             if !asked.isEmpty { show(asked) } else if controllers.isEmpty { openWindow(at: NSHomeDirectory()) }
             if Settings.hasWelcomed { SystemSetup.checkViewer(in: NSApp.mainWindow) } else if asked.isEmpty { WelcomeWindow.show() }
+            await SystemSetup.offerNewCommand(in: NSApp.mainWindow)
         }
         NSApp.activate()
     }
@@ -45,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var isReady = false
     private var waiting: [String] = []
 
-    /// From `fx`, "Show in Finder" in other apps, and files dropped on the icon in the Dock.
+    /// From `fxer`, "Show in Finder" in other apps, and files dropped on the icon in the Dock.
     func application(_ application: NSApplication, open urls: [URL]) {
         let paths = urls.filter(\.isFileURL).map(\.standardizedPath)
         // It comes before the windows are there when it is what starts FXer.
@@ -252,6 +254,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         controllers.forEach { $0.list.allModels.forEach { $0.hiddenSettingDidChange() } }
     }
 
+    @objc func toggleFoldersFirst(_ sender: Any?) {
+        Settings.order.foldersAlwaysFirst.toggle()
+        controllers.forEach { $0.list.setFoldersFirst(Settings.order.foldersAlwaysFirst) }
+    }
+
+    /// All tabs of all windows but this one, each with its folder.
+    func openTabs(besides window: NSWindow) -> [(window: NSWindow, path: String)] {
+        controllers.compactMap { controller in controller.window.flatMap { $0 === window ? nil : ($0, controller.model.path) } }
+    }
+
     @objc func toggleQuietFolders(_ sender: Any?) {
         Settings.quietFolders.toggle()
         controllers.forEach { $0.list.allModels.forEach { $0.quietSettingDidChange() } }
@@ -260,6 +272,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(chooseScenery) { item.state = item.representedObject as? String == Settings.scenery.rawValue ? .on : .off }
         if item.action == #selector(toggleQuietFolders) { item.state = Settings.quietFolders ? .on : .off }
+        if item.action == #selector(toggleFoldersFirst) { item.state = Settings.order.foldersAlwaysFirst ? .on : .off }
         if item.action == #selector(toggleHiddenFiles) { item.title = Settings.showsHidden ? "Hide Hidden Files" : "Show Hidden Files" }
         return true
     }

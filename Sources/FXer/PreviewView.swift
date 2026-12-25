@@ -20,9 +20,14 @@ final class PreviewView: NSView {
         made.selectedSegmentBezelColor = Theme.accent
         return made
     }()
+    let wrap = NSButton()
+    let notice = CutNotice()
+    private var noticeHeight: NSLayoutConstraint!
+    /// The file on show, for the notice's button.
+    private var shownPath: String?
     let code = CodeView()
     let prose = CodeTextView(usingTextLayoutManager: false)
-    private let proseScroll = NSScrollView()
+    private let proseScroll = QuietScrollView()
     private let message = NSTextField(wrappingLabelWithString: "")
     private let symbol = NSImageView()
     private let messageBox = NSStackView()
@@ -32,10 +37,13 @@ final class PreviewView: NSView {
     private var shownKey: String?
     private var work: Task<Void, Never>?
     private var showsSource = false
+    /// Beside the columns, where the next column already shows what is in a folder.
+    private let isColumn: Bool
 
     /// - Parameter isPanel: the bar shares its line with the close button.
     /// - Parameter isColumn: it begins below the toolbar already.
     init(isPanel: Bool = false, isColumn: Bool = false) {
+        self.isColumn = isColumn
         super.init(frame: .zero)
         title.font = Theme.font(12.5, .semibold)
         title.lineBreakMode = .byTruncatingMiddle
@@ -48,9 +56,22 @@ final class PreviewView: NSView {
         mode.selectedSegment = 0
         mode.target = self
         mode.action = #selector(modeChanged)
+        wrap.image = NSImage(systemSymbolName: Theme.Icon.wrap, accessibilityDescription: "Wrap long lines")
+        wrap.setButtonType(.pushOnPushOff)
+        wrap.bezelStyle = .accessoryBarAction
+        wrap.controlSize = .small
+        wrap.toolTip = "Wrap long lines"
+        wrap.setAccessibilityLabel("Wrap long lines")
+        wrap.contentTintColor = Theme.accentLine
+        wrap.target = self
+        wrap.action = #selector(wrapChanged)
+        notice.onOpen = { [weak self] in
+            guard let path = self?.shownPath, let editor = Launcher.shared.preferred(.editor) else { return }
+            Task { if await Launcher.shared.open([FileLocation(path: path)], in: editor) != nil { NSSound.beep() } }
+        }
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let bar = NSStackView(views: [title, detail, gap, mode])
+        let bar = NSStackView(views: [title, detail, gap, wrap, mode])
         bar.spacing = 8
         let line = LineView()
 
@@ -63,8 +84,6 @@ final class PreviewView: NSView {
         prose.linkTextAttributes = [.foregroundColor: Theme.blue, .underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
         prose.setAccessibilityLabel("Preview")
         proseScroll.documentView = prose
-        proseScroll.hasVerticalScroller = true
-        proseScroll.autohidesScrollers = true
         proseScroll.automaticallyAdjustsContentInsets = false
 
         symbol.symbolConfiguration = .init(pointSize: 28, weight: .light)
@@ -75,18 +94,20 @@ final class PreviewView: NSView {
         messageBox.spacing = 10
         messageBox.setViews([symbol, message], in: .center)
 
-        for view in [bar, line, body] {
+        for view in [bar, line, notice, body] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         for view in [code, proseScroll, messageBox] { fill(view) }
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         end.priority = .init(999)
+        noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
+            notice.topAnchor.constraint(equalTo: line.bottomAnchor), notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor), noticeHeight,
             bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            body.topAnchor.constraint(equalTo: line.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
+            body.topAnchor.constraint(equalTo: notice.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
             body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
         ])
@@ -122,6 +143,13 @@ final class PreviewView: NSView {
         }
         let isSame = shownKey == item.key + item.path
         shownKey = item.key + item.path
+        shownPath = item.path
+        if isColumn, item.isFolder {
+            title.stringValue = SmallFile.displayable(item.name)
+            title.toolTip = item.path
+            let when = item.modified.formatted(.relative(presentation: .named))
+            return display(.message(item.kind, detail: "Changed \(when)", symbol: Theme.Icon.folder), keepsPlace: false)
+        }
         if !isSame { showsSource = false; mode.selectedSegment = 0 }
         work = Task {
             let content = await withCheckedContinuation { continuation in
@@ -148,10 +176,15 @@ final class PreviewView: NSView {
         if let content { display(content, keepsPlace: false) }
     }
 
+    @objc private func wrapChanged() {
+        Settings.wrapsCode = wrap.state == .on
+        if let content { display(content, keepsPlace: true) }
+    }
+
     private func display(_ new: Content, keepsPlace: Bool) {
         content = new
         var shown: NSView = messageBox, isMarkdown = false
-        var facts: [String] = []
+        var facts: [String] = [], cut: String?
         switch new {
         case .markdown(let rendered, let source):
             isMarkdown = true
@@ -174,6 +207,7 @@ final class PreviewView: NSView {
             }
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
             facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
+            cut = source.part.map { "Only the first \($0.shown.formatted(.byteCount(style: .file))) of \($0.of.formatted(.byteCount(style: .file))) is shown" }
             shown = code
         case .diff(let diff, let spans, let kind):
             let lines = diff.lines.map { line in
@@ -185,7 +219,8 @@ final class PreviewView: NSView {
                 )
             }
             code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace)
-            facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"] + (diff.isTruncated ? ["Only the beginning"] : [])
+            facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
+            if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
         case .quickLook(let url):
             if quickLook == nil, let made = QLPreviewView(frame: body.bounds, style: .compact) {
@@ -205,6 +240,10 @@ final class PreviewView: NSView {
         if case .quickLook = new {} else { quickLook?.previewItem = nil }
         for view in [code, proseScroll, messageBox, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
         mode.isHidden = !isMarkdown
+        wrap.isHidden = shown !== code
+        wrap.state = Settings.wrapsCode ? .on : .off
+        notice.show(cut)
+        noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         detail.stringValue = facts.joined(separator: "  ·  ")
         detail.toolTip = detail.stringValue
     }
@@ -235,7 +274,7 @@ final class PreviewView: NSView {
         guard kind == S_IFREG, isText(item.name) else { return .quickLook(url) }
         switch PreviewText.load(path) {
         case .success(let text):
-            if text.language.name == "Markdown", text.notes.isEmpty, let parsed = Markdown.parse(text.text) { return .markdown(parsed, text) }
+            if text.language.name == "Markdown", text.notes.isEmpty, text.part == nil, let parsed = Markdown.parse(text.text) { return .markdown(parsed, text) }
             return .text(text, isConflicted: item.change?.kind == .conflicted)
         case .failure(.unreadable): return .message("It can’t be read", detail: "You may not have permission.", symbol: Theme.Icon.locked)
         case .failure: return .quickLook(url)
@@ -250,6 +289,62 @@ final class PreviewView: NSView {
         let others: [UTType] = [.image, .audiovisualContent, .pdf, .archive, .rtf, .font, .spreadsheet, .presentation, .diskImage, .internetLocation]
         return !others.contains(where: type.conforms)
     }
+}
+
+/// Above a file that is not all there, so that nobody takes the end of what is shown for the end of the file.
+final class CutNotice: NSView {
+    static let height: CGFloat = 42
+    var onOpen: (() -> Void)?
+    let label = NSTextField(wrappingLabelWithString: "")
+    let button = NSButton(title: "Open", target: nil, action: nil)
+
+    init() {
+        super.init(frame: .zero)
+        clipsToBounds = true
+        label.font = Theme.font(12, .semibold)
+        label.textColor = Theme.orange
+        label.maximumNumberOfLines = 2
+        label.isSelectable = false
+        label.setContentCompressionResistancePriority(.init(300), for: .horizontal)
+        button.controlSize = .small
+        button.target = self
+        button.action = #selector(open)
+        let icon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.cut, accessibilityDescription: nil)!)
+        icon.contentTintColor = Theme.orange
+        icon.setAccessibilityElement(false)
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        for view in [icon, label, button] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+            view.centerYAnchor.constraint(equalTo: topAnchor, constant: Self.height / 2).isActive = true
+        }
+        let end = button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
+        end.priority = .init(999)
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14), label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            button.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 10), end,
+        ])
+        isHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ text: String?) {
+        isHidden = text == nil
+        guard let text else { return }
+        label.stringValue = text
+        let editor = Launcher.shared.preferred(.editor)
+        button.isHidden = editor == nil
+        button.title = "Open in \(editor?.known.name ?? "Editor")"
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.notice.setFill()
+        bounds.fill()
+    }
+
+    @objc private func open() { onOpen?() }
 }
 
 nonisolated extension PreviewText {

@@ -4,12 +4,12 @@ import FXCore
 /// One table of files: the whole list, or a single column.
 final class Pane: NSView, BrowserModelDelegate {
     let table = FileTableView()
-    let scroll = NSScrollView()
+    let scroll = QuietScrollView()
     let isColumn: Bool
     /// Where the rows come from. The pane being worked in shows the tab's own model; every other column has a small one.
     private(set) var model: BrowserModel
     /// Rows as the table last saw them, which is what names an anchor after a change.
-    var rows: [ListRow] = []
+    var rows: [ListRow] = [] { didSet { measured = nil } }
     var quiet: [FileItem] = []
     var isQuietExpanded = false
     /// The rows were there before the folder was opened, so whatever is selected by now counts.
@@ -24,6 +24,9 @@ final class Pane: NSView, BrowserModelDelegate {
     private var onChange: ((Pane) -> Void)?
     private let note = NSTextField(labelWithString: "")
     let divider = ColumnDivider()
+    /// Stands in for the column where there is no room for it.
+    let strip = ColumnStrip()
+    private var measured: CGFloat?
 
     init(_ model: BrowserModel, isColumn: Bool) {
         self.model = model
@@ -32,8 +35,6 @@ final class Pane: NSView, BrowserModelDelegate {
         super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 400))
         table.pane = self
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scroll)
         // The divider has a strip of its own, where no scroll bar can cover it.
@@ -47,7 +48,13 @@ final class Pane: NSView, BrowserModelDelegate {
             note.isHidden = true
             note.translatesAutoresizingMaskIntoConstraints = false
             addSubview(note)
+            strip.isHidden = true
+            strip.show(path)
+            strip.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(strip)
             NSLayoutConstraint.activate([
+                strip.leadingAnchor.constraint(equalTo: leadingAnchor), strip.trailingAnchor.constraint(equalTo: trailingAnchor),
+                strip.topAnchor.constraint(equalTo: topAnchor), strip.bottomAnchor.constraint(equalTo: bottomAnchor),
                 divider.trailingAnchor.constraint(equalTo: trailingAnchor), divider.widthAnchor.constraint(equalToConstant: ColumnDivider.width),
                 divider.topAnchor.constraint(equalTo: topAnchor), divider.bottomAnchor.constraint(equalTo: bottomAnchor),
                 note.centerXAnchor.constraint(equalTo: scroll.centerXAnchor), note.topAnchor.constraint(equalTo: topAnchor, constant: 28),
@@ -60,8 +67,11 @@ final class Pane: NSView, BrowserModelDelegate {
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: isColumn ? divider.leadingAnchor : trailingAnchor),
         ])
+        // A strip is narrower than what it stands for needs.
+        let end = scroll.trailingAnchor.constraint(equalTo: isColumn ? divider.leadingAnchor : trailingAnchor)
+        end.priority = .init(999)
+        end.isActive = true
     }
 
     @available(*, unavailable)
@@ -75,6 +85,16 @@ final class Pane: NSView, BrowserModelDelegate {
         rightEdge = edge
         guard table.selectedRow >= 0 else { return }
         table.enumerateAvailableRowViews { row, _ in if row.isSelected { row.needsDisplay = true } }
+    }
+
+    var isStrip: Bool { !strip.isHidden }
+
+    func setStrip(_ wanted: Bool) {
+        guard wanted != isStrip else { return }
+        strip.isHidden = !wanted
+        scroll.isHidden = wanted
+        divider.isHidden = wanted
+        note.alphaValue = wanted ? 0 : 1
     }
 
     // MARK: Models
@@ -121,13 +141,16 @@ final class Pane: NSView, BrowserModelDelegate {
 
     /// Wide enough for the names, within limits. Measuring the longest few is enough, and quick in a folder of thousands.
     var fittingWidth: CGFloat {
+        if let measured { return measured }
         let longest = rows.compactMap(\.item).sorted { $0.name.utf16.count > $1.name.utf16.count }.prefix(20)
         let font = Theme.font(13)
         // Folders of projects have a mark after their name.
-        let mark: CGFloat = model.project == nil ? 22 + Theme.rowGap : 0
+        let mark: CGFloat = model.project == nil ? StackPill.widest + Theme.rowGap : 0
         let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width + ($0.isFolder ? mark : 0) }.max() ?? 120
         // Icon, gaps, the mark, the arrow and the table's own margins.
-        return min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Theme.columnWidths.lowerBound), Theme.columnWidths.upperBound)
+        let width = min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Theme.columnWidths.lowerBound), Theme.columnWidths.upperBound)
+        measured = width
+        return width
     }
 }
 
@@ -174,88 +197,173 @@ final class ColumnDivider: NSView {
     }
 }
 
-/// Columns side by side, and the preview of a file at the end. Lays them out; what is in them is decided elsewhere.
-final class ColumnsView: NSScrollView {
-    final class Strip: NSView { override var isFlipped: Bool { true } }
-    private let strip = Strip()
+/// A column folded to its edge: the folder's name, reading down. A click opens it again.
+final class ColumnStrip: NSView {
+    var onOpen: (() -> Void)?
+    var validate: ((any NSDraggingInfo) -> NSDragOperation)?
+    var accept: ((any NSDraggingInfo) -> Bool)?
+    var onDragEnd: (() -> Void)?
+    private var name = ""
+    private var isHovered = false { didSet { needsDisplay = true } }
+    private var isTarget = false { didSet { needsDisplay = true } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        registerForDraggedTypes([.fileURL])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.button)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ path: String) {
+        name = path == "/" ? "Top of the Disk" : PathTools.name(of: path)
+        toolTip = path
+        setAccessibilityLabel("Open column \(name)")
+        needsDisplay = true
+    }
+
+    override var isFlipped: Bool { true }
+
+    override func draw(_ dirtyRect: NSRect) {
+        (isTarget ? Theme.accent : isHovered ? Theme.chosen : Theme.wash).setFill()
+        bounds.fill()
+        Theme.line.setFill()
+        NSRect(x: bounds.maxX - 1, y: 0, width: 1, height: bounds.height).fill()
+        let colour = isTarget ? Theme.onAccent : isHovered ? Theme.text : Theme.secondary
+        let icon = isTarget ? Pictures.chosenFolder : Pictures.folder, size: CGFloat = 16
+        icon.draw(in: NSRect(x: (bounds.width - size) / 2, y: 9, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [.font: Theme.font(12, .medium), .foregroundColor: colour, .paragraphStyle: style]
+        let height = name.size(withAttributes: attributes).height
+        NSGraphicsContext.saveGraphicsState()
+        let turn = NSAffineTransform()
+        turn.translateX(by: (bounds.width + height) / 2, yBy: 32)
+        turn.rotate(byDegrees: 90)
+        turn.concat()
+        name.draw(in: NSRect(x: 0, y: 0, width: max(0, bounds.height - 44), height: height), withAttributes: attributes)
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func mouseEntered(with event: NSEvent) { isHovered = true }
+    override func mouseExited(with event: NSEvent) { isHovered = false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { onOpen?() } }
+    override func accessibilityPerformPress() -> Bool { onOpen?(); return true }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let answer = validate?(sender) ?? []
+        isTarget = answer != []
+        return answer
+    }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { isTarget = false; onDragEnd?() }
+    override func draggingEnded(_ sender: any NSDraggingInfo) { isTarget = false; onDragEnd?() }
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool { accept?(sender) ?? false }
+}
+
+/// Columns side by side, and a fixed place for the preview at the end. Nothing scrolls sideways: `ColumnLayout` makes it all fit.
+/// What is in them is decided elsewhere.
+final class ColumnsView: NSView {
     private(set) var panes: [Pane] = []
     private(set) var preview: NSView?
+    /// A file is selected. Otherwise the preview only keeps its place where there is plenty of room.
+    private var needsPreview = false
+    private weak var active: Pane?
     /// Remembered while the tab is open.
     private var chosen: [String: CGFloat] = [:]
+    private(set) var arrangement: ColumnLayout?
 
     init() {
         super.init(frame: .zero)
-        automaticallyAdjustsContentInsets = false
-        documentView = strip
-        backgroundColor = Theme.page
-        hasHorizontalScroller = true
-        autohidesScrollers = true
-        horizontalScrollElasticity = .allowed
-        verticalScrollElasticity = .none
+        clipsToBounds = true
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
         setAccessibilityLabel("Columns")
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ new: [Pane], preview: NSView?) {
+    override var isFlipped: Bool { true }
+    override func draw(_ dirtyRect: NSRect) { Theme.page.setFill(); bounds.fill() }
+
+    /// - Parameter active: the column in use, which keeps its room.
+    func show(_ new: [Pane], active: Pane?, preview: NSView?, needsPreview: Bool) {
         for pane in panes where !new.contains(where: { $0 === pane }) { pane.removeFromSuperview() }
         if self.preview !== preview { self.preview?.removeFromSuperview() }
         panes = new
+        self.active = active
         self.preview = preview
-        for pane in new where pane.superview !== strip {
+        self.needsPreview = needsPreview
+        for pane in new where pane.superview !== self {
             pane.chosenWidth = chosen[pane.path]
-            pane.divider.onDrag = { [weak self, weak pane] moved in
-                guard let self, let pane else { return }
-                set(pane, to: max(110, pane.frame.width + moved))
-            }
+            pane.divider.onDrag = { [weak self, weak pane] moved in if let pane { self?.drag(pane, by: moved) } }
             pane.divider.onFit = { [weak self, weak pane] in
                 guard let self, let pane else { return }
                 chosen[pane.path] = nil
                 pane.chosenWidth = nil
+                if isLast(pane) { Settings.previewWidth = nil }
                 arrange()
             }
-            strip.addSubview(pane)
+            addSubview(pane)
         }
-        if let preview, preview.superview !== strip { strip.addSubview(preview) }
+        if let preview, preview.superview !== self { addSubview(preview) }
         arrange()
     }
 
+    var showsPreview: Bool { preview != nil && (needsPreview || bounds.width >= Theme.roomForPreview) }
+    private func isLast(_ pane: Pane) -> Bool { showsPreview && pane === panes.last }
+
+    private func drag(_ pane: Pane, by moved: CGFloat) {
+        guard isLast(pane), let preview else { return set(pane, to: pane.frame.width + moved) }
+        // This edge belongs to the preview too, and it follows the pointer: what one gives, the other gets.
+        Settings.previewWidth = max(ColumnLayout.previewLimit, preview.frame.width - moved)
+        set(pane, to: pane.frame.width + moved)
+    }
+
     private func set(_ pane: Pane, to width: CGFloat) {
+        let width = max(ColumnLayout.narrowest, width)
         chosen[pane.path] = width
         pane.chosenWidth = width
         arrange()
     }
 
-    override func tile() {
-        super.tile()
+    override func layout() {
+        super.layout()
         arrange()
     }
 
     func arrange() {
-        let height = contentSize.height
+        let total = bounds.width, height = bounds.height
+        guard !panes.isEmpty, total > 0 else { return }
+        let index = panes.firstIndex { $0 === active } ?? panes.count - 1
+        let made = ColumnLayout(panes.map { $0.chosenWidth ?? $0.fittingWidth }, active: index,
+                                preview: showsPreview ? Settings.previewWidth.map { CGFloat($0) } ?? ColumnLayout.previewWidth(in: total) : nil, total: total)
+        arrangement = made
+        for (pane, width) in zip(panes, made.columns) where width > ColumnLayout.strip {
+            pane.isHidden = false
+            pane.setStrip(false)
+        }
+        // AppKit gives the keyboard of a view that is hidden to its neighbour, and that would open the neighbour's folder.
+        if let focused = window?.firstResponder as? NSView, let active,
+           zip(panes, made.columns).contains(where: { $1 <= ColumnLayout.strip && focused.isDescendant(of: $0) }) { window?.makeFirstResponder(active.table) }
         var x: CGFloat = 0
-        for pane in panes {
-            let width = pane.chosenWidth ?? pane.fittingWidth
-            let frame = NSRect(x: x, y: 0, width: width, height: height)
+        for (pane, width) in zip(panes, made.columns) {
+            pane.isHidden = width == 0
+            pane.setStrip(width == ColumnLayout.strip)
+            let frame = NSRect(x: x, y: 0, width: max(width, ColumnLayout.strip), height: height)
             if pane.frame != frame { pane.frame = frame }
             x += width
         }
-        if let preview {
-            // The rest of the window, or enough to read in.
-            let width = max(280, contentSize.width - x)
-            let frame = NSRect(x: x, y: 0, width: width, height: height)
-            if preview.frame != frame { preview.frame = frame }
-            x += width
-        }
-        let size = NSSize(width: max(x, contentSize.width), height: height)
-        if strip.frame.size != size { strip.setFrameSize(size) }
-    }
-
-    /// Keeps the column in use in view, and what comes after it if there is room.
-    func reveal(_ pane: Pane) {
-        let after = panes.firstIndex { $0 === pane }.map { $0 + 1 < panes.count ? panes[$0 + 1] : preview } ?? nil
-        if let after { strip.scrollToVisible(after.frame) }
-        strip.scrollToVisible(pane.frame)
+        guard let preview else { return }
+        preview.isHidden = !showsPreview
+        let frame = NSRect(x: x, y: 0, width: max(made.preview, 1), height: height)
+        if showsPreview, preview.frame != frame { preview.frame = frame }
     }
 }

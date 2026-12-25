@@ -26,7 +26,9 @@ BIN="$(swift build -c "$CONFIG" --show-bin-path "${SWIFT_FLAGS[@]}" 2>/dev/null)
 APP="$OUT/$APP_NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp scripts/AppIcon.icns scripts/fx "$APP/Contents/Resources/"
+cp scripts/AppIcon.icns scripts/fxer "$APP/Contents/Resources/"
+# Links made by FXer 0.5.0 lead to this name. They keep working for whoever keeps them.
+cp scripts/fxer "$APP/Contents/Resources/fx"
 mkdir "$APP/Contents/Resources/Fonts"
 cp Resources/Fonts/* "$APP/Contents/Resources/Fonts/"
 cp "$BIN" "$APP/Contents/MacOS/FXer"

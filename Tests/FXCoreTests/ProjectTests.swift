@@ -21,6 +21,15 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         #expect(Stack.detect(in: ["readme.md", "package-lock.json", "packages.json"]).isEmpty)
     }
 
+    @Test func severalLanguagesInOneRepository() throws {
+        let temp = try TempFolder()
+        for path in ["repo/api/Cargo.toml", "repo/web/package.json", "repo/node_modules/x/go.mod", "repo/go.mod", "repo/.hidden/Gemfile", "loose/api/Cargo.toml"] { try write(temp, path) }
+        #expect(Stack.overview(of: temp.path + "/repo").map(\.family) == [.go])
+        try git(temp.path + "/repo", "init", "-q")
+        #expect(Stack.overview(of: temp.path + "/repo").map(\.family) == [.go, .rust, .node]) // Its own first, and nothing generated or hidden.
+        #expect(Stack.overview(of: temp.path + "/loose").isEmpty)
+    }
+
     @Test func monorepo() throws {
         let temp = try TempFolder()
         try write(temp, "repo/pnpm-lock.yaml")
@@ -66,6 +75,18 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         try git(main, "worktree", "add", "-q", temp.path + "/tree", "-b", "side")
         try git(main, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "vendor/lib")
         let tree = try #require(ProjectInfo.detect(at: temp.path + "/tree")), sub = try #require(ProjectInfo.detect(at: main + "/vendor/lib"))
+        // The main one first, and one deleted without telling git not at all.
+        try git(main, "worktree", "add", "-q", "--detach", temp.path + "/loose")
+        try git(main, "worktree", "add", "-q", temp.path + "/lost", "-b", "lost")
+        try FileManager.default.removeItem(atPath: temp.path + "/lost")
+        // Nor another repository that somebody wrote in.
+        try temp.folder("main/.git/worktrees/false")
+        try write(temp, "main/.git/worktrees/false/gitdir", lib + "/.git\n")
+        try write(temp, "main/.git/worktrees/false/HEAD", "ref: refs/heads/main\n")
+        let all = Worktree.all(of: tree)
+        #expect(all.map(\.name) == ["main", "loose", "tree"] && all.map(\.branch) == ["main", nil, "side"] && all.map(\.isMain) == [true, false, false])
+        let same = Worktree.all(of: try #require(ProjectInfo.detect(at: main)))
+        #expect(same.map(\.path) == all.map(\.path) && same.map(\.isCurrent) == [true, false, false] && all.map(\.isCurrent) == [false, false, true] && Worktree.all(of: sub).isEmpty)
         #expect(tree.checkout == .worktree && sub.checkout == .submodule && ProjectInfo.detect(at: main)?.checkout == .ordinary)
         #expect(tree.gitFolders.count == 2 && sub.gitFolders.count == 1 && (tree.gitFolders + sub.gitFolders).allSatisfy(PathTools.isFolder))
         #expect(GitStatus.load(tree.root)?.branch == "side")
@@ -381,7 +402,7 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         let temp = try TempFolder()
         try temp.file("big.txt", bytes: 0)
         try Data(repeating: 65, count: 3_000_000).write(to: URL(filePath: temp.path + "/big.txt"))
-        #expect(try PreviewText.load(temp.path + "/big.txt").get().notes.count == 2)
+        #expect(try PreviewText.load(temp.path + "/big.txt").get().notes.count == 1)
         #expect(PreviewText.load(temp.path) == .failure(.binary) && PreviewText.load(temp.path + "/no") == .failure(.missing))
     }
 

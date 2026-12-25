@@ -29,7 +29,8 @@ other generated folders are left out, and it says so.
 
 ![Filtering, with subfolders](docs/screenshots/filter.png)
 
-**⌘3 shows columns**, as wide as their names need, with the preview at the end. ⌘2 is the list again.
+**⌘3 shows columns**, as wide as their names need, with the preview in a fixed place at the end. Deep down,
+earlier columns fold into slim strips, so nothing scrolls sideways. ⌘2 is the list again.
 
 ![Columns](docs/screenshots/columns.png)
 
@@ -40,7 +41,7 @@ undone, until the Mac restarts. FXer asks first, and touches nothing that has ch
 GitHub link. **Open In** knows the editors and terminals on your Mac; choose yours in Settings.
 
 **It works with the rest of the Mac**, if you want it to. Settings can make “Show in Finder” in other apps open FXer, and
-add an `fx` command for the terminal: `fx`, `fx src`, `fx src/main.ts`. Both are off until you choose them, and leave no trace when removed.
+add an `fxer` command for the terminal: `fxer`, `fxer src`, `fxer src/main.ts`. Both are off until you choose them, and leave no trace when removed.
 
 [Everything FXer does](docs/features.md) is listed with its shortcut and limits.
 What a person still has to try by hand is in the [daily use checklist](docs/daily-use-checklist.md).
@@ -62,6 +63,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few seconds. |
 | `scripts/sky-check.sh` | Checks the weather, and the contrast of text on it. Needs no keyboard. |
 | `scripts/snapshot.sh` | Takes a picture of the app, in a debug copy with preferences of its own. |
+| `scripts/make-worktree-sample.sh` | A small made-up repository with three worktrees, to try the worktree menu with. |
 | `scripts/bench.sh` | Times opening a folder and a repository of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
 | `scripts/sample-project.sh` | Makes a small made-up project, for screenshots. |
 | `scripts/signing-setup.sh` | Once per Mac: a local signing certificate, so macOS keeps folder permissions between builds. |

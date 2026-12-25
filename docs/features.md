@@ -1,4 +1,4 @@
-# Everything FXer does (0.5.0)
+# Everything FXer does (0.5.1)
 
 Work through this at your own pace, with files that don't matter first. Written from the app's menus and code.
 
@@ -17,23 +17,30 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Enclosing folder | ⌘↑, the ↑ button | Goes up, with the folder you came from selected. | 🤖 |
 | Back, forward | ⌘[ ⌘], the arrow buttons | Selection and scroll position come back. | 🤖 |
 | Jump by typing | Type a few letters | Selects the first name that starts like that. | 🤖 |
-| Sidebar | Click; Tab moves there and back | Home, Desktop, Documents, Downloads, dev, Applications and all disks. Hide it with ⌃⌘S. | 🤖 keys, ✋ mouse, disks |
-| Places | Go menu: ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⌥⌘L Downloads, ⇧⌘A Applications | Goes there. | ✋ |
+| Sidebar | Click; Tab moves there and back | Your favourites and all disks. Hide it with ⌥⌘S; ⌃⌘S works too, unless macOS or another app takes it. | 🤖 keys, ✋ mouse, disks |
+| Your own places | Drag a folder between two places; ⌃⌘T or right-click ▸ Add to Sidebar | It appears there and in the Go menu. Nothing on the disk moves. | 🤖 simulated, ✋ mouse |
+| Arrange places | Drag them; right-click ▸ Move Up, Move Down, Remove from Sidebar | ⌘Z takes it back. Right-click the empty part to add this folder, or restore the standard places. | 🤖 menu, ✋ dragging |
+| Places | Go menu: ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads (⌥⌘L too), ⇧⌘A Applications | Goes there, also when it is not in the sidebar. | ✋ |
 | Path at the bottom | Click any part; drops of rain stand between them | Goes there. In a narrow window the first parts become “…”. The right side counts items and selected size. | ✋ |
-| Tabs and windows | ⌘T, ⌘N, ⌘W | A new tab or window shows the same folder. | 🤖 |
+| Tabs and windows | ⌘T, ⌘N, ⌘W | A new tab shows the same folder. | 🤖 |
+| Moving between tabs | ⌃⇥ and ⌃⇧⇥, or ⇧⌘] and ⇧⌘[ | Next and previous, around the ends. ⌘K lists the open tabs by name. | 🤖 |
 | Live updates | Change files elsewhere | They appear by themselves; selection and scroll position stay. ⌘R reads again. | 🤖 |
 
-**Limits:** the sidebar's places are fixed for now. Network disks may need ⌘R.
+**Limits:** places are folders, not files, and can't be renamed or grouped. A place on a disk that isn't there hides until it is. Network disks may need ⌘R.
 
 ## Views
 
 | Feature | How | What should happen | |
 | --- | --- | --- | --- |
-| List | ⌘2, or the picker at the top right | Name, date, size, kind. Click a title to sort, or ⌃⌘1 to ⌃⌘4; again reverses. | 🤖 keys, ✋ mouse |
-| Columns | ⌘3 | Each folder opens a column to the right, a file shows its preview at the end. → goes in, ← goes back. | 🤖 |
+| List | ⌘2, or the picker at the top right | Name, date, size, kind. Click a title to sort, or ⌃⌘1 to ⌃⌘4; again reverses. By name and kind, folders come first. By date and size they mix with the files, so the newest or largest is on top. | 🤖 keys, ✋ mouse |
+| Folders first | View ▸ Folders First | Folders on top by date and size as well. Off by default. | 🤖 |
+| Columns | ⌘3 | Each folder opens a column to the right. The preview has a fixed place at the end. → goes in, ← goes back. | 🤖 |
+| Many levels | Go deep, or make the window narrow | Earlier columns shrink to slim strips with their names. Click one, or press ←, to open it. Nothing scrolls sideways. In a very narrow window the first strips go; the path at the bottom still has them. | 🤖 |
+| Preview's width | Drag its left edge; double-click it | Kept from then on. A wider window gives it the spare room. | 🤖 simulated, ✋ mouse |
 | Column width | Drag the line between columns; double-click it | As wide as the names, within limits; dragging sets it, double-clicking fits it. The line has its own strip, so a scroll bar can't cover it. | 🤖 simulated, ✋ mouse |
 | Hidden files | ⇧⌘. | Shows or hides them everywhere. In projects, useful ones such as `.github` and `.env` always show. | 🤖 |
-| Full screen | ⌃⌘F | The sky fills the screen, too. | ✋ |
+| Full screen | 🌐F or ⌃⌘F | The sky fills the screen, too. macOS shows the first shortcut in the menu. | 🤖 simulated, ✋ real keys |
+| Scroll bars | Scroll | They show only while scrolling, unless System Settings says Always. A soft fade at an edge means there is more. | 🤖 |
 
 Each tab remembers its view. What Changed and subfolder results are always a list.
 **Limits:** no icon or gallery view. Widths of single columns last until the tab is closed.
@@ -63,10 +70,12 @@ Each tab remembers its view. What Changed and subfolder results are always a lis
 | Feature | How | What should happen | |
 | --- | --- | --- | --- |
 | Preview | Space | Code in colour, Markdown as a page (Read or Source), JSON laid out. Arrow keys move on while it is open. Other files use Quick Look. | 🤖 |
+| Wrapped lines | The ↵ button above the code | Long lines go on below. Off, the code scrolls sideways. Kept from then on. | 🤖 |
+| Large files | Look at a text file over 1 MB | A coloured bar says how much is shown, out of how much, and opens the file in your editor. | 🤖, ✋ the editor |
 | Beside the list | ⇧⌘P | Stays there and follows the selection. | 🤖 |
 | Quick Look | ⌘Y | Apple's own preview, for any file. | ✋ |
 
-**Limits:** text is shown up to 1 MB, and says so. Files that are only in iCloud are not downloaded for a preview.
+**Limits:** text is shown up to 1 MB. Lines over 2,000 letters are cut, and very large files have no colours. Files that are only in iCloud are not downloaded for a preview.
 
 ## Finding things
 
@@ -94,9 +103,10 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | Generated folders | Look at the last row | `node_modules`, `dist` and the like fold into one quiet row with their size. → or Return unfolds it. View ▸ Quiet Folders turns it off. | 🤖 |
 | Clean up | Project ▸ Move Generated Folders to Trash… | Asks first, with sizes, and warns about files git tracks. Undo works. | 🤖 |
 | Run | Run button, ⌥⌘R | Shows the exact commands. Yours runs in your terminal, only when you pick one. | 🤖 the request, ✋ the terminal |
-| Marks on folders | Look at a folder of projects | A small badge such as JS or Rs. | 🤖 |
+| Marks on folders | Look at a folder of projects | A small badge such as JS, from the project file at the top. `JS +2` means two more languages, there or one folder down. Point at it to read them all. | 🤖 |
+| Worktrees | Click Worktree, or “3 worktrees”, above the list; Project ▸ Go to Another Worktree… | Lists every checkout with its branch and number of changes. Choosing one goes to the same folder there. | 🤖, ✋ the menu |
 
-**Limits:** FXer only reads git. It doesn't stage, commit, pull or switch branches.
+**Limits:** FXer only reads git. It doesn't stage, commit, pull or switch branches, and it neither makes nor removes worktrees.
 
 ## Editors, terminals and paths
 
@@ -114,8 +124,9 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | --- | --- | --- | --- |
 | Show in Finder | File menu, right-click | The real Finder opens with the file selected. | ✋ never run |
 | Other apps open FXer | Settings, off by default | “Show in Finder” in other apps selects the file in FXer. Turning it off puts back what was there. If macOS resets it, FXer asks at launch. | 🤖 the switch and requests, ✋ real apps |
-| `fx` | Settings ▸ Set Up… | Says where the link goes, then adds it. `fx`, `fx src`, `fx README.md`. Remove takes it away. | 🤖 the script, ✋ setting it up |
-| Dock icon | Drop a file or folder on it | Opens it like `fx`. | ✋ |
+| `fxer` | Settings ▸ Set Up… | Says where the link goes, then adds it. `fxer`, `fxer src`, `fxer README.md`. Remove takes it away. | 🤖 the script, ✋ setting it up |
+| From `fx` to `fxer` | Open FXer after 0.5.0 | If FXer 0.5.0 made an `fx` link, it offers once to replace it. Any other `fx` is left alone. | 🤖 the link, ✋ the question |
+| Dock icon | Drop a file or folder on it | Opens it like `fxer`. | ✋ |
 
 **Limits:** some apps always use Finder, above all when they open a folder rather than show a file. Some need a logout.
 
@@ -123,7 +134,7 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 
 | Feature | How | What should happen | |
 | --- | --- | --- | --- |
-| Welcome | First start, Help ▸ Welcome to FXer | One screen: Return key, editor, terminal and the two options above. Return or Escape closes it. | 🤖 |
+| Welcome | First start, Help ▸ Welcome to FXer | One screen: Return key, editor, terminal, a folder with code if it finds one, and the two options above. Return or Escape closes it. | 🤖 |
 | Where you left off | Quit and open again | Windows, tabs, view, selection and scroll position come back. A folder that is gone becomes the nearest one there is. | 🤖 |
 | Quitting while busy | ⌘Q during a copy | Asks first. Finished items stay, unfinished ones are left as they were. | 🤖 stopping, ✋ the question |
 | Undo from last time | ⌘Z after opening again | Asks first and says when it was. Works until the Mac restarts. | 🤖 |
@@ -138,14 +149,14 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | Return key: opens, or renames as in Finder | Opens |
 | Editor (⇧⌘E), Terminal (⇧⌘T) | The first one found |
 | “Show in Finder” in other apps opens FXer | Off |
-| Command `fx` | Not set up |
+| Command `fxer` | Not set up |
 | Recent folders: Forget | Remembered, on this Mac only |
 
 ## Different from Finder, on purpose
 
 - Return opens. Settings can make it rename.
 - ⌘X cuts files. Finder only moves with ⌥⌘V, which works here too.
-- Folders come before files.
+- Folders come before files by name and kind, not by date and size.
 - ⌘K goes to anything. In Finder it connects to a server.
 - ⌘G shows what changed. ⇧⌘T opens the terminal, and ⇧⌘P the preview.
 - Space shows FXer's own preview for text, and Quick Look for the rest (⌘Y always).

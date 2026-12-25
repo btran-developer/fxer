@@ -7,18 +7,25 @@ public struct ItemOrder: Sendable, Equatable {
 
     public var column: Column
     public var ascending: Bool
+    /// By date and size as well. By name and kind they come first anyway.
+    public var foldersAlwaysFirst: Bool
 
-    public init(_ column: Column = .name, ascending: Bool = true) {
+    public init(_ column: Column = .name, ascending: Bool = true, foldersAlwaysFirst: Bool = false) {
         self.column = column
         self.ascending = ascending
+        self.foldersAlwaysFirst = foldersAlwaysFirst
     }
 
-    /// Folders always come first. Ties are settled by name, A to Z.
+    /// Whoever sorts by date or size asks for the newest or largest, whatever it is.
+    private var foldersFirst: Bool { foldersAlwaysFirst || column == .name || column == .kind }
+
+    /// Ties are settled by name, A to Z.
     public func sorted(_ items: [FileItem]) -> [FileItem] {
         let keys = items.map { NaturalOrder.Key($0.name) }
+        let foldersFirst = foldersFirst
         let order = items.indices.sorted { a, b in
             let x = items[a], y = items[b]
-            if x.isFolder != y.isFolder { return x.isFolder }
+            if foldersFirst, x.isFolder != y.isFolder { return x.isFolder }
             let primary: ComparisonResult = switch column {
             case .name: .orderedSame
             case .modified: Self.compare(x.modified, y.modified)

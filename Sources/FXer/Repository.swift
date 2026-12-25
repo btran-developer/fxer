@@ -11,14 +11,17 @@ final class Repository {
         if let known = known[project.root] { return known }
         // A few that are not on show stay, so coming back shows their marks at once.
         if known.count >= 12, let idle = known.first(where: { $0.value.users == 0 }) { known[idle.key] = nil }
-        let new = Repository(project.root)
+        let new = Repository(project)
         known[project.root] = new
         return new
     }
 
     let root: String
+    private let project: ProjectInfo
     /// The last answer. Nil until git has spoken, or when it can't.
     private(set) var status: GitStatus?
+    /// Its checkouts, when there is more than one.
+    private(set) var worktrees: [Worktree] = []
     private var users = 0
     /// For the self-test: it must stop growing when nothing happens.
     private(set) static var readings = 0
@@ -31,7 +34,7 @@ final class Repository {
     private var needsAnother = false
     private var pace = Pace()
 
-    private init(_ root: String) { self.root = root }
+    private init(_ project: ProjectInfo) { self.project = project; root = project.root }
 
     func attach(_ project: ProjectInfo) {
         users += 1
@@ -60,14 +63,33 @@ final class Repository {
     /// Not every write is news: a build writes thousands of files that git ignores, and git's own objects and logs say nothing new.
     private nonisolated static func concerns(_ path: String) -> Bool {
         let parts = path.split(separator: "/")
-        if parts.first == ".git" { return parts.count == 1 || parts[1] == "refs" }
+        if parts.first == ".git" { return parts.count == 1 || parts[1] == "refs" || (parts.count == 2 && parts[1] == "worktrees") }
         return !parts.contains { $0 == "node_modules" || ($0.hasPrefix(".") && QuietFolders.isKnown(String($0))) || $0 == "DerivedData" }
+    }
+
+    private var isFindingWorktrees = false
+
+    /// On its own, as one of them may be on a disk that does not answer, and git's answer should not wait for that.
+    private func findWorktrees() {
+        guard !isFindingWorktrees else { return }
+        isFindingWorktrees = true
+        let project = project
+        Task {
+            let found = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async { continuation.resume(returning: Worktree.all(of: project)) }
+            }
+            isFindingWorktrees = false
+            guard found != worktrees else { return }
+            worktrees = found
+            NotificationCenter.default.post(name: Self.didChange, object: self)
+        }
     }
 
     /// One reading at a time. What happens meanwhile is covered by one more, after a pause as long as the reading took.
     func refresh(because reason: String) {
         guard work == nil else { needsAnother = true; return }
         let root = root, wait = pace.wait()
+        findWorktrees()
         Self.readings += 1
         #if DEBUG || FXER_TOOLS
         Self.reasons = Self.reasons.suffix(200) + [reason]

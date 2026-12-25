@@ -10,6 +10,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         enum Action {
             case place(PaletteSearch.Place)
             case command(MenuCommands.Command)
+            case tab(NSWindow, path: String)
             case nothing
         }
 
@@ -27,6 +28,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
 
     var onOpen: ((PaletteSearch.Place, _ reveal: Bool) -> Void)?
     var onCommand: ((NSMenuItem) -> Void)?
+    var onTab: ((NSWindow) -> Void)?
 
     private final class Panel: NSPanel {
         var onReveal: (() -> Void)?
@@ -50,6 +52,8 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     private var folder = ""
     private var home = NSHomeDirectory()
     private var commands: [MenuCommands.Command] = []
+    /// Those that are open besides this one.
+    private var tabs: [(window: NSWindow, path: String)] = []
     private var index: FileIndex?
     private var indexing: Task<Void, Never>?
     private var searching: Task<Void, Never>?
@@ -101,11 +105,10 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         table.target = self
         table.action = #selector(clicked)
         table.setAccessibilityLabel("Results")
-        let scroll = NSScrollView()
+        let scroll = QuietScrollView()
+        scroll.fadeColour = Theme.palette
         scroll.documentView = table
         scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
 
         let hints = NSTextField(labelWithString: "↩ Open    ⌘↩ Show in Folder    esc Close")
         for label in [status, hints] {
@@ -150,9 +153,10 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     // MARK: Opening and closing
 
     /// `commands` are gathered by the caller, before the palette takes the keyboard and changes what can run.
-    func show(on window: NSWindow, folder: String, root: String, commands: [MenuCommands.Command]) {
+    func show(on window: NSWindow, folder: String, root: String, commands: [MenuCommands.Command], tabs: [(window: NSWindow, path: String)] = []) {
         self.folder = folder
         self.commands = commands
+        self.tabs = tabs
         field.stringValue = ""
         waitingToOpen = nil
         shownText = nil
@@ -281,6 +285,10 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
             section("Path", [Entry(title: "Nothing there", detail: short(missing), trailing: "", action: .nothing, isEnabled: false)])
         }
         section(text.isEmpty ? "Recent and Frequent" : "Folders", results.folders.map(folderEntry))
+        section("Open Tabs", tabs(for: text).map { tab in
+            let entry = folderEntry(tab.path)
+            return Entry(title: entry.title, detail: entry.detail, trailing: "Tab", action: .tab(tab.window, path: tab.path))
+        })
         section("Files", results.files.map { placeEntry($0, relativeTo: index?.root) })
         section("Commands", results.commands.filter { $0 < commands.count }.map { number in
             let command = commands[number]
@@ -299,6 +307,13 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         }
         if let onResults { table.layoutSubtreeIfNeeded(); onResults() }
         if let waiting = waitingToOpen { waitingToOpen = nil; submit(reveal: waiting.reveal) }
+    }
+
+    private func tabs(for text: String) -> [(window: NSWindow, path: String)] {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return Array(tabs.prefix(8)) }
+        guard !query.hasPrefix(">"), !tabs.isEmpty else { return [] }
+        return FuzzyIndex(tabs.map(\.path)).search(query, limit: 5).map { tabs[$0.index] }
     }
 
     /// `~/dev` for paths below home.
@@ -333,6 +348,10 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         case .place(let place):
             close()
             onOpen?(place, reveal)
+        case .tab(let window, _):
+            guard !reveal else { NSSound.beep(); return }
+            close()
+            onTab?(window)
         case .command(let command):
             guard !reveal else { NSSound.beep(); return }
             close()
@@ -409,7 +428,7 @@ private final class PaletteBackground: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 16, yRadius: 16)
-        Theme.panel.setFill()
+        Theme.palette.setFill()
         shape.fill()
         Theme.line.setStroke()
         shape.stroke()
@@ -508,6 +527,9 @@ private final class PaletteCell: NSTableCellView {
             icon.image = IconProvider.shared.icon(for: item) { [weak self] image in
                 if self?.shown == path { self?.icon.image = image }
             }
+        case .tab:
+            shown = ""
+            icon.image = NSImage(systemSymbolName: Theme.Icon.tab, accessibilityDescription: nil)
         case .command(let command):
             shown = ""
             icon.image = command.item.image?.isTemplate == true ? command.item.image : NSImage(systemSymbolName: Theme.Icon.command, accessibilityDescription: nil)

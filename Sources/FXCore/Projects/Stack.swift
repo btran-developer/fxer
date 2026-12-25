@@ -76,6 +76,19 @@ public struct Stack: Sendable, Hashable {
         return Family.allCases.filter(found.contains).map { Stack($0, tool: tools[$0]) }
     }
 
+    /// For the mark on a folder: its own project files first. In a repository also those one level down, where
+    /// `backend` and `frontend` keep theirs.
+    public static func overview(of folder: String) -> [Stack] {
+        let entries = TreeWalker.entries(of: folder)
+        var found = detect(in: entries.lazy.map(\.name))
+        guard entries.contains(where: { $0.name == ".git" }) else { return found }
+        let inner = entries.lazy.filter { $0.isFolder && !$0.name.hasPrefix(".") && !QuietFolders.isKnown($0.name) }.prefix(40)
+        for child in inner {
+            for stack in detect(at: Disk.join(folder, child.name)) where !found.contains(where: { $0.family == stack.family }) { found.append(stack) }
+        }
+        return found
+    }
+
     /// Reads only names, so it is cheap enough to ask for every folder on screen.
     public static func detect(at folder: String) -> [Stack] { detect(in: TreeWalker.entries(of: folder).map(\.name)) }
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
-# Opens folders in FXer, or shows files in theirs:   fx   fx .   fx src   fx src/main.ts
+# Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer src/main.ts
 case "${1:-}" in
-  -h|--help) echo "usage: fx [folder or file ...]   opens in FXer, the current folder by default"; exit 0 ;;
+  -h|--help) echo "usage: fxer [folder or file ...]   opens in FXer, the current folder by default"; exit 0 ;;
   --) shift ;;
 esac
 
@@ -20,7 +20,7 @@ while [ "$count" -gt 0 ]; do
   shift
   count=$((count - 1))
   if [ ! -e "$item" ] && [ ! -L "$item" ]; then
-    echo "fx: nothing at $item" >&2
+    echo "fxer: nothing at $item" >&2
     status=1
     continue
   fi
@@ -29,5 +29,5 @@ while [ "$count" -gt 0 ]; do
   set -- "$@" "$item"
 done
 [ $# -gt 0 ] || exit "$status"
-${FX_OPEN:-/usr/bin/open} -a "$app" "$@" || exit 1
+${FXER_OPEN:-/usr/bin/open} -a "$app" "$@" || exit 1
 exit "$status"

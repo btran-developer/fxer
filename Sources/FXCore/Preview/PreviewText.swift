@@ -7,9 +7,15 @@ public struct PreviewText: Sendable, Equatable {
     public let text: String
     public let language: Language
     public let spans: [Highlighter.Span]
-    /// What was left out: “The first 1 MB of 14 MB”.
+    /// What was changed for reading.
     public let notes: [String]
     public let lineCount: Int
+    /// Only the beginning is there: how much, and of how much. Nil when it is whole.
+    public private(set) var part: (shown: Int64, of: Int64)?
+
+    public static func == (a: Self, b: Self) -> Bool {
+        a.text == b.text && a.language == b.language && a.spans == b.spans && a.notes == b.notes && a.part?.of == b.part?.of
+    }
 
     public static let limit = 1_000_000
     /// Beyond this a line is data and not code, and text views crawl.
@@ -31,13 +37,14 @@ public struct PreviewText: Sendable, Equatable {
         guard var text = decode(data, isCut: size > Int64(data.count)) else { return .failure(.binary) }
         var notes: [String] = []
         let isCut = size > Int64(data.count)
-        if isCut { notes.append("The first \(data.count.formatted(.byteCount(style: .file))) of \(size.formatted(.byteCount(style: .file)))") }
         let language = Language.of(fileName: name)
         if language.name == "JSON", !isCut, let formatted = JSONLayout.format(text) {
             if formatted != text.trimmingCharacters(in: .whitespacesAndNewlines) { notes.append("Formatted for reading") }
             text = formatted
         }
-        return .success(PreviewText(text, language: language, notes: notes))
+        var made = PreviewText(text, language: language, notes: notes)
+        if isCut { made.part = (Int64(data.count), size) }
+        return .success(made)
     }
 
     public init(_ source: String, language: Language, notes: [String] = []) {

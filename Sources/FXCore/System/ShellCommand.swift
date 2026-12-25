@@ -1,23 +1,25 @@
 import Foundation
 
-/// Puts `fx` where the shell finds it: one link to the script inside the app, and nothing else.
+/// Puts `fxer` where the shell finds it: one link to the script inside the app, and nothing else.
 public struct ShellCommand: Sendable {
     public enum State: Equatable, Sendable {
         case installed(String)
         /// Where the link would go.
         case ready(String)
-        /// Something else is called `fx` already.
+        /// Something else is called `fxer` already.
         case taken(String)
         case noFolder
     }
 
-    public static let name = "fx"
+    public static let name = "fxer"
+    /// What it was called until 0.5.0.
+    public static let oldName = "fx"
     private let script: String
     private let home: String
     /// How a link into this app ends, wherever the app is. One into another copy, with another name, is not ours.
     private var ending: String { "/" + script.split(separator: "/").suffix(4).joined(separator: "/") }
 
-    /// - Parameter script: inside the app, as in `FXer.app/Contents/Resources/fx`.
+    /// - Parameter script: inside the app, as in `FXer.app/Contents/Resources/fxer`.
     public init(script: String, home: String = NSHomeDirectory()) {
         self.script = script
         self.home = home
@@ -51,6 +53,24 @@ public struct ShellCommand: Sendable {
     private func isOurs(_ path: String) -> Bool {
         guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: path) else { return false }
         return target == script || target.hasSuffix(ending)
+    }
+
+    /// A link called `fx` that an earlier FXer made to this very app. Any other `fx` is somebody else's.
+    public func oldLink(in folders: [String]) -> String? {
+        guard let resources = PathTools.parent(of: script) else { return nil }
+        return folders.map { Disk.join($0, Self.oldName) }.first { isOld($0, resources) }
+    }
+
+    private func isOld(_ link: String, _ resources: String) -> Bool {
+        (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == Disk.join(resources, Self.oldName)
+    }
+
+    /// The new link first, and only then the old one goes. Returns what went wrong.
+    public func replaceOld(_ link: String) -> String? {
+        guard let resources = PathTools.parent(of: script), let folder = PathTools.parent(of: link), isOld(link, resources) else { return "That is no longer FXer’s link, so it was left alone." }
+        let new = Disk.join(folder, Self.name)
+        if !isOurs(new), let problem = install(at: new) { return problem }
+        return unlink(link) == 0 ? nil : String(cString: strerror(errno))
     }
 
     private func isSuitable(_ folder: String) -> Bool {

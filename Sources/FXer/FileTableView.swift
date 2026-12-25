@@ -87,7 +87,7 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     private lazy var stack: StackPill = {
         let made = StackPill()
         line.insertArrangedSubview(made, at: 2)
-        NSLayoutConstraint.activate([made.widthAnchor.constraint(equalToConstant: 22), made.heightAnchor.constraint(equalToConstant: 14)])
+        made.heightAnchor.constraint(equalToConstant: 14).isActive = true
         hasStack = true
         return made
     }()
@@ -250,16 +250,16 @@ final class NameCell: NSTableCellView, NSTextFieldDelegate {
     }
 
     private func showStack(_ stacks: [Stack]) {
-        let first = stacks.first { $0.mark != nil }
-        guard let first else {
+        let languages = stacks.filter { $0.mark != nil }
+        guard let first = languages.first else {
             if hasStack { stack.isHidden = true }
             return
         }
         stack.isHidden = false
         stack.isOnBlue = backgroundStyle == .emphasized
-        stack.show(first.mark!, Theme.colour(of: first.family))
+        stack.show(first.mark!, Theme.colour(of: first.family), others: languages.count - 1)
         stack.toolTip = stacks.map(\.title).joined(separator: ", ")
-        stack.setAccessibilityLabel(first.title + " project")
+        stack.setAccessibilityLabel(languages.map(\.title).formatted(.list(type: .and)) + " project")
     }
 
     // MARK: Renaming
