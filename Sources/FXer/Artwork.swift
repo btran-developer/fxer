@@ -1,4 +1,5 @@
 import AppKit
+import FXCore
 
 /// Where everything in the sky belongs. All of it was made for FXer. Colours are in `Theme`.
 ///
@@ -41,7 +42,14 @@ nonisolated enum Artwork {
     /// Along the bottom of the window. Its right end continues its left one.
     static let strip = Cloud("strip", 0, -74, 640, 74, opacity: 0.95)
 
-    static let clouds = [rainFar, rainNear, rainTop, clearLow, stormFar, stormNear, stormTop, stillTop, strip]
+    static func clouds(in weather: Weather) -> [Cloud] {
+        switch weather {
+        case .clear: [clearLow, strip]
+        case .rain: [rainTop, rainFar, rainNear, strip]
+        case .storm: [stormTop, stormFar, stormNear, strip]
+        case .still: [stillTop, clearLow, strip]
+        }
+    }
 
     static let beamAngle = CGFloat.pi / 180 * 24
     /// Measured from the left edge: about the middle of the places.

@@ -146,7 +146,7 @@ final class SkyView: NSView {
                 art.insertSublayer(made, at: 0)
                 beams.append((beam, made))
             }
-            func add(_ cloud: Artwork.Cloud) -> (Artwork.Cloud, CALayer) { (cloud, cloudLayer(cloud, night: night)) }
+            @MainActor func add(_ cloud: Artwork.Cloud) -> (Artwork.Cloud, CALayer) { (cloud, cloudLayer(cloud, night: night)) }
             switch weather {
             case .clear: lowClouds = [add(Artwork.clearLow)]
             case .rain:
@@ -285,39 +285,67 @@ final class SkyView: NSView {
     #endif
 }
 
-/// The painted clouds in the colours of the weather. Made once each, and shared by all windows and tabs.
+/// The painted clouds in the colours of the weather. Made once each, away from the main thread, and shared by all windows and tabs.
 ///
 /// Each file is grey and holds its cloud twice: above how light it is, and below how solid it is.
 enum CloudPictures {
     /// They are painted at twice the size.
-    static let scale: CGFloat = 2
-    private static let pictures: NSCache<NSString, CGImage> = {
-        let cache = NSCache<NSString, CGImage>()
-        // Enough for three kinds of weather.
-        cache.countLimit = 12
-        return cache
-    }()
+    nonisolated static let scale: CGFloat = 2
+
+    /// A picture on its way. Whoever needs it waits, so no cloud ever comes in late.
+    private nonisolated final class Coming: @unchecked Sendable {
+        private let done = DispatchGroup()
+        private var image: CGImage?
+
+        init(_ cloud: Artwork.Cloud, _ shades: [[Float]]) {
+            DispatchQueue.global(qos: .userInteractive).async(group: done) { self.image = CloudPictures.paint(cloud, shades) }
+        }
+
+        var picture: CGImage? { done.wait(); return image }
+    }
+
+    private struct Sky: Hashable { let weather: Weather, night: Bool }
+    private static var skies: [(sky: Sky, clouds: [String: Coming])] = []
+
+    /// Starts on the first sky a window shows, and on the two that most often follow, before there is a window.
+    static func atLaunch() {
+        guard Settings.shownScenery != .off else { return }
+        for weather in [Weather.still, .rain, .clear] { prepare(weather, night: SkyView.isNight) }
+    }
+
+    /// Starts on all clouds of a sky, side by side.
+    static func prepare(_ weather: Weather, night: Bool) {
+        let sky = Sky(weather: weather, night: night)
+        guard !skies.contains(where: { $0.sky == sky }) else { return }
+        let shades = parts(Theme.sky(weather, night: night).cloud)
+        // Three are enough to go back and forth. Those on show stay with their windows.
+        if skies.count == 3 { skies.removeFirst() }
+        skies.append((sky, Dictionary(uniqueKeysWithValues: Artwork.clouds(in: weather).map { ($0.name, Coming($0, shades)) })))
+    }
 
     static func picture(of cloud: Artwork.Cloud, _ weather: Weather, night: Bool) -> CGImage? {
-        let key = "\(cloud.name) \(weather) \(night)" as NSString
-        if let known = pictures.object(forKey: key) { return known }
-        let made = colour(cloud, Theme.sky(weather, night: night).cloud)
-        if let made { pictures.setObject(made, forKey: key) }
-        return made
+        prepare(weather, night: night)
+        return skies.first { $0.sky == Sky(weather: weather, night: night) }?.clouds[cloud.name]?.picture
     }
 
     /// - Parameter colours: from the deepest shade to the brightest light, at equal distances.
-    static func colour(_ cloud: Artwork.Cloud, _ colours: [NSColor]) -> CGImage? {
-        guard colours.count > 1, let file = Bundle.main.url(forResource: cloud.name, withExtension: "png", subdirectory: "Clouds"),
+    static func colour(_ cloud: Artwork.Cloud, _ colours: [NSColor]) -> CGImage? { paint(cloud, parts(colours)) }
+
+    /// As the appearance has them right now.
+    private static func parts(_ colours: [NSColor]) -> [[Float]] {
+        colours.map { colour in
+            let made = colour.usingColorSpace(.sRGB)!
+            return [made.redComponent, made.greenComponent, made.blueComponent].map { Float($0) * 255 }
+        }
+    }
+
+    private nonisolated static func paint(_ cloud: Artwork.Cloud, _ parts: [[Float]]) -> CGImage? {
+        guard parts.count > 1, let file = Bundle.main.url(forResource: cloud.name, withExtension: "png", subdirectory: "Clouds"),
               let source = CGImageSourceCreateWithURL(file as CFURL, nil), let painted = CGImageSourceCreateImageAtIndex(source, 0, nil),
               painted.bitsPerPixel == 8, let data = painted.dataProvider?.data as Data? else { return nil }
         let width = painted.width, height = painted.height / 2, row = painted.bytesPerRow
         guard data.count >= row * (painted.height - 1) + width else { return nil }
 
-        let parts = colours.map { colour in
-            let made = colour.usingColorSpace(.sRGB)!
-            return [made.redComponent, made.greenComponent, made.blueComponent].map { Float($0) * 255 }
-        }
         /// Red, green and blue for each of the 256 shades of grey.
         let table: [Float] = (0..<256).flatMap { grey in
             let at = Float(grey) / 255 * Float(parts.count - 1), low = min(Int(at), parts.count - 2), share = at - Float(low)

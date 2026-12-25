@@ -57,6 +57,7 @@ enum DevTools {
         Settings.style = arguments.contains("--columns") ? .columns : arguments.contains("--icons") ? .icons : .list
         Settings.iconSize = value("--icon-size").flatMap { Double($0) } ?? IconLayout.usual
         Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
+        CloudPictures.atLaunch()
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil
         Settings.agent = nil
