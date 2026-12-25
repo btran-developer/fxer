@@ -37,7 +37,8 @@ import Testing
 
     @Test(arguments: ["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--dangerously-bypass-approvals-and-sandbox", "--YOLO", "--yes-always",
                       "--dangerously-allow-all", "--allow-all-tools", "--permission-mode=bypassPermissions", "bypassPermissions", "--approval-mode=yolo", "yolo",
-                      "--sandbox=danger-full-access", "--auto-approve", "--auto-approve=true", "--always-approve", "--force", "-y"])
+                      "--sandbox=danger-full-access", "--auto-approve", "--auto-approve=true", "--always-approve", "--force", "-y", "--yes",
+                      "--ask-for-approval=never", "-anever", "approval_policy=\"never\""])
     func neverWithoutQuestions(_ flag: String) {
         #expect(Agent.own(name: "A", command: "a", arguments: ["x", flag]) == nil)
     }
@@ -45,6 +46,8 @@ import Testing
     @Test func onesOwn() {
         #expect(Agent.own(name: " Mine ", command: "mine", arguments: ["--model", "big one"]) == Agent("Mine", "mine", ["--model", "big one"]))
         for (name, command) in [("", "a"), ("A", ""), ("A", "-x"), ("A", "../a"), ("A\u{202E}", "a"), ("A", "a\nb")] { #expect(Agent.own(name: name, command: command, arguments: []) == nil) }
+        #expect(Agent.own(name: "A", command: "a", arguments: ["-a", "never"]) == nil && Agent.own(name: "A", command: "a", arguments: ["--ask-for-approval", "Never"]) == nil)
+        #expect(Agent.own(name: "A", command: "a", arguments: ["-a", "on-request", "--color", "never"]) != nil)
         #expect(Agent.own(name: "A", command: "a", arguments: ["--auto-approve", "false"]) != nil && Agent.own(name: "A", command: "a", arguments: ["--auto-approve", "x"]) == nil)
         #expect(Agent.words(#"run "a b" c\ d '$(x)' "" e"f"g"#) == ["run", "a b", "c d", "$(x)", "", "efg"])
         #expect(Agent.words("") == [] && Agent.words("a 'b") == nil && Agent.words(#"a\"#) == nil)

@@ -49,6 +49,10 @@ public struct Agent: Sendable, Hashable, Codable {
         // Followed by a no, this one makes it ask.
         let asks = arguments.indices.filter { arguments[$0].lowercased() == "--auto-approve" && arguments.dropFirst($0 + 1).first?.lowercased() == "false" }
         if let flag = arguments.indices.first(where: { !asks.contains($0) && skipsQuestions(arguments[$0]) }).map({ arguments[$0] }) { return "“\(flag)” would let it act without asking. FXer doesn’t start agents that way." }
+        // Codex: harmless words one by one.
+        if let flag = zip(arguments, arguments.dropFirst()).first(where: { ["-a", "--ask-for-approval"].contains($0.lowercased()) && $1.lowercased() == "never" }) {
+            return "“\(flag.0) \(flag.1)” would let it act without asking. FXer doesn’t start agents that way."
+        }
         return nil
     }
 
@@ -61,9 +65,10 @@ public struct Agent: Sendable, Hashable, Codable {
     static func skipsQuestions(_ word: String) -> Bool {
         let word = word.lowercased(), flag = word.split(separator: "=").first.map(String.init) ?? word
         return flag.hasPrefix("--dangerously") || flag.hasPrefix("--allow-dangerously") || word.hasPrefix("--allow-all")
-            || ["--yolo", "--yes-always", "--always-approve", "--full-auto", "--force", "--approve-for-me", "--not-so-yolo", "-y", "-f"].contains(flag)
+            || ["--yolo", "--yes", "--yes-always", "--always-approve", "--full-auto", "--force", "--approve-for-me", "--not-so-yolo", "-y", "-f"].contains(flag)
             || ["bypasspermissions", "dontask", "yolo", "danger-full-access"].contains(word.split(separator: "=").last.map(String.init) ?? word)
             || word == "--auto-approve" || word == "--auto-approve=true"
+            || ["--ask-for-approval=never", "-a=never", "-anever", "approval_policy=never"].contains(word.replacing("\"", with: ""))
     }
 
     /// Splits what somebody typed into words, as a shell would, but nothing in it is ever carried out. Nil when a quote stays open.
