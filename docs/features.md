@@ -2,7 +2,7 @@
 
 Everything FXer can do, and what it can't do yet. This is a list to look things up in; the other pages explain how to use them.
 
-Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts (⌘/).
+Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys.
 
 ## What FXer can't do yet
 <!-- find: missing, limits, limitations, not supported, icon view, gallery, tags, get info, compress, zip, batch rename, empty trash, put back, contents, commit -->
@@ -30,6 +30,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Text preview | The first 1 MB. Colours up to 400 KB |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
+| What Changed | Up to 5,000 files |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | Git LFS | A ? means FXer can't tell whether the file changed |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
@@ -45,6 +46,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Back and forward | ⌘[ and ⌘], with selection and scroll position |
 | Jump to a name | Type its first letters |
 | Go to anything | ⌘K or ⇧⌘G: folders, files, commands, paths, manual |
+| FXer Manual | ⌘?, or start with `?` in ⌘K |
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
@@ -60,12 +62,12 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | --- | --- |
 | List | ⌘2. Name, date, size and kind |
 | Columns | ⌘3. Drag the line between them, or double-click it to fit |
-| Sort | Click a title, or ⌃⌘1 to ⌃⌘4 |
+| Sort | Click a title, or ⌃⌘1 name, ⌃⌘2 date, ⌃⌘3 size, ⌃⌘4 kind |
 | Hidden files | ⇧⌘. |
 | Preview | Space: code in colour, Markdown as a page, JSON laid out |
 | Preview beside the list | ⇧⌘P |
 | Quick Look | ⌘Y, for any file |
-| Full screen | ⌃⌘F |
+| Full screen | fn F, or the green button |
 
 ## Files, in short
 
@@ -81,7 +83,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | New file or folder by path | ⌥⌘N |
 | Move to Trash | ⌘⌫ |
 | Undo and redo | ⌘Z and ⇧⌘Z, also after you quit |
-| Large copies | Progress and a stop button. Stopping leaves no half-copied files |
+| Large copies | Progress and a stop button. Stopping leaves nothing half-copied |
 
 ## Projects, in short
 
@@ -97,7 +99,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Difference | Space or ⇧⌘P in What Changed |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
-| Run | ⌥⌘R. The project's own commands, in your terminal, only when you pick one |
+| Run | ⌥⌘R. The project's own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |
 
 ## Other apps, in short
 
@@ -111,7 +113,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Show in Finder | File menu or right-click |
 | The `fxer` command | Settings ▸ Set Up… |
 | “Show in Finder” in other apps | Settings. Off until you turn it on |
-| Dock icon | Drop a file or folder on it |
+| Dock icon | Drop a folder on it |
 
 ## Settings, in short
 <!-- find: preferences, options, defaults, configure -->

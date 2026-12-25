@@ -15,7 +15,7 @@ FXer only reads git. To commit, pull or switch branches, use your terminal or ed
 ## See what changed
 <!-- find: git status, diff, staged, untracked, review, compare, modified, commit -->
 
-Press ⌘G. Every changed file of the project is listed in one place, in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. ⌘G or Escape takes you back.
+Press ⌘G. Every changed file of the project is listed in one place, in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. A new file is shown whole. ⌘G or Escape takes you back.
 
 With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
 
@@ -26,8 +26,8 @@ In a project without git, the list shows the files from the last hour or the las
 
 FXer works with any agent, because it watches the files and not the tool.
 
-1. Press ⇧⌘T to open your terminal in the project, and start your agent there.
-2. Keep FXer open next to it. New and changed files appear by themselves, with a letter that says what happened to them.
+1. Go to the project, press ⇧⌘T to open your terminal there, and start your agent.
+2. Keep FXer open next to it. New and changed files appear by themselves. If the project has git, a letter says what happened to them.
 3. When the agent is done, press ⌘G, turn on the preview with ⇧⌘P, and go through the changes with ↓.
 
 To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
@@ -43,7 +43,7 @@ To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy
 | A | Added, and will be part of the next commit |
 | U | New, and git doesn't know it yet |
 | R | Renamed |
-| D | Deleted |
+| D | Deleted. You see these in What Changed |
 | ! | In conflict, and needs your decision |
 | Dot | Something inside this folder changed |
 | ? | FXer can't tell. This happens with some Git LFS files |
@@ -53,13 +53,13 @@ In a folder full of projects, each project has a small badge for its main langua
 ## Run a project's commands
 <!-- find: npm, scripts, make, just, cargo, test, build, start, dev server, terminal -->
 
-Press ⌥⌘R, or click **Run** in the project bar. You see the project's own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal.
+Press ⌥⌘R, or click **Run** in the project bar. You see the project's own commands, such as the scripts in `package.json` or the targets in a Makefile, exactly as they will run. Pick one, and it starts in your terminal. A few terminals, such as Warp, can't be handed a command. Then FXer copies it, and you paste it there.
 
 Nothing in a project ever runs by itself.
 
 ## node_modules and other generated folders
 <!-- find: quiet folders, dist, build, target, .venv, hide, fold, clean up, free space, disk space -->
 
-Folders that tools make, such as `node_modules`, `dist` or `.venv`, are folded into one quiet row at the end of the list, with their size. Press → or Return on that row to unfold it. **View ▸ Quiet Folders in Projects** turns this off.
+Folders that tools make, such as `node_modules`, `dist` or `.venv`, are folded into one quiet row at the end of the list, with their size. Click that row, or press → on it, to unfold it. **View ▸ Quiet Folders in Projects** turns this off.
 
-To free up space, choose **Project ▸ Move Generated Folders to Trash…** FXer lists the folders with their sizes and warns you if git tracks anything in them. Installing or building makes them again, and ⌘Z brings them back.
+To free up space, choose **Project ▸ Move Generated Folders to Trash…** FXer lists those of the folder you are in, with their sizes, and warns you if git tracks anything in them. Installing or building makes them again, and ⌘Z brings them back.

@@ -22,12 +22,12 @@ With the mouse, drag files onto a folder, a column or the sidebar. That moves th
 FXer asks what to do, and shows which of the two is newer.
 
 - **Keep Both** gives the new one another name.
-- **Merge Folders** puts the contents together.
+- **Merge Folders** puts the contents together. You see it only when both are folders.
 - **Replace** moves the existing one to the Trash first.
 - **Skip** leaves it out.
 - **Cancel** stops here.
 
-Tick the box in the question to give the same answer for the rest.
+Tick the box in the question to give the same answer to all others like it.
 
 ## Rename
 <!-- find: change name, extension, F2, return -->
@@ -58,6 +58,6 @@ If a file has changed since, FXer leaves everything as it is and tells you which
 ## Large copies
 <!-- find: progress, cancel, stop, external disk, usb, slow, disk full -->
 
-If a copy takes longer than half a second, its progress appears with a button to stop it. When you stop, finished files stay and no half-copied file is left behind. The same goes for a disk that fills up.
+If a copy takes longer than half a second, its progress appears with a button to stop it. When you stop, what is finished stays, and the file or folder that was on its way is taken back out. So nothing half-copied is left behind. The same goes for a disk that fills up.
 
 If you quit during a copy, FXer asks first.

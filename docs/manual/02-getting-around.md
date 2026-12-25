@@ -61,13 +61,13 @@ FXer searches names, not the text inside files. For that, press ⇧⌘E and sear
 
 The sidebar holds the usual folders and every connected disk. ⌃⌘S hides it or brings it back.
 
-The Go menu has a shortcut for the usual places, such as ⇧⌘H for Home and ⇧⌘D for the Desktop.
+The Go menu has shortcuts for most of them, such as ⇧⌘H for Home and ⇧⌘D for the Desktop.
 
 ## Tabs and windows
 <!-- find: new tab, new window, close, two folders, side by side -->
 
 - ⌘T opens a tab in the folder you are in.
-- ⌘N opens a new window.
-- ⌘W closes the tab.
+- ⌘N opens a new window in your home folder.
+- ⌘W closes the tab, or the window if it has only one.
 
 When you quit, FXer remembers your windows, tabs, views and selection, and brings them back next time.

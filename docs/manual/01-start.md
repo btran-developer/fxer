@@ -2,7 +2,7 @@
 
 FXer shows the files on your Mac, like Finder. It also knows when a folder is a project, and helps you get around it.
 
-You don't have to read this manual from front to back. Press ⌘K anywhere in FXer and type what you want to do, such as “rename” or “hidden files”. Commands come first, and pages of this manual below them.
+You don't have to read this manual from front to back. Press ⌘K in any window with files and type what you want to do, such as “rename” or “hidden files”. You get the command itself, and the page of this manual that explains it.
 
 ## Five keys worth knowing
 <!-- find: basics, tour, shortcuts, learn, tips, quick start -->
@@ -17,7 +17,7 @@ If you only learn five, learn these.
 | ⌘G | See what changed in a project |
 | ⌘Z | Undo, even after you quit and open FXer again |
 
-⌘/ shows every shortcut there is.
+⌘/ shows every shortcut in the menus.
 
 ## Coming from Finder
 <!-- find: differences, different, switch, habits, macOS -->

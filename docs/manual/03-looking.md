@@ -3,7 +3,7 @@
 ## Preview a file
 <!-- find: quick look, space, peek, view, markdown, json, code, image, pdf -->
 
-Press Space to look inside the selected file. The arrow keys move to the next one while the preview stays open. Space closes it.
+Press Space to look inside the selected file. The arrow keys move to the next one while the preview stays open. Space or Escape closes it.
 
 - **Code** is shown in colour.
 - **Markdown** is shown as a page. Switch to **Source** at the top to see it as written.
@@ -31,7 +31,7 @@ Each tab remembers its own view.
 ## Sort the list
 <!-- find: order, sort by date, newest, size, kind, arrange -->
 
-Click a column title to sort by it, and click again to reverse the order. From the keyboard:
+Click a column title to sort by it, and click again to reverse the order. The same works from the keyboard:
 
 | Press | To sort by |
 | --- | --- |
@@ -47,4 +47,4 @@ Folders always come before files, whichever way you sort.
 
 ⇧⌘. shows or hides them, in every window.
 
-Inside a project, the hidden files you are likely to need, such as `.env`, `.gitignore` and `.github`, always show.
+Inside a project, the hidden files you are likely to need, such as `.env`, `.gitignore` and `.github`, always show. They hide with the others if you turn off **View ▸ Quiet Folders in Projects**.

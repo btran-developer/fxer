@@ -4,7 +4,7 @@
 <!-- find: vs code, cursor, zed, xcode, iterm, ghostty, warp, open with, default editor -->
 
 - ⇧⌘E opens the selected files in your editor, or this folder if nothing is selected.
-- ⇧⌘T opens your terminal in this folder.
+- ⇧⌘T opens your terminal in the selected folder, or in this one if nothing is selected.
 
 FXer finds the editors and terminals on your Mac and starts with the first one. Choose your own in Settings (⌘,). For a one-time choice, use **File ▸ Open In**.
 
@@ -24,7 +24,7 @@ FXer finds the editors and terminals on your Mac and starts with the first one. 
 ## Open FXer from the terminal
 <!-- find: fxer command, fx, command line, cli, shell, path, install -->
 
-Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer shows where the link will go before it adds it, and changes nothing else. Then, in a new terminal window:
+Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer shows where the link will go. Click **Add Link** to add it. Nothing else changes. Then, in a new terminal window:
 
 | Type | To |
 | --- | --- |
@@ -41,7 +41,7 @@ Many apps have a command called “Show in Finder”. Turn on **“Show in Finde
 
 Some apps notice the change only after you log out and in again. A few always use Finder, and FXer can't change that.
 
-You can also drop a file or folder on FXer's icon in the Dock.
+You can also drop a folder on FXer's icon in the Dock.
 
 ## Go to the real Finder
 <!-- find: show in finder, apple finder -->

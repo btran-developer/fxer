@@ -5,7 +5,7 @@
 
 macOS asks before it lets an app see folders such as Desktop, Documents and Downloads. If you said no, FXer shows “macOS is keeping this folder private”.
 
-Click **Open Privacy Settings** there and allow FXer. Then go back and click **Try Again**.
+Click **Open Privacy Settings** there and allow FXer. Then go back and click **Try Again**. macOS may want to quit FXer first. Your tabs come back when you open it again.
 
 ## A change doesn't show up
 <!-- find: refresh, reload, network, smb, server, nas, stale, not updating, missing file -->
@@ -17,7 +17,7 @@ If a file is still missing, it may be hidden. ⇧⌘. shows hidden files.
 ## Undo says it can't
 <!-- find: can't undo, has changed since, undo failed, undo empty -->
 
-FXer only undoes a step if the files are still as it left them. If one was edited, moved or deleted in the meantime, everything stays as it is and the message names the file. Fix that one by hand, or leave it.
+FXer only undoes a step if the files are still as it left them. If one was edited, moved or deleted in the meantime, everything stays as it is and the message names the file. That step is then dropped, so ⌘Z goes on to the one before it.
 
 If there is nothing to undo at all, your Mac may have restarted. Undo doesn't last beyond that.
 
