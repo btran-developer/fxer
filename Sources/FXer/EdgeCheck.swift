@@ -35,17 +35,21 @@ enum EdgeCheck {
         NSApp.setActivationPolicy(.prohibited)
         let area = NSScreen.main!.visibleFrame
         let start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
-        for kind in ["list", "columns", "icons", "list with preview"] {
-            Settings.showsPreview = kind == "list with preview"
+        for kind in ["list", "columns", "icons", "list with preview", "all buttons and preview"] {
+            Settings.showsPreview = kind.hasSuffix("preview")
             let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : kind == "icons" ? .icons : .list)
             let window = browser.window as! BrowserWindow
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))
+            // The bar of Since You Looked has the most to fit in.
+            if kind.hasPrefix("all") { browser.list.changesBar.show(.sinceLooked, status: "1,234 files", count: 1234, marked: 1234) }
             drags(kind, window, window.edges, from: start)
+            await pointers(kind, window, window.edges, from: start)
         }
         let panel = PreviewPanel()
         panel.setFrame(start, display: true)
         drags("preview", panel, panel.edges, from: start)
+        await pointers("preview", panel, panel.edges, from: start)
         panel.contentView = nil
         print("\(count - failures) of \(count) right, with windows that were never shown")
         exit(failures == 0 ? 0 : 1)
@@ -90,7 +94,84 @@ enum EdgeCheck {
         }
     }
 
-    /// Needs a Mac that nobody is using.
+    private static var showsArrows: Bool { EdgeResizer.arrows.contains { $0 === NSCursor.current } }
+
+    /// The arrows go as soon as the pointer is out of the zone, whether or not anybody says that it left.
+    private static func pointers(_ kind: String, _ window: NSWindow, _ resizer: EdgeResizer, from start: NSRect) async {
+        var pointer = NSPoint.zero, isInUse = true, top: NSWindow? = window
+        resizer.surroundings = .init(pointer: { pointer }, isInUse: { _ in isInUse }, window: { $0 == pointer && !window.frame.contains($0) ? nil : top })
+        defer { resizer.surroundings = .init() }
+        let middle = NSPoint(x: start.midX, y: start.midY)
+        func look() async { try? await Task.sleep(for: Theme.pointerCheck * 3) }
+        func crossing(_ type: NSEvent.EventType) -> NSEvent {
+            NSEvent.enterExitEvent(with: type, location: window.convertPoint(fromScreen: pointer), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                   windowNumber: window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil)!
+        }
+        func arrive(_ place: (name: String, edges: WindowEdges, x: CGFloat, y: CGFloat)) {
+            pointer = point(place, 2, of: window.frame)
+            resizer.mouseMoved(with: event(.mouseMoved, pointer, in: window))
+        }
+        func isBack() -> Bool { !showsArrows && resizer.edges.isEmpty && window.isMovable }
+
+        window.setFrame(start, display: true)
+        for place in places {
+            func from(_ name: String) -> String { "\(kind), pointer: \(name), \(place.name)" }
+            arrive(place)
+            await look()
+            check(from("arrows as long as it rests there"), showsArrows && resizer.edges == place.edges && !window.isMovable)
+            pointer = point(place, -2, of: start)
+            resizer.mouseExited(with: crossing(.mouseExited))
+            await look()
+            check(from("arrows also in AppKit's zone outside"), showsArrows)
+            pointer = point(place, -8, of: start)
+            await look()
+            check(from("gone further out, unannounced"), isBack())
+            arrive(place)
+            pointer = point(place, -60, of: start)
+            resizer.mouseExited(with: crossing(.mouseExited))
+            check(from("gone at once when it leaves quickly"), isBack())
+            arrive(place)
+            resizer.mouseMoved(with: event(.mouseMoved, point(place, 40, of: start), in: window))
+            check(from("gone at once inwards"), isBack())
+            arrive(place)
+            pointer = middle
+            await look()
+            check(from("gone after a jump to the middle, unannounced"), isBack())
+            // As AppKit leaves them, when the pointer jumps from its zone past ours.
+            NSCursor.frameResize(position: .left, directions: .all).set()
+            resizer.mouseEntered(with: crossing(.mouseEntered))
+            check(from("AppKit's own arrows are gone in the middle"), isBack())
+        }
+        let place = places[5]
+        arrive(place)
+        isInUse = false
+        await look()
+        check("\(kind), pointer: gone when another app comes in front, or the window goes", isBack())
+        isInUse = true
+        arrive(place)
+        top = nil
+        await look()
+        check("\(kind), pointer: gone when something covers the edge", isBack())
+        top = window
+        // Far inwards the window stops at its smallest, and the pointer is somewhere else when it lets go.
+        arrive(place)
+        window.sendEvent(event(.leftMouseDown, pointer, in: window))
+        pointer = NSPoint(x: start.minX + 100, y: start.maxY - 100)
+        window.sendEvent(event(.leftMouseDragged, pointer, in: window))
+        await look()
+        check("\(kind), pointer: arrows all through a drag", showsArrows)
+        window.sendEvent(event(.leftMouseUp, pointer, in: window))
+        check("\(kind), pointer: gone after a drag that ends elsewhere", isBack())
+        window.setFrame(start, display: true)
+        arrive(place)
+        window.sendEvent(event(.leftMouseDown, pointer, in: window))
+        resizer.mouseMoved(with: event(.mouseMoved, middle, in: window))
+        check("\(kind), pointer: gone when the end of a drag was lost", isBack())
+        window.setFrame(start, display: true)
+    }
+
+    /// Needs a Mac that nobody is using. Without the permission to post events, which this never asks for, it moves the pointer
+    /// itself and tells the window where it came in, but not that it left. Then it can't drag.
     static func onScreen(_ folder: String) async -> Never {
         let browser = AppDelegate.shared.openWindow(at: folder)
         guard let window = browser.window as? BrowserWindow, let main = NSScreen.screens.first else { exit(1) }
@@ -98,13 +179,40 @@ enum EdgeCheck {
         let area = NSScreen.main!.visibleFrame, start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
         let before = NSEvent.mouseLocation
         func global(_ point: NSPoint) -> CGPoint { CGPoint(x: point.x, y: main.frame.maxY - point.y) }
-        // Without the permission, which this never asks for, macOS drops such events. Then only a hand can tell.
         let canPost = CGPreflightPostEventAccess()
-        print(canPost ? "moving the real pointer" : "STOPPED: this copy may not move the pointer (Privacy & Security > Accessibility). Try by hand.")
-        guard canPost else { window.close(); exit(2) }
-        func post(_ type: CGEventType, _ point: NSPoint) async {
-            CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: global(point), mouseButton: .left)?.post(tap: .cghidEventTap)
-            try? await Task.sleep(for: .milliseconds(40))
+        print(canPost ? "moving the real pointer" : "moving the real pointer without events: no dragging (Privacy & Security > Accessibility)")
+        func post(_ type: CGEventType, _ point: NSPoint, pause: Int = 40) async {
+            if canPost { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: global(point), mouseButton: .left)?.post(tap: .cghidEventTap) } else {
+                CGWarpMouseCursorPosition(global(point))
+                if window.frame.contains(point) { window.edges.mouseMoved(with: event(.mouseMoved, point, in: window)) }
+            }
+            try? await Task.sleep(for: .milliseconds(pause))
+        }
+        /// What is really on the screen, whoever set it.
+        func shown() -> Data? { NSCursor.currentSystem?.image.tiffRepresentation }
+        window.setFrame(start, display: true)
+        try? await Task.sleep(for: .milliseconds(800))
+        for place in places {
+            let middle = NSPoint(x: start.midX, y: start.midY)
+            for (name, depth) in [("inwards", 60), ("outwards", -60)] as [(String, CGFloat)] {
+                for isSlow in [true, false] {
+                    let how = "\(isSlow ? "slowly" : "in one jump") \(name), \(place.name)"
+                    await post(.mouseMoved, middle, pause: 150)
+                    let usual = shown()
+                    await post(.mouseMoved, point(place, 2, of: start), pause: 150)
+                    let arrows = shown()
+                    check("the screen shows arrows before going \(how)", usual != nil && arrows != nil && arrows != usual)
+                    if isSlow { for step in 1...20 { await post(.mouseMoved, point(place, 2 + (depth - 2) * CGFloat(step) / 20, of: start), pause: 16) } } else { await post(.mouseMoved, point(place, depth, of: start)) }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    check("and none after going \(how)", shown() != arrows && !showsArrows && window.isMovable)
+                }
+            }
+        }
+        if !canPost {
+            await post(.mouseMoved, before)
+            window.close()
+            print("\(count - failures) of \(count) right, with the real pointer but without events")
+            exit(failures == 0 ? 0 : 1)
         }
         for place in places {
             for depth in [1, 4] as [CGFloat] {
@@ -121,6 +229,9 @@ enum EdgeCheck {
                 await post(.leftMouseUp, end)
                 try? await Task.sleep(for: .milliseconds(150))
                 check("dragging \(place.name) resizes", window.frame.width == start.width + (place.x == 0.5 ? 0 : 40) && window.frame.height == start.height + (place.y == 0.5 ? 0 : 40))
+                let arrows = shown()
+                await post(.mouseMoved, NSPoint(x: end.x + (place.x - 0.5) * 120, y: end.y + (place.y - 0.5) * 120), pause: 150)
+                check("no arrows after dragging \(place.name) and going on", shown() != arrows && !showsArrows)
             }
         }
         await post(.mouseMoved, before)

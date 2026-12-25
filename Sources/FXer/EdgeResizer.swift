@@ -8,6 +8,15 @@ final class EdgeResizer: NSResponder {
     private unowned let window: NSWindow
     private var drag: (edges: WindowEdges, frame: NSRect, pointer: NSPoint)?
     private(set) var edges: WindowEdges = []
+    var surroundings = Surroundings()
+
+    /// What only the screen knows. The checks bring their own, because their windows are never shown.
+    struct Surroundings {
+        var pointer: () -> NSPoint = { NSEvent.mouseLocation }
+        var isInUse: (NSWindow) -> Bool = { NSApp.isActive && $0.isVisible }
+        /// FXer's window that a click there would reach. None when that is another app's.
+        var window: (NSPoint) -> NSWindow? = { NSApp.window(withWindowNumber: NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)) }
+    }
 
     init(_ window: NSWindow) {
         self.window = window
@@ -51,7 +60,7 @@ final class EdgeResizer: NSResponder {
 
     /// Of a point in the window. None where macOS or a control comes first.
     func edges(at point: NSPoint) -> WindowEdges {
-        guard window.styleMask.contains(.resizable), !window.styleMask.contains(.fullScreen), window.attachedSheet == nil else { return [] }
+        guard canResize else { return [] }
         let found = WindowEdges.at(point, in: window.frame.size, side: Theme.edgeGrip, corner: Theme.cornerGrip)
         guard !found.isEmpty, let frame = window.contentView?.superview else { return [] }
         switch frame.hitTest(frame.convert(point, from: nil)) {
@@ -62,34 +71,94 @@ final class EdgeResizer: NSResponder {
         }
     }
 
+    private var canResize: Bool { window.styleMask.contains(.resizable) && !window.styleMask.contains(.fullScreen) && window.attachedSheet == nil }
+
     // MARK: Pointer
 
     override func mouseEntered(with event: NSEvent) { hover(event) }
     override func mouseMoved(with event: NSEvent) { hover(event) }
     override func cursorUpdate(with event: NSEvent) { hover(event) }
-    override func mouseExited(with event: NSEvent) { if drag == nil { edges = []; isShowingPointer = false } }
+    override func mouseExited(with event: NSEvent) { settle(at: surroundings.pointer()) }
 
     /// The sky and the title bar move the window, and macOS may start that before the app hears of the click.
-    private var isShowingPointer = false { didSet { if isShowingPointer != oldValue { window.isMovable = !isShowingPointer } } }
+    private var isShowingPointer = false {
+        didSet {
+            guard isShowingPointer != oldValue else { return }
+            window.isMovable = !isShowingPointer
+            isShowingPointer ? watch() : watching?.cancel()
+        }
+    }
+
+    /// macOS keeps the arrows of the app in front wherever the pointer goes, and does not always say that it has left: not when it jumps,
+    /// when another window or app comes in front, or when this one closes. So look, as long as they show.
+    private var watching: Task<Void, Never>?
+    private func watch() {
+        watching?.cancel()
+        watching = Task { [weak self] in
+            while true {
+                try? await Task.sleep(for: Theme.pointerCheck)
+                guard !Task.isCancelled else { return }
+                guard let self else { return NSCursor.arrow.set() }
+                if drag == nil { settle(at: surroundings.pointer()) }
+            }
+        }
+    }
 
     private func hover(_ event: NSEvent) {
+        // The pointer only moves without its button once the drag is over, even if nobody said so.
+        if drag != nil, event.type == .mouseMoved { finish() }
         guard drag == nil else { return }
         let found = edges(at: event.locationInWindow)
         if !found.isEmpty { return show(found) }
-        guard isShowingPointer else { return }
+        let place = window.convertPoint(toScreen: event.locationInWindow)
+        if isShowingPointer { return settle(at: place) }
+        // AppKit's own arrows, when the pointer jumped from its zone past ours.
+        if event.type != .mouseMoved, Self.arrows.contains(where: { $0 === NSCursor.current }) { restore(at: place) }
+    }
+
+    /// Arrows only where a drag would resize: in our zone, and in AppKit's just outside the edge.
+    private func settle(at place: NSPoint) {
+        guard drag == nil, isShowingPointer else { return }
+        let point = window.convertPoint(fromScreen: place)
+        if canResize, surroundings.isInUse(window) {
+            let bounds = NSRect(origin: .zero, size: window.frame.size), outer = Theme.edgeGripOutside
+            guard bounds.contains(point) else {
+                if bounds.insetBy(dx: -outer, dy: -outer).contains(point) { return }
+                return letGo(at: place)
+            }
+            let found = surroundings.window(place) === window ? edges(at: point) : []
+            if found == edges, !found.isEmpty { return }
+            if !found.isEmpty { return show(found) }
+        }
+        letGo(at: place)
+    }
+
+    private func letGo(at place: NSPoint) {
         edges = []
         isShowingPointer = false
-        // Back to what the view below wants, which was not told while the pointer was in the zone.
+        restore(at: place)
+    }
+
+    /// The arrow, or what the view there wants, which was not told while the pointer was in the zone.
+    private func restore(at place: NSPoint) {
         NSCursor.arrow.set()
-        guard let content = window.contentView else { return }
-        window.invalidateCursorRects(for: content)
-        content.superview?.hitTest(event.locationInWindow)?.cursorUpdate(with: event)
+        guard let below = surroundings.window(place), let content = below.contentView, let frame = content.superview else { return }
+        below.invalidateCursorRects(for: content)
+        let point = below.convertPoint(fromScreen: place)
+        guard let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: below.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0) else { return }
+        frame.hitTest(frame.convert(point, from: nil))?.cursorUpdate(with: event)
     }
 
     private func show(_ found: WindowEdges) {
         edges = found
         isShowingPointer = true
         pointer(for: found).set()
+    }
+
+    /// Every pointer that resizes a window. AppKit hands out the same objects each time.
+    static let arrows: [NSCursor] = [.left, .right, .top, .bottom, .topLeft, .topRight, .bottomLeft, .bottomRight].flatMap { (position: NSCursor.FrameResizePosition) in
+        [.frameResize(position: position, directions: .all), .frameResize(position: position, directions: .outward), .frameResize(position: position, directions: .inward)]
     }
 
     private func pointer(for edges: WindowEdges) -> NSCursor {
@@ -121,7 +190,10 @@ final class EdgeResizer: NSResponder {
     private func begin(_ edges: WindowEdges, _ event: NSEvent) {
         if window.isVisible, !window.isKeyWindow { window is NSPanel ? window.orderFront(nil) : window.makeKeyAndOrderFront(nil) }
         show(edges)
-        if event.clickCount == 2, let area = window.screen?.visibleFrame { return window.setFrame(edges.stretch(window.frame, to: area), display: true) }
+        if event.clickCount == 2, let area = window.screen?.visibleFrame {
+            window.setFrame(edges.stretch(window.frame, to: area), display: true)
+            return settle(at: place(of: event))
+        }
         window.disableCursorRects()
         drag = (edges, window.frame, place(of: event))
     }
@@ -137,9 +209,14 @@ final class EdgeResizer: NSResponder {
     }
 
     private func end(_ event: NSEvent) {
+        let place = place(of: event)
         move(event)
+        finish()
+        settle(at: place)
+    }
+
+    private func finish() {
         drag = nil
         window.enableCursorRects()
-        hover(event)
     }
 }

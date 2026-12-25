@@ -209,6 +209,8 @@ enum Theme {
     static let edgeGrip: CGFloat = 5
     static let cornerGrip: CGFloat = 16
     static let edgeGripOverScroller: CGFloat = 3
+    /// How far AppKit's own zone reaches outside the window.
+    static let edgeGripOutside: CGFloat = 3
     static let infoWidth: CGFloat = 310
     static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6
@@ -226,6 +228,8 @@ enum Theme {
     static let weatherFade = 1.0
     /// How long Return in ⌘K waits for the names of files, the first time.
     static let patience = Duration.milliseconds(1500)
+    /// How often to look whether the pointer has left a window's edge, while it shows arrows.
+    static let pointerCheck = Duration.milliseconds(40)
     /// Before `fxer selection` hears of another selection, so that a held arrow key is one change.
     static let selectionPause = Duration.milliseconds(120)
 
