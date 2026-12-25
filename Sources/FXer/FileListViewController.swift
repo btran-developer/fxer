@@ -827,6 +827,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             columns.panes.forEach { $0.stop(sparing: model) }
             columns.show([], active: nil, preview: nil, needsPreview: false)
             columnPreview.stop()
+            // The columns are gone, and with them the way that Tab took through them.
+            view.window?.recalculateKeyViewLoop()
             if hadFocus { view.window?.makeFirstResponder(whole.table) }
         }
     }

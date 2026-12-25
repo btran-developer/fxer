@@ -771,6 +771,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if !sidePreviewItem.isCollapsed { widenSidePreview() }
         if sidePreviewItem.isCollapsed { sidePreview.stop() }
         updatePreviews()
+        window?.recalculateKeyViewLoop()
     }
 
     /// Enough for code, as far as the list can spare it.

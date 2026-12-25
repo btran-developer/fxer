@@ -261,6 +261,11 @@ final class SkyView: NSView {
         return layer.map(moves) ?? false
     }
 
+    /// All that its picture depends on, in words.
+    var state: String {
+        "\(weather), \(bounds.size), places to \(sidebarTextEnd), title to \(titleEnd), opacity \(art.opacity), \(isWindowActive ? "active" : "not active"), night \(Self.isNight), clouds at \((topClouds + lowClouds).map(\.layer.position)), moving \(isMoving)"
+    }
+
     /// The sky as it is on screen, at twice the size, for measuring and for pictures.
     func picture() -> NSBitmapImageRep? {
         layoutSubtreeIfNeeded()

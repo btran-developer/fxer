@@ -12,6 +12,12 @@ enum SkyCheck {
         // of its own views away again in the first moments, which must not cut the way.
         try? await Task.sleep(for: .seconds(1))
         await check("Tab leads from the list to the places and back, as soon as the window is there") { leads(from: browser.list.table, to: browser.sidebar.table) && leads(from: browser.sidebar.table, to: browser.list.table) }
+        for (what, change) in [("columns and back", { browser.showAsColumns(nil); browser.showAsList(nil) }), ("the preview beside the list, and without it again", { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }),
+                               ("a tab that came and went", { AppDelegate.shared.openTab(at: root, beside: browser.window); browser.window?.tabbedWindows?.first { $0 !== browser.window }?.close() })] as [(String, () -> Void)] {
+            change()
+            try? await Task.sleep(for: .milliseconds(500))
+            await check("and after \(what)") { leads(from: browser.list.table, to: browser.sidebar.table) && leads(from: browser.sidebar.table, to: browser.list.table) }
+        }
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.
@@ -91,9 +97,9 @@ enum SkyCheck {
         await check("it is still outside a project", now) { sky.weather == .still && model.project == nil }
         report("and the window is as before", browser.window?.appearance == nil)
         await check("nothing in the sky moves once it has changed") { !sky.isMoving }
-        let picture = sky.picture()?.tiffRepresentation
+        let picture = sky.picture()?.tiffRepresentation, state = sky.state
         try? await Task.sleep(for: .seconds(1))
-        report("and a second later it is the same picture", !sky.isMoving && picture != nil && sky.picture()?.tiffRepresentation == picture)
+        report("and a second later it is the same picture", !sky.isMoving && picture != nil && sky.picture()?.tiffRepresentation == picture, "before: \(state); after: \(sky.state)")
     }
 
     // MARK: Setting
