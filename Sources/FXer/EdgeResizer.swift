@@ -7,6 +7,9 @@ import FXCore
 ///
 /// It also shows the arrows of every divider inside the window, by one rule: where a click would reach the divider, and nowhere else.
 /// The divider itself does the dragging.
+///
+/// Its tracking area covers the window, so it is also the one that hears when the pointer comes from text, a link or the border of a
+/// column's title onto something without a pointer of its own. Then nobody else brings the arrow back.
 final class EdgeResizer: NSResponder {
     private unowned let window: NSWindow
     private var drag: (edges: WindowEdges, frame: NSRect, pointer: NSPoint)?
@@ -86,9 +89,14 @@ final class EdgeResizer: NSResponder {
 
     /// After the window has seen it. A split view returns from the press only when the button is up; a column's divider at once.
     func didSend(_ event: NSEvent) {
-        guard holdsDivider, event.type == .leftMouseUp || event.type == .leftMouseDown && !surroundings.isPressed() else { return }
-        holdsDivider = false
-        settle(at: surroundings.pointer())
+        guard event.type == .leftMouseUp || event.type == .leftMouseDown && !surroundings.isPressed() else { return }
+        if holdsDivider {
+            holdsDivider = false
+            settle(at: surroundings.pointer())
+        } else if !isShowingPointer {
+            // The border of a column's title was dragged, and the pointer is over the rows by now.
+            clearLeftover(at: surroundings.pointer(), movedOnly: false)
+        }
     }
 
     private enum Zone: Equatable {
@@ -172,7 +180,33 @@ final class EdgeResizer: NSResponder {
         }
         if isShowingPointer { return settle(at: place) }
         // AppKit's own arrows, when the pointer jumped from its zone past ours.
-        if event.type != .mouseMoved, Self.arrows.contains(where: { $0 === NSCursor.current }) { restore(at: place) }
+        if event.type != .mouseMoved, Self.arrows.contains(where: { $0 === NSCursor.current }) { return restore(at: place) }
+        if event.type != .mouseEntered { clearLeftover(at: place, movedOnly: event.type == .mouseMoved) }
+    }
+
+    /// The arrow again, where the pointer still is the one of what it came from. Costs next to nothing as long as it is the arrow.
+    /// When it only moved, just over rows and tiles, which never have another one.
+    private func clearLeftover(at place: NSPoint, movedOnly: Bool) {
+        guard NSCursor.current !== NSCursor.arrow, !surroundings.isPressed(), let frame = window.contentView?.superview else { return }
+        let point = window.convertPoint(fromScreen: place)
+        guard let hit = frame.hitTest(frame.convert(point, from: nil)), movedOnly ? hit is NSTableView || hit is NSCollectionView : !hasOwnPointer(hit, at: point),
+              surroundings.window(place) === window else { return }
+        restore(at: place)
+        confirm()
+    }
+
+    /// Whether AppKit shows another pointer than the arrow there, by a cursor rectangle that nobody can ask for.
+    private func hasOwnPointer(_ view: NSView, at point: NSPoint) -> Bool {
+        let place = view.convert(point, from: nil)
+        switch view {
+        case is NSText: return true
+        case let field as NSSearchField: return field.searchTextBounds.contains(place)
+        case let field as NSTextField: return field.isEditable || field.isSelectable
+        case let titles as NSTableHeaderView:
+            guard let table = titles.tableView else { return false }
+            return (0..<table.numberOfColumns).contains { !table.tableColumns[$0].isHidden && abs(titles.headerRect(ofColumn: $0).maxX - place.x) <= Theme.titleBorderReach }
+        default: return ((view as? NSClipView) ?? view.enclosingScrollView?.contentView)?.documentCursor.map { $0 !== NSCursor.arrow } ?? false
+        }
     }
 
     /// Arrows only where a drag would resize: in our zone, and in AppKit's just outside the edge.

@@ -58,6 +58,21 @@ enum EdgeCheck {
                 try? await Task.sleep(for: .milliseconds(600))
             }
             await dividers(kind, window)
+            await leftovers(kind, browser)
+            withExtendedLifetime(browser) {}
+        }
+        do {
+            let words = folder + "/some/words"
+            try? FileManager.default.createDirectory(atPath: words, withIntermediateDirectories: true)
+            try? "let words = 1\n".write(toFile: words + "/words.swift", atomically: true, encoding: .utf8)
+            Settings.showsPreview = true
+            let browser = BrowserWindowController(path: words, style: .list)
+            browser.window!.setFrame(start, display: true)
+            try? await Task.sleep(for: .milliseconds(600))
+            browser.showFilter(nil)
+            browser.list.selectForTest("words.swift")
+            try? await Task.sleep(for: .milliseconds(900))
+            await leftovers("words", browser)
             withExtendedLifetime(browser) {}
         }
         ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
@@ -393,6 +408,167 @@ enum EdgeCheck {
         NSCursor.arrow.set()
     }
 
+    /// Pointers of something else, when the pointer has gone on to something without one.
+    private static func leftovers(_ kind: String, _ browser: BrowserWindowController) async {
+        let window = browser.window as! BrowserWindow, resizer = window.edges, frame = window.contentView!.superview!, hand = Hand()
+        hand.top = window
+        resizer.surroundings = .init(pointer: { hand.place }, isPressed: { hand.isPressed }, isInUse: { _ in true }, window: { _ in hand.top }, shown: { .init(.arrow) })
+        defer { resizer.surroundings = .init(); NSCursor.arrow.set() }
+        window.layoutIfNeeded()
+        func hit(_ point: NSPoint) -> NSView? { frame.hitTest(frame.convert(point, from: nil)) }
+        func tell(_ isMove: Bool, _ point: NSPoint) {
+            hand.place = window.convertPoint(toScreen: point)
+            if isMove { return resizer.mouseMoved(with: event(.mouseMoved, hand.place, in: window)) }
+            resizer.cursorUpdate(with: NSEvent.enterExitEvent(with: .cursorUpdate, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                               trackingNumber: 0, userData: nil)!)
+        }
+        let pointers: [(String, NSCursor)] = [("the text pointer", .iBeam), ("the hand", .pointingHand), ("a title's arrows", .columnResize), ("a divider's arrows", .resizeLeftRight), ("an edge's arrows", EdgeResizer.arrows[0])]
+        let keyboard = browser.list.keyboardView, area = keyboard.convert(keyboard.visibleRect, to: nil), sidebar = browser.sidebar.view.convert(browser.sidebar.view.bounds, to: nil)
+        let row = NSPoint(x: area.midX, y: area.maxY - 40)
+        for (name, point) in [("the rows", row), ("the empty part below them", NSPoint(x: area.midX, y: area.minY + 30)), ("the places", NSPoint(x: sidebar.midX, y: sidebar.midY))] {
+            for (what, cursor) in pointers {
+                cursor.set()
+                tell(false, point)
+                check("\(kind): \(what) goes when macOS says that it is over \(name) (\(hit(point).map { "\(type(of: $0))" } ?? "nothing"))", NSCursor.current === NSCursor.arrow)
+                guard cursor !== EdgeResizer.arrows[0] else { continue }
+                cursor.set()
+                tell(true, point)
+                check("\(kind): \(what) goes when it only moves over \(name)", NSCursor.current === NSCursor.arrow)
+            }
+        }
+        hand.top = nil
+        NSCursor.iBeam.set()
+        tell(false, row)
+        check("\(kind): nothing is touched under another window", NSCursor.current === NSCursor.iBeam)
+        hand.top = window
+        hand.isPressed = true
+        NSCursor.columnResize.set()
+        tell(false, row)
+        tell(true, row)
+        check("\(kind): a title's arrows stay while the button is down", NSCursor.current === NSCursor.columnResize)
+        hand.isPressed = false
+        resizer.didSend(event(.leftMouseDown, hand.place, in: window))
+        check("\(kind): and go once it is up", NSCursor.current === NSCursor.arrow)
+        if kind == "words" || kind == "list", let titles = browser.list.table.headerView, !titles.isHidden {
+            var wrong: [String] = []
+            for column in 0..<browser.list.table.numberOfColumns {
+                let border = titles.headerRect(ofColumn: column).maxX, isLast = column == browser.list.table.numberOfColumns - 1
+                for offset in stride(from: isLast ? -5 : -3, through: isLast ? 3 : 1.5, by: 0.5) as StrideThrough<CGFloat> {
+                    let point = titles.convert(NSPoint(x: border + offset, y: titles.bounds.midY), to: nil)
+                    guard hit(point) === titles else { continue }
+                    for isMove in [true, false] {
+                        NSCursor.columnResize.set()
+                        tell(isMove, point)
+                        if NSCursor.current !== NSCursor.columnResize { wrong.append("\(column) at \(offset)") }
+                    }
+                }
+            }
+            check("\(kind): arrows stay on the borders between the titles", wrong.isEmpty)
+            if !wrong.isEmpty { print("     \(wrong.prefix(6))") }
+            let name = titles.headerRect(ofColumn: 0)
+            NSCursor.columnResize.set()
+            tell(false, titles.convert(NSPoint(x: name.midX, y: name.midY), to: nil))
+            check("\(kind): and go in the middle of a title", NSCursor.current === NSCursor.arrow)
+        }
+        if kind == "words" {
+            func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
+            let field = browser.list.filterBar.field, text = field.convert(NSPoint(x: field.searchTextBounds.midX, y: field.bounds.midY), to: nil)
+            let code = all(browser.sidePreview).compactMap { $0 as? NSTextView }.first
+            let inCode = code.map { $0.convert(NSPoint(x: $0.visibleRect.midX, y: $0.visibleRect.midY), to: nil) }
+            check("words: there is a preview's text", inCode != nil)
+            for (name, point) in [("the filter field, being edited", text), ("the preview's text", inCode ?? .zero)] {
+                for isMove in [true, false] {
+                    NSCursor.iBeam.set()
+                    tell(isMove, point)
+                    check("words: the text pointer stays in \(name) (\(hit(point).map { "\(type(of: $0))" } ?? "nothing"))", NSCursor.current === NSCursor.iBeam)
+                }
+            }
+            window.makeFirstResponder(browser.list.table)
+            NSCursor.iBeam.set()
+            tell(false, text)
+            check("words: and in the filter field without the keyboard (\(hit(text).map { "\(type(of: $0))" } ?? "nothing"))", NSCursor.current === NSCursor.iBeam)
+        }
+        NSCursor.arrow.set()
+        let clock = ContinuousClock(), move = event(.mouseMoved, window.convertPoint(toScreen: row), in: window)
+        let time = clock.measure { for _ in 0..<2000 { resizer.mouseMoved(with: move) } } / 2000
+        check("\(kind): moving over the rows costs little (\(time))", time < .microseconds(200))
+    }
+
+    /// From the borders of the titles, and from text, down to the rows.
+    private static func leftoversOnScreen(_ folder: String, _ start: NSRect, canPost: Bool) async {
+        let words = folder + "/some/words"
+        try? FileManager.default.createDirectory(atPath: words, withIntermediateDirectories: true)
+        try? "let words = 1\n".write(toFile: words + "/words.swift", atomically: true, encoding: .utf8)
+        Settings.showsPreview = true
+        Settings.style = .list
+        let browser = AppDelegate.shared.openWindow(at: words)
+        guard let window = browser.window, let main = NSScreen.screens.first else { return check("words: opens", false) }
+        // Wide enough for all four titles beside the preview.
+        window.setFrame(NSRect(x: start.minX - 200, y: start.minY, width: 1300, height: start.height), display: true)
+        try? await Task.sleep(for: .milliseconds(600))
+        browser.showFilter(nil)
+        browser.list.selectForTest("words.swift")
+        try? await Task.sleep(for: .milliseconds(1000))
+        func pause(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
+        func send(_ type: CGEventType, _ point: NSPoint) {
+            let place = window.convertPoint(toScreen: point), global = CGPoint(x: place.x, y: main.frame.maxY - place.y)
+            if canPost { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: global, mouseButton: .left)?.post(tap: .cghidEventTap); return }
+            CGWarpMouseCursorPosition(global)
+            let made: NSEvent.EventType = switch type { case .leftMouseDown: .leftMouseDown; case .leftMouseDragged: .leftMouseDragged; case .leftMouseUp: .leftMouseUp; default: .mouseMoved }
+            NSApp.postEvent(event(made, place, in: window), atStart: false)
+        }
+        func isShown(_ pointer: NSCursor) -> Bool { NSCursor.currentSystem.map { EdgeResizer.Look($0) == EdgeResizer.Look(pointer) } ?? false }
+        let table = browser.list.table
+        let rows = table.convert(NSPoint(x: table.visibleRect.midX, y: table.visibleRect.midY), to: nil)
+        func leave(_ name: String, _ from: NSPoint, _ pointer: NSCursor, _ isSlow: Bool) async {
+            let to = NSPoint(x: rows.x, y: rows.y)
+            if isSlow { for step in 1...20 { send(.mouseMoved, NSPoint(x: from.x + (to.x - from.x) * CGFloat(step) / 20, y: from.y + (to.y - from.y) * CGFloat(step) / 20)); await pause(16) } } else { send(.mouseMoved, to) }
+            var seen: [Bool] = []
+            for wait in [60, 90, 350, 1000] { await pause(wait); seen.append(isShown(pointer)) }
+            check("\(name): gone 60, 150, 500 and 1500 ms later", !seen.contains(true))
+            if seen.contains(true) { print("     \(seen.map { $0 ? "still" : "-" }.joined(separator: " ")), for FXer \(NSCursor.current.image.size), at \(NSEvent.mouseLocation)") }
+        }
+        if let titles = table.headerView {
+            for column in 0..<table.numberOfColumns {
+                for isDragged in [false, true] {
+                    for isSlow in [true, false] {
+                        let name = "border after \(table.tableColumns[column].title), \(isDragged ? "dragged" : "only touched"), then \(isSlow ? "slowly" : "in one jump") to the rows"
+                        func border() -> NSPoint { titles.convert(NSPoint(x: titles.headerRect(ofColumn: column).maxX - 1, y: titles.bounds.midY), to: nil) }
+                        let from = border()
+                        for step in 0...6 { send(.mouseMoved, NSPoint(x: from.x - 30 + 5 * CGFloat(step), y: from.y)); await pause(16) }
+                        await pause(150)
+                        check("\(name): arrows before", isShown(.columnResize))
+                        guard isDragged else { await leave(name, from, .columnResize, isSlow); continue }
+                        let before = table.tableColumns[column].width, to = NSPoint(x: from.x - 20, y: from.y)
+                        send(.leftMouseDown, from)
+                        for part in [0.5, 1, 0.6, 1] as [CGFloat] { send(.leftMouseDragged, NSPoint(x: from.x - 20 * part, y: from.y)); if canPost { await pause(30) } }
+                        send(.leftMouseUp, to)
+                        await pause(120)
+                        check("\(name): the drag resizes, \(Int(before)) to \(Int(table.tableColumns[column].width))", abs(before - table.tableColumns[column].width - 20) < 2)
+                        await leave(name, to, .columnResize, isSlow)
+                        table.tableColumns[column].width = before
+                        await pause(60)
+                    }
+                }
+            }
+        }
+        func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
+        let field = browser.list.filterBar.field
+        var texts = [("the filter field", field.convert(NSPoint(x: field.searchTextBounds.midX, y: field.bounds.midY), to: nil))]
+        if let code = all(browser.sidePreview).compactMap({ $0 as? NSTextView }).first { texts.append(("the preview's text", code.convert(NSPoint(x: code.visibleRect.midX, y: code.visibleRect.midY), to: nil))) }
+        check("words: both texts are there", texts.count == 2)
+        for (name, from) in texts {
+            for isSlow in [true, false] {
+                send(.mouseMoved, NSPoint(x: from.x - 6, y: from.y)); await pause(60)
+                send(.mouseMoved, from); await pause(200)
+                let how = "from \(name) \(isSlow ? "slowly" : "in one jump") to the rows"
+                check("\(how): the text pointer before", isShown(.iBeam))
+                await leave(how, from, .iBeam, isSlow)
+            }
+        }
+        window.close()
+    }
+
     /// Dragging each divider, letting go, and moving away slowly, fast, or not at all once there. Judged by what macOS shows.
     private static func dividersOnScreen(_ kind: String, _ folder: String, _ start: NSRect, canPost: Bool) async {
         Settings.showsPreview = kind == "list" || kind == "icons"
@@ -529,6 +705,7 @@ enum EdgeCheck {
         }
         window.close()
         for kind in ["list", "icons", "columns", "manual"] { await dividersOnScreen(kind, folder, start, canPost: canPost) }
+        await leftoversOnScreen(folder, start, canPost: canPost)
         await post(.mouseMoved, before)
         print("\(count - failures) of \(count) right, with the real pointer\(canPost ? "" : " but events only from here")")
         exit(failures == 0 ? 0 : 1)
