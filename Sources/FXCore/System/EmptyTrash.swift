@@ -16,12 +16,30 @@ public struct EmptyTrash: Sendable {
         public let isSizeComplete: Bool
         /// Finder is set to ask as well, so there will be a second question.
         public let finderAsksToo: Bool
+        /// The size of each item as Finder wrote it, by its address. Nil when there are too many, or Finder didn't say.
+        var items: [String: String]? = nil
+
+        /// Whether anything is in here that was not in `agreed`. Items that are gone are no reason to ask again.
+        func hasMore(than agreed: Contents) -> Bool {
+            guard let items, let known = agreed.items else {
+                // Fewer could still be others, so without the items any difference counts.
+                return count != agreed.count || size != agreed.size || isSizeComplete != agreed.isSizeComplete
+            }
+            let unknown = "missing value"
+            return items.contains { place, size in
+                guard let before = known[place] else { return true }
+                // Finder may have worked out the size of a folder meanwhile.
+                return before != size && before != unknown && size != unknown
+            }
+        }
     }
 
     public struct Question: Sendable, Equatable {
         public enum Button: Sendable, Equatable { case cancel, empty }
 
         public let contents: Contents
+        /// It was answered already, but the Trash is not as it was then.
+        var isAgain = false
         public let title = "Empty the Trash?"
         /// Return and Escape both do this. Emptying takes a click, or Tab and Space.
         public let defaultButton = Button.cancel
@@ -31,7 +49,7 @@ public struct EmptyTrash: Sendable {
             let items = contents.count == 1 ? "1 item" : "\(contents.count.formatted()) items"
             let size = contents.size.formatted(.byteCount(style: .file))
             let amount = contents.size == 0 && !contents.isSizeComplete ? "" : contents.isSizeComplete ? " (\(size))" : " (at least \(size))"
-            return "\(items)\(amount) will be deleted for good. This can’t be undone, and Undo can’t bring back what you put in the Trash."
+            return (isAgain ? "Something else is in the Trash now. " : "") + "\(items)\(amount) will be deleted for good. This can’t be undone, and Undo can’t bring back what you put in the Trash."
                 + (contents.finderAsksToo ? " Finder will ask once more." : "")
         }
 
@@ -90,17 +108,20 @@ public struct EmptyTrash: Sendable {
         guard lines.count >= 4, let count = Int(lines[0]), let unknown = Int(lines[3]),
               // Large numbers come in the way of the country: `1,2E+9`.
               let kilobytes = Double(lines[2].replacing(",", with: ".")), kilobytes.isFinite, kilobytes >= 0, kilobytes < 1e15 else { throw Failure.failed("its answer made no sense.") }
-        return Contents(count: count, size: Int64(kilobytes) * 1024, isSizeComplete: unknown == 0, finderAsksToo: lines[1] == "true")
+        // Then the sizes, one a line, and as many addresses.
+        let details = lines.dropFirst(4).filter { !$0.isEmpty }
+        let items = details.count == count * 2 ? Dictionary(zip(details.suffix(count), details.prefix(count)), uniquingKeysWith: { $0 + " " + $1 }) : nil
+        return Contents(count: count, size: Int64((kilobytes * 1024).rounded()), isSizeComplete: unknown == 0, finderAsksToo: lines[1] == "true", items: items?.count == count ? items : nil)
     }
 
     /// Nil when there is nothing to ask about.
-    public func question(about contents: Contents) -> Question? { contents.count > 0 ? Question(contents: contents) : nil }
+    public func question(about contents: Contents, again: Bool = false) -> Question? { contents.count > 0 ? Question(contents: contents, isAgain: again) : nil }
 
     /// Blocking, for as long as Finder takes. Can't be stopped once it has begun: Finder would go on.
     public func empty(_ consent: Consent) throws -> Outcome {
         let now = try look()
         if now.count == 0 { return .empty }
-        if now.count > consent.contents.count { throw Failure.changed(now) }
+        if now.hasMore(than: consent.contents) { throw Failure.changed(now) }
         _ = try ask(Self.emptyScript)
         // What Finder says is one thing. What is still there is another.
         let left = try ask(Self.namesScript).split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
@@ -127,6 +148,7 @@ public struct EmptyTrash: Sendable {
             set asks to warns before emptying of trash
             set total to 0
             set unknown to 0
+            set details to ""
             if found > 0 then
                 try
                     if found > 3000 then error "too many"
@@ -142,11 +164,18 @@ public struct EmptyTrash: Sendable {
                 on error
                     set unknown to found
                 end try
+                try
+                    if found > 3000 then error "too many"
+                    set places to URL of items of trash
+                    if class of places is not list then set places to {places}
+                    set AppleScript's text item delimiters to linefeed
+                    set details to linefeed & (sizes as text) & linefeed & (places as text)
+                end try
             end if
         end timeout
     end tell
     set kilobytes to total / 1024
-    return (found as text) & linefeed & (asks as text) & linefeed & (kilobytes as text) & linefeed & (unknown as text)
+    return (found as text) & linefeed & (asks as text) & linefeed & (kilobytes as text) & linefeed & (unknown as text) & details
     """
 
     package static let emptyScript = """

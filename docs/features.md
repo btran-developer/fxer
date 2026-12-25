@@ -71,7 +71,7 @@ Each tab remembers its view. What Changed and subfolder results are always a lis
 | Several files | Select several | All of the above works on all of them. | 🤖 |
 
 **FXer never overwrites or deletes for good.** What it replaces or removes goes to the Trash, and only Empty Trash, after its question, ends there.
-**Limits:** no batch rename, no tags and no Put Back. Archives with a password, 7z and rar need another app. Undoing an extraction moves what it made to the Trash.
+**Limits:** if something else gets into the Trash after the question, FXer asks again. That can’t cover the last instant, while Finder begins, nor a change inside a folder that is already in the Trash. With more than 3,000 items FXer compares only their number, because asking Finder for all of them takes too long. No batch rename, no tags and no Put Back. Archives with a password, 7z and rar need another app. Undoing an extraction moves what it made to the Trash.
 
 ## Get Info (⌘I)
 
