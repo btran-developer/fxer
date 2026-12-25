@@ -12,20 +12,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  mac:
+  tests:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: xcodebuild -version && swift --version
-      - name: Unit tests
-        run: scripts/test.sh
-      - name: Manual
-        if: ${{ !cancelled() }}
+      - run: scripts/test.sh
+  app:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/ui-test.sh --without-keyboard
+      - if: ${{ !cancelled() }}
         run: scripts/check-manual.sh
-      - name: The app in a hidden window
-        if: ${{ !cancelled() }}
-        run: scripts/ui-test.sh --without-keyboard
-      - name: Edges and dividers
-        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
         run: mkdir -p "$RUNNER_TEMP/edges/files" && .build-ui/FXer.app/Contents/MacOS/FXer --edges --folder "$RUNNER_TEMP/edges/files"
+      - if: ${{ !cancelled() }}
+        run: scripts/sky-check.sh
