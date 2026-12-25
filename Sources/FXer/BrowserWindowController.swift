@@ -38,7 +38,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         sidePreviewItem.isCollapsed = !Settings.showsPreview
         split.addSplitViewItem(sidePreviewItem)
 
-        let window = NSWindow(contentViewController: split)
+        let window = BrowserWindow(contentViewController: split)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.setContentSize(NSSize(width: 980, height: 600))
         window.minSize = NSSize(width: 580, height: 320)
@@ -48,6 +48,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         window.collectionBehavior.insert(.fullScreenPrimary)
         super.init(window: window)
 
+        window.edges.attach()
         window.delegate = self
         let toolbar = NSToolbar(identifier: "browser")
         toolbar.delegate = self

@@ -1,4 +1,5 @@
 import AppKit
+import FXCore
 import SwiftUI
 
 /// Every shortcut, read from the menus each time it opens, so it cannot be out of date.
@@ -28,7 +29,28 @@ struct ShortcutsView: View {
         return [left, right]
     }
 
+    private var signs: some View {
+        HStack(spacing: 20) {
+            ForEach(KeySigns.modifiers, id: \.name) { key in
+                HStack(spacing: 5) {
+                    Text(String(key.sign)).foregroundStyle(.secondary)
+                    Text(key.name)
+                }
+            }
+        }
+        .font(.callout)
+        .accessibilityHidden(true)
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            signs
+            table
+        }
+        .padding(28)
+    }
+
+    private var table: some View {
         HStack(alignment: .top, spacing: 36) {
             ForEach(columns.indices, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 20) {
@@ -42,7 +64,10 @@ struct ShortcutsView: View {
                                     Text(row.keys).monospacedDigit().foregroundStyle(.secondary)
                                 }
                                 .font(.callout)
-                                .accessibilityElement(children: .combine)
+                                .contentShape(Rectangle())
+                                .help(KeySigns.words(row.keys))
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("\(row.title), \(KeySigns.words(row.keys))")
                             }
                         }
                     }
@@ -50,7 +75,6 @@ struct ShortcutsView: View {
                 .frame(width: 270)
             }
         }
-        .padding(28)
     }
 }
 

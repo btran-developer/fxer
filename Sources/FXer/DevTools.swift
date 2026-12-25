@@ -17,6 +17,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
 ///     FXer --trash-check --folder /some/folder     one file through the real Trash and back
 ///     FXer --measure --folder /some/folder
+///     FXer --edges --folder /some/folder            no window is shown
+///     FXer --edges-on-screen --folder /some/folder  moves the real pointer
 ///     FXer --self-test --folder /an/empty/temporary/folder
 enum DevTools {
     static func runIfAsked() -> Bool {
@@ -28,7 +30,7 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--measure") else {
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--edges") || arguments.contains("--edges-on-screen") || arguments.contains("--measure") else {
             // A mistyped option must not start the real thing, with its real preferences.
             if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) { fail("unknown option \(unknown)") }
             return false
@@ -59,6 +61,8 @@ enum DevTools {
         Task {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
+            if arguments.contains("--edges") { await EdgeCheck.hidden(folder) }
+            if arguments.contains("--edges-on-screen") { await EdgeCheck.onScreen(folder) }
             if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
             if let seconds = value("--soak").flatMap({ Int($0) }) { await soak(folder, seconds) }
             if arguments.contains("--measure-git") { await measureGit(folder) }

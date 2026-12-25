@@ -39,6 +39,7 @@ Every shortcut is also in the menus, in ⌘K, and in Help ▸ Keyboard Shortcuts
 | Preview's width | Drag its left edge; double-click it | Kept from then on. A wider window gives it the spare room. | 🤖 simulated, ✋ mouse |
 | Column width | Drag the line between columns; double-click it | As wide as the names, within limits; dragging sets it, double-clicking fits it. The line has its own strip, so a scroll bar can't cover it. | 🤖 simulated, ✋ mouse |
 | Hidden files | ⇧⌘. | Shows or hides them everywhere. In projects, useful ones such as `.github` and `.env` always show. | 🤖 |
+| Resize the window | Drag a side or a corner; double-click one to reach the edge of the screen; hold ⌥ to resize from the middle | The pointer turns into arrows from 5 points inside a side and 16 inside a lower corner. The Space preview does the same. | 🤖 dragging, without showing the window, ✋ the pointer |
 | Full screen | 🌐F or ⌃⌘F | macOS shows the first one in the menu. | 🤖 simulated, ✋ real keys |
 | Scroll bars | Scroll | They show only while scrolling, unless System Settings says Always. A soft fade at an edge means there is more. | 🤖 |
 
@@ -104,7 +105,7 @@ A slim bar appears in any folder with git or a project file: Node, Swift, Rust, 
 | Clean up | Project ▸ Move Generated Folders to Trash… | Asks first, with sizes, and warns about files git tracks. Undo works. | 🤖 |
 | Run | Run button, ⌥⌘R | Shows the exact commands. Yours runs in your terminal, only when you pick one. | 🤖 the request, ✋ the terminal |
 | Marks on folders | Look at a folder of projects | A small badge such as JS, from the project file at the top. `JS +2` means two more languages, there or one folder down. Point at it to read them all. | 🤖 |
-| Worktrees | Click Worktree, or “3 worktrees”, above the list; Project ▸ Go to Another Worktree… | Lists every checkout with its branch and number of changes. Choosing one goes to the same folder there. | 🤖, ✋ the menu |
+| Worktrees | Click Worktree, or “3 worktrees”, above the list; Project ▸ Go to Another Worktree… | Lists every checkout with its branch, or its commit when it has none, where it is, and its number of changes. Wherever a tool or an agent made it, and as soon as it is made. Choosing one goes to the same folder there. | 🤖, ✋ the menu |
 
 **Limits:** FXer only reads git. It doesn't stage, commit, pull or switch branches, and it neither makes nor removes worktrees.
 

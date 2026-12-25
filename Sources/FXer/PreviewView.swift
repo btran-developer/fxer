@@ -354,6 +354,7 @@ nonisolated extension PreviewText {
 /// The preview that Space opens. The list keeps the keyboard, so arrow keys keep moving through it.
 final class PreviewPanel: NSPanel {
     let preview = PreviewView(isPanel: true)
+    private(set) lazy var edges = EdgeResizer(self)
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 780, height: 580), styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: true)
@@ -368,6 +369,7 @@ final class PreviewPanel: NSPanel {
         animationBehavior = .utilityWindow
         minSize = NSSize(width: 360, height: 240)
         contentView = preview
+        edges.attach()
         for kind in [NSWindow.ButtonType.miniaturizeButton, .zoomButton] { standardWindowButton(kind)?.isHidden = true }
     }
 
@@ -388,6 +390,7 @@ final class PreviewPanel: NSPanel {
 
     /// After a click in its text it has the keyboard, and the same keys should still close it.
     override func sendEvent(_ event: NSEvent) {
+        if edges.handle(event) { return }
         if event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .option, .control]), ["\u{1b}", " "].contains(event.charactersIgnoringModifiers ?? "") { return close() }
         super.sendEvent(event)
     }
