@@ -107,9 +107,60 @@ enum ManualCheck {
         return problems
     }
 
+    /// Return pressed before anything is found, as right after the start. Asked as above, and nothing is shown.
+    static func returnKey() async -> [String] {
+        let palette = Palette(), root = NSTemporaryDirectory() + "none"
+        let rename = MenuCommands.Command(item: NSMenuItem(), title: "Rename", menu: "File", keys: "F2", obstacle: "Nothing selected")
+        let names = FileIndex(root: root, found: ["src/rename.ts", "src/date.ts"].map { TreeWalker.Found(path: $0, isFolder: false) })
+        var opened: [String] = [], problems: [String] = []
+        palette.onOpen = { place, _ in opened.append(PathTools.name(of: place.location.path)) }
+        palette.onTopic = { opened.append($0.title) }
+        palette.onCommand = { opened.append($0.title) }
+        func press(_ command: Selector) { _ = palette.control(palette.field, textView: NSTextView(), doCommandBy: command) }
+        func type(_ text: String) {
+            palette.field.stringValue = text
+            palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        }
+        func expect(_ what: String, _ wanted: [String]) { if opened != wanted { problems.append("⌘K: \(what). It opened \(opened)") } }
+        func begin(_ text: String) async {
+            palette.readNames(of: root, commands: [rename])
+            opened = []
+            type(text)
+            press(#selector(NSResponder.insertNewline(_:)))
+            // Well below the time that Return waits for names.
+            try? await Task.sleep(for: Theme.patience / 3)
+        }
+        func finish() async {
+            palette.use(names)
+            try? await Task.sleep(for: Theme.patience / 3)
+        }
+        // The app takes it over a moment after it is read.
+        for _ in 0..<50 where ManualLibrary.manual == nil { try? await Task.sleep(for: .milliseconds(20)) }
+        for question in ["? undo", " ? undo", "how do I undo"] {
+            await begin(question)
+            expect("“\(question)” opens its page without waiting", ["Undo and redo"])
+        }
+        await begin("? xylophone")
+        await finish()
+        expect("a question without an answer opens nothing", [])
+        await begin("rename")
+        expect("Return waits for the names of files", [])
+        await finish()
+        expect("then it opens the best match", ["rename.ts"])
+        await begin("rename")
+        type("rename-a")
+        await finish()
+        expect("typing on takes Return back", [])
+        await begin("rename")
+        press(#selector(NSResponder.moveDown(_:)))
+        await finish()
+        expect("so does choosing another row", [])
+        return problems
+    }
+
     static func report() async -> Bool {
         let manual = await ManualLibrary.loading.value
-        let problems = problems(in: manual) + palette(manual) + (await window(manual))
+        let problems = problems(in: manual) + palette(manual) + (await returnKey()) + (await window(manual))
         problems.forEach { print("FAIL  \($0)") }
         print("\(manual.topics.count) topics in \(manual.chapters.count) chapters, \(problems.count) problems")
         return problems.isEmpty

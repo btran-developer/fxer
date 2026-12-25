@@ -247,6 +247,17 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     #if DEBUG || FXER_TOOLS
     /// As right after the start.
     func forgetNames() { index = nil }
+
+    /// As if just opened with nothing known, and without a window. The names come with `use`.
+    func readNames(of root: String, commands: [MenuCommands.Command]) {
+        stopIndexing()
+        folder = root
+        self.commands = commands
+        index = nil
+        shownText = nil
+        waitingToOpen = nil
+        isIndexing = true
+    }
     #endif
 
     private func showStatus(isReading: Bool) {
@@ -322,7 +333,8 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         if !results.isQuestion { section("Manual", pages) }
         if new.isEmpty { new = [.entry(Entry(title: "No matches", detail: "", trailing: "", action: .nothing, isEnabled: false))] }
 
-        let keepsPlace = shownText == text, selected = table.selectedRow
+        // Return waits for the best match, and another one may be in that row now.
+        let keepsPlace = shownText == text && waitingToOpen == nil, selected = table.selectedRow
         rows = new
         shownText = text
         table.reloadData()
@@ -334,7 +346,8 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         if let onResults { table.layoutSubtreeIfNeeded(); onResults() }
         guard let waiting = waitingToOpen else { return }
         // Until the names are read, the best match can be a poor one. A path, a command or a page of the manual needs no names.
-        if isIndexing, index?.isComplete != true, results.places.isEmpty, !text.isEmpty, !text.hasPrefix(">"), !text.hasPrefix("?"), !(results.isQuestion && !results.manual.isEmpty) {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        if isIndexing, index?.isComplete != true, results.places.isEmpty, !query.isEmpty, !query.hasPrefix(">"), !query.hasPrefix("?"), !(results.isQuestion && !results.manual.isEmpty) {
             if patience == nil {
                 patience = Task { [weak self] in
                     try? await Task.sleep(for: Theme.patience)
@@ -354,7 +367,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     private func tabs(for text: String) -> [(window: NSWindow, path: String)] {
         let query = text.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return Array(tabs.prefix(8)) }
-        guard !query.hasPrefix(">"), !tabs.isEmpty else { return [] }
+        guard !query.hasPrefix(">"), !query.hasPrefix("?"), !tabs.isEmpty else { return [] }
         return FuzzyIndex(tabs.map(\.path)).search(query, limit: 5).map { tabs[$0.index] }
     }
 
@@ -372,6 +385,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     }
 
     private func move(_ step: Int) {
+        waitingToOpen = nil
         var row = table.selectedRow + step
         while rows.indices.contains(row), !isSelectable(row) { row += step }
         guard rows.indices.contains(row) else { return }
