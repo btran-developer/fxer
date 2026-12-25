@@ -32,12 +32,14 @@ final class ProjectBar: NSView {
             guard let self, let menu = runMenu?() else { return }
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: run.isFlipped ? run.bounds.maxY + 5 : -5), in: run)
         }
+        run.set("Run", image: Pictures.symbol(Theme.Icon.run, size: 9.5, [Theme.warm]))
+        run.surface = .filled
+        changes.surface = .outlined
         tree.onClick = { [weak self] in
             guard let self else { return }
             let menu = worktreeMenu()
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: tree.isFlipped ? tree.bounds.maxY + 5 : -5), in: tree)
         }
-        run.set("Run", symbol: Theme.Icon.run, colour: Theme.accent)
         for label in [stack, branch, sync] {
             label.font = Theme.font(11.5)
             label.textColor = Theme.secondary
@@ -60,8 +62,7 @@ final class ProjectBar: NSView {
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
             view.setContentHuggingPriority(.init(600), for: .horizontal)
         }
-        let line = NSBox()
-        line.boxType = .separator
+        let line = LineView()
         for view in [row, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -122,14 +123,17 @@ final class ProjectBar: NSView {
             if count == 0, status.unsureCount > 0 {
                 changes.set("\(status.unsureCount.formatted()) unclear", symbol: Theme.Icon.unclear, colour: Theme.secondary)
             } else if count == 0 {
-                changes.set("Clean", symbol: Theme.Icon.clean, colour: Theme.secondary)
+                changes.set("All clean", image: Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
+            } else if status.conflictCount > 0 {
+                changes.set(status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts", image: Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
             } else {
-                changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", symbol: Theme.Icon.dot, colour: Theme.orange)
+                changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", image: Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
             }
         } else {
             changes.set("Recent files", symbol: Theme.Icon.recent, colour: Theme.secondary)
         }
-        changes.toolTip = "What changed (⌘G)"
+        let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
+        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : "What changed (⌘G)"
         changes.isOn = showsChanges
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
@@ -193,6 +197,9 @@ final class ProjectBar: NSView {
 /// Plain text until the pointer is over it, then clearly a button.
 final class BarButton: NSButton {
     var onClick: (() -> Void)?
+    enum Surface { case none, outlined, filled }
+    /// What it lies on while the pointer is elsewhere.
+    var surface = Surface.none { didSet { updateLayer(); invalidateIntrinsicContentSize() } }
     var isOn = false { didSet { updateLayer(); setAccessibilityValue(isOn ? "on" : nil) } }
     private var isHovered = false { didSet { updateLayer() } }
 
@@ -200,7 +207,7 @@ final class BarButton: NSButton {
         super.init(frame: .zero)
         isBordered = false
         wantsLayer = true
-        layer?.cornerRadius = Theme.buttonCorner
+        layer?.cornerCurve = .continuous
         font = Theme.font(11.5, .medium)
         imagePosition = .imageLeading
         imageHugsTitle = true
@@ -214,24 +221,37 @@ final class BarButton: NSButton {
     required init?(coder: NSCoder) { fatalError() }
 
     func set(_ text: String, symbol: String? = nil, colour: NSColor = Theme.text) {
+        write(text, colour == Theme.secondary ? Theme.secondary : Theme.text)
+        guard let symbol else { return }
+        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9.5, weight: .bold))
+        contentTintColor = colour
+    }
+
+    /// With a picture that has colours of its own.
+    func set(_ text: String, image picture: NSImage?, text colour: NSColor = Theme.text) {
+        write(text, colour)
+        image = Pictures.beforeWords(picture)
+        contentTintColor = nil
+    }
+
+    private func write(_ text: String, _ colour: NSColor) {
         title = text
         setAccessibilityLabel(text)
-        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour == Theme.secondary ? Theme.secondary : Theme.text])
-        guard let symbol else { return }
-        let size: CGFloat = symbol == Theme.Icon.dot ? 6.5 : 9.5
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: size, weight: .bold))
-        contentTintColor = colour
+        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour])
     }
 
     override var intrinsicContentSize: NSSize {
         let size = super.intrinsicContentSize
-        return NSSize(width: size.width + 10, height: 24)
+        return NSSize(width: size.width + (surface == .none ? 10 : 20), height: Theme.buttonHeight)
     }
 
     override var wantsUpdateLayer: Bool { false }
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (isOn ? Theme.accent.withAlphaComponent(0.18) : isHovered ? Theme.text.withAlphaComponent(0.08) : .clear).cgColor
+            layer?.cornerRadius = surface == .none ? Theme.buttonCorner : Theme.buttonHeight / 2
+            layer?.backgroundColor = (isOn ? Theme.accentLine.withAlphaComponent(0.2) : isHovered ? Theme.text.withAlphaComponent(0.09) : surface == .filled ? Theme.wash : .clear).cgColor
+            layer?.borderWidth = surface == .outlined ? 1 : 0
+            layer?.borderColor = Theme.line.cgColor
         }
     }
 
@@ -247,11 +267,15 @@ final class ChangesBar: NSView {
     var onScope: ((BrowserModel.ChangeScope) -> Void)?
     let title = NSTextField(labelWithString: "What Changed")
     let status = NSTextField(labelWithString: "")
-    let scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
+    let scopes = {
+        let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
+        made.selectedSegmentBezelColor = Theme.accent
+        return made
+    }()
 
     init() {
         super.init(frame: .zero)
-        title.font = Theme.font(12, .semibold)
+        title.font = Theme.title(14)
         status.font = Theme.font(11.5)
         status.textColor = Theme.secondary
         status.lineBreakMode = .byTruncatingTail
@@ -259,15 +283,16 @@ final class ChangesBar: NSView {
         scopes.controlSize = .small
         scopes.target = self
         scopes.action = #selector(scopeChanged)
-        let done = NSButton(title: "Done", target: self, action: #selector(close))
-        done.controlSize = .small
+        let done = BarButton()
+        done.surface = .filled
+        done.set("Done")
+        done.onClick = { [weak self] in self?.onClose?() }
         done.toolTip = "Back to the folder (esc)"
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let row = NSStackView(views: [title, scopes, status, gap, done])
         row.spacing = 10
-        let line = NSBox()
-        line.boxType = .separator
+        let line = LineView()
         for view in [row, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -289,6 +314,5 @@ final class ChangesBar: NSView {
         status.stringValue = text
     }
 
-    @objc private func close() { onClose?() }
     @objc private func scopeChanged() { onScope?(scopes.selectedSegment == 1 ? .lastDay : .lastHour) }
 }

@@ -7,10 +7,10 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - Use the scripts, not bare `swift build`: with only the Command Line Tools, SwiftPM's default build system
   fails, Swift Testing is off the search path, and the SDK must be pinned to macOS 26.
-- Look at the app without screen recording (debug build):
-  `build/FXer.app/Contents/MacOS/FXer --snapshot out.png --folder DIR [--dark] [--select NAME] [--hidden]`.
+- Look at the app without screen recording: `scripts/snapshot.sh out.png --folder DIR [--dark] [--select NAME] [--hidden] [--real]`.
   See `DevTools.swift` for the others, such as `--soak`. An unknown option is refused, so that no test starts with the real preferences.
-  Glass surfaces are painted flat there, because only the window server can draw them.
+  Glass surfaces are painted flat there, because only the window server can draw them. `--real` asks it for our own window; the Mac must not be locked.
+- `scripts/sky-check.sh`: weather, scenery setting and contrast on the actual picture. Needs no keyboard.
 
 ## Layout
 
@@ -26,7 +26,9 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - Columns never scroll sideways: `ColumnLayout` (core, tested) decides what gets narrower, folds to a strip or goes.
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
-- `DevTools.swift` and `SelfTest.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- The window, from back to front: `SkyView` (painted sky, clouds from `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
+- `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
+- `DevTools.swift`, `SelfTest.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -63,14 +65,17 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.
 
 - Rows need no Tab stops: `autorecalculatesKeyViewLoop` is off, because it costs a third of the time a folder takes to show.
+  So call `recalculateKeyViewLoop` whenever views that take the keyboard come or go. `BrowserWindow` ties them to each other.
 - Never touch the disk on the main thread. Reading goes through `FolderReader`, which can be cancelled.
 - Every action is in the menu bar with its shortcut.
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.
-- Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. The self-test measures contrast.
 - The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
   `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
   How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
   `scripts/check-manual.sh` compares shortcuts and commands with the menus, and tries the links, the search and ⌘K. It needs no keyboard.
+- Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. `SkyCheck` measures contrast: add a new pair of text and background there.
+- The weather follows git, only changes when that does, and always agrees with the words in the project bar. Nothing in the sky moves by itself. Clouds are drawn once and then only moved, never stretched.
+- In a storm by day the window's appearance is dark and the sheet's is light. Ask `SkyView.isNight` for the Mac's own.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
 - Scroll views are `QuietScrollView`: bars only while scrolling, and a fade where there is more.

@@ -102,7 +102,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | --- | --- |
 | Project bar | Name, what it is made with, branch, commits ahead or behind, number of changes |
 | Go to Project Root | ⇧⌘↑, or click the name |
-| Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a dot for changes inside a folder |
+| Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | Click Worktree above the files, or use the Project menu |
 | What Changed | ⌘G. Without git, files from the last hour or day |
@@ -134,15 +134,28 @@ Open them with ⌘,
 | --- | --- |
 | Return key: opens, or renames as in Finder | Opens |
 | Editor and terminal | The first one found |
+| Scenery: Full, Soft or Off | Full |
 | “Show in Finder” in other apps opens FXer | Off |
 | Command `fxer` | Not set up |
 | Recent folders | Remembered, on this Mac only. **Forget** clears them |
 
 The first of these are also on the screen under Help ▸ Welcome to FXer.
 
+## The weather, in short
+<!-- find: sky, scenery, clouds, rain, storm, sun, moon, background, wallpaper, theme, look -->
+
+| Feature | How |
+| --- | --- |
+| Sky | Behind the sidebar and the toolbar. Clear when there is nothing to commit, rain with changes, a storm with conflicts |
+| Scenery | View ▸ Scenery, or Settings: Full, Soft or Off |
+
+The words in the project bar say the same as the sky, so you miss nothing with the scenery off.
+
 ## Look and accessibility
 <!-- find: dark mode, light mode, theme, voiceover, reduce motion, contrast -->
 
 - Light and dark follow your Mac.
+- The sky turns off by itself while **Increase Contrast** or **Reduce Transparency** is on.
 - Rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
 - Everything you can use has a name for VoiceOver, and FXer’s own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
+- The font of the titles is Zen Maru Gothic, under the SIL Open Font License, which comes with the app.

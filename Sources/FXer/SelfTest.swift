@@ -140,6 +140,9 @@ enum SelfTest {
         await handson(browser, root)
         await daily(browser, root)
         await manual(browser)
+        await SkyCheck.run(browser, in: root)
+        checks += SkyCheck.checks
+        failures += SkyCheck.failures
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
@@ -608,7 +611,7 @@ enum SelfTest {
         await check("no header in an ordinary folder, nor folding") { model.path == base + "/plain" && model.phase == .ready && bar.isHidden && names() == ["build"] && quietRow() == nil }
         model.open(app)
         await check("a header in a project") {
-            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "Clean" && !bar.run.isHidden
+            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
         }
         model.open(app + "/src")
         await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && bar.name.title == "app" }
@@ -719,7 +722,7 @@ enum SelfTest {
         await git("add", "-A")
         await git("commit", "-qm", "y")
         await press("g", .command)
-        await check("a commit makes it clean") { model.changes?.isRunning == false && model.items.isEmpty && bar.changes.title == "Clean" }
+        await check("a commit makes it clean") { model.changes?.isRunning == false && model.items.isEmpty && bar.changes.title == "All clean" }
         await press("g", .command)
         await check("Cmd-G goes back") { model.changes == nil }
 
@@ -820,7 +823,7 @@ enum SelfTest {
         await press(down)
         await check("down in between") { model.path == base + "/a" && selected() == ["a name long enough to need a wider column than the others do.txt"] && shown() == ["columns", "a"] }
         await check("dividers have a strip of their own") { view.panes.allSatisfy { $0.divider.frame.minX >= $0.scroll.frame.maxX && $0.divider.frame.width >= 8 } }
-        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == Theme.columnWidths.lowerBound && view.panes[1].frame.width == Theme.columnWidths.upperBound }
+        await check("a column is as wide as its names, within limits") { view.panes.count == 2 && view.panes[0].frame.width == view.panes[0].fittingWidth && view.panes[0].frame.width < Theme.columnWidths.upperBound && view.panes[1].frame.width == Theme.columnWidths.upperBound }
         if view.panes.count == 2 {
             view.panes[1].divider.onDrag?(-100)
             await check("dragging a divider sets the width") { view.panes[1].frame.width == Theme.columnWidths.upperBound - 100 }
@@ -892,7 +895,12 @@ enum SelfTest {
     // MARK: What a person found by hand in 0.5.0
 
     private static func handson(_ browser: BrowserWindowController, _ root: String) async {
-        guard let window = browser.window, let split = window.contentViewController as? NSSplitViewController else { return }
+        guard let window = browser.window, let split = browser.scene.children.first as? NSSplitViewController, let screen = window.screen?.visibleFrame else {
+            // Never without a word: everything below would be missing, and the run would still look good.
+            checks += 1
+            failures += 1
+            return print("FAIL  the window is not put together as expected, so nothing found by hand was checked")
+        }
         let files = FileManager.default, model = browser.model, list = browser.list, base = root + "/hands"
         func write(_ path: String, _ text: String = "x", age: Double = 0) {
             let path = base + "/" + path
@@ -950,7 +958,6 @@ enum SelfTest {
             await check("and shows it") { !side.isCollapsed }
         }
         // The corner, with the mouse.
-        guard let screen = window.screen?.visibleFrame else { return }
         let before = window.frame, start = NSRect(x: screen.minX, y: screen.maxY - 520, width: 900, height: 500), room = screen.width - 910
         for (columns, preview) in [(false, false), (false, true), (true, false), (true, true)] {
             list.setColumns(columns)
@@ -1284,7 +1291,6 @@ enum SelfTest {
         await press("\u{1b}")
         await check("everything that can be used has a name") { nameless.isEmpty }
         nameless.forEach { print("      no name: \($0)") }
-        contrast()
     }
 
     private static var nameless: [String] = []
@@ -1309,31 +1315,6 @@ enum SelfTest {
         if let window { walk(window, 0) }
         checks += 1
         if seen > 5 { print("ok    looked at \(seen) elements of \(place)") } else { failures += 1; print("FAIL  only \(seen) elements in \(place)") }
-    }
-
-    /// WCAG asks for 4.5 to 1 for small text.
-    private static func contrast() {
-        func parts(_ colour: NSColor, on back: NSColor? = nil) -> [Double] {
-            let made = colour.usingColorSpace(.sRGB)!, alpha = Double(made.alphaComponent)
-            let own = [made.redComponent, made.greenComponent, made.blueComponent].map(Double.init)
-            guard let back, alpha < 1 else { return own }
-            return zip(own, parts(back)).map { $0 * alpha + $1 * (1 - alpha) }
-        }
-        func light(_ parts: [Double]) -> Double { zip(parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }, [0.2126, 0.7152, 0.0722]).map(*).reduce(0, +) }
-        var weak: [String] = []
-        for name in [NSAppearance.Name.aqua, .darkAqua] {
-            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
-                let back = NSColor.textBackgroundColor
-                for (what, colour) in [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red),
-                                       ("purple", Theme.purple), ("pink", Theme.pink), ("secondary", .secondaryLabelColor)] {
-                    let a = light(parts(colour, on: back)), b = light(parts(back)), ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
-                    if ratio < 4.5 { weak.append("\(what) in \(name == .aqua ? "light" : "dark"): \(String(format: "%.1f", ratio))") }
-                }
-            }
-        }
-        print("note  colours below 4.5 to 1: \(weak)")
-        checks += 1
-        if weak.contains(where: { !$0.hasPrefix("secondary") }) { failures += 1; print("FAIL  our own colours can be read") } else { print("ok    our own colours can be read") }
     }
 
     /// Files held over the window, as AppKit would describe them.

@@ -15,7 +15,11 @@ final class PreviewView: NSView {
 
     let title = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
-    let mode = NSSegmentedControl(labels: ["Read", "Source"], trackingMode: .selectOne, target: nil, action: nil)
+    let mode = {
+        let made = NSSegmentedControl(labels: ["Read", "Source"], trackingMode: .selectOne, target: nil, action: nil)
+        made.selectedSegmentBezelColor = Theme.accent
+        return made
+    }()
     let wrap = NSButton()
     let notice = CutNotice()
     private var noticeHeight: NSLayoutConstraint!
@@ -68,8 +72,7 @@ final class PreviewView: NSView {
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let bar = NSStackView(views: [title, detail, gap, wrap, mode])
         bar.spacing = 8
-        let line = NSBox()
-        line.boxType = .separator
+        let line = LineView()
 
         prose.isEditable = false
         prose.textContainerInset = NSSize(width: 18, height: 16)
@@ -209,7 +212,7 @@ final class PreviewView: NSView {
             let lines = diff.lines.map { line in
                 CodeView.Line(
                     old: line.old.map(String.init), number: line.new.map(String.init),
-                    tint: line.kind == .added ? Theme.green.withAlphaComponent(0.13) : line.kind == .removed ? Theme.red.withAlphaComponent(0.12)
+                    tint: line.kind == .added ? Theme.added : line.kind == .removed ? Theme.removed
                         : line.kind == .hunk ? Theme.wash : nil,
                     sign: line.kind == .added ? "+" : line.kind == .removed ? "−" : nil
                 )
@@ -229,8 +232,10 @@ final class PreviewView: NSView {
         case .message(let text, let more, let name):
             let styled = NSMutableAttributedString(string: text, attributes: [.font: Theme.font(13, .medium), .foregroundColor: Theme.secondary])
             if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: Theme.font(12), .foregroundColor: Theme.secondary])) }
+            let middle = NSMutableParagraphStyle()
+            middle.alignment = .center
+            styled.addAttribute(.paragraphStyle, value: middle, range: NSRange(location: 0, length: styled.length))
             message.attributedStringValue = styled
-            message.alignment = .center
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         }
         if case .quickLook = new {} else { quickLook?.previewItem = nil }
@@ -238,6 +243,8 @@ final class PreviewView: NSView {
         mode.isHidden = !isMarkdown
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
+        wrap.bezelColor = Settings.wrapsCode ? Theme.accent : nil
+        wrap.contentTintColor = Settings.wrapsCode ? Theme.onAccent : Theme.accentLine
         notice.show(cut)
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         detail.stringValue = facts.joined(separator: "  ·  ")
@@ -336,7 +343,7 @@ final class CutNotice: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.orange.withAlphaComponent(0.13).setFill()
+        Theme.notice.setFill()
         bounds.fill()
     }
 

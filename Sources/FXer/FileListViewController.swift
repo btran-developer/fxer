@@ -33,6 +33,9 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private let progress = ProgressStrip()
     var onLocationChange: (() -> Void)?
     var onSelectionChange: (() -> Void)?
+    /// What git says has changed.
+    var onWeather: ((Weather) -> Void)?
+    private var calming: Task<Void, Never>?
     var onShowHidden: (() -> Void)?
     var onDrop: ((Request) -> Void)?
     var onRenamed: ((FileItem, String) -> Void)?
@@ -84,7 +87,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         setUp(whole)
         drops.onSpring = { [weak self] in self?.model.open($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(cutDidChange), name: FileClipboard.didChange, object: nil)
-        addColumn(.name, "Name", width: 330, min: 160)
+        addColumn(.name, "Name", width: 290, min: 160)
         addColumn(.modified, "Date Modified", width: 170, min: 90)
         addColumn(.size, "Size", width: 80, min: 60)
         addColumn(.kind, "Kind", width: 150, min: 80)
@@ -149,6 +152,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         table.floatsGroupRows = false
         table.style = .inset
         table.rowHeight = Theme.rowHeight
+        table.backgroundColor = Theme.page
         table.allowsMultipleSelection = true
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.dataSource = self
@@ -269,6 +273,19 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             changesBar.show(changes.scope, status: changes.isRunning ? "Looking…" : count == 0 ? "" : model.status?.isTruncated == true ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files")
         }
         layoutBars()
+        updateWeather()
+    }
+
+    /// Between two projects git takes a moment to answer. The sky waits for that, and does not clear up in between.
+    private func updateWeather() {
+        calming?.cancel()
+        calming = nil
+        let new = Weather(model.status)
+        guard new == .still, model.status == nil, model.project?.isRepository == true else { onWeather?(new); return }
+        calming = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { onWeather?(.still) }
+        }
     }
 
     private func updateFilterStatus() {
@@ -682,6 +699,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        if let known = tableView.makeView(withIdentifier: SelectedRowView.id, owner: nil) as? SelectedRowView { return known }
+        let made = SelectedRowView()
+        made.identifier = SelectedRowView.id
+        return made
+    }
+
     func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
         let rows = pane(of: tableView).rows
         return rows.indices.contains(row) && rows[row].item == nil
@@ -803,6 +827,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             columns.panes.forEach { $0.stop(sparing: model) }
             columns.show([], active: nil, preview: nil, needsPreview: false)
             columnPreview.stop()
+            // The columns are gone, and with them the way that Tab took through them.
+            view.window?.recalculateKeyViewLoop()
             if hadFocus { view.window?.makeFirstResponder(whole.table) }
         }
     }
@@ -959,6 +985,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     /// The tab is closing.
     func stop() {
         nextTask?.cancel()
+        calming?.cancel()
         columns.panes.forEach { $0.stop(sparing: model) }
         columnPreview.stop()
     }

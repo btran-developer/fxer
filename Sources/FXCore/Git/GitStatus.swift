@@ -81,6 +81,7 @@ public struct GitStatus: Sendable, Equatable {
     /// Files, not entries: one that is staged and then changed again counts once.
     public var changeCount: Int { marks.count - unsureCount }
     public var unsureCount: Int { marks.values.count { $0 == .unsure } }
+    public var conflictCount: Int { marks.values.count { $0 == .conflicted } }
 
     public func mark(_ path: String) -> ChangeKind? { marks[path] }
     public func hasChanges(below folder: String) -> Bool { changedFolders.contains(folder) }

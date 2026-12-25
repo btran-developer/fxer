@@ -34,12 +34,12 @@ struct ShortcutsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     ForEach(columns[index]) { section in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(section.id).font(.headline)
+                            Text(section.id).font(Font(Theme.title(14)))
                             ForEach(section.rows, id: \.title) { row in
                                 HStack {
                                     Text(row.title).lineLimit(1)
                                     Spacer(minLength: 16)
-                                    Text(row.keys).monospacedDigit().foregroundStyle(.secondary)
+                                    Text(row.keys).monospacedDigit().foregroundStyle(Theme.quiet)
                                 }
                                 .font(.callout)
                                 .accessibilityElement(children: .combine)
@@ -51,6 +51,7 @@ struct ShortcutsView: View {
             }
         }
         .padding(28)
+        .background(Color(nsColor: Theme.page))
     }
 }
 
@@ -63,6 +64,8 @@ enum ShortcutsWindow {
         let made = window ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
         made.contentViewController = NSHostingController(rootView: ShortcutsView(sections: ShortcutsView.current()))
         made.title = "Keyboard Shortcuts"
+        made.titlebarAppearsTransparent = true
+        made.backgroundColor = Theme.page
         made.isReleasedWhenClosed = false
         made.tabbingMode = .disallowed
         if window == nil { made.center() }

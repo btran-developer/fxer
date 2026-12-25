@@ -29,6 +29,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private nonisolated static let favourites = "Favourites", volumes = "Volumes"
     private static let dragged = NSPasteboard.PasteboardType("dev.btran.fxer.place")
 
+    /// The rows have moved, or there are others.
+    var onLayout: (() -> Void)?
+
     var onDrop: ((Request, _ place: String) -> Void)?
 
     let table = PlacesTableView()
@@ -38,7 +41,10 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private var loading: Task<Void, Never>?
 
     override func loadView() {
-        table.style = .sourceList
+        // Not `.sourceList`, which brings a surface of its own. The sky is behind it.
+        table.style = .inset
+        table.backgroundColor = .clear
+        table.rowHeight = 28
         table.headerView = nil
         table.floatsGroupRows = false
         table.rowSizeStyle = .default
@@ -58,7 +64,27 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         scroll.fadesByMask = true
         scroll.documentView = table
         scroll.drawsBackground = false
-        view = scroll
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view = NSView(frame: NSRect(x: 0, y: 0, width: 190, height: 600))
+        view.addSubview(scroll)
+        // Below the toolbar, so that places never pass under its buttons.
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor), scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        onLayout?()
+    }
+
+    /// Where the last place on show ends, from the top of `other`.
+    func textEnd(in other: NSView) -> CGFloat {
+        guard !rows.isEmpty, let clip = table.enclosingScrollView?.contentView else { return 0 }
+        let end = table.convert(table.rect(ofRow: rows.count - 1), to: other).maxY
+        return min(end, clip.convert(clip.bounds, to: other).maxY)
     }
 
     override func viewDidLoad() {
@@ -100,6 +126,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         rows = new
         table.reloadData()
         highlight(currentPath)
+        onLayout?()
     }
 
     func highlight(_ path: String) {
@@ -116,12 +143,12 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
 
-    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
-        if case .header = rows[row] { true } else { false }
-    }
+    private func isHeader(_ row: Int) -> Bool { if case .header = rows[row] { true } else { false } }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PlaceRowView() }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
-        !self.tableView(tableView, isGroupRow: row)
+        !isHeader(row)
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
@@ -135,7 +162,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     // MARK: Drops
 
     /// The rows between the two headings.
-    private var favouriteRows: Range<Int> { 1..<max(1, rows.indices.dropFirst().first { self.tableView(table, isGroupRow: $0) } ?? rows.count) }
+    private var favouriteRows: Range<Int> { 1..<max(1, rows.indices.dropFirst().first { isHeader($0) } ?? rows.count) }
 
     private func path(at row: Int) -> String? {
         if rows.indices.contains(row), case .place(_, _, let path) = rows[row] { path } else { nil }
@@ -262,16 +289,18 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             // Not the cell's `textField`: AppKit would restyle it, too faint to read in dark mode.
             label.stringValue = title
             label.font = Theme.font(11, .semibold)
-            label.textColor = Theme.secondary
+            label.textColor = Theme.onSkySecondary
         case .place(let name, let symbol, let path):
             label.stringValue = name
-            cell.textField = label
+            label.textColor = Theme.onSky
+            label.setAccessibilityLabel(name)
             cell.toolTip = path
             let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
             icon.setAccessibilityElement(false)
             icon.translatesAutoresizingMaskIntoConstraints = false
             cell.addSubview(icon)
-            cell.imageView = icon
+            icon.contentTintColor = Theme.onSky
+            icon.symbolConfiguration = .init(pointSize: 13, weight: .regular)
             leading = label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 28)
             NSLayoutConstraint.activate([
                 icon.centerXAnchor.constraint(equalTo: cell.leadingAnchor, constant: 12),

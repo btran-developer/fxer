@@ -12,6 +12,8 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
+///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
+///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -19,6 +21,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --conflict /other/item
 ///     FXer --trash-check --folder /some/folder     one file through the real Trash and back
 ///     FXer --measure --folder /some/folder
+///     FXer --sky-check --folder /an/empty/temporary/folder      the weather and contrast part, without the keyboard
 ///     FXer --self-test --folder /an/empty/temporary/folder
 enum DevTools {
     static func runIfAsked() -> Bool {
@@ -35,7 +38,7 @@ enum DevTools {
         let output = value("--snapshot")
         let isSelfTest = arguments.contains("--self-test")
         let isTrashCheck = arguments.contains("--trash-check")
-        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--measure") else {
+        guard output != nil || isSelfTest || isTrashCheck || arguments.contains("--measure-palette") || arguments.contains("--measure-git") || arguments.contains("--soak") || arguments.contains("--sky-check") || arguments.contains("--measure") else {
             // A mistyped option must not start the real thing, with its real preferences.
             if let unknown = arguments.dropFirst().first(where: { $0.hasPrefix("--") }) { fail("unknown option \(unknown)") }
             return false
@@ -50,6 +53,7 @@ enum DevTools {
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
         Settings.showsColumns = arguments.contains("--columns")
+        Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil
         Settings.editor = nil
@@ -66,6 +70,11 @@ enum DevTools {
         Task {
             if isSelfTest { exit(await SelfTest.run(in: folder) ? 0 : 1) }
             if isTrashCheck { trashCheck(folder) }
+            if arguments.contains("--sky-check") {
+                await SkyCheck.run(AppDelegate.shared.openWindow(at: folder), in: PathTools.realPath(folder) ?? folder)
+                print("\(SkyCheck.checks - SkyCheck.failures) of \(SkyCheck.checks) checks passed")
+                exit(SkyCheck.failures == 0 ? 0 : 1)
+            }
             if let count = value("--measure-palette").flatMap({ Int($0) }) { await measurePalette(folder, count) }
             if let seconds = value("--soak").flatMap({ Int($0) }) { await soak(folder, seconds) }
             if arguments.contains("--measure-git") { await measureGit(folder) }
@@ -97,7 +106,13 @@ enum DevTools {
         let arguments = CommandLine.arguments
         func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
         var frame = browser.window?.contentView?.superview
-        if let width = value("--width").flatMap({ Double($0) }), let window = browser.window { window.setContentSize(NSSize(width: width, height: value("--height").flatMap { Double($0) } ?? 640)) }
+        let width = value("--width").flatMap { Double($0) }, height = value("--height").flatMap { Double($0) }
+        if width != nil || height != nil, let window = browser.window { window.setContentSize(NSSize(width: width ?? 980, height: height ?? 640)) }
+        if arguments.contains("--no-sidebar") { NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: browser.scene.children[0], from: nil) }
+        if arguments.contains("--tabs") {
+            AppDelegate.shared.openTab(at: PathTools.parent(of: folder) ?? "/", beside: browser.window)
+            browser.window?.makeKeyAndOrderFront(nil)
+        }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
@@ -143,6 +158,20 @@ enum DevTools {
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
             try? await Task.sleep(for: .seconds(1.5))
         }
+        if arguments.contains("--real") {
+            guard let window = arguments.contains("--panel") ? browser.previewPanel : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
+            // Takes the keyboard for a moment, so only when nobody is using the Mac.
+            if arguments.contains("--active") { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
+            if arguments.contains("--full-screen") { window.toggleFullScreen(nil); try? await Task.sleep(for: .seconds(3)) }
+            // Movements have to be over.
+            try? await Task.sleep(for: .seconds(1.2))
+            // With what floats above it: the palette, or the toolbar in full screen, which is a window of its own there.
+            let isWhole = arguments.contains("--full-screen") || arguments.contains("--whole")
+            guard let bitmap = isWhole ? wholePicture(of: browser.window!) : realPicture(of: window).map({ NSBitmapImageRep(cgImage: $0) }) else { fail("the window server gave no picture") }
+            do { try bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: output)) } catch { fail("\(error)") }
+            print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+            return
+        }
         guard let frame else { fail("nothing to draw") }
         let bitmap = draw(frame)
         let context = NSGraphicsContext(bitmapImageRep: bitmap)!
@@ -167,6 +196,26 @@ enum DevTools {
         guard let png = bitmap.representation(using: .png, properties: [:]) else { fail("no PNG") }
         do { try png.write(to: URL(filePath: output)) } catch { fail("\(error)") }
         print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
+    }
+
+    /// One of our own windows, which macOS allows without asking. The function is no longer in the SDK, so it is looked up by name.
+    private static func realPicture(of window: NSWindow) -> CGImage? {
+        typealias Function = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
+        // Only this window, without its shadow, at full resolution.
+        return unsafeBitCast(symbol, to: Function.self)(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 3)?.takeRetainedValue()
+    }
+
+    /// Put together by the window server, so that glass shows what is behind it. Only FXer's own windows.
+    private static func wholePicture(of main: NSWindow) -> NSBitmapImageRep? {
+        typealias Function = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), let top = NSScreen.screens.first?.frame.maxY else { return nil }
+        // From front to back, which is also the order in which these float.
+        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.intersects(main.frame) }
+        var numbers = (others + [main]).map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
+        let list = CFArrayCreate(nil, &numbers, numbers.count, nil)!
+        let area = CGRect(x: main.frame.minX, y: top - main.frame.maxY, width: main.frame.width, height: main.frame.height)
+        return unsafeBitCast(symbol, to: Function.self)(area, list, 1 << 3).map { NSBitmapImageRep(cgImage: $0.takeRetainedValue()) }
     }
 
     private static func snapshotConflict(_ folder: String, _ item: String, to output: String) async {
@@ -218,6 +267,29 @@ enum DevTools {
         let sorted = times.dropFirst().sorted()
         print(String(format: "rows: %d, first: %.1f ms, then median: %.1f ms, slowest: %.1f ms",
                      browser.model.items.count, times[0], sorted[sorted.count / 2], sorted.last!))
+
+        // One frame each: what dragging the window's corner and scrolling ask for.
+        func frames(_ what: String, _ step: (Int) -> Void) async {
+            var times: [Double] = []
+            for index in 0..<120 {
+                let begin = ContinuousClock.now
+                step(index)
+                browser.window?.displayIfNeeded()
+                CATransaction.flush()
+                times.append((ContinuousClock.now - begin) / .milliseconds(1))
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            times.sort()
+            print(String(format: "%@: median %.1f ms a frame, 95%%: %.1f ms, slowest: %.1f ms", what, times[60], times[114], times[119]))
+        }
+        guard let window = browser.window else { return }
+        let frame = window.frame
+        await frames("resizing") { index in
+            let more = CGFloat(index < 60 ? index : 120 - index) * 6
+            window.setFrame(NSRect(x: frame.minX, y: frame.minY, width: frame.width + more, height: frame.height + more / 2), display: true)
+        }
+        let list = browser.list.table
+        await frames("scrolling") { index in list.scroll(NSPoint(x: 0, y: CGFloat(index) * 400)) }
     }
 
     /// From opening a repository to its rows, and to git's answer showing in the header.
@@ -274,9 +346,28 @@ enum DevTools {
     }
 
     /// Left alone, with a list in one tab and columns in another, while something else changes the files.
+    /// The pictures that a window's layers hold, the largest first: what an idle window costs.
+    private static func pictures(in window: NSWindow) -> [(what: String, bytes: Int)] {
+        var found: [(String, Int)] = [], seen: Set<ObjectIdentifier> = []
+        func walk(_ layer: CALayer, _ owner: String) {
+            let owner = (layer.delegate as? NSView).map { String(describing: type(of: $0)) } ?? owner
+            if let contents = layer.contents as AnyObject?, seen.insert(ObjectIdentifier(contents)).inserted {
+                let scale = layer.contentsScale
+                found.append(("\(owner) \(Int(layer.bounds.width)) × \(Int(layer.bounds.height))\(layer.isHidden ? " hidden" : "")", Int(layer.bounds.width * scale * layer.bounds.height * scale) * 4))
+            }
+            layer.sublayers?.forEach { walk($0, owner) }
+        }
+        window.contentView?.superview?.displayIfNeeded()
+        if let layer = window.contentView?.superview?.layer { walk(layer, "window") }
+        return found.sorted { $0.1 > $1.1 }
+    }
+
     private static func soak(_ folder: String, _ seconds: Int) async -> Never {
         let browser = AppDelegate.shared.openWindow(at: folder, columns: false)
         AppDelegate.shared.openTab(at: folder, beside: browser.window)
+        try? await Task.sleep(for: .seconds(3))
+        let held = pictures(in: browser.window!)
+        print("pictures in the window: \(held.reduce(0) { $0 + $1.bytes } / 1_000_000) MB, the largest:", held.prefix(8).map { "\($0.what) \($0.bytes / 100_000 * 100) KB" }.joined(separator: ", "))
         browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setColumns(true)
         func spent() -> Double {
             var usage = rusage()

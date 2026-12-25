@@ -46,7 +46,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
     let field = NSSearchField()
     let table = NSTableView()
     let page = ManualTextView(usingTextLayoutManager: false)
-    private let pageScroll = NSScrollView()
+    private let pageScroll = QuietScrollView()
     private let nothing = NSTextField(wrappingLabelWithString: "")
     private var rows: [Row] = []
     private var place = Place(chapter: 0)
@@ -65,6 +65,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         window.contentMinSize = NSSize(width: 620, height: 380)
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
+        window.backgroundColor = Theme.page
         window.delegate = self
 
         let split = NSSplitViewController()
@@ -107,11 +108,10 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         table.dataSource = self
         table.delegate = self
         table.setAccessibilityLabel("Chapters")
-        let scroll = NSScrollView()
+        let scroll = QuietScrollView()
         scroll.documentView = table
         scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
+        scroll.fadesByMask = true
         nothing.font = Theme.font(12)
         nothing.textColor = Theme.secondary
         nothing.alignment = .center
@@ -141,7 +141,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
 
     private func reader() -> NSViewController {
         let layout = ManualLayout()
-        layout.fill = Theme.keyBox
+        layout.fill = Theme.wash
         layout.corner = Theme.pillCorner
         page.textContainer?.replaceLayoutManager(layout)
         page.isEditable = false
@@ -154,8 +154,6 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         page.delegate = self
         page.setAccessibilityLabel("Manual")
         pageScroll.documentView = page
-        pageScroll.hasVerticalScroller = true
-        pageScroll.autohidesScrollers = true
         pageScroll.drawsBackground = true
         pageScroll.backgroundColor = Theme.page
         let controller = NSViewController()
@@ -417,6 +415,13 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         if !isFilling { open(table.selectedRow) }
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        if let known = tableView.makeView(withIdentifier: SelectedRowView.id, owner: nil) as? SelectedRowView { return known }
+        let made = SelectedRowView()
+        made.identifier = SelectedRowView.id
+        return made
+    }
+
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let title: String, detail: String
         switch rows[row] {
@@ -480,7 +485,6 @@ private final class ManualCell: NSTableCellView {
         textField = title
         title.font = Theme.font(13)
         detail.font = Theme.font(11)
-        detail.textColor = Theme.secondary
         for label in [title, detail] {
             label.lineBreakMode = .byTruncatingTail
             label.setContentCompressionResistancePriority(.init(200), for: .horizontal)
@@ -506,5 +510,14 @@ private final class ManualCell: NSTableCellView {
         title.toolTip = name
         detail.stringValue = chapter
         detail.isHidden = chapter.isEmpty
+        showColours()
+    }
+
+    override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }
+
+    private func showColours() {
+        let isChosen = backgroundStyle == .emphasized
+        title.textColor = isChosen ? Theme.onAccent : Theme.text
+        detail.textColor = isChosen ? Theme.onAccentSecondary : Theme.secondary
     }
 }

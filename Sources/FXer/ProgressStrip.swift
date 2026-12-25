@@ -4,7 +4,7 @@ import FXCore
 /// Slides in above the path bar when an operation takes longer than a moment.
 final class ProgressStrip: NSView {
     private let label = NSTextField(labelWithString: "")
-    private let bar = NSProgressIndicator()
+    private let bar = RoundBar()
     private let stop = NSButton()
     private var height: NSLayoutConstraint!
     private var shown: OperationCenter.Active?
@@ -14,10 +14,8 @@ final class ProgressStrip: NSView {
         label.font = Theme.digits(11)
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        bar.style = .bar
-        bar.controlSize = .small
-        bar.minValue = 0
-        bar.maxValue = 1
+        label.textColor = Theme.text
+        stop.contentTintColor = Theme.secondary
         stop.image = NSImage(systemSymbolName: Theme.Icon.stop, accessibilityDescription: "Cancel")
         stop.isBordered = false
         stop.toolTip = "Cancel"
@@ -61,13 +59,8 @@ final class ProgressStrip: NSView {
         label.stringValue = text
         stop.setAccessibilityLabel("Cancel \(shown.title)")
         stop.isEnabled = !shown.control.isCancelled
-        if let fraction = progress.fraction, fraction < 1 {
-            bar.isIndeterminate = false
-            bar.doubleValue = fraction
-        } else {
-            bar.isIndeterminate = true
-            bar.startAnimation(nil)
-        }
+        // Working out how much there is, or finishing up.
+        bar.fraction = progress.fraction.flatMap { $0 < 1 ? $0 : nil }
     }
 
     @objc private func cancel() { shown?.control.cancel() }

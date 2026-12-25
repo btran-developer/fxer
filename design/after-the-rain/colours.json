@@ -1,0 +1,80 @@
+{
+ "light": {
+  "sky": [
+   "#86b7df",
+   "#b9dbef",
+   "#f6f2e2"
+  ],
+  "ink": "#12304a",
+  "mut": "#254560",
+  "sheet": "#fbfdfe",
+  "line": "#dbe7ef",
+  "tx": "#16293a",
+  "tx2": "#50677a",
+  "sel": "#1f6db2",
+  "selt": "#ffffff",
+  "selt2": "#e3f0fb",
+  "acc": "#a65c00",
+  "mark": "#2f7cba",
+  "pill": "rgba(255,255,255,.5)",
+  "cl": [
+   "#9dbdd6",
+   "#ffffff",
+   "#d9e8f2"
+  ],
+  "f1": "#5ba3dc",
+  "f2": "#a6d5f5",
+  "f3": "#3d86c2",
+  "hov": "#eaf3fa",
+  "panel": "#f7fbfd",
+  "ray": "#fff6d2",
+  "org": "#a85500",
+  "grn": "#1e7a34",
+  "teal": "#0b6e7f",
+  "blue": "#2459b8",
+  "red": "#bc2424",
+  "pink": "#a32c6b",
+  "add": "#e2f3e8",
+  "rem": "#fbe6e6",
+  "code": "#edf4f9"
+ },
+ "dark": {
+  "sky": [
+   "#0c1a29",
+   "#163248",
+   "#2f6076"
+  ],
+  "ink": "#eaf4fb",
+  "mut": "#b3cad9",
+  "sheet": "#0f1b27",
+  "line": "#22384a",
+  "tx": "#e8f1f7",
+  "tx2": "#9db3c3",
+  "sel": "#236ca7",
+  "selt": "#ffffff",
+  "selt2": "#ebf5fd",
+  "acc": "#ffc766",
+  "mark": "#8ecbee",
+  "pill": "rgba(255,255,255,.1)",
+  "cl": [
+   "#1e4056",
+   "#5b8ba3",
+   "#336077"
+  ],
+  "f1": "#4a93c9",
+  "f2": "#8ecbee",
+  "f3": "#2f6f9f",
+  "hov": "#172838",
+  "panel": "#13222f",
+  "ray": "#b9e2f7",
+  "org": "#f0a35e",
+  "grn": "#6ccb7f",
+  "teal": "#62c3d3",
+  "blue": "#82aef5",
+  "red": "#f58787",
+  "pink": "#f08fbe",
+  "add": "#143229",
+  "rem": "#3a1f28",
+  "code": "#1a2c3c"
+ }
+}

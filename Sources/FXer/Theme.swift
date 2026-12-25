@@ -1,12 +1,13 @@
 import AppKit
 import FXCore
+import SwiftUI
 
 /// Everything that decides how FXer looks and moves: colours, type, sizes, icons and timing.
-/// A new look replaces what is in here, and no other file. Names say what a thing is for, not what it looks like.
+/// A new look replaces what is in here, and the shapes in `Artwork`. Names say what a thing is for, not what it looks like.
 enum Theme {
     // MARK: Colours
 
-    /// One for light and one for dark mode. Text colours need 4.5 to 1 on `page`; the self-test measures it.
+    /// One for light and one for dark mode. Text colours need 4.5 to 1 on what is behind them; the self-test measures it.
     static func colour(_ light: UInt32, _ dark: UInt32) -> NSColor {
         func make(_ hex: UInt32) -> NSColor {
             NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
@@ -14,31 +15,106 @@ enum Theme {
         return NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? make(dark) : make(light) }
     }
 
-    static let text = NSColor.labelColor
-    static let secondary = NSColor.secondaryLabelColor
-    static let tertiary = NSColor.tertiaryLabelColor
+    static let text = colour(0x16293A, 0xE8F1F7)
+    static let secondary = colour(0x50677A, 0x9DB3C3)
+    /// For what matters least, still easy to read.
+    static let tertiary = colour(0x5E7586, 0x8AA1B2)
     /// Buttons, and whatever is chosen.
-    static let accent = NSColor.controlAccentColor
-    /// On a selected row.
-    static let onAccent = NSColor.alternateSelectedControlTextColor
-    /// Behind lists and text.
-    static let page = NSColor.textBackgroundColor
+    static let accent = colour(0x1F6DB2, 0x236CA7)
+    /// On a selected row, and what stands back on it.
+    static let onAccent = NSColor.white
+    static let onAccentSecondary = colour(0xE3F0FB, 0xEBF5FD)
+    /// A selected row while the keyboard is elsewhere.
+    static let chosen = colour(0xD6E3ED, 0x22394C)
+    /// Behind lists and text: the sheet in front of the sky.
+    static let page = colour(0xFBFDFE, 0x0F1B27)
     /// Behind what floats above them.
-    static let panel = NSColor.controlBackgroundColor
-    /// Behind the palette. The label colour is a little transparent, and the list must not shine through.
-    static let palette = NSColor(name: nil) { look in
-        var made = NSColor.controlBackgroundColor
-        look.performAsCurrentDrawingAppearance { made = NSColor.controlBackgroundColor.blended(withFraction: 0.04, of: .labelColor)?.withAlphaComponent(1) ?? made }
+    static let panel = colour(0xF7FBFD, 0x13222F)
+    static let palette = panel
+    static let line = colour(0xDBE7EF, 0x22384A)
+    static let shadow = NSColor(name: nil) { ($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.black : colour(0x12304A, 0)).withAlphaComponent($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.45 : 0.22) }
+    static let wash = colour(0xEAF3FA, 0x172838)
+    /// Behind code in a text.
+    static let code = colour(0xEDF4F9, 0x1A2C3C)
+    /// Arrows, borders and other lines that mean something.
+    static let accentLine = colour(0x1F6DB2, 0x8ECBEE)
+    /// The warm one, for Run and the sun.
+    static let warm = colour(0xA65C00, 0xFFC766)
+    /// Drops of rain.
+    static let mark = colour(0x2F7CBA, 0x8ECBEE)
+    static let added = colour(0xE2F3E8, 0x143229)
+    static let removed = colour(0xFBE6E6, 0x3A1F28)
+    /// How much of its own colour is behind a badge's text.
+    static let badge = 0.15
+    static let badgeOnAccent = NSColor.black.withAlphaComponent(0.2)
+    /// Behind a word of warning in `orange`.
+    static let notice = colour(0xFCF0DE, 0x33291E)
+
+    /// `secondary`, for SwiftUI.
+    static let quiet = Color(nsColor: secondary)
+
+    // On the sky.
+    static let onSky = colour(0x12304A, 0xEAF4FB)
+    static let onSkySecondary = colour(0x1D3C56, 0xD6E4ED)
+    /// Behind a chosen place.
+    static let onSkyPill = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white.withAlphaComponent(0.1) : .white.withAlphaComponent(0.5) }
+    /// In place of the sky, with the scenery off.
+    static let plainSky = colour(0xE3EEF6, 0x1A2D3D)
+
+    /// A folder: its back, its front and the light on it.
+    static let folder = (back: colour(0x3D86C2, 0x2F6F9F), front: colour(0x5BA3DC, 0x4A93C9), light: colour(0xA6D5F5, 0x8ECBEE))
+    /// The same in a chosen row, where blue on blue would be lost.
+    static let chosenFolder = (back: colour(0x9CD0F2, 0x9CD0F2), front: colour(0xD5ECFB, 0xD5ECFB), light: colour(0xFFFFFF, 0xFFFFFF))
+
+    /// The cloud in empty folders, on the sheet and not on the sky.
+    static let messageCloud = [colour(0x8FB4D1, 0x2B4A60), colour(0xB9D3E7, 0x3F667D), colour(0xDCEAF5, 0x5B8BA3)]
+    static let messageRay = colour(0xFFF0BF, 0x24394A)
+
+    /// One kind of weather, by day or by night.
+    struct Sky {
+        /// At the top, at 55 % and at the bottom.
+        var stops: [NSColor]
+        /// Shade, middle and light.
+        var cloud: [NSColor]
+        var ray = NSColor.clear
+        var sun: NSColor?
+        var streak = NSColor.clear
+        /// Light text is needed on it, also by day.
+        var isDark = false
+    }
+
+    static func sky(_ weather: Weather, night: Bool) -> Sky {
+        func all(_ hexes: UInt32...) -> [NSColor] { hexes.map { colour($0, $0) } }
+        switch (weather, night) {
+        case (.clear, false):
+            return Sky(stops: all(0x62AAE4, 0xA9D6F4, 0xFDF3D6), cloud: all(0xB9D6EC, 0xE4F0F8, 0xFFFFFF), ray: colour(0xFFF6D2, 0).withAlphaComponent(0.45), sun: colour(0xFFF3BF, 0))
+        case (.rain, false):
+            return Sky(stops: all(0x86B7DF, 0xB9DBEF, 0xF6F2E2), cloud: all(0x9DBDD6, 0xD9E8F2, 0xFFFFFF), streak: .white.withAlphaComponent(0.7))
+        case (.storm, false):
+            // Darker than in the design, where the sidebar could not be read.
+            return Sky(stops: all(0x3C5269, 0x486079, 0x506980), cloud: all(0x33475B, 0x566F86, 0x6F889D), streak: .white.withAlphaComponent(0.55), isDark: true)
+        case (.still, false):
+            return Sky(stops: all(0x9CC6E6, 0xCFE6F3, 0xEEF4F2), cloud: all(0xC3DBEA, 0xE6F0F6, 0xFFFFFF))
+        case (.clear, true):
+            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x1E4056, 0x336077, 0x5B8BA3), ray: colour(0, 0xB9E2F7).withAlphaComponent(0.1), sun: colour(0, 0xE6F1F8), isDark: true)
+        case (.rain, true):
+            return Sky(stops: all(0x0C1A29, 0x163248, 0x2F6076), cloud: all(0x1E4056, 0x336077, 0x5B8BA3), streak: colour(0, 0xA9D3EA).withAlphaComponent(0.7), isDark: true)
+        case (.storm, true):
+            return Sky(stops: all(0x0A1119, 0x172431, 0x2E4150), cloud: all(0x16232F, 0x2A3D4D, 0x435A6C), streak: colour(0, 0xA9C3D6).withAlphaComponent(0.6), isDark: true)
+        case (.still, true):
+            return Sky(stops: all(0x0E1D2D, 0x19364C, 0x30596D), cloud: all(0x1F4055, 0x305A70, 0x4F7D94), isDark: true)
+        }
+    }
+
+    static func skyAfterRain(night: Bool) -> Sky {
+        var made = sky(.rain, night: night)
+        made.ray = sky(.clear, night: night).ray
         return made
     }
-    static let line = NSColor.separatorColor
-    static let wash = NSColor.quaternarySystemFill
-    /// Behind keys in the manual.
-    static let keyBox = NSColor.labelColor.withAlphaComponent(0.08)
 
     // For git, stacks and code.
-    static let orange = colour(0xA85500, 0xF0A35E)
-    static let green = colour(0x1E7A34, 0x6CCB7F)
+    static let orange = colour(0x9A4D00, 0xF0A35E)
+    static let green = colour(0x1C7230, 0x6CCB7F)
     static let teal = colour(0x0B6E7F, 0x62C3D3)
     static let blue = colour(0x2459B8, 0x82AEF5)
     static let red = colour(0xBC2424, 0xF58787)
@@ -87,7 +163,28 @@ enum Theme {
     static func digits(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: weight) }
     static func code(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedSystemFont(ofSize: size, weight: weight) }
 
+    /// Titles: of the window, of What Changed, of messages in empty folders. The system's rounded font where ours is missing.
+    static func title(_ size: CGFloat) -> NSFont {
+        if hasTitleFont, let font = NSFont(name: titleFont, size: size) { return font }
+        let system = NSFont.systemFont(ofSize: size, weight: .bold)
+        return system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? system
+    }
+
+    private static let titleFont = "ZenMaruGothic-Bold"
+    /// Known to this app only, and not installed on the Mac.
+    static let hasTitleFont: Bool = {
+        guard let file = Bundle.main.url(forResource: titleFont, withExtension: "ttf", subdirectory: "Fonts") else { return false }
+        return CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+    }()
+
     // MARK: Sizes
+
+    /// The sheet that holds everything but the sidebar and the toolbar.
+    static let sheetCorner: CGFloat = 14
+    static let sheetMargin: CGFloat = 8
+    static let rowCorner: CGFloat = 7
+    static let rowInset: CGFloat = 6
+    static let buttonHeight: CGFloat = 24
 
     static let rowHeight: CGFloat = 26
     static let rowIcon: CGFloat = 18
@@ -109,6 +206,16 @@ enum Theme {
     static let glide = 0.19
     static let pop = 0.32
     static let textFade = 0.15
+    /// From one kind of weather to another.
+    static let weatherFade = 1.0
+
+    // MARK: Scenery
+
+    /// How much of the artwork shows with the scenery set to Soft, and in a window that isn't in use.
+    static let soft: Float = 0.4
+    static let inactive: Float = 0.7
+    /// Between text and the clouds that make way for it.
+    static let cloudGap: CGFloat = 14
 
     // MARK: Icons, by the names of SF Symbols
 
@@ -118,10 +225,13 @@ enum Theme {
         static let up = "arrow.up"
         static let unfolded = "chevron.down"
         static let internalDisk = "internaldrive"
-        static let allClean = "checkmark.seal"
+        static let allClean = "sun.max"
         static let applications = "square.grid.2x2"
         static let branch = "arrow.triangle.branch"
-        static let clean = "checkmark"
+        static let clear = "sun.max.fill"
+        static let rain = "cloud.rain.fill"
+        static let storm = "cloud.bolt.fill"
+        static let drop = "drop.fill"
         static let columns = "rectangle.split.3x1"
         static let command = "command"
         static let desktop = "menubar.dock.rectangle"
@@ -147,6 +257,7 @@ enum Theme {
         static let manual = "book"
         static let missingFolder = "questionmark.folder"
         static let moved = "arrow.right.doc.on.clipboard"
+        static let clouds = "cloud"
         static let next = "chevron.right"
         static let preview = "sidebar.trailing"
         static let problem = "exclamationmark.triangle"

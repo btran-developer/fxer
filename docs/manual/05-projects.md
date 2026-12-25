@@ -12,6 +12,22 @@ In a project, a slim bar above the files shows its name, what it is made with, t
 
 FXer only reads git. To commit, pull or switch branches, use your terminal or editor.
 
+## The weather behind your files
+<!-- find: sky, scenery, clouds, rain, storm, sun, moon, background, theme, turn off, distracting -->
+
+The sky behind the sidebar and the toolbar shows how your project is doing.
+
+| Sky | Meaning |
+| --- | --- |
+| Clear, with the sun out | Nothing to commit |
+| Light rain | Some changes are not committed yet |
+| Storm | Files are in conflict and need your decision |
+| Still, with a few clouds | You are not in a project, or git can’t tell |
+
+In dark mode it is the same weather at night. The project bar always says the same in words.
+
+If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
+
 ## Go to another worktree
 <!-- find: worktrees, checkout, switch branch, change branch, parallel -->
 
@@ -42,7 +58,7 @@ To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy
 ⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use the agent or git.
 
 ## The letters beside files
-<!-- find: M, A, U, R, D, badge, status, marks, dot, question mark, colours, symbols -->
+<!-- find: M, A, U, R, D, badge, status, marks, dot, drop, question mark, colours, symbols -->
 
 | Mark | Meaning |
 | --- | --- |
@@ -52,7 +68,7 @@ To tell an agent about a file, press ⇧⌘C and paste the path. **Edit ▸ Copy
 | R | Renamed |
 | D | Deleted. You see these in What Changed |
 | ! | In conflict, and needs your decision |
-| Dot | Something inside this folder changed |
+| Drop of rain | Something inside this folder changed |
 | ? | FXer can’t tell. This happens with some Git LFS files |
 
 In a folder full of projects, each project has a small badge for its main language, such as JS, Py or Rs. **JS +1** means there is one more. Point at the badge to read them all.

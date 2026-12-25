@@ -105,6 +105,15 @@ final class QuietCell: NSTableCellView {
         label.setAccessibilityLabel("\(text), \(isExpanded ? "unfolded" : "folded"): \(names)")
     }
 
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            let isChosen = backgroundStyle == .emphasized
+            label.textColor = isChosen ? Theme.onAccent : Theme.secondary
+            arrow.contentTintColor = label.textColor
+            trash.contentTintColor = isChosen ? Theme.onAccent : Theme.blue
+        }
+    }
+
     @objc private func toggle() { onToggle?() }
     @objc private func moveToTrash() { onTrash?() }
 }

@@ -31,8 +31,7 @@ final class FilterBar: NSView, NSSearchFieldDelegate {
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
 
-        let line = NSBox()
-        line.boxType = .separator
+        let line = LineView()
         let stack = NSStackView(views: [field, subfolders, status, spinner])
         stack.spacing = 12
         stack.setCustomSpacing(14, after: subfolders)

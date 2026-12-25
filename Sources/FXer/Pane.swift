@@ -35,8 +35,6 @@ final class Pane: NSView, BrowserModelDelegate {
         super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 400))
         table.pane = self
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
         scroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scroll)
         // The divider has a strip of its own, where no scroll bar can cover it.
@@ -62,6 +60,10 @@ final class Pane: NSView, BrowserModelDelegate {
                 note.centerXAnchor.constraint(equalTo: scroll.centerXAnchor), note.topAnchor.constraint(equalTo: topAnchor, constant: 28),
             ])
         }
+        scroll.contentView.postsFrameChangedNotifications = true
+        for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(viewDidMove), name: name, object: scroll.contentView)
+        }
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -74,6 +76,16 @@ final class Pane: NSView, BrowserModelDelegate {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    private var rightEdge: CGFloat = 0
+    /// Chosen rows end where the list does.
+    @objc private func viewDidMove() {
+        let edge = scroll.contentView.bounds.maxX
+        guard edge != rightEdge else { return }
+        rightEdge = edge
+        guard table.selectedRow >= 0 else { return }
+        table.enumerateAvailableRowViews { row, _ in if row.isSelected { row.needsDisplay = true } }
+    }
 
     var isStrip: Bool { !strip.isHidden }
 
@@ -132,7 +144,9 @@ final class Pane: NSView, BrowserModelDelegate {
         if let measured { return measured }
         let longest = rows.compactMap(\.item).sorted { $0.name.utf16.count > $1.name.utf16.count }.prefix(20)
         let font = Theme.font(13)
-        let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width }.max() ?? 120
+        // Folders of projects have a mark after their name.
+        let mark: CGFloat = model.project == nil ? StackPill.widest + Theme.rowGap : 0
+        let widest = longest.map { ($0.name as NSString).size(withAttributes: [.font: font]).width + ($0.isFolder ? mark : 0) }.max() ?? 120
         // Icon, gaps, the mark, the arrow and the table's own margins.
         let width = min(max(widest.rounded(.up) + 98 + ColumnDivider.width, Theme.columnWidths.lowerBound), Theme.columnWidths.upperBound)
         measured = width
@@ -160,7 +174,7 @@ final class ColumnDivider: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override func draw(_ dirtyRect: NSRect) {
-        (isHovered ? Theme.accent : Theme.line).setFill()
+        (isHovered ? Theme.accentLine : Theme.line).setFill()
         let thickness: CGFloat = isHovered ? 2 : 1
         NSRect(x: bounds.maxX - (isHovered ? 5.5 : 5), y: 0, width: thickness, height: bounds.height).fill()
     }
@@ -214,15 +228,13 @@ final class ColumnStrip: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        (isTarget ? Theme.accent.withAlphaComponent(0.25) : isHovered ? Theme.text.withAlphaComponent(0.08) : Theme.wash).setFill()
+        (isTarget ? Theme.accent : isHovered ? Theme.chosen : Theme.wash).setFill()
         bounds.fill()
         Theme.line.setFill()
         NSRect(x: bounds.maxX - 1, y: 0, width: 1, height: bounds.height).fill()
-        let colour = isHovered ? Theme.text : Theme.secondary
-        let setting = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(hierarchicalColor: colour))
-        if let icon = NSImage(systemSymbolName: Theme.Icon.folder, accessibilityDescription: nil)?.withSymbolConfiguration(setting) {
-            icon.draw(in: NSRect(x: (bounds.width - icon.size.width) / 2, y: 10, width: icon.size.width, height: icon.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        }
+        let colour = isTarget ? Theme.onAccent : isHovered ? Theme.text : Theme.secondary
+        let icon = isTarget ? Pictures.chosenFolder : Pictures.folder, size: CGFloat = 16
+        icon.draw(in: NSRect(x: (bounds.width - size) / 2, y: 9, width: size, height: size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.font(12, .medium), .foregroundColor: colour, .paragraphStyle: style]
@@ -269,6 +281,7 @@ final class ColumnsView: NSView {
 
     init() {
         super.init(frame: .zero)
+        wantsLayer = true
         clipsToBounds = true
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -279,7 +292,10 @@ final class ColumnsView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
-    override func draw(_ dirtyRect: NSRect) { Theme.page.setFill(); bounds.fill() }
+    /// A colour for its layer, which costs nothing. A drawn one would be a picture as large as the window.
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() { layer?.backgroundColor = Theme.page.cgColor }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); needsDisplay = true }
 
     /// - Parameter active: the column in use, which keeps its room.
     func show(_ new: [Pane], active: Pane?, preview: NSView?, needsPreview: Bool) {

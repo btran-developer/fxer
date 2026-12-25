@@ -40,6 +40,8 @@ final class StackMarks {
 final class StackPill: NSView {
     private var text = "", more = "", colour = Theme.secondary
     private var width: NSLayoutConstraint!
+    /// With others beside it.
+    static let widest: CGFloat = 38
     private static let font = Theme.font(9.5, .bold), quiet = Theme.digits(9.5, .medium)
     var isOnBlue = false { didSet { if isOnBlue != oldValue { needsDisplay = true } } }
 
@@ -48,7 +50,7 @@ final class StackPill: NSView {
         self.text = text
         more = others > 0 ? " +\(others)" : ""
         if width == nil { width = widthAnchor.constraint(equalToConstant: 22); width.isActive = true }
-        width.constant = others > 0 ? 38 : 22
+        width.constant = others > 0 ? Self.widest : 22
         self.colour = colour
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
@@ -57,8 +59,11 @@ final class StackPill: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let colour = isOnBlue ? Theme.onAccent : colour
-        colour.withAlphaComponent(isOnBlue ? 0.25 : 0.15).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: Theme.pillCorner, yRadius: Theme.pillCorner).fill()
+        let shape = NSBezierPath(roundedRect: bounds, xRadius: Theme.pillCorner, yRadius: Theme.pillCorner)
+        // As on the sheet, also in a row that is chosen while the keyboard is elsewhere.
+        if !isOnBlue { Theme.page.setFill(); shape.fill() }
+        (isOnBlue ? Theme.badgeOnAccent : colour.withAlphaComponent(Theme.badge)).setFill()
+        shape.fill()
         let font = Self.font
         let text = NSMutableAttributedString(string: text, attributes: [.font: font, .foregroundColor: colour])
         text.append(NSAttributedString(string: more, attributes: [.font: Self.quiet, .foregroundColor: isOnBlue ? colour : Theme.secondary]))

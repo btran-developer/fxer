@@ -11,6 +11,9 @@ overwritten, and what gets replaced or removed goes to the Trash.
 and **Run** starts the project's own commands in your terminal, only when you pick one. Generated folders
 fold into one quiet row with their size. Small letters show what git thinks of each file.
 
+**The sky tells you how the project is.** It rains while there are changes to commit, and clears up when there are none.
+Conflicts bring a storm. Settings can soften the scenery or turn it off.
+
 **⌘G shows what changed**, and Space or the preview beside the list (⇧⌘P) shows the difference.
 Space also shows code in colour, Markdown as a page and JSON laid out.
 
@@ -58,6 +61,8 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | `scripts/build.sh` | Release build. `--debug` adds the developer launch options, `--open` starts it. |
 | `scripts/test.sh` | Unit tests. |
 | `scripts/ui-test.sh` | Drives the real window with key events. FXer comes to the front for a few seconds. |
+| `scripts/sky-check.sh` | Checks the weather, and the contrast of text on it. Needs no keyboard. |
+| `scripts/snapshot.sh` | Takes a picture of the app, in a debug copy with preferences of its own. |
 | `scripts/make-worktree-sample.sh` | A small made-up repository with three worktrees, to try the worktree menu with. |
 | `scripts/bench.sh` | Times opening a folder and a repository of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
 | `scripts/sample-project.sh` | Makes a small made-up project, for screenshots. |
