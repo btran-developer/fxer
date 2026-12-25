@@ -1,0 +1,117 @@
+# Lessons
+
+For agents. Traps that cost this project a bug, a wrong release or an hour. CLAUDE.md has the rules; this file has what goes wrong and why.
+
+**Use:** read "Always", then only the sections for what you are about to touch.
+**Add:** when something surprised you, was reported by a person after the tests passed, or took a second try. Put it under what somebody would be
+touching, in this form: what happens → why → **do**. (evidence: commit, file or test). Mark a guess as a guess. Correct an entry that turned out
+wrong instead of adding a second one. Leave out what the code already shows, personal names and paths, and task history.
+
+## Always
+
+- **Fix the class of a bug, not the reported place.** 0.7.1 cured the stuck pointer at the window's edges only; the same cause was live at the sidebar,
+  the columns, the headings and text, and the person found it the same day. → **Do:** name the cause, search for everything else it reaches,
+  and test each of those before saying "fixed". (780afcd, 3803798, 12d87de)
+- **A passing test proves only what it asks.** 0.7.0 and 0.7.1 passed every check that was run, and the person saw a fault in each the same day. → **Do:** make the new check fail
+  on the old code first, and say in the report what was not tested, by name. (cb15630, 7ed5692)
+- **A run with a missing section looks like a pass.** One part of the self-test left without a word after the window was built differently.
+  → **Do:** fail when something needed is not found, and compare the number of checks with the last run. (f13a391)
+- **Checks that aren't in the release list don't get run.** 0.7.0 went out with a window that couldn't get narrow, because `--edges` was not run.
+  → **Do:** before a release: `test.sh`, `check-manual.sh`, `ui-test.sh`, `sky-check.sh`, `FXer --edges`, `FXer --edges-on-screen`, `bench.sh`. (7ed5692)
+- **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
+  both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
+- **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; the fault was found
+  only on the person's screen. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
+- **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
+  a press with the arrows showing dragged a folder.
+
+## The pointer (cursors)
+
+- `NSCursor.current` is what the app asked for, not what is on the screen. The two can differ after a drag. → **Do:** judge by `NSCursor.currentSystem`,
+  which needs the real screen; hidden tests can't show this. (cb15630, 33389e4)
+- A tracking area with `.cursorUpdate` over the whole window receives the message that would have restored the arrow, so every leftover pointer
+  stays. → **Do:** whoever owns such an area must restore the arrow for all pointers, not only its own. (12d87de, `EdgeResizer.clearLeftover`)
+- `invalidateCursorRects` can bring the resize arrows back. `resetCursorRects` cures them when they are stuck, and brings them back at the upper
+  corners when they aren't. → **Do:** call it only after `currentSystem` says they are still there. (cb15630, a2336b7)
+- `mouseExited` doesn't always come: not when the pointer jumps, nor when another window or app comes in front. → **Do:** look again for as long as a
+  special pointer shows. (780afcd)
+- The area that shows a pointer and the area that takes the click drift apart when two pieces of code decide. → **Do:** decide both by `hitTest`.
+  (3803798, `Dividing`)
+- A made-up `mouseMoved` event given to a text view's `cursorUpdate(with:)` throws, and the app can crash. → **Do:** make it with
+  `NSEvent.enterExitEvent(with: .cursorUpdate, …)`. (3803798)
+- A text view has a tracking area of its own and sets the text pointer over a neighbour's grip, after everybody else. A hidden test that calls only
+  our own handler can't see it. → **Do:** keep text clear of a grip, and try it with the real pointer. (0.7.2, `ManualWindow`)
+
+## Windows, split views and layout (AppKit)
+
+- A bar that can't get narrower keeps the whole window wide, even while hidden. → **Do:** let its parts give way, and run `--edges`. (7ed5692)
+- A split view's divider can have a drawn line of zero width, so a grip computed from that line silently falls back to AppKit's narrow one.
+  → **Do:** test how wide the grip really is, not only that pointer and click agree. (0.7.2, `GripSplitView`)
+- Two places that measure a grid's width differently invalidate its layout for ever. → **Do:** measure it once. (`IconGrid`)
+- Setting one `column.width` in code after a drag can make a table wider than its view, because AppKit already gave the space to the last column.
+  → **Do:** put all widths back. (0.7.2, `EdgeCheck`)
+- `NSSplitViewController` denies `toggleSidebar` unless the sidebar is AppKit's own kind, so menu, keys and button go dead without an error.
+  → **Do:** override `responds(to:)` and the validation, as `PlacesSplit` does. (ff827d0)
+- Hiding a view that has the keyboard hands it to the neighbour, which here opened the neighbour's folder. → **Do:** move the keyboard first. (cbdd5fa)
+- AppKit's Tab order runs through its own passing views; when one goes, the rest can't be reached. → **Do:** see `recalculateKeyViewLoop` in
+  `BrowserWindow`. (de9d01d)
+- A collection view can't be its own delegate: AppKit hands the question back to it for ever. (`IconGrid.swift`)
+- In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d)
+- A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
+
+## Keyboard and timing
+
+- Keys arrive faster than the disk answers. A key that acts on "what is selected" may then act one folder higher, and ⌘⌫ trashes the wrong thing.
+  → **Do:** queue the step until the rows are there, and select nothing in between. Test with queued keys and a slow reader. (00bf1f9, 3de0673)
+- In a search with late results, Return may open a row that only just took the place of another. → **Do:** tie Return to what was shown when it was
+  pressed. (c48072b, a466123)
+- Letters strewn over a long path beat a real name. → **Do:** rank by the name itself, and test with long temporary paths. (3b2bed9)
+- macOS keeps ⌘? for the Help menu and takes it from any menu item that has it, silently. → **Do:** press new shortcuts through the queue
+  (`queued: true`) in the self-test. (ee3e610)
+- An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
+
+## Files
+
+- A name that only changes its case is the same file for the disk, a different one for a string comparison. (f868f84)
+- A file can keep changing while it is copied, and a folder can take a file's place. → **Do:** compare fingerprints before and after, and report
+  what couldn't be done. (f868f84, 832167b)
+- An unreadable or half-read list must never pass for an empty one: something is then "deleted" or overwritten. (f868f84, `Disk`)
+- Just reading a file that is only in iCloud downloads it. → **Do:** check `SF_DATALESS` and set the thread's I/O policy, as `Disk` and `SmallFile` do.
+- Looking into Documents, Desktop or Downloads makes macOS ask for permission. → **Do:** leave them out where nobody asked, as `TreeWalker` does.
+- Swift joins an accent with the character before it, also a slash or a space. → **Do:** cut paths and git's output by bytes. (`PathTools`, `GitStatus`)
+- Disk events carry real paths: `/private/tmp`, never `/tmp`. → **Do:** compare by `PathTools.realPath`. (`FolderWatcher`, `Worktree`)
+
+## Shell scripts and other programs
+
+- In POSIX `sh`, a failed redirection on `exec` ends the script at once, without a word. → **Do:** use `command exec` and check the result. (9fcafc1)
+- An app started from the Dock knows only macOS's own PATH. → **Do:** ask through `LoginPath`.
+- `tar` gets names with accents wrong without a UTF-8 `LC_ALL`. (`ToolRun`)
+- A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
+- Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
+
+## Building and testing
+
+- Compiling needs macOS: Linux containers have no Swift for this, so a change made there is unbuilt until a Mac has built it. Say so.
+- Merging two green branches can give code that doesn't build, or lose half of a change in the window's code. → **Do:** build and run every check on
+  the merge itself. (1b7393e, f13a391)
+- `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
+- `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
+- AppKit's mouse loops (split views, resizing) run inside a Swift task crash later, when the window closes. → **Do:** start them from
+  `RunLoop.main.perform`, with the rest of the drag already in the queue. (`EdgeCheck.swift`)
+- A window that was never shown has no number, ignores `sendEvent` and has no real pointer. → **Do:** hand events to the view or `EdgeResizer`
+  directly, and name what this leaves unproven.
+- Hidden windows have no text input: Return and Escape reach a field only through `doCommand`. (`SelfTestNewer`)
+- `scripts/env.sh` can be sourced from bash only, not from zsh.
+- Crashing test copies make macOS ask the person whether to reopen their windows. The next test copy then hangs.
+  → **Do:** start it with `-ApplePersistenceIgnoreState YES`, tell the person, and close only your own copies.
+- An app comes to the front only when started with `open -n -W … --args`, not by its binary. (`ui-test.sh`)
+- `CGEvent.postToPid` does nothing, silently, without the Accessibility permission, so a test with it proves nothing.
+- Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
+- Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
+- Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
+
+## Working with the person
+
+- The person doesn't code and tests by using the app. Give the cause in one sentence, what to try, and what wasn't tested.
+- Screen, real pointer, install: each needs a go-ahead for that version. Prepare everything first, then ask once for the whole run.
+- Save the replaced app, so that a bad release can be taken back at once.

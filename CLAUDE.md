@@ -2,6 +2,9 @@
 
 Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party dependencies, no Xcode project.
 
+**Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
+After a surprise, a fault found by a person, or a second try at the same thing, add it there in the same branch.
+
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
