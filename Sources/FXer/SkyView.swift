@@ -195,7 +195,8 @@ final class SkyView: NSView {
         switch weather {
         case .clear:
             rays.path = rayPath(size)
-            let middle = CGPoint(x: size.width - 132, y: 26)
+            // Beside the view picker with its three buttons.
+            let middle = CGPoint(x: size.width - 178, y: 26)
             sun.path = CGPath(ellipseIn: CGRect(x: middle.x - 13, y: middle.y - 13, width: 26, height: 26), transform: nil)
             sun.isHidden = middle.x - 13 < titleEnd + Theme.cloudGap
         case .rain: rain.path = rainPath(size, low: Artwork.rainLow, top: Artwork.rainTop)
