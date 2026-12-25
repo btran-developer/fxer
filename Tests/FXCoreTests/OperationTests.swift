@@ -584,11 +584,14 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
                 }.sorted()
                 guard !everything.isEmpty, let folder = folders.randomElement(using: &random) else { break }
                 let picked = (0..<Int.random(in: 1...3, using: &random)).map { _ in desk.temp.path + "/" + everything.randomElement(using: &random)! }
-                let request: Request = switch Int.random(in: 0..<6, using: &random) {
+                let request: Request = switch Int.random(in: 0..<9, using: &random) {
                 case 0: .copy(picked, to: desk.temp.path + "/" + folder)
                 case 1, 2: .move(picked, to: desk.temp.path + "/" + folder)
                 case 3: .trash(picked)
                 case 4: .duplicate(picked)
+                case 6: .compress(picked)
+                case 7: .extract(everything.filter { $0.hasSuffix(".zip") }.prefix(2).map { desk.temp.path + "/" + $0 }, to: desk.temp.path + "/" + folder)
+                case 8: .setPermissions(picked, [0o700, 0o755, 0o777].randomElement(using: &random)!)
                 default: .rename(picked[0], to: names.randomElement(using: &random)!)
                 }
                 let answers = (0..<20).map { _ in

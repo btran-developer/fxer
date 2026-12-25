@@ -9,6 +9,10 @@ final class PathBar: NSView {
     private let status = NSTextField(labelWithString: "")
     /// Beside the word that something is done.
     private let sun = NSImageView(image: Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]) ?? NSImage())
+    /// How large the pictures are, in the icon view.
+    let size = NSSlider(value: Settings.iconSize, minValue: IconLayout.sizes.lowerBound, maxValue: IconLayout.sizes.upperBound, target: nil, action: nil)
+    var showsSize = false { didSet { if showsSize != oldValue { size.isHidden = !showsSize; sizeEnd.isActive = false; plainEnd.isActive = false; (showsSize ? sizeEnd : plainEnd).isActive = true } } }
+    private var plainEnd: NSLayoutConstraint!, sizeEnd: NSLayoutConstraint!
     private var messageTask: Task<Void, Never>?
     private var countText = ""
 
@@ -23,12 +27,24 @@ final class PathBar: NSView {
         sun.isHidden = true
         sun.setAccessibilityElement(false)
 
+        size.controlSize = .mini
+        size.isHidden = true
+        size.target = self
+        size.action = #selector(sizePicked)
+        size.toolTip = "Size of the icons (⌘+ and ⌘−)"
+        size.setAccessibilityLabel("Icon size")
+        size.trackFillColor = Theme.accentLine
+        NotificationCenter.default.addObserver(self, selector: #selector(sizeDidChange), name: Settings.iconSizeDidChange, object: nil)
+
         let line = LineView()
-        for view in [steps, sun, status, line] {
+        for view in [steps, sun, status, size, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        plainEnd = status.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14)
+        sizeEnd = status.trailingAnchor.constraint(equalTo: size.leadingAnchor, constant: -12)
         NSLayoutConstraint.activate([
+            plainEnd, size.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14), size.centerYAnchor.constraint(equalTo: centerYAnchor), size.widthAnchor.constraint(equalToConstant: 88),
             heightAnchor.constraint(equalToConstant: 30),
             line.topAnchor.constraint(equalTo: topAnchor),
             line.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -38,13 +54,15 @@ final class PathBar: NSView {
             steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
             sun.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -5),
             sun.centerYAnchor.constraint(equalTo: centerYAnchor),
-            status.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             status.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func sizePicked() { Settings.iconSize = size.doubleValue }
+    @objc private func sizeDidChange() { if size.doubleValue != Settings.iconSize { size.doubleValue = Settings.iconSize } }
 
     func show(path: String) { steps.show(PathTools.crumbs(for: path)) }
 

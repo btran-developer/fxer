@@ -7,16 +7,17 @@ Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) li
 The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and ⇥ Tab.
 
 ## What FXer can’t do yet
-<!-- find: missing, limits, limitations, not supported, icon view, gallery, tags, get info, compress, zip, batch rename, empty trash, put back, contents, commit -->
+<!-- find: missing, limits, limitations, not supported, gallery, tags, batch rename, put back, contents, commit, rar, 7z -->
 
 | Not there | Until then |
 | --- | --- |
-| Icon view and gallery view | Use the list or columns, with the preview beside them |
-| Compress and extract archives | Finder |
-| Get Info, locking files, permissions | Finder |
+| Gallery view | Icons (⌘1), with the preview beside them |
+| Placing icons by hand | They stand in the order you sort by |
+| Archives with a password, rar and 7z | Another app |
+| Choosing the app for a whole kind of file | Finder’s Get Info. FXer’s changes one file |
 | Tags | Finder |
 | Renaming many files at once | Finder |
-| Empty Trash and Put Back | Finder. ⌘Z brings back what FXer moved |
+| Put Back, and seeing what is in the Trash | Finder. ⌘Z brings back what FXer moved |
 | Searching the text inside files | Your editor, with ⇧⌘E |
 | Committing, pulling and switching branches | Your terminal, with ⇧⌘T |
 
@@ -30,6 +31,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Sidebar | Holds folders, not files. They can’t be renamed or grouped there |
 | Columns | Widths you set last until the tab is closed. The preview’s width is kept |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
+| Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
+| Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
@@ -53,7 +56,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Your folders and all disks. ⌥⌘S hides it. ⌃⌘S does too, unless macOS or another app uses it |
+| Sidebar | Your folders, all disks and the Trash. ⌥⌘S hides it. ⌃⌘S does too, unless macOS or another app uses it |
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
@@ -65,13 +68,14 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 
 | Feature | How |
 | --- | --- |
+| Icons | ⌘1. Pictures of your files. ⌘+ and ⌘- or the slider change their size: Larger Icons, Smaller Icons |
 | List | ⌘2. Name, date, size and kind |
 | Columns | ⌘3. Earlier folders shrink to strips, and the preview stays at the right |
 | Column widths | Drag the line between columns or the edge of the preview. Double-click to fit |
 | Sort | Click a title, or ⌃⌘1 name, ⌃⌘2 date, ⌃⌘3 size, ⌃⌘4 kind |
 | Folders First | In the View menu. Keeps folders on top when you sort by date or size |
 | Hidden files | ⇧⌘. |
-| Preview | Space: code in colour, Markdown as a page, JSON laid out |
+| Preview | Space: code in colour, Markdown as a page, JSON laid out, archives as a list of what is in them |
 | Long lines | Wrapped. The button above the code turns that off |
 | Large text files | A coloured bar says how much is shown, and opens the file in your editor |
 | Preview beside the list | ⇧⌘P |
@@ -91,7 +95,13 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Rename | F2, or a slow second click on the name |
 | New folder | ⇧⌘N |
 | New file or folder by path | ⌥⌘N |
-| Move to Trash | ⌘⌫ |
+| Compress | File menu or right-click. Makes a zip beside the selection |
+| Extract | Return or double-click on a zip, tar, gz, bz2 or xz file. Unpacks beside it, and leaves out what isn’t safe |
+| Get Info | ⌘I. Size, dates, picture size, last commit. Follows the selection |
+| Change in Get Info | The app for one file, permissions, lock. ⌘Z takes it back |
+| Check a download | SHA-256 in Get Info |
+| Move to Trash | ⌘⌫, or drop on Trash in the sidebar |
+| Empty Trash | File menu, or right-click Trash in the sidebar. Always asks first |
 | Undo and redo | ⌘Z and ⇧⌘Z, also after you quit |
 | Large copies | Progress and a stop button. Stopping leaves nothing half-copied |
 
@@ -118,6 +128,9 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | --- | --- |
 | Open in Editor | ⇧⌘E |
 | Open in Terminal | ⇧⌘T |
+| Open Agent Here | ⌃⌘A. Starts your AI agent in your terminal, in this folder |
+| Open In Agent | File menu or right-click: every known agent on this Mac |
+| Add Your Own… | Settings: another agent, by name and command |
 | Open In | File menu or right-click: every known editor and terminal on this Mac |
 | Copy the full path | ⇧⌘C |
 | Copy As | Path in Project, Path for the Shell, File Name, Markdown Link, GitHub Link |
@@ -138,9 +151,10 @@ Open them with ⌘,
 | Scenery: Full, Soft or Off | Full |
 | “Show in Finder” in other apps opens FXer | Off |
 | Command `fxer` | Not set up |
+| AI agent | The first one found, then the one used last |
 | Recent folders | Remembered, on this Mac only. **Forget** clears them |
 
-The first of these are also on the screen under Help ▸ Welcome to FXer.
+The choices for Return, editor and terminal are also on the screen under Help ▸ Welcome to FXer.
 
 ## The weather, in short
 <!-- find: sky, scenery, clouds, rain, storm, sun, moon, background, wallpaper, theme, look -->

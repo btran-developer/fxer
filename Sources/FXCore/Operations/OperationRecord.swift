@@ -1,5 +1,17 @@
 import Foundation
 
+/// What keeps an item from being changed or read.
+struct Guard: Sendable, Equatable, Codable {
+    var mode: UInt16
+    var isLocked: Bool
+
+    init?(_ path: String) {
+        guard let stamp = Stamp(path), let mode = Stamp.mode(path) else { return nil }
+        self.mode = UInt16(mode)
+        isLocked = stamp.flags & UInt32(UF_IMMUTABLE) != 0
+    }
+}
+
 /// What an operation did, precisely enough to take it back.
 public struct OperationRecord: Sendable, Equatable, Codable {
     enum Step: Sendable, Equatable, Codable {
@@ -7,6 +19,10 @@ public struct OperationRecord: Sendable, Equatable, Codable {
         case appeared(path: String, fingerprint: Int?)
         case trashed(path: String, inTrash: String, stamp: Stamp)
         case moved(from: String, to: String, stamp: Stamp)
+        /// The lock or the permissions of an item, and nothing in it.
+        case adjusted(path: String, stamp: Stamp, from: Guard, to: Guard)
+        /// The note about which app opens a file.
+        case opener(path: String, stamp: Stamp, from: [UInt8]?, to: [UInt8]?)
     }
 
     /// For the menu, after "Undo" or "Redo": `Move of 3 Items`.

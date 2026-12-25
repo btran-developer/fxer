@@ -180,7 +180,9 @@ public enum FolderReader {
         }
     }
 
+    /// `queue` can be one that does only so much at a time.
     static func run<T: Sendable>(
+        on limited: OperationQueue? = nil,
         _ work: @escaping @Sendable (_ isCancelled: () -> Bool) throws -> T
     ) async throws -> T {
         let job = Job<T>()
@@ -190,9 +192,12 @@ public enum FolderReader {
                     continuation.resume(throwing: CancellationError())
                     return
                 }
-                queue.async {
+                let step: @Sendable () -> Void = {
+                    // Nobody waits for it any more.
+                    if job.isCancelled { return }
                     job.finish(Result { try work { job.isCancelled } })
                 }
+                if let limited { limited.addOperation(step) } else { queue.async(execute: step) }
             }
         } onCancel: {
             job.cancel()

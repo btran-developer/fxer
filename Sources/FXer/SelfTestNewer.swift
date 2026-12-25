@@ -1,0 +1,352 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+import Synchronization
+
+/// What came with 0.6.0: archives, icon view, Get Info, the Trash and agents.
+extension SelfTest {
+    static func newer(_ browser: BrowserWindowController, _ root: String, _ bin: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, center = OperationCenter.shared
+        let work = root + "/newer"
+        func write(_ path: String, _ text: String = "x") {
+            try? files.createDirectory(atPath: PathTools.parent(of: work + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: work + "/" + path, contents: Data(text.utf8))
+        }
+        func read(_ path: String) -> String? { files.contents(atPath: work + "/" + path).map { String(decoding: $0, as: UTF8.self) } }
+        func has(_ path: String) -> Bool { files.fileExists(atPath: work + "/" + path) }
+        func selected() -> [String] { list.selectedItems.map(\.name) }
+        func go(_ path: String) async {
+            model.open(path)
+            _ = await check("goes to \(PathTools.name(of: path))", quiet: true) { model.path == path && model.phase == .ready }
+        }
+        func select(_ names: String...) async {
+            guard await check("sees \(names.joined(separator: ", "))", quiet: true, { names.allSatisfy { name in list.rowKeys.contains(name) } }) else { return }
+            list.table.selectRowIndexes(IndexSet(names.compactMap { list.rowKeys.firstIndex(of: $0) }), byExtendingSelection: false)
+        }
+        /// Through the menu, as a click would, with its reason for being grey.
+        func choose(_ action: Selector) {
+            guard browser.obstacle(to: action) == nil else { return }
+            browser.perform(action, with: nil)
+        }
+        func still() -> Bool { center.active.isEmpty }
+
+        // Archives.
+        write("ship/hull/keel.txt", "oak")
+        write("ship/sail.txt", "white")
+        write("notes.txt", "n")
+        await go(work)
+        await select("ship", "notes.txt")
+        choose(#selector(BrowserWindowController.compressSelection))
+        await check("Compress makes one archive of the selection and selects it") { still() && selected() == ["Archive.zip"] && has("Archive.zip") }
+        await press("z", .command)
+        await check("Cmd-Z takes it away, and what went in stays") { !has("Archive.zip") && read("ship/sail.txt") == "white" && read("notes.txt") == "n" }
+        await select("ship")
+        choose(#selector(BrowserWindowController.compressSelection))
+        await check("one folder gives its name") { still() && selected() == ["ship.zip"] }
+        await press("d", .command)
+        await check("(a second archive)") { still() && has("ship copy.zip") }
+        await select("ship.zip")
+        await press("o", .command)
+        await check("opening an archive extracts it beside itself, next to what is there") { still() && read("ship 2/hull/keel.txt") == "oak" && read("ship/hull/keel.txt") == "oak" && selected() == ["ship 2"] }
+        await press("z", .command)
+        await check("Cmd-Z takes that away") { still() && !has("ship 2") && has("ship.zip") }
+        await select("notes.txt")
+        await check("Extract says why it can’t") { browser.obstacle(to: #selector(BrowserWindowController.extractSelection)) != nil }
+        write("broken.zip", "not an archive")
+        var said: [String] = []
+        center.scriptedReport = { said.append($0) }
+        await select("broken.zip")
+        choose(#selector(BrowserWindowController.extractSelection))
+        await check("a broken archive is said to be one, and leaves nothing") { still() && said.count == 1 && !has("broken") && !(files.subpaths(atPath: work) ?? []).contains { $0.contains(".fxer-partial") } }
+        center.scriptedReport = nil
+        if browser.window?.isVisible == true {
+            await select("ship.zip")
+            await press(" ")
+            await check("the preview of an archive lists what is in it") { browser.previewPanel.isVisible && browser.previewPanel.preview.archive.table.numberOfRows == 4 }
+            await press(" ")
+        }
+
+        // Icon view.
+        for name in ["anchor.txt", "buoy.txt", "compass.txt", "dinghy.txt"] { write("bay/" + name, name) }
+        write("bay/cove/shell.txt")
+        write("bay/zone/reef.txt")
+        write("bay/node_modules/pkg/index.js")
+        write("bay/package.json", "{\"name\": \"bay\"}")
+        await go(work + "/bay")
+        await press("1", .command)
+        guard await check("Cmd-1 shows icons, and they have the keyboard", { list.isGridShown && list.hasKeyboard && list.grid.visibleTiles.isEmpty == false }) else { return }
+        let grid = list.grid
+        await check("folders first, as in the list") { Array(list.rowKeys.prefix(3)) == ["cove", "zone", "anchor.txt"] }
+        await select("cove")
+        await press(right)
+        await check("the right arrow goes to the next") { selected() == ["zone"] && grid.selectionIndexPaths == [[0, 1]] }
+        await press(right, .shift)
+        await check("Shift takes one more") { selected() == ["zone", "anchor.txt"] }
+        await press(left)
+        await check("and an arrow alone leaves it") { selected().count == 1 }
+        await press("b")
+        await check("typing selects") { selected() == ["buoy.txt"] }
+        await press("a", .command)
+        await check("Cmd-A selects all files") { selected().count == 7 }
+        await select("zone")
+        await press("\r")
+        await check("Return opens a folder, in icons") { model.path == work + "/bay/zone" && model.phase == .ready && list.isGridShown }
+        await press("[", .command)
+        await check("and back selects it again") { model.path == work + "/bay" && selected() == ["zone"] && list.hasKeyboard }
+
+        await select("buoy.txt")
+        await press("F2")
+        await check("F2 edits the name under the picture") { browser.window?.firstResponder is NSTextView }
+        type("beacon")
+        await press("\r")
+        await check("Return renames, and it stays selected") { has("bay/beacon.txt") && !has("bay/buoy.txt") && selected() == ["beacon.txt"] && list.hasKeyboard }
+        await press("z", .command)
+        await check("Cmd-Z gives the old name back") { has("bay/buoy.txt") && !has("bay/beacon.txt") }
+
+        await select("anchor.txt")
+        await press("c", .command)
+        await press("v", .command)
+        await check("copy and paste") { still() && read("bay/anchor copy.txt") == "anchor.txt" && selected() == ["anchor copy.txt"] }
+        await press("\u{8}", .command)
+        await check("Cmd-Delete moves to the Trash") { still() && !has("bay/anchor copy.txt") }
+        await press("z", .command)
+        await check("and Cmd-Z brings it back") { still() && has("bay/anchor copy.txt") }
+
+        var asked = 0
+        write("bay/cove/anchor.txt", "older")
+        func paste(_ resolution: Resolution) async {
+            center.scriptedAnswer = { _ in asked += 1; return Decision(resolution) }
+            await go(work + "/bay")
+            await select("anchor.txt")
+            await press("c", .command)
+            await go(work + "/bay/cove")
+            await press("v", .command)
+        }
+        await paste(.keepBoth)
+        await check("a conflict asks here too") { still() && asked == 1 && read("bay/cove/anchor.txt") == "older" && read("bay/cove/anchor 2.txt") == "anchor.txt" }
+        await paste(.replace)
+        await check("Replace") { still() && read("bay/cove/anchor.txt") == "anchor.txt" }
+        await press("z", .command)
+        await check("and undo of it") { still() && read("bay/cove/anchor.txt") == "older" }
+        center.scriptedAnswer = nil
+
+        await go(work + "/bay")
+        func drop(_ name: String, onto folder: String?, _ mask: NSDragOperation) async -> NSDragOperation {
+            let drag = StandInDrag(paths: [work + "/bay/" + name], mask: mask), row = folder.flatMap { list.rowKeys.firstIndex(of: $0) }
+            var answer = NSDragOperation()
+            for _ in 0..<5 {
+                answer = grid.validate?(drag, row) ?? []
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            if answer != [] { _ = grid.accept?(drag, row) }
+            return answer
+        }
+        _ = await drop("dinghy.txt", onto: "zone", [.copy, .move, .link, .generic])
+        await check("dropping on a folder’s picture moves into it") { still() && has("bay/zone/dinghy.txt") && !has("bay/dinghy.txt") }
+        await press("z", .command)
+        await check("undone") { still() && has("bay/dinghy.txt") }
+        let nowhere = await drop("dinghy.txt", onto: nil, [.copy, .move, .link, .generic])
+        await check("dropping it where it is does nothing") { nowhere == [] }
+
+        await check("generated folders are one quiet picture") { list.rowKeys.contains(ListRow.quiet.key) && !list.rowKeys.contains("node_modules") }
+        list.toggleQuiet()
+        await check("which opens") { list.rowKeys.contains("node_modules") }
+        list.toggleQuiet()
+        model.setFilter("com", subfolders: false)
+        await check("the filter works on pictures") { model.phase == .ready && list.rowKeys.first == "compass.txt" && !list.rowKeys.contains("anchor.txt") && grid.numberOfItems(inSection: 0) == list.rowKeys.count }
+        model.setFilter("", subfolders: false)
+        await check("and ends") { list.rowKeys.contains("anchor.txt") }
+
+        nameless = []
+        audit("icons", browser.window)
+        await check("everything among the icons has a name for VoiceOver: \(nameless.joined(separator: "; "))") { nameless.isEmpty }
+        await check("and files say what they are") { grid.visibleTiles.first?.tile.accessibilityLabel()?.isEmpty == false }
+
+        let side = Settings.iconSize
+        await select("compass.txt")
+        await press("=", .command)
+        await check("Cmd-+ makes them larger") { Settings.iconSize > side && grid.visibleTiles.allSatisfy { $0.tile.side == Settings.iconSize } && selected() == ["compass.txt"] }
+        await press("-", .command)
+        await check("Cmd-− smaller again") { Settings.iconSize == side }
+        await press("1", .command)
+        await press("2", .command)
+        await check("Cmd-2 is the list, with the same selection") { !list.isGridShown && selected() == ["compass.txt"] && list.hasKeyboard }
+        await press("3", .command)
+        await check("Cmd-3 columns") { list.showsColumns }
+        await press("1", .command)
+        await check("and icons from there") { list.isGridShown && selected() == ["compass.txt"] }
+        await press("2", .command)
+        await check("(list again)") { !list.isGridShown }
+
+        // Get Info.
+        await go(work)
+        await select("notes.txt")
+        await press("i", .command)
+        let info = InfoPanel.shared.model
+        await check("Cmd-I shows the selected file") { InfoPanel.isOpen && info.single?.name == "notes.txt" && info.info?.size == 1 && list.hasKeyboard }
+        await check("with the app it opens in") { !info.apps.isEmpty && info.ownApp == nil && info.usualApp != nil }
+        // SwiftUI describes only what is on the screen.
+        if InfoPanel.shared.isVisible {
+            nameless = []
+            audit("Get Info", InfoPanel.shared)
+            await check("everything in it has a name for VoiceOver: \(nameless.joined(separator: "; "))") { nameless.isEmpty }
+        }
+        await check("and no checksum unasked") { info.sum == .none }
+        info.computeSum()
+        await check("the checksum is right") { info.sum == .done("1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9") }
+        info.copySum()
+        await check("and can be copied") { FileClipboard.shared.pasteboard.string(forType: .string)?.hasPrefix("1b16b1df") == true }
+        if let other = info.apps.first(where: { $0.id != info.usualApp?.id }) {
+            info.open(with: other)
+            await check("another app for this file only") { still() && info.ownApp?.id == other.id && Opener.isSet(on: work + "/notes.txt") && !Opener.isSet(on: work + "/ship/sail.txt") }
+            await press("z", .command)
+            await check("Cmd-Z gives it the usual one back") { still() && info.ownApp == nil && !Opener.isSet(on: work + "/notes.txt") }
+        }
+        info.lock(true)
+        await check("locking") { still() && info.isLocked && ItemInfo.read(work + "/notes.txt")?.isLocked == true }
+        said = []
+        center.scriptedReport = { said.append($0) }
+        await press("\u{8}", .command)
+        await check("a locked file is not deleted, and the message leads to Get Info") { still() && has("notes.txt") && said.contains { $0.contains("Get Info (⌘I)") } }
+        center.scriptedReport = nil
+        await press("z", .command)
+        await check("Cmd-Z unlocks it") { still() && !info.isLocked && ItemInfo.read(work + "/notes.txt")?.isLocked == false }
+        let before = ItemInfo.read(work + "/notes.txt")?.mode
+        if let read = info.info { info.set(mode: read.mode(giving: 2, 0)) }
+        await check("permissions change") { still() && info.info?.level(2) == 0 && ItemInfo.read(work + "/notes.txt")?.level(2) == 0 }
+        await press("z", .command)
+        await check("and Cmd-Z puts them back") { still() && ItemInfo.read(work + "/notes.txt")?.mode == before }
+        await select("ship")
+        await check("it follows the selection, and counts a folder") { info.single?.name == "ship" && !info.isCounting && info.contents?.items == 3 && info.contents?.size == 8 && info.sum == .none }
+        await select("ship", "notes.txt")
+        await check("several are added up") { info.items.count == 2 && !info.isCounting && info.contents?.size == 9 }
+        list.table.deselectAll(nil)
+        await check("with nothing selected, the folder itself") { info.single?.path == work }
+        await press("i", .command)
+        await check("Cmd-I closes it") { !InfoPanel.isOpen }
+
+        // The Trash. The pretend one, with a pretend Finder.
+        let realPath = TrashPlace.path
+        TrashPlace.path = bin
+        let sidebar = browser.sidebar
+        sidebar.reload()
+        guard await check("the sidebar has the Trash", { sidebar.rows.last == .place(name: "Trash", symbol: Theme.Icon.trash, path: bin) }) else { return }
+        let row = sidebar.rows.count - 1
+        func dropOnTrash(_ name: String, _ mask: NSDragOperation) async -> NSDragOperation {
+            let drag = StandInDrag(paths: [work + "/" + name], mask: mask)
+            let answer = sidebar.tableView(sidebar.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+            if answer != [] { _ = sidebar.tableView(sidebar.table, acceptDrop: drag, row: row, dropOperation: .on) }
+            return answer
+        }
+        write("wreck.txt", "w")
+        _ = await dropOnTrash("wreck.txt", [.copy, .move, .link, .generic])
+        await check("dropping on it moves to the Trash") { still() && !has("wreck.txt") && files.fileExists(atPath: bin + "/wreck.txt") }
+        await press("z", .command)
+        await check("with a way back") { still() && read("wreck.txt") == "w" }
+        let copied = await dropOnTrash("wreck.txt", .copy)
+        await check("nothing is ever copied there") { copied == [] && has("wreck.txt") }
+        await go(bin)
+        await check("inside, nothing is made or trashed again") {
+            browser.obstacle(to: #selector(BrowserWindowController.newFolder)) != nil && browser.obstacle(to: #selector(BrowserWindowController.trashSelection)) == "Already in the Trash"
+        }
+        files.createFile(atPath: bin + "/old.zip", contents: Data("z".utf8))
+        said = []
+        center.scriptedReport = { said.append($0) }
+        await select("old.zip")
+        await press("o", .command)
+        await check("and no archive is extracted there") { said.count == 1 && still() }
+        center.scriptedReport = nil
+        await go(work)
+
+        let finder = PretendFinder(bin)
+        TrashPlace.emptier = EmptyTrash(finder: finder.answer)
+        files.createFile(atPath: bin + "/barnacle", contents: Data("b".utf8))
+        var questions: [EmptyTrash.Question] = [], answer = EmptyTrash.Question.Button.cancel
+        TrashPlace.scriptedAnswer = { questions.append($0); return answer }
+        TrashPlace.scriptedReport = { said.append($0) }
+        choose(#selector(BrowserWindowController.emptyTrash))
+        await check("Empty Trash asks, with the count") { questions.count == 1 && questions.first?.message.contains("item") == true && TrashPlace.obstacle == nil }
+        await check("and Cancel keeps everything") { files.fileExists(atPath: bin + "/barnacle") && finder.emptied == 0 }
+        if let question = questions.first {
+            let alert = TrashPlace.alert(for: question)
+            await check("Return means Cancel, and Empty Trash has no key") { alert.buttons.map(\.title) == ["Cancel", "Empty Trash"] && alert.buttons[0].keyEquivalent == "\r" && alert.buttons[1].keyEquivalent.isEmpty && alert.buttons[1].hasDestructiveAction }
+        }
+        answer = .empty
+        choose(#selector(BrowserWindowController.emptyTrash))
+        await check("only the red button empties it") { TrashPlace.obstacle == nil && still() && finder.emptied == 1 && (try? files.contentsOfDirectory(atPath: bin))?.isEmpty == true }
+        said = []
+        finder.refuses = true
+        choose(#selector(BrowserWindowController.emptyTrash))
+        await check("without permission it says so and does nothing") { said.count == 1 && finder.emptied == 1 }
+        await check("no shortcut leads there") { menuItem(#selector(BrowserWindowController.emptyTrash)).map(\.keyEquivalent) == "" }
+        TrashPlace.scriptedAnswer = nil
+        TrashPlace.scriptedReport = nil
+        TrashPlace.emptier = nil
+        TrashPlace.path = realPath
+        sidebar.reload()
+
+        // Agents.
+        let agents = Agents.shared, usual = agents.found
+        guard let quick = Agent.known.first(where: { $0.note != nil }), let careful = Agent.known.first(where: { $0.note == nil }) else { return }
+        agents.found = [.init(agent: careful, path: "/usr/local/bin/" + careful.command), .init(agent: quick, path: "/usr/local/bin/" + quick.command)]
+        var plans: [LaunchPlan] = []
+        Launcher.shared.scripted = { plans.append($0) }
+        await select("ship")
+        await press("a", [.command, .control])
+        await check("Ctrl-Cmd-A starts the agent in the selected folder") { plans.count == 1 && Settings.agent == careful.name }
+        await check("the menus list the agents that are here") { agentMenu().map(\.title) == [careful.name, quick.name] }
+        await check("some act without asking, which is said before the first time") {
+            quick.note.map { Agents.alert(for: quick, note: $0) }.map { $0.messageText.contains(quick.name) && $0.informativeText.contains("only once") } == true
+        }
+        if browser.window?.isVisible == true, let item = agentMenu().last {
+            browser.openInAgent(item)
+            await check("it is asked") { browser.window?.attachedSheet != nil && plans.count == 1 }
+            await press("\r")
+            await check("Return starts it, and it is remembered") { browser.window?.attachedSheet == nil && plans.count == 2 && Settings.agent == quick.name }
+        } else {
+            Settings.knownAgentNotes = [quick.name]
+            if let item = agentMenu().last { browser.openInAgent(item) }
+            await check("the one used last is remembered") { plans.count == 2 && Settings.agent == quick.name && agents.preferred?.agent == quick }
+        }
+        await check("an agent of one’s own can’t switch its questions off") { agents.add(name: "Mine", line: "claude --dangerously-skip-permissions") != nil && Settings.ownAgents.isEmpty }
+        await check("nor have a name that is taken") { agents.add(name: careful.name, line: "mine") != nil }
+        await check("others can be added") { agents.add(name: "Mine", line: "mine --quiet 'two words'") == nil && Settings.ownAgents.map(\.arguments) == [["--quiet", "two words"]] }
+        agents.found = []
+        await check("without any, the menu says so") { browser.obstacle(to: #selector(BrowserWindowController.openAgent)) != nil }
+        agents.found = usual
+        Launcher.shared.scripted = nil
+        (Settings.ownAgents, Settings.agent, Settings.knownAgentNotes) = ([], nil, [])
+    }
+
+    private static func menuItem(_ action: Selector) -> NSMenuItem? {
+        func find(_ menu: NSMenu) -> NSMenuItem? { menu.items.lazy.compactMap { $0.action == action ? $0 : $0.submenu.flatMap(find) }.first }
+        return NSApp.mainMenu.flatMap(find)
+    }
+
+    private static func agentMenu() -> [NSMenuItem] {
+        menuItem(#selector(BrowserWindowController.openInAgent))?.menu?.items.filter { $0.action == #selector(BrowserWindowController.openInAgent) } ?? []
+    }
+
+    /// Plays Finder with a folder.
+    private nonisolated final class PretendFinder: Sendable {
+        private let folder: String
+        private let state = Mutex((emptied: 0, refuses: false))
+        init(_ folder: String) { self.folder = folder }
+        var emptied: Int { state.withLock { $0.emptied } }
+        var refuses: Bool { get { state.withLock { $0.refuses } } set { state.withLock { $0.refuses = newValue } } }
+
+        @Sendable func answer(_ script: String) throws -> EmptyTrash.Reply {
+            if refuses { return .init(status: 1, output: "", errors: "Not authorized to send Apple events to Finder. (-1743)") }
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder)
+            switch script {
+            case EmptyTrash.lookScript: return .init(status: 0, output: "\(names.count)\nfalse\n1\n0\n", errors: "")
+            case EmptyTrash.emptyScript:
+                for name in names { try FileManager.default.removeItem(atPath: folder + "/" + name) }
+                state.withLock { $0.emptied += 1 }
+                return .init(status: 0, output: "", errors: "")
+            default: return .init(status: 0, output: "\(names.count)\n" + names.prefix(5).joined(separator: "\n") + "\n", errors: "")
+            }
+        }
+    }
+}
+#endif

@@ -212,11 +212,12 @@ import Testing
         chmod(trap, 0o755)
         for key in ["core.fsmonitor", "core.pager", "core.sshCommand", "core.askPass", "core.editor", "credential.helper", "diff.external", "gpg.program",
                     "filter.evil.clean", "filter.evil.smudge", "filter.evil.process", "diff.evil.textconv", "diff.evil.command", "merge.evil.driver",
-                    "uploadpack.packObjectsHook", "sequence.editor", "interactive.diffFilter"] {
+                    "uploadpack.packObjectsHook", "gpg.ssh.program", "gpg.x509.program", "sequence.editor", "interactive.diffFilter"] {
             try git(temp.path, "config", key, trap)
         }
-        for alias in ["ls-files", "rev-parse", "symbolic-ref", "remote", "config"] { try git(temp.path, "config", "alias.\(alias)", "!\(trap)") }
+        for alias in ["ls-files", "log", "rev-parse", "symbolic-ref", "remote", "config"] { try git(temp.path, "config", "alias.\(alias)", "!\(trap)") }
         try git(temp.path, "config", "core.hooksPath", outside.path + "/hooks")
+        try git(temp.path, "config", "log.showSignature", "true")
         try git(temp.path, "config", "remote.evil.url", "ext::\(trap)")
         try git(temp.path, "config", "remote.evil.promisor", "true")
         try outside.folder("hooks")
@@ -235,6 +236,7 @@ import Testing
         #expect(GitHubLink.make(for: temp.path + "/src dir/ä #1?.txt", isFolder: false).map { _ in true } == .success(true))
         _ = GitHubLink.make(for: temp.path, isFolder: true)
         _ = Git(in: temp.path).run(["ls-files", "--others", "--exclude-standard"])
+        #expect(LastCommit.of("src dir/ä #1?.txt", in: temp.path) != nil && LastCommit.of("", in: temp.path) != nil)
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")
     }
 

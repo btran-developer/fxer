@@ -4,6 +4,7 @@ import SwiftUI
 
 /// What people decide first, here and on the welcome screen.
 struct HabitPickers: View {
+    var showsAgent = false
     @State private var returnRenames = Settings.returnRenames
     @State private var editor = Launcher.shared.preferred(.editor)?.known.id ?? ""
     @State private var terminal = Launcher.shared.preferred(.terminal)?.known.id ?? ""
@@ -18,6 +19,7 @@ struct HabitPickers: View {
             Text("F2 always renames, and ⌘O and ⌘↓ always open.").font(.callout).foregroundStyle(Theme.quiet)
             picker("Editor", .editor, "⇧⌘E", $editor).padding(.top, 6)
             picker("Terminal", .terminal, "⇧⌘T", $terminal)
+            if showsAgent { AgentSettings() }
         }
         .onChange(of: returnRenames) { Settings.returnRenames = returnRenames }
         .onChange(of: editor) { Settings.editor = editor }
@@ -65,7 +67,7 @@ private struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             SceneryPicker()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
-            HabitPickers()
+            HabitPickers(showsAgent: true)
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             ViewerToggle()
             CommandInstaller()

@@ -7,6 +7,24 @@ enum SelfTest {
     private static var failures = 0
     private static var checks = 0
 
+    /// The checks that need no window on the screen: what came with 0.6.0. For when the Mac is locked or in use.
+    private static var isHidden = false
+
+    private static func runHidden(_ root: String) async -> Bool {
+        isHidden = true
+        NSApp.setActivationPolicy(.prohibited)
+        FileClipboard.shared.pasteboard = NSPasteboard.withUniqueName()
+        let bin = (PathTools.parent(of: root) ?? root) + "/trash"
+        try? FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
+        OperationCenter.shared.trash = FolderTrash { _ in bin }
+        let browser = BrowserWindowController(path: root, style: .list)
+        browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
+        browser.window?.makeFirstResponder(browser.list.table)
+        await newer(browser, root, bin)
+        print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
+        return failures == 0
+    }
+
     static func run(in root: String) async -> Bool {
         guard (try? FileManager.default.contentsOfDirectory(atPath: root))?.isEmpty == true else {
             print("the test folder must exist and be empty")
@@ -15,6 +33,7 @@ enum SelfTest {
         let root = PathTools.realPath(root) ?? root
         let files = FileManager.default
         func write(_ name: String) { files.createFile(atPath: root + "/" + name, contents: Data("x".utf8)) }
+        if CommandLine.arguments.contains("--without-keyboard") { return await runHidden(root) }
         for name in ["alpha", "beta", "beta/inner", "doomed", "nothing"] {
             try? files.createDirectory(atPath: root + "/" + name, withIntermediateDirectories: true)
         }
@@ -140,6 +159,7 @@ enum SelfTest {
         await handson(browser, root)
         await daily(browser, root)
         await manual(browser)
+        await newer(browser, root, bin)
         await SkyCheck.run(browser, in: root)
         checks += SkyCheck.checks
         failures += SkyCheck.failures
@@ -463,6 +483,35 @@ enum SelfTest {
         type("utils")
         await press("\r") // At once, before the rows for it can be there.
         await check("Return right after typing opens the match") { model.path == project + "/src/utils" && !palette.isVisible && focused(table) }
+        // A folder visited before fits a little, and is all there is until the many names here are read.
+        let crowd = root + "/crowd"
+        try? files.createDirectory(atPath: root + "/large map", withIntermediateDirectories: true)
+        for folder in 0..<40 {
+            try? files.createDirectory(atPath: crowd + "/shelf \(folder)", withIntermediateDirectories: true)
+            for file in 0..<100 { files.createFile(atPath: crowd + "/shelf \(folder)/box \(file)", contents: nil) }
+        }
+        try? files.createDirectory(atPath: crowd + "/shelf 39/lamp", withIntermediateDirectories: true)
+        for path in [root + "/large map", crowd] {
+            model.open(path)
+            await check("visits \(PathTools.name(of: path))") { model.path == path && model.phase == .ready }
+        }
+        await press("k", .command)
+        type("lamp")
+        await press("\r")
+        await press(down)
+        try? await Task.sleep(for: Theme.patience + .milliseconds(500))
+        await check("an arrow key takes a waiting Return back") { palette.isVisible && model.path == crowd }
+        await press("\u{1b}")
+        // Another folder and back, so that the names are read anew.
+        for path in [root + "/large map", crowd] {
+            model.open(path)
+            await check("goes to \(PathTools.name(of: path))") { model.path == path && model.phase == .ready }
+            await press("k", .command)
+            if path != crowd { await press("\u{1b}") }
+        }
+        type("lamp")
+        await press("\r")
+        await check("Return at once waits for the names, and opens the best match") { model.path == crowd + "/shelf 39/lamp" && !palette.isVisible }
         model.open(project)
         await check("back to the project") { model.path == project && model.phase == .ready }
         await press("k", .command)
@@ -962,7 +1011,7 @@ enum SelfTest {
         // The corner, with the mouse.
         let before = window.frame, start = NSRect(x: screen.minX, y: screen.maxY - 520, width: 900, height: 500), room = screen.width - 910
         for (columns, preview) in [(false, false), (false, true), (true, false), (true, true)] {
-            list.setColumns(columns)
+            list.setStyle(columns ? .columns : .list)
             if Settings.showsPreview != preview { browser.toggleSidePreview(nil) }
             model.open(base + "/one/two/three/four/five/six/seven", selecting: ["code.ts"])
             window.setFrame(start, display: true)
@@ -976,7 +1025,7 @@ enum SelfTest {
         if Settings.showsPreview { browser.toggleSidePreview(nil) }
 
         // Columns, deep down.
-        list.setColumns(true)
+        list.setStyle(.columns)
         window.setFrame(start, display: true)
         model.open(base)
         await check("the top of a deep folder") { model.path == base && model.phase == .ready && list.columns.panes.contains { $0.path == base } }
@@ -1011,7 +1060,7 @@ enum SelfTest {
         await check("its edge can be moved") { abs(view.preview!.frame.width - (held - 60)) < 2 && Settings.previewWidth != nil }
         view.panes.last?.divider.onFit?()
         await check("and a double click puts it back") { Settings.previewWidth == nil && abs(view.preview!.frame.width - held) < 2 }
-        list.setColumns(false)
+        list.setStyle(.list)
 
         // Scroll bars.
         model.open(root)
@@ -1172,13 +1221,13 @@ enum SelfTest {
         await check("nothing happens for what is not there") { front()?.model.path == base + "/c" && (browser.window?.tabbedWindows?.count ?? 1) == 2 }
 
         // Tabs come back.
-        front()?.list.setColumns(true)
-        await check("columns in one tab only") { front()?.list.wantsColumns == true && !browser.list.wantsColumns }
-        Settings.showsColumns = false
+        front()?.list.setStyle(.columns)
+        await check("columns in one tab only") { front()?.list.style == .columns && browser.list.style == .list }
+        Settings.style = .list
         browser.list.selectForTest("a.txt")
         let session = app.session()
         await check("windows and tabs are noted") {
-            session.windows.contains { $0.tabs.map(\.path) == [base, base + "/c"] && $0.tabs.map(\.columns) == [false, true] && $0.front == 1 && $0.tabs[0].selection == ["a.txt"] }
+            session.windows.contains { $0.tabs.map(\.path) == [base, base + "/c"] && $0.tabs.map(\.style) == [.list, .columns] && $0.front == 1 && $0.tabs[0].selection == ["a.txt"] }
         }
         front()?.window?.close()
         let known = all()
@@ -1187,7 +1236,7 @@ enum SelfTest {
         let new = all().filter { made in !known.contains { $0 === made } }
         await check("and come back, with view and selection, a deleted folder as the nearest one") {
             let tabs = (front()?.window?.tabbedWindows ?? []).compactMap { $0.windowController as? BrowserWindowController }
-            return tabs.count == 2 && tabs[0].model.path == base && tabs[0].list.selectedItems.map(\.name) == ["a.txt"] && tabs[1].model.path == base && tabs[1].list.wantsColumns && front() === tabs[1]
+            return tabs.count == 2 && tabs[0].model.path == base && tabs[0].list.selectedItems.map(\.name) == ["a.txt"] && tabs[1].model.path == base && tabs[1].list.style == .columns && front() === tabs[1]
         }
         for controller in (front()?.window?.tabbedWindows ?? []).compactMap({ $0.windowController as? BrowserWindowController }) + new { controller.window?.close() }
         browser.window?.makeKeyAndOrderFront(nil)
@@ -1295,9 +1344,9 @@ enum SelfTest {
         nameless.forEach { print("      no name: \($0)") }
     }
 
-    private static var nameless: [String] = []
+    static var nameless: [String] = []
 
-    private static func audit(_ place: String, _ window: NSWindow?) {
+    static func audit(_ place: String, _ window: NSWindow?) {
         var seen = 0
         func walk(_ element: Any, _ depth: Int) {
             guard depth < 40, let element = element as? any NSAccessibilityProtocol else { return }
@@ -1320,7 +1369,7 @@ enum SelfTest {
     }
 
     /// Files held over the window, as AppKit would describe them.
-    private final class StandInDrag: NSObject, NSDraggingInfo {
+    final class StandInDrag: NSObject, NSDraggingInfo {
         let draggingPasteboard = NSPasteboard.withUniqueName()
         let draggingSourceOperationMask: NSDragOperation
         var draggingFormation = NSDraggingFormation.none
@@ -1351,16 +1400,17 @@ enum SelfTest {
 
     // MARK: Helpers
 
-    private static let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
-    private static let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
-    private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
-    private static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
-    private static let codes: [String: UInt16] = [
-        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
+    static let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+    static let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+    static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+    static let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    static let codes: [String: UInt16] = [
+        up: 126, down: 125, "\r": 36, " ": 49, "b": 11, "c": 8, "g": 5, "n": 45, "o": 31, "t": 17, "w": 13, "[": 33, "x": 7, "v": 9, "d": 2, "z": 6, "\u{8}": 51, "\u{1b}": 53, "F2": 120, "k": 40, "f": 3, "/": 44, "e": 14, "a": 0, "r": 15, "p": 35, "i": 34, "=": 24, "-": 27, left: 123, right: 124, "]": 30, ".": 47, "2": 19, "3": 20, ",": 43, "s": 1, "1": 18, "4": 21, "\t": 48,
     ]
 
     /// - Parameter queued: through the app's own queue of events, the way real ones come.
-    private static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
+    static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
+        if isHidden { return pressHidden(key, modifiers) }
         await keyboard()
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
@@ -1370,13 +1420,40 @@ enum SelfTest {
         }
     }
 
-    private static func type(_ text: String) {
-        (NSApp.keyWindow?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+    /// Shortcuts find their item in the menu bar, which acts on the hidden window as it would on the one in front.
+    private static func pressHidden(_ key: String, _ modifiers: NSEvent.ModifierFlags) {
+        guard let window = hiddenWindow, let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return }
+        made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
+        guard let event = NSEvent(cgEvent: made) else { return }
+        func find(_ menu: NSMenu) -> NSMenuItem? {
+            for item in menu.items {
+                if let inside = item.submenu { if let found = find(inside) { return found } } else if item.keyEquivalent == (key == "F2" ? String(UnicodeScalar(NSF2FunctionKey)!) : key), item.keyEquivalentModifierMask == modifiers { return item }
+            }
+            return nil
+        }
+        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = NSApp.mainMenu.flatMap(find), let action = item.action {
+            let editor = window.firstResponder as? NSTextView
+            if editor?.responds(to: action) == true { editor?.tryToPerform(action, with: item); return }
+            guard let browser = window.windowController as? BrowserWindowController, !browser.responds(to: action) || browser.validateMenuItem(item) else { return }
+            window.firstResponder?.tryToPerform(action, with: item)
+        } else if let editor = window.firstResponder as? NSTextView, key == "\r" || key == "\u{1b}" {
+            // Without a window in front there is no text input that would turn the key into this.
+            editor.doCommand(by: key == "\r" ? #selector(NSResponder.insertNewline(_:)) : #selector(NSResponder.cancelOperation(_:)))
+        } else {
+            window.sendEvent(event)
+        }
+    }
+
+    private static var hiddenWindow: NSWindow? { NSApp.windows.first { $0.windowController is BrowserWindowController } }
+
+    static func type(_ text: String) {
+        ((isHidden ? hiddenWindow : NSApp.keyWindow)?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
     /// Key events sent while another app is in front go nowhere, and every later check would then fail for no fault of
     /// FXer's. So wait for the keyboard, ask for it once, and if someone else keeps it, end the run and say why.
-    private static func keyboard() async {
+    static func keyboard() async {
+        if isHidden { return }
         func isOurs() -> Bool { NSApp.isActive && NSApp.keyWindow != nil }
         guard !isOurs() else { return }
         let begin = ContinuousClock.now
@@ -1395,7 +1472,7 @@ enum SelfTest {
 
     /// Waits up to three seconds for something to become true, not counting time without the keyboard.
     @discardableResult
-    private static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
+    static func check(_ what: String, quiet: Bool = false, _ condition: () -> Bool) async -> Bool {
         if !quiet { checks += 1 }
         for _ in 0..<60 {
             await keyboard()

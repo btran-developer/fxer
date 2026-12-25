@@ -48,6 +48,11 @@ public enum PathTools {
         normalize(path).split(separator: "/").last.map(String.init) ?? "/"
     }
 
+    /// The way from a folder to something in it: `src/a.txt`. By bytes, because an accent can join the slash before it.
+    static func relative(_ path: String, to folder: String) -> String {
+        String(decoding: Array(path.utf8.dropFirst(folder == "/" ? 1 : folder.utf8.count + 1)), as: UTF8.self)
+    }
+
     public struct Crumb: Equatable, Sendable {
         public let name: String
         public let path: String

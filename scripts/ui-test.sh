@@ -1,5 +1,7 @@
 #!/bin/bash
-# Drives the real app in a temporary folder. FXer comes to the front for a few seconds.
+# Drives the real app in a temporary folder. FXer comes to the front for a few minutes.
+#
+#   scripts/ui-test.sh --without-keyboard   only what came with 0.6.0, in a window that is never shown
 source "$(dirname "$0")/env.sh"
 # Not in build/, where a copy may be in use.
 scripts/build.sh --debug --out .build-ui
@@ -9,6 +11,10 @@ FORGET=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServic
 trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/$APP_NAME.app" > /dev/null 2>&1 || true' EXIT
 # Through `open`, because macOS only lets apps started that way come to the front.
 mkdir "$DIR/files"
+if [[ "${1:-}" == --without-keyboard ]]; then
+  ".build-ui/$APP_NAME.app/Contents/MacOS/FXer" --self-test --without-keyboard --folder "$DIR/files"
+  exit
+fi
 open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files"
 cat "$DIR/log"
 # Another app took the keyboard: neither passed nor failed.

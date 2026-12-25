@@ -44,12 +44,23 @@ With ⇧⌘P on, the difference stays beside the list while you move through it 
 
 In a project without git, the list shows the files from the last hour or the last day.
 
+## Start an AI agent
+<!-- find: claude code, codex, cursor, amp, gemini, grok, copilot, opencode, aider, ai, agent, assistant, open agent, add agent -->
+
+Press ⌃⌘A (Control, Command and A). Your agent starts in your terminal, in the selected folder or in the one you are in. FXer finds the agents on your Mac and uses the one you used last. To pick another, choose **File ▸ Open In Agent**, or right-click a folder.
+
+Agents start with their usual questions before they act. Some ask little by themselves. FXer tells you so before you start one for the first time.
+
+If yours isn’t listed, open Settings (⌘,) and click **Add Your Own…** Give it a name and the command you would type in a terminal. FXer refuses options that it knows switch an agent’s questions off.
+
+A few terminals, such as Warp, can’t be handed a command. Then FXer copies it, and you paste it there.
+
 ## Work next to an AI agent
 <!-- find: claude code, codex, cursor, amp, ai, agent, review, watch, assistant -->
 
 FXer works with any agent, because it watches the files and not the tool.
 
-1. Go to the project, press ⇧⌘T to open your terminal there, and start your agent.
+1. Go to the project and press ⌃⌘A to start your agent there.
 2. Keep FXer open next to it. New and changed files appear by themselves. If the project has git, a letter says what happened to them.
 3. When the agent is done, press ⌘G, turn on the preview with ⇧⌘P, and go through the changes with ↓.
 

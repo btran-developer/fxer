@@ -11,6 +11,7 @@ final class OperationCenter {
     struct Active {
         let id = UUID()
         let title: String
+        var canStop = true
         let control = OperationControl()
         let started = ContinuousClock.now
     }
@@ -78,8 +79,17 @@ final class OperationCenter {
             if !outcome.record.isEmpty { Places.forgetSteps() }
             AppDelegate.shared.refreshAll()
             done?(outcome)
+            // Never both at once: what went wrong comes first, and then nothing was left out that matters more.
+            if reportsFailures, outcome.failures.isEmpty { report(outcome.leftOut.map { $0 + "." }, title: "Extracted, but some things were left out to keep your files safe:", in: window) }
             if reportsFailures { report(outcome.failures.map(\.error.message), title: "Some items were left as they were.", in: window) }
         }
+    }
+
+    /// Something that is not a change of files, and can't be stopped half way, but should be seen while it lasts.
+    func during<T: Sendable>(_ title: String, _ work: @escaping @Sendable () throws -> T) async throws -> T {
+        let operation = begin(title, canStop: false)
+        defer { end(operation) }
+        return try await inBackground { Result(catching: work) }.get()
     }
 
     func undo(in window: NSWindow?) {
@@ -118,8 +128,8 @@ final class OperationCenter {
         await withCheckedContinuation { continuation in queue.async { continuation.resume(returning: work()) } }
     }
 
-    private func begin(_ title: String) -> Active {
-        let operation = Active(title: title)
+    private func begin(_ title: String, canStop: Bool = true) -> Active {
+        let operation = Active(title: title, canStop: canStop)
         active.append(operation)
         if ticker == nil {
             ticker = Task {
@@ -146,6 +156,9 @@ final class OperationCenter {
         case .trash(let paths): "Moving \(items(paths)) to the Trash"
         case .rename: "Renaming"
         case .newFolder, .create: "Creating"
+        case .compress(let paths): "Compressing \(items(paths))"
+        case .extract(let paths, _): "Extracting \(items(paths))"
+        case .setLocked, .setPermissions, .setOpener: "Changing"
         }
     }
 

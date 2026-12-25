@@ -45,9 +45,19 @@ enum Settings {
     }
 
     /// What a new window starts with. Each tab keeps its own.
-    static var showsColumns: Bool = UserDefaults.standard.bool(forKey: "showsColumns") {
-        didSet { if !isEphemeral { UserDefaults.standard.set(showsColumns, forKey: "showsColumns") } }
+    static var style: FolderStyle = UserDefaults.standard.string(forKey: "style").flatMap(FolderStyle.init) ?? (UserDefaults.standard.bool(forKey: "showsColumns") ? .columns : .list) {
+        didSet { if !isEphemeral { UserDefaults.standard.set(style.rawValue, forKey: "style") } }
     }
+
+    /// Of the pictures in the icon view, in points.
+    static var iconSize: Double = (UserDefaults.standard.object(forKey: "iconSize") as? Double).map { min(max($0, IconLayout.sizes.lowerBound), IconLayout.sizes.upperBound) } ?? IconLayout.usual {
+        didSet {
+            guard iconSize != oldValue else { return }
+            if !isEphemeral { UserDefaults.standard.set(iconSize, forKey: "iconSize") }
+            NotificationCenter.default.post(name: iconSizeDidChange, object: nil)
+        }
+    }
+    static let iconSizeDidChange = Notification.Name("Settings.iconSizeDidChange")
 
     /// Long lines of code go on below instead of beyond the edge.
     static var wrapsCode: Bool = UserDefaults.standard.object(forKey: "wrapsCode") as? Bool ?? true {
@@ -71,6 +81,27 @@ enum Settings {
 
     static var terminal: String? = UserDefaults.standard.string(forKey: "terminal") {
         didSet { if !isEphemeral { UserDefaults.standard.set(terminal, forKey: "terminal") } }
+    }
+
+    /// The coding agent used last, by name, and those people added.
+    static var agent: String? = UserDefaults.standard.string(forKey: "agent") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(agent, forKey: "agent") } }
+    }
+
+    static var ownAgents: [Agent] = UserDefaults.standard.data(forKey: "ownAgents").flatMap { try? JSONDecoder().decode([Agent].self, from: $0) }?
+        // Written by hand, one could switch its questions off.
+        .filter { Agent.problem(name: $0.name, command: $0.command, arguments: $0.arguments) == nil } ?? [] {
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(ownAgents), forKey: "ownAgents") } }
+    }
+
+    /// Agents that act without asking, of which that was said.
+    static var knownAgentNotes: [String] = UserDefaults.standard.stringArray(forKey: "knownAgentNotes") ?? [] {
+        didSet { if !isEphemeral { UserDefaults.standard.set(knownAgentNotes, forKey: "knownAgentNotes") } }
+    }
+
+    /// Where the login shell looks for commands, as it said last.
+    static var loginPath: [String]? = UserDefaults.standard.stringArray(forKey: "loginPath") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(loginPath, forKey: "loginPath") } }
     }
 
     /// Which folders you go to, for Cmd-K. Never leaves this Mac.

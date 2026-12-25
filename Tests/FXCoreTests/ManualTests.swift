@@ -80,7 +80,8 @@ import Testing
     /// What people would type, and the page they should land on.
     @Test(arguments: [
         ("how do I undo", "Undo and redo"), ("dotfiles", "Hidden files"), ("cut", "Copy and move"), ("delete", "Delete files"),
-        ("batch rename", "What FXer can’t do yet"), ("zip", "What FXer can’t do yet"), ("icon view", "What FXer can’t do yet"), ("column view", "List or columns"), ("claude code", "Work next to an AI agent"),
+        ("batch rename", "What FXer can’t do yet"), ("zip", "Compress and extract"), ("icon view", "Icons, list or columns"), ("column view", "Icons, list or columns"), ("claude code", "Start an AI agent"),
+        ("empty trash", "Empty the Trash"), ("folder size", "Get Info"), ("chmod", "Get Info"), ("locked", "A file is locked"), ("rar", "An archive doesn’t open"),
         ("permission", "macOS keeps a folder private"), ("greyed out", "Why is something dimmed?"), ("git status", "See what changed"),
         ("node_modules", "node_modules and other generated folders"), ("command not found", "The terminal can’t find the command"),
         ("default editor", "Open in your editor or terminal"), ("newest", "Sort the list"), ("1 MB", "Previews of very large files"),

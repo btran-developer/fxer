@@ -4,13 +4,18 @@ import Foundation
 public struct SavedSession: Codable, Equatable, Sendable {
     public struct Tab: Codable, Equatable, Sendable {
         public var path: String
-        public var columns: Bool
+        /// For versions before 0.6, which knew only two ways.
+        private var columns: Bool
+        private var icons: Bool?
         public var selection: [String]
         public var scroll: Double?
 
-        public init(path: String, columns: Bool, selection: [String], scroll: Double?) {
+        public var style: FolderStyle { icons == true ? .icons : columns ? .columns : .list }
+
+        public init(path: String, style: FolderStyle, selection: [String], scroll: Double?) {
             self.path = path
-            self.columns = columns
+            columns = style == .columns
+            icons = style == .icons ? true : nil
             // Thousands of selected files are not worth keeping.
             self.selection = Array(selection.prefix(200))
             self.scroll = scroll
@@ -37,6 +42,6 @@ public struct SavedSession: Codable, Equatable, Sendable {
     /// Blocking. Tabs of folders that are gone lead to the nearest one that is there, once each.
     public static func place(for tab: Tab) -> Tab {
         guard !PathTools.isFolder(tab.path) else { return tab }
-        return Tab(path: PathTools.nearestExistingFolder(to: tab.path), columns: tab.columns, selection: [], scroll: nil)
+        return Tab(path: PathTools.nearestExistingFolder(to: tab.path), style: tab.style, selection: [], scroll: nil)
     }
 }

@@ -147,7 +147,7 @@ public struct Manual: Sendable {
     }
 
     /// Modifier signs with their key.
-    public static var shortcut: Regex<Substring> { /[⌃⌥⇧⌘]+(?:Return|[A-Z0-9.,\/?\[\]↑↓←→⌫↩⇥])/ }
+    public static var shortcut: Regex<Substring> { /[⌃⌥⇧⌘]+(?:Return|[A-Z0-9.,\/?+\-\[\]↑↓←→⌫↩⇥])/ }
 
     /// Keys that are called by name. An arrow in brackets is a picture and not a key, and one after ⌘ belongs to its shortcut.
     /// Words that explain a sign, as in `⌃⇥ (Control and Tab)` or in a table beside it, stay words.

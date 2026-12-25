@@ -27,7 +27,7 @@ enum ManualCheck {
         for command in commands where !usual.contains(command.title) {
             // Folders, apps and a project's commands are not features by themselves.
             if command.menu == "Go", command.keys.isEmpty { continue }
-            if ["Open In: ", "Run: "].contains(where: command.title.hasPrefix) { continue }
+            if ["Open In: ", "Open In Agent: ", "Run: "].contains(where: command.title.hasPrefix) { continue }
             let title = (command.title.split(separator: ": ").last.map(String.init) ?? command.title).replacing("…", with: "")
             if command.keys.isEmpty ? !text.localizedCaseInsensitiveContains(title) : !named.contains(command.keys) && !text.contains(command.keys) {
                 problems.append("features.md: nothing about \(command.title) \(command.keys)")

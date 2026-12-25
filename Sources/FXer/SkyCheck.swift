@@ -32,7 +32,7 @@ enum SkyCheck {
         // All of them, as on a real Mac.
         Settings.favourites = Places.standard.map(\.path)
         browser.sidebar.reload()
-        await check("the standard places are there", { "\(browser.sidebar.rows.count) rows" }) { browser.sidebar.rows.count == Places.standard.count + 3 }
+        await check("the standard places are there", { "\(browser.sidebar.rows.count) rows" }) { browser.sidebar.rows.count == Places.standard.count + 4 }
         await weather(browser, root + "/sky")
         await setting(browser)
         await contrast(browser)
@@ -214,7 +214,7 @@ enum SkyCheck {
         let words = [("text", Theme.text), ("secondary", Theme.secondary)]
         let signs = [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red), ("purple", Theme.purple), ("pink", Theme.pink)]
         let pairs: [(String, NSColor, [(String, NSColor)])] = [
-            ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary)]), ("a panel", Theme.panel, words + [("tertiary", Theme.tertiary)]),
+            ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary)]), ("a panel", Theme.panel, words + [("red", Theme.red), ("tertiary", Theme.tertiary)]),
             ("a row chosen without the keyboard", Theme.chosen, words + signs), ("a chosen row", Theme.accent, [("onAccent", Theme.onAccent), ("onAccentSecondary", Theme.onAccentSecondary)]),
             ("a button", Theme.wash, words), ("code", Theme.code, words + signs), ("added lines", Theme.added, words + signs), ("removed lines", Theme.removed, words + signs),
             ("a folded column", Theme.wash, words), ("the same under the pointer", Theme.chosen, words), ("the same with files over it", Theme.accent, [("onAccent", Theme.onAccent)]),

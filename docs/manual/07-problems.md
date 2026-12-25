@@ -14,6 +14,20 @@ FXer notices changes by itself, but a network disk doesn’t always report them.
 
 If a file is still missing, it may be hidden. ⇧⌘. shows hidden files.
 
+## An archive doesn’t open
+<!-- find: zip, unzip, damaged, corrupt, password, encrypted, rar, 7z, extract failed -->
+
+FXer says why, and leaves nothing half-unpacked behind.
+
+- **It has a password, or is a rar or 7z file.** FXer can’t open these. Use another app.
+- **It is damaged.** Often the download was cut short, so try it again.
+- **It holds two names that differ only in capitals.** Most Macs can keep only one of them.
+
+## A file is locked
+<!-- find: locked, unlock, can't rename, can't move, can't delete, read only -->
+
+Select it, press ⌘I and untick **Locked**. If it belongs to somebody else or macOS protects it, FXer can’t change that, and the panel says so.
+
 ## Undo says it can’t
 <!-- find: can't undo, has changed since, undo failed, undo empty -->
 

@@ -8,6 +8,7 @@ Press Space to look inside the selected file. The arrow keys move to the next on
 - **Code** is shown in colour. Long lines wrap, unless you turn that off with the button above the code.
 - **Markdown** is shown as a page. Switch to **Source** at the top to see it as written.
 - **JSON** is laid out so that you can read it.
+- **Archives**, such as zip files, show a list of what is in them. Nothing is unpacked.
 - **Everything else**, such as pictures and PDFs, uses Apple’s Quick Look. ⌘Y uses it for any file.
 
 To keep the preview open beside the list, press ⇧⌘P.
@@ -19,10 +20,16 @@ FXer shows the first 1 MB of a text file. A coloured bar above it says how much 
 
 A file that is only in iCloud is not downloaded for a preview. Open it to download it.
 
-## List or columns
-<!-- find: view, column view, list view, miller -->
+## Icons, list or columns
+<!-- find: view, icon view, thumbnails, pictures, photos, bigger icons, icon size, grid, column view, list view, miller, gallery -->
 
-⌘2 shows a list with dates and sizes. ⌘3 shows columns, where each folder opens to the right and a file shows its preview at the end.
+| Press | To see |
+| --- | --- |
+| ⌘1 | Icons: pictures of your files, good for photos and designs |
+| ⌘2 | A list with dates and sizes |
+| ⌘3 | Columns: each folder opens to the right, and a file shows its preview at the end |
+
+Among icons, all four arrow keys move the selection. Drag a frame around several items to select them. ⌘+ and ⌘- make the pictures larger or smaller, and so does the slider at the lower right. FXer keeps the size you choose. Icons stand in the order you sort by.
 
 In columns, → goes into a folder and ← goes back. The preview has a fixed place at the right. When you go deep, earlier folders shrink to slim strips with their names. Click a strip to open it again.
 
@@ -33,7 +40,7 @@ Each tab remembers its own view.
 ## Sort the list
 <!-- find: order, sort by date, newest, size, kind, arrange -->
 
-Click a column title to sort by it, and click again to reverse the order. The same works from the keyboard, with Control and Command held down:
+In the list, click a title to sort by it, and click again to reverse the order. In every view, the same works from the keyboard, with Control and Command held down:
 
 | Press | To sort by |
 | --- | --- |

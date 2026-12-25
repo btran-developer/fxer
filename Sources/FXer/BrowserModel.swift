@@ -195,6 +195,9 @@ final class BrowserModel {
         if loadTask != nil { needsUpdate = true } else { load(arriving: false) }
     }
 
+    /// The folder was read, also when it looks the same: permissions, for one, are not among its rows.
+    var onRead: (() -> Void)?
+
     private func load(arriving: Bool) {
         loadTask?.cancel()
         let path = path, order = order, view = history.current.view
@@ -248,6 +251,7 @@ final class BrowserModel {
             applyFilter()
             if arriving || previous != phase { delegate?.contentDidChange(.arrived(.init())) }
         }
+        onRead?()
         if needsUpdate {
             needsUpdate = false
             load(arriving: false)

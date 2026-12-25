@@ -5,6 +5,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
+- `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.
 - Use the scripts, not bare `swift build`: with only the Command Line Tools, SwiftPM's default build system
   fails, Swift Testing is off the search path, and the SDK must be pinned to macOS 26.
 - Look at the app without screen recording: `scripts/snapshot.sh out.png --folder DIR [--dark] [--select NAME] [--hidden] [--real]`.
@@ -17,14 +18,20 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `Sources/FXCore`: listing, order, paths, history, watching. No UI imports. Tested in `Tests/FXCoreTests`.
 - `Sources/FXCore/Operations`: everything that changes files. `FileOperations` performs and reverts,
   `TreeCopy` copies to a temporary name, `Disk` holds the system calls, `Trash` is swappable for tests.
+  `Compression` and `Extraction` run macOS's `tar` through `ToolRun`; `ArchiveFormat` recognises an archive by its bytes.
+- `Sources/FXCore/Info`: what Get Info shows: `ItemInfo` (at once), `FolderContents` (counted), `Checksum` (on request). `Preview/Thumbnails` is for the icon view.
+- `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
-- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
+- `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
+- `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
+- `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
+- `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.
 - Columns never scroll sideways: `ColumnLayout` (core, tested) decides what gets narrower, folds to a strip or goes.
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
@@ -34,13 +41,22 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 ## Rules for changing files
 
 - Never overwrite: final names are taken with `Disk.rename`, which is exclusive.
-- Never delete, except FXer's own `.fxer-partial-` copies (`Disk.removeOwn`) and originals after a verified
+- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`) and originals after a verified
   move across disks (`TreeCopy.removeOriginal`, item by item). Everything else goes through `Trash`.
 - Every change adds a step to the `OperationRecord`, so it can be undone. Undo checks before it touches anything.
 - `copyfile` callbacks must quit on `COPYFILE_ERR`: "continue" retries forever on a full disk.
 - `UndoStore` keeps the ledger across launches, tied to this start of the Mac, because disks can be numbered anew after a restart.
   Undoing something from an earlier launch asks first. `Disk.fingerprint` must therefore stay the same from one launch to the next.
 - After changing this code, run `scripts/test.sh`; `nothingIsEverLost` tries random histories.
+
+- The Trash is emptied by Finder, never by FXer: `EmptyTrash` takes a `Consent`, which only a person's answer to its `Question` gives.
+  Cancel is the default button, and there is no shortcut. Tests play Finder with a folder; never run its scripts from a test.
+- Archives are hostile. Give `tar` only what `ArchiveFormat.detect` recognised (it knows a format that takes in files of this Mac), unpack
+  under a temporary name, and let `Extraction.finish` look at everything before it gets its real name.
+
+- `Opener` notes the app for one file as macOS does, in an extended attribute, as a step like any other.
+- Empty Trash is the one thing that deletes for good, and Finder does it. It needs a `Consent`, which only an answered `Question` gives. No shortcut, Cancel on Return and Escape.
+  Tests bring a pretend Finder: `EmptyTrash.system` and the real Trash are never used in one.
 
 ## Rules for running other programs
 
@@ -50,6 +66,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - Arguments always as an array. Never build a shell string. The one exception is `RunPlan.script`, for commands the user picked:
   every word is quoted by `PathFormats.quote`, and the terminal is given only the script's path. `namesStayNames` runs hostile names through real shells.
 - A project's commands run only when somebody picks one. Nothing in a project runs by itself, ever.
+- Agents start as interactive sessions, with nothing that makes them ask less: `Agent.skipsQuestions`. Check a command's name in its own documentation.
 - Never show or copy a remote's address: it can hold a password. `GitHubLink.repository` keeps the owner and name only.
 
 ## Rules for settings outside FXer

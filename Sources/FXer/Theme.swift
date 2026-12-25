@@ -196,6 +196,8 @@ enum Theme {
 
     static let rowHeight: CGFloat = 26
     static let rowIcon: CGFloat = 18
+    /// In the list of what is in an archive.
+    static let archiveRow: CGFloat = 22
     /// Between an icon and its name.
     static let rowGap: CGFloat = 7
     static let columnWidths: ClosedRange<CGFloat> = 150...340
@@ -207,6 +209,8 @@ enum Theme {
     static let edgeGrip: CGFloat = 5
     static let cornerGrip: CGFloat = 16
     static let edgeGripOverScroller: CGFloat = 3
+    static let infoWidth: CGFloat = 310
+    static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
 
@@ -267,6 +271,7 @@ enum Theme {
         static let inCloud = "icloud.and.arrow.down"
         static let link = "link"
         static let list = "list.bullet"
+        static let icons = "square.grid.3x2"
         static let locked = "lock"
         static let manual = "book"
         static let missingFolder = "questionmark.folder"
@@ -276,6 +281,7 @@ enum Theme {
         static let preview = "sidebar.trailing"
         static let problem = "exclamationmark.triangle"
         static let quiet = "moon.zzz"
+        static let quietOpen = "moon"
         static let recent = "clock"
         static let run = "play.fill"
         static let sameContent = "lock.doc"

@@ -8,7 +8,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
-///     FXer --snapshot out.png --folder /some/project [--columns] [--expand] [--changes [--recent]] [--side-preview | --panel] [--width 1200] [--height 700] [--from /some]
+///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
@@ -54,10 +54,15 @@ enum DevTools {
         Settings.habits = FolderHabits()
         Settings.quietFolders = !arguments.contains("--no-quiet")
         Settings.showsPreview = arguments.contains("--side-preview")
-        Settings.showsColumns = arguments.contains("--columns")
+        Settings.style = arguments.contains("--columns") ? .columns : arguments.contains("--icons") ? .icons : .list
+        Settings.iconSize = value("--icon-size").flatMap { Double($0) } ?? IconLayout.usual
         Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil
+        Settings.agent = nil
+        Settings.ownAgents = []
+        Settings.knownAgentNotes = []
+        Agents.shared.found = Agent.known.prefix(3).map { Agent.Installed(agent: $0, path: "/usr/local/bin/" + $0.command) }
         Settings.editor = nil
         Settings.terminal = nil
         // The same on every Mac.
@@ -124,6 +129,12 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
         }
+        if arguments.contains("--info") {
+            browser.getInfo(nil)
+            try? await Task.sleep(for: .seconds(1))
+            if arguments.contains("--sum") { InfoPanel.shared.model.computeSum() }
+            frame = InfoPanel.shared.contentView
+        }
         if arguments.contains("--panel") { browser.togglePreview(nil); frame = browser.previewPanel.preview }
         try? await Task.sleep(for: .seconds(1))
         if let text = value("--filter") {
@@ -164,7 +175,7 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1.5))
         }
         if arguments.contains("--real") {
-            guard let window = arguments.contains("--panel") ? browser.previewPanel : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
+            guard let window = arguments.contains("--panel") ? browser.previewPanel : arguments.contains("--info") ? InfoPanel.shared : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
             // Takes the keyboard for a moment, so only when nobody is using the Mac.
             if arguments.contains("--active") { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
             if arguments.contains("--full-screen") { window.toggleFullScreen(nil); try? await Task.sleep(for: .seconds(3)) }
@@ -293,7 +304,7 @@ enum DevTools {
             let more = CGFloat(index < 60 ? index : 120 - index) * 6
             window.setFrame(NSRect(x: frame.minX, y: frame.minY, width: frame.width + more, height: frame.height + more / 2), display: true)
         }
-        let list = browser.list.table
+        let list: NSView = browser.list.isGridShown ? browser.list.grid : browser.list.table
         await frames("scrolling") { index in list.scroll(NSPoint(x: 0, y: CGFloat(index) * 400)) }
     }
 
@@ -368,12 +379,12 @@ enum DevTools {
     }
 
     private static func soak(_ folder: String, _ seconds: Int) async -> Never {
-        let browser = AppDelegate.shared.openWindow(at: folder, columns: false)
+        let browser = AppDelegate.shared.openWindow(at: folder, style: .list)
         AppDelegate.shared.openTab(at: folder, beside: browser.window)
         try? await Task.sleep(for: .seconds(3))
         let held = pictures(in: browser.window!)
         print("pictures in the window: \(held.reduce(0) { $0 + $1.bytes } / 1_000_000) MB, the largest:", held.prefix(8).map { "\($0.what) \($0.bytes / 100_000 * 100) KB" }.joined(separator: ", "))
-        browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setColumns(true)
+        browser.window?.tabbedWindows?.compactMap { $0.windowController as? BrowserWindowController }.last?.list.setStyle(.columns)
         func spent() -> Double {
             var usage = rusage()
             getrusage(RUSAGE_SELF, &usage)

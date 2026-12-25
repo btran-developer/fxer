@@ -60,7 +60,7 @@ FXer searches names, not the text inside files. For that, press ⇧⌘E and sear
 ## The sidebar
 <!-- find: favourites, favorites, places, disks, volumes, drives, home, desktop, downloads, add folder, pin, bookmark, remove, reorder -->
 
-The sidebar holds your favourite folders and every connected disk. ⌥⌘S (Option, Command and S) hides it or brings it back. ⌃⌘S (Control, Command and S) does the same, unless macOS or another app uses it.
+The sidebar holds your favourite folders, every connected disk and the Trash. ⌥⌘S (Option, Command and S) hides it or brings it back. ⌃⌘S (Control, Command and S) does the same, unless macOS or another app uses it.
 
 - **Add a folder:** select it and press ⌃⌘T (Control, Command and T), or drag it between two places in the sidebar.
 - **Change the order:** drag a place up or down.
