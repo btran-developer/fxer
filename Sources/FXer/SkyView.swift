@@ -1,9 +1,10 @@
 import AppKit
 import FXCore
+import ImageIO
 
 /// The painted sky that fills the window behind everything else.
 ///
-/// Every cloud is drawn once for each kind of weather, and from then on only moved. Nothing here runs on its own.
+/// Every cloud gets its colours once for each kind of weather, and from then on is only moved. Nothing here runs on its own.
 final class SkyView: NSView {
     private(set) var weather = Weather.still
     /// Where text ends, measured from the top and from the left. Clouds and rain make way for it.
@@ -11,10 +12,16 @@ final class SkyView: NSView {
     var titleEnd: CGFloat = 0 { didSet { if titleEnd != oldValue { needsLayout = true } } }
     private let gradient = CAGradientLayer()
     private let art = CALayer()
-    private let rays = CAShapeLayer(), sun = CAShapeLayer(), rain = CAShapeLayer()
+    private let sun = CAShapeLayer(), rain = CAShapeLayer()
+    private var beams: [(beam: Artwork.Beam, layer: CAGradientLayer)] = []
     private var topClouds: [(cloud: Artwork.Cloud, layer: CALayer)] = []
     private var lowClouds: [(cloud: Artwork.Cloud, layer: CALayer)] = []
     private var isWindowActive = true
+
+    /// Along the bottom, as often as the window is wide.
+    private var strips: [CALayer] = []
+    /// Only at the first launch, where the right side shows, too.
+    private var rightCloud: CALayer?
 
     /// Rays of light over the clouds that rained: the first launch.
     private let isAfterRain: Bool
@@ -36,7 +43,7 @@ final class SkyView: NSView {
         layer?.masksToBounds = true
         layer?.addSublayer(gradient)
         layer?.addSublayer(art)
-        for shape in [rays, sun] { art.addSublayer(shape) }
+        art.addSublayer(sun)
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(sceneryDidChange), name: Settings.sceneryDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(sceneryDidChange), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
@@ -91,11 +98,6 @@ final class SkyView: NSView {
         rebuild()
     }
 
-    override func viewDidChangeBackingProperties() {
-        super.viewDidChangeBackingProperties()
-        rebuild()
-    }
-
     @objc private func windowDidChange(_ notification: Notification) {
         isWindowActive = notification.name == NSWindow.didBecomeMainNotification
         without { art.opacity = artOpacity }
@@ -114,51 +116,66 @@ final class SkyView: NSView {
 
     private func rebuild() {
         without {
-            let night = Self.isNight, sky = isAfterRain ? Theme.skyAfterRain(night: night) : Theme.sky(weather, night: night), scale = window?.backingScaleFactor ?? 2
+            let night = Self.isNight, sky = isAfterRain ? Theme.skyAfterRain(night: night) : Theme.sky(weather, night: night)
             let appearance = NSAppearance(named: night ? .darkAqua : .aqua)!
+            var ray = CGColor.clear
             appearance.performAsCurrentDrawingAppearance {
+                ray = sky.ray.cgColor
                 gradient.colors = scenery == .off ? [Theme.plainSky.cgColor, Theme.plainSky.cgColor, Theme.plainSky.cgColor] : sky.stops.map(\.cgColor)
-                rays.fillColor = sky.ray.cgColor
                 sun.fillColor = sky.sun?.cgColor
                 rain.strokeColor = sky.streak.cgColor
             }
             art.isHidden = scenery == .off
             art.opacity = artOpacity
-            rays.isHidden = weather != .clear && !isAfterRain
             sun.isHidden = weather != .clear
             rain.isHidden = isAfterRain || weather != .rain && weather != .storm
 
-            (topClouds + lowClouds).forEach { $0.layer.removeFromSuperlayer() }
-            guard scenery != .off else { topClouds = []; lowClouds = []; return }
-            @MainActor func layer(_ cloud: Artwork.Cloud, _ opacity: Float) -> (Artwork.Cloud, CALayer) {
-                let made = CALayer()
-                made.contents = CloudPictures.picture(of: cloud, weather, night: night, scale: scale)
-                made.contentsScale = scale
-                made.anchorPoint = .zero
-                made.bounds = CGRect(origin: .zero, size: cloud.bounds.size)
-                made.opacity = opacity
-                art.addSublayer(made)
-                return (cloud, made)
+            (topClouds.map(\.layer) + lowClouds.map(\.layer) + strips + beams.map(\.layer) + [rightCloud].compactMap { $0 }).forEach { $0.removeFromSuperlayer() }
+            (topClouds, lowClouds, strips, beams, rightCloud) = ([], [], [], [], nil)
+            guard scenery != .off else { return }
+
+            for beam in isAfterRain || weather == .clear ? Artwork.clearBeams : weather == .rain ? Artwork.rainBeams : [] {
+                let made = CAGradientLayer()
+                // Soft on both sides.
+                let strengths: [CGFloat] = [0, 0.5, 1, 1, 0.5, 0]
+                made.colors = strengths.map { ray.copy(alpha: ray.alpha * beam.strength * $0)! }
+                made.locations = [0, 0.16, 0.32, 0.68, 0.84, 1]
+                made.startPoint = CGPoint(x: 0.5, y: 0)
+                made.endPoint = CGPoint(x: 0.5, y: 1)
+                made.transform = CATransform3DMakeRotation(-Artwork.beamAngle, 0, 0, 1)
+                art.insertSublayer(made, at: 0)
+                beams.append((beam, made))
             }
+            func add(_ cloud: Artwork.Cloud) -> (Artwork.Cloud, CALayer) { (cloud, cloudLayer(cloud, night: night)) }
             switch weather {
-            case .clear:
-                topClouds = []
-                lowClouds = [layer(Artwork.clearLow, 1)]
+            case .clear: lowClouds = [add(Artwork.clearLow)]
             case .rain:
-                topClouds = isAfterRain ? [] : [layer(Artwork.farTop, 0.75), layer(Artwork.nearTop, 1)]
-                lowClouds = [layer(Artwork.farLow, 0.7), layer(Artwork.band, 1)]
+                topClouds = isAfterRain ? [] : [add(Artwork.rainTop)]
+                lowClouds = [add(Artwork.rainFar), add(Artwork.rainNear)]
+                if isAfterRain { rightCloud = cloudLayer(Artwork.rainNear, night: night) }
             case .storm:
-                topClouds = [layer(Artwork.stormTop, 1)]
-                lowClouds = [layer(Artwork.stormLow, 1)]
+                topClouds = [add(Artwork.stormTop)]
+                lowClouds = [add(Artwork.stormFar), add(Artwork.stormNear)]
             case .still:
-                topClouds = [layer(Artwork.stillTop, 1)]
-                lowClouds = [layer(Artwork.stillLow, 1)]
+                topClouds = [add(Artwork.stillTop)]
+                lowClouds = [add(Artwork.clearLow)]
             }
             rain.removeFromSuperlayer()
             art.addSublayer(rain)
             placed = nil
             arrange()
         }
+    }
+
+    private func cloudLayer(_ cloud: Artwork.Cloud, night: Bool) -> CALayer {
+        let made = CALayer()
+        made.contents = CloudPictures.picture(of: cloud, weather, night: night)
+        made.contentsScale = CloudPictures.scale
+        made.anchorPoint = .zero
+        made.bounds = CGRect(origin: .zero, size: cloud.bounds.size)
+        made.opacity = cloud.opacity
+        art.addSublayer(made)
+        return made
     }
 
     override func layout() {
@@ -178,10 +195,10 @@ final class SkyView: NSView {
         guard scenery != .off else { return }
 
         // Low clouds sink behind the edge of the window as far as the places above them need the room.
-        let top = lowClouds.map { -$0.cloud.bounds.minY }.max() ?? 0
-        let sink = max(0, sidebarTextEnd + Theme.cloudGap - (size.height - top))
-        for (cloud, layer) in lowClouds { layer.position = CGPoint(x: cloud.bounds.minX, y: size.height + cloud.bounds.minY + sink) }
-        repeatAlongTheBottom(sink)
+        func height(_ cloud: Artwork.Cloud) -> CGFloat { max(size.height + cloud.bounds.minY, sidebarTextEnd + Theme.cloudGap) }
+        for (cloud, layer) in lowClouds { layer.position = CGPoint(x: cloud.bounds.minX, y: height(cloud)) }
+        rightCloud?.position = CGPoint(x: size.width - 150 + Artwork.rainNear.bounds.minX, y: size.height + Artwork.rainNear.bounds.minY + 40)
+        arrangeStrips(size.width, height(Artwork.strip))
 
         // Those behind the toolbar move out to the right, or go when that takes too much of them.
         for (cloud, layer) in topClouds {
@@ -190,52 +207,37 @@ final class SkyView: NSView {
             layer.isHidden = over > cloud.bounds.width * 0.6
         }
 
-        for shape in [rays, sun, rain] { shape.frame = bounds }
-        if isAfterRain { rays.path = rayPath(size); return }
+        for (beam, layer) in beams {
+            layer.bounds = CGRect(x: 0, y: 0, width: (size.width + size.height) * 2, height: beam.width)
+            layer.position = CGPoint(x: Artwork.beamCrossing, y: beam.middle * size.height)
+        }
+        for shape in [sun, rain] { shape.frame = bounds }
+        guard !isAfterRain else { return }
         switch weather {
         case .clear:
-            rays.path = rayPath(size)
             // Beside the view picker with its three buttons.
             let middle = CGPoint(x: size.width - 178, y: 26)
             sun.path = CGPath(ellipseIn: CGRect(x: middle.x - 13, y: middle.y - 13, width: 26, height: 26), transform: nil)
             sun.isHidden = middle.x - 13 < titleEnd + Theme.cloudGap
-        case .rain: rain.path = rainPath(size, low: Artwork.rainLow, top: Artwork.rainTop)
-        case .storm: rain.path = rainPath(size, low: Artwork.stormRainLow, top: [])
+        case .rain: rain.path = rainPath(size, low: Artwork.rainStreaks, top: Artwork.rainStreaksTop)
+        case .storm: rain.path = rainPath(size, low: Artwork.stormStreaks, top: [])
         case .still: break
         }
     }
 
     /// A strip of sky shows below the sheet, however wide the window is.
-    private var repeats: [CALayer] = []
-    private func repeatAlongTheBottom(_ sink: CGFloat) {
-        repeats.forEach { $0.removeFromSuperlayer() }
-        repeats = []
-        guard let last = lowClouds.last, sink < -last.cloud.bounds.minY else { return }
-        let step = last.cloud.base.width - 30
-        var x = last.cloud.bounds.minX + step
-        while x < bounds.width {
-            let copy = CALayer()
-            copy.contents = last.layer.contents
-            copy.contentsScale = last.layer.contentsScale
-            copy.anchorPoint = .zero
-            copy.bounds = last.layer.bounds
-            copy.position = CGPoint(x: x, y: last.layer.position.y)
-            art.insertSublayer(copy, below: last.layer)
-            repeats.append(copy)
-            x += step
+    private func arrangeStrips(_ width: CGFloat, _ y: CGFloat) {
+        let step = Artwork.strip.bounds.width, needed = Int((width / step).rounded(.up))
+        while strips.count < needed {
+            let made = cloudLayer(Artwork.strip, night: Self.isNight)
+            // In front of the clouds, and behind the rain.
+            art.insertSublayer(made, below: rain)
+            strips.append(made)
         }
-    }
-
-    /// From beyond the top right corner to the left edge, at the heights of the design.
-    private func rayPath(_ size: CGSize) -> CGPath {
-        let path = CGMutablePath(), right = size.width, h = size.height / 600
-        for ray in [[(right, -20), (right + 30, 60), (-40, 520 * h), (-40, 380 * h)],
-                    [(right - 40, -40), (right - 25, -30), (-40, 330 * h), (-40, 290 * h)],
-                    [(right + 20, 90), (right + 20, 130), (-40, 640 * h), (-40, 590 * h)]] as [[(CGFloat, CGFloat)]] {
-            path.addLines(between: ray.map { CGPoint(x: $0.0, y: $0.1) })
-            path.closeSubpath()
+        for (index, layer) in strips.enumerated() {
+            layer.position = CGPoint(x: CGFloat(index) * step, y: y)
+            layer.isHidden = index >= needed
         }
-        return path
     }
 
     /// It stands still. Streaks that would cross text are left out.
@@ -283,32 +285,61 @@ final class SkyView: NSView {
     #endif
 }
 
-/// Drawn once each, and shared by all windows and tabs.
+/// The painted clouds in the colours of the weather. Made once each, and shared by all windows and tabs.
+///
+/// Each file is grey and holds its cloud twice: above how light it is, and below how solid it is.
 enum CloudPictures {
+    /// They are painted at twice the size.
+    static let scale: CGFloat = 2
     private static let pictures: NSCache<NSString, CGImage> = {
         let cache = NSCache<NSString, CGImage>()
-        // Enough for two kinds of weather on two displays.
+        // Enough for three kinds of weather.
         cache.countLimit = 12
         return cache
     }()
 
-    static func picture(of cloud: Artwork.Cloud, _ weather: Weather, night: Bool, scale: CGFloat) -> CGImage? {
-        let key = "\(cloud.name) \(weather) \(night) \(scale)" as NSString
+    static func picture(of cloud: Artwork.Cloud, _ weather: Weather, night: Bool) -> CGImage? {
+        let key = "\(cloud.name) \(weather) \(night)" as NSString
         if let known = pictures.object(forKey: key) { return known }
-        let made = draw(cloud, Theme.sky(weather, night: night).cloud, scale: scale)
+        let made = colour(cloud, Theme.sky(weather, night: night).cloud)
         if let made { pictures.setObject(made, forKey: key) }
         return made
     }
 
-    static func draw(_ cloud: Artwork.Cloud, _ colours: [NSColor], scale: CGFloat) -> CGImage? {
-        let area = cloud.bounds
-        guard let context = CGContext(data: nil, width: Int(area.width * scale), height: Int(area.height * scale), bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        // The shapes count y downwards.
-        context.translateBy(x: 0, y: CGFloat(context.height))
-        context.scaleBy(x: scale, y: -scale)
-        context.translateBy(x: -area.minX, y: -area.minY)
-        cloud.draw(in: context, shade: colours[0].cgColor, middle: colours[1].cgColor, light: colours[2].cgColor)
+    /// - Parameter colours: from the deepest shade to the brightest light, at equal distances.
+    static func colour(_ cloud: Artwork.Cloud, _ colours: [NSColor]) -> CGImage? {
+        guard colours.count > 1, let file = Bundle.main.url(forResource: cloud.name, withExtension: "png", subdirectory: "Clouds"),
+              let source = CGImageSourceCreateWithURL(file as CFURL, nil), let painted = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              painted.bitsPerPixel == 8, let data = painted.dataProvider?.data as Data? else { return nil }
+        let width = painted.width, height = painted.height / 2, row = painted.bytesPerRow
+        guard data.count >= row * (painted.height - 1) + width else { return nil }
+
+        let parts = colours.map { colour in
+            let made = colour.usingColorSpace(.sRGB)!
+            return [made.redComponent, made.greenComponent, made.blueComponent].map { Float($0) * 255 }
+        }
+        /// Red, green and blue for each of the 256 shades of grey.
+        let table: [Float] = (0..<256).flatMap { grey in
+            let at = Float(grey) / 255 * Float(parts.count - 1), low = min(Int(at), parts.count - 2), share = at - Float(low)
+            return (0..<3).map { parts[low][$0] * (1 - share) + parts[low + 1][$0] * share }
+        }
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let pixels = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            table.withUnsafeBufferPointer { table in
+                for y in 0..<height {
+                    let light = y * row, solid = (y + height) * row
+                    for x in 0..<width {
+                        let alpha = bytes[solid + x], from = Int(bytes[light + x]) * 3, to = pixels + (y * width + x) * 4, share = Float(alpha) / 255
+                        to[0] = UInt8(table[from] * share + 0.5)
+                        to[1] = UInt8(table[from + 1] * share + 0.5)
+                        to[2] = UInt8(table[from + 2] * share + 0.5)
+                        to[3] = alpha
+                    }
+                }
+            }
+        }
         return context.makeImage()
     }
 }

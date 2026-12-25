@@ -14,6 +14,9 @@ All of it was drawn for FXer. Use nothing from any film, and nothing whose licen
 - With the sidebar hidden, only the toolbar shows sky. In full screen and in tabs it must look intended, too.
 - An inactive window fades the scenery a little, as macOS dims its own controls.
 
+- The clouds are painted, not flat: loose and rolling, warm white where the light comes from, soft and bluish below.
+  `clouds/paint.py` paints them and replaces the flat ones in the SVG files. Light falls in soft shafts: three when it is clear, a faint one through the rain.
+
 ## The weather
 
 | Weather | When | Button in the project bar |

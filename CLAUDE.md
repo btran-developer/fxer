@@ -34,7 +34,7 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 - `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.
 - Columns never scroll sideways: `ColumnLayout` (core, tested) decides what gets narrower, folds to a strip or goes.
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
-- The window, from back to front: `SkyView` (painted sky, clouds from `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
+- The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
 - `DevTools.swift`, `SelfTest.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
@@ -92,7 +92,8 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
   How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
   `scripts/check-manual.sh` compares shortcuts and commands with the menus, and tries the links, the search and ⌘K. It needs no keyboard.
 - Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. `SkyCheck` measures contrast: add a new pair of text and background there.
-- The weather follows git, only changes when that does, and always agrees with the words in the project bar. Nothing in the sky moves by itself. Clouds are drawn once and then only moved, never stretched.
+- The weather follows git, only changes when that does, and always agrees with the words in the project bar. Nothing in the sky moves by itself. Clouds get their colours once and then are only moved, never stretched.
+  `design/after-the-rain/clouds/paint.py` paints them, in grey; to change one, change the script, run it, and copy the places it prints to `Artwork`.
 - In a storm by day the window's appearance is dark and the sheet's is light. Ask `SkyView.isNight` for the Mac's own.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.

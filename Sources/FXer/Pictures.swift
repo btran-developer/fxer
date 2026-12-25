@@ -41,9 +41,12 @@ enum Pictures {
         }
         context.setFillColor(Theme.messageRay.cgColor)
         context.fillPath()
-        let cloud = Artwork.stillTop
-        context.translateBy(x: 66 - cloud.bounds.midX, y: 44 - cloud.bounds.midY)
-        cloud.draw(in: context, shade: Theme.messageCloud[0].cgColor, middle: Theme.messageCloud[1].cgColor, light: Theme.messageCloud[2].cgColor)
+        guard let cloud = CloudPictures.colour(Artwork.stillTop, Theme.messageCloud) else { return true }
+        let size = Artwork.stillTop.bounds.size
+        // Pictures count y upwards.
+        context.translateBy(x: 0, y: 78)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(cloud, in: CGRect(x: 66 - size.width / 2, y: 34 - size.height / 2, width: size.width, height: size.height))
         return true
     }
 
