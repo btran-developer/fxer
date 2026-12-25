@@ -14,7 +14,7 @@ final class PathSheet: NSObject, NSTextFieldDelegate {
         super.init()
 
         let title = NSTextField(labelWithString: text)
-        title.font = .boldSystemFont(ofSize: 13)
+        title.font = Theme.font(13, .bold)
         field.placeholderString = placeholder
         field.font = Theme.code(13)
         field.delegate = self

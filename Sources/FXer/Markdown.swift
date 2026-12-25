@@ -144,7 +144,7 @@ enum Markdown {
     private static func font(_ block: Block, _ intent: InlinePresentationIntent) -> NSFont {
         let sizes: [CGFloat] = [13.5, 24, 19, 16, 14.5, 13.5, 13.5]
         let size = sizes[min(block.heading, 6)]
-        if block.isCode || intent.contains(.code) { return .monospacedSystemFont(ofSize: block.isCode ? 12 : size - 1.5, weight: block.heading > 0 ? .semibold : .regular) }
+        if block.isCode || intent.contains(.code) { return Theme.code(block.isCode ? 12 : size - 1.5, block.heading > 0 ? .semibold : .regular) }
         if block.heading > 0 { return Theme.title(size) }
         let base = Theme.font(size, block.heading > 0 || block.isTableHeader || intent.contains(.stronglyEmphasized) ? .semibold : .regular)
         return intent.contains(.emphasized) ? NSFontManager.shared.convert(base, toHaveTrait: .italicFontMask) : base

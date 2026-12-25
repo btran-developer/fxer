@@ -35,7 +35,7 @@ private struct Message<Actions: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             Group {
-                if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(.system(size: 34)).foregroundStyle(Color(nsColor: colour)) }
+                if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(Font(Theme.font(34))).foregroundStyle(Color(nsColor: colour)) }
             }
             .accessibilityHidden(true)
             .padding(.bottom, 12)
