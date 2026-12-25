@@ -106,7 +106,7 @@ final class EdgeResizer: NSResponder {
 
     private func hover(_ event: NSEvent) {
         // The pointer only moves without its button once the drag is over, even if nobody said so.
-        if drag != nil, event.type == .mouseMoved { finish() }
+        if drag != nil, event.type == .mouseMoved { drag = nil }
         guard drag == nil else { return }
         let found = edges(at: event.locationInWindow)
         if !found.isEmpty { return show(found) }
@@ -194,7 +194,6 @@ final class EdgeResizer: NSResponder {
             window.setFrame(edges.stretch(window.frame, to: area), display: true)
             return settle(at: place(of: event))
         }
-        window.disableCursorRects()
         drag = (edges, window.frame, place(of: event))
     }
 
@@ -211,12 +210,7 @@ final class EdgeResizer: NSResponder {
     private func end(_ event: NSEvent) {
         let place = place(of: event)
         move(event)
-        finish()
-        settle(at: place)
-    }
-
-    private func finish() {
         drag = nil
-        window.enableCursorRects()
+        settle(at: place)
     }
 }
