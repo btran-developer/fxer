@@ -234,15 +234,14 @@ final class CodeView: NSView {
                     let size = text.size(withAttributes: attributes)
                     text.draw(at: NSPoint(x: x - size.width, y: y + (CodeView.lineHeight - size.height) / 2), withAttributes: attributes)
                 }
-                if hasOld { put(line.old, endingAt: column, attributes) }
-                put(line.number, endingAt: hasOld ? column * 2 : column, attributes)
-                if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }
-                // A bubble where there is a comment, and where a click would make one.
+                // A bubble where there is a comment, and where a click would make one. It takes the place of the first number, which would stick out beside it.
                 let isMarked = code.marked.contains(row.line), isAsked = code.asked.contains(row.line)
-                if isMarked || isAsked || row.line == hovered, let bubble = isMarked ? Self.comment : isAsked ? Self.asked : Self.add {
+                let bubble = isMarked ? Self.comment : isAsked ? Self.asked : row.line == hovered ? Self.add : nil
+                if hasOld, bubble == nil { put(line.old, endingAt: column, attributes) }
+                if hasOld || bubble == nil { put(line.number, endingAt: hasOld ? column * 2 : column, attributes) }
+                if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }
+                if let bubble {
                     let place = NSRect(x: 3, y: y + (CodeView.lineHeight - bubble.size.height) / 2, width: bubble.size.width, height: bubble.size.height)
-                    Theme.page.setFill()
-                    place.insetBy(dx: -2, dy: 0).fill()
                     bubble.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
                 }
                 put(line.sign, endingAt: bounds.width - 4, [.font: Theme.code(12, .bold), .foregroundColor: line.sign == "+" ? Theme.green : Theme.red])
