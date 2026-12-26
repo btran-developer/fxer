@@ -10,6 +10,12 @@ final class SkyView: NSView {
     /// Where text ends, measured from the top and from the left. Clouds and rain make way for it.
     var sidebarTextEnd: CGFloat = 0 { didSet { if sidebarTextEnd != oldValue { needsLayout = true } } }
     var titleEnd: CGFloat = 0 { didSet { if titleEnd != oldValue { needsLayout = true } } }
+    /// Where this view is in a sky that is larger than it, from the top left.
+    struct Part: Equatable { var whole: CGSize, offset: CGPoint }
+    /// Nil when it shows all of it.
+    var part: Part? { didSet { if part != oldValue { needsLayout = true } } }
+    /// The window that says whether this one is in use, when it isn't the view's own.
+    weak var subject: NSWindow? { didSet { watch() } }
     private let gradient = CAGradientLayer()
     private let art = CALayer()
     private let sun = CAShapeLayer(), rain = CAShapeLayer()
@@ -88,14 +94,21 @@ final class SkyView: NSView {
 
     func appearanceDidChange() { rebuild() }
 
+    /// The colour that it begins with at the top.
+    var topColour: NSColor { scenery == .off ? Theme.plainSky : Theme.sky(weather, night: Self.isNight).stops[0] }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        watch()
+        rebuild()
+    }
+
+    private func watch() {
         let center = NotificationCenter.default
         for name in [NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification] {
             center.removeObserver(self, name: name, object: nil)
-            if let window { center.addObserver(self, selector: #selector(windowDidChange), name: name, object: window) }
+            if let window = subject ?? window { center.addObserver(self, selector: #selector(windowDidChange), name: name, object: window) }
         }
-        rebuild()
     }
 
     @objc private func windowDidChange(_ notification: Notification) {
@@ -183,15 +196,19 @@ final class SkyView: NSView {
         without { arrange() }
     }
 
-    private struct Place: Equatable { var size: CGSize, sidebar: CGFloat, title: CGFloat }
+    private struct Place: Equatable { var part: Part, sidebar: CGFloat, title: CGFloat }
     private var placed: Place?
 
     private func arrange() {
-        let size = bounds.size, place = Place(size: size, sidebar: sidebarTextEnd, title: titleEnd)
+        // Everything below is measured in the whole sky, of which this view may show a part.
+        let part = part ?? Part(whole: bounds.size, offset: .zero), size = part.whole
+        let sidebarTextEnd = sidebarTextEnd + part.offset.y, titleEnd = titleEnd + part.offset.x
+        let place = Place(part: part, sidebar: sidebarTextEnd, title: titleEnd)
         guard size.width > 0, place != placed else { return }
         placed = place
-        gradient.frame = bounds
-        art.frame = bounds
+        let whole = CGRect(origin: CGPoint(x: -part.offset.x, y: -part.offset.y), size: size)
+        gradient.frame = whole
+        art.frame = whole
         guard scenery != .off else { return }
 
         // Low clouds sink behind the edge of the window as far as the places above them need the room.
@@ -211,7 +228,7 @@ final class SkyView: NSView {
             layer.bounds = CGRect(x: 0, y: 0, width: (size.width + size.height) * 2, height: beam.width)
             layer.position = CGPoint(x: Artwork.beamCrossing, y: beam.middle * size.height)
         }
-        for shape in [sun, rain] { shape.frame = bounds }
+        for shape in [sun, rain] { shape.frame = CGRect(origin: .zero, size: size) }
         guard !isAfterRain else { return }
         switch weather {
         case .clear:
@@ -219,8 +236,8 @@ final class SkyView: NSView {
             let middle = CGPoint(x: size.width - 178, y: 26)
             sun.path = CGPath(ellipseIn: CGRect(x: middle.x - 13, y: middle.y - 13, width: 26, height: 26), transform: nil)
             sun.isHidden = middle.x - 13 < titleEnd + Theme.cloudGap
-        case .rain: rain.path = rainPath(size, low: Artwork.rainStreaks, top: Artwork.rainStreaksTop)
-        case .storm: rain.path = rainPath(size, low: Artwork.stormStreaks, top: [])
+        case .rain: rain.path = rainPath(size, low: Artwork.rainStreaks, top: Artwork.rainStreaksTop, sidebarTextEnd, titleEnd)
+        case .storm: rain.path = rainPath(size, low: Artwork.stormStreaks, top: [], sidebarTextEnd, titleEnd)
         case .still: break
         }
     }
@@ -241,7 +258,7 @@ final class SkyView: NSView {
     }
 
     /// It stands still. Streaks that would cross text are left out.
-    private func rainPath(_ size: CGSize, low: [Artwork.Streak], top: [Artwork.Streak]) -> CGPath {
+    private func rainPath(_ size: CGSize, low: [Artwork.Streak], top: [Artwork.Streak], _ sidebarTextEnd: CGFloat, _ titleEnd: CGFloat) -> CGPath {
         let path = CGMutablePath()
         func add(_ x: CGFloat, _ y: CGFloat, _ streak: Artwork.Streak) {
             path.move(to: CGPoint(x: x, y: y))

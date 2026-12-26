@@ -18,6 +18,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
+///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -152,7 +153,7 @@ enum DevTools {
         try? await Task.sleep(for: .seconds(1))
         let arguments = CommandLine.arguments
         func value(_ flag: String) -> String? { arguments.firstIndex(of: flag).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
-        var frame = browser.window?.contentView?.superview
+        var frame = browser.window?.contentView?.superview, pretendToolbar: NSWindow?
         let width = value("--width").flatMap { Double($0) }, height = value("--height").flatMap { Double($0) }
         if width != nil || height != nil, let window = browser.window { window.setContentSize(NSSize(width: width ?? 980, height: height ?? 640)) }
         if arguments.contains("--no-sidebar") { NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: browser.scene.children[0], from: nil) }
@@ -213,6 +214,13 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1.5))
         }
         if let text = value("--say") { browser.list.pathBar.flash(text, isGood: true); try? await Task.sleep(for: .milliseconds(300)) }
+        if arguments.contains("--as-full-screen"), let window = browser.window {
+            // The window's own buttons are left out: only the sky in its two pieces, and the sheet.
+            let host = SkyCheck.pretendToolbar(over: window, height: 88, isAbove: true)
+            browser.scene.fullScreen.follow(host)
+            try? await Task.sleep(for: .milliseconds(500))
+            pretendToolbar = host
+        }
         if arguments.contains("--worktrees") {
             browser.showWorktrees(nil)
             try? await Task.sleep(for: .seconds(2))
@@ -237,13 +245,24 @@ enum DevTools {
             print("wrote \(output), \(bitmap.pixelsWide)x\(bitmap.pixelsHigh)")
             return
         }
+        if let top = pretendToolbar?.contentView, let below = browser.window?.contentView {
+            // One above the other, as they would be on the screen.
+            let both = NSImage(size: NSSize(width: below.bounds.width, height: top.bounds.height + below.bounds.height), flipped: false) { _ in
+                draw(below).draw(in: NSRect(origin: .zero, size: below.bounds.size))
+                draw(top).draw(in: NSRect(x: 0, y: below.bounds.height, width: top.bounds.width, height: top.bounds.height))
+                return true
+            }
+            let view = NSImageView(image: both)
+            view.frame = NSRect(origin: .zero, size: both.size)
+            frame = view
+        }
         guard let frame else { fail("nothing to draw") }
         let bitmap = draw(frame)
         let context = NSGraphicsContext(bitmapImageRep: bitmap)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
+            if arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 draw(frame).draw(in: frame.bounds)
@@ -272,7 +291,7 @@ enum DevTools {
     }
 
     /// Put together by the window server, so that glass shows what is behind it. Only FXer's own windows.
-    private static func wholePicture(of main: NSWindow) -> NSBitmapImageRep? {
+    static func wholePicture(of main: NSWindow) -> NSBitmapImageRep? {
         typealias Function = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), let top = NSScreen.screens.first?.frame.maxY else { return nil }
         // From front to back, which is also the order in which these float.

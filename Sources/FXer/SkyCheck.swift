@@ -39,6 +39,7 @@ enum SkyCheck {
         await weather(browser, root + "/sky")
         await setting(browser)
         await contrast(browser)
+        await inTwoPieces(browser)
         report("lists and files fade into the sheet, the palette into its own colour, and the places into the sky",
                scrolls(in: browser.scene.sheet.view).allSatisfy { !$0.fadesByMask && $0.fadeColour == Theme.page } && scrolls(in: browser.palette.contentView).allSatisfy { $0.fadeColour == Theme.palette }
                    && scrolls(in: browser.sidebar.view).allSatisfy(\.fadesByMask))
@@ -66,6 +67,72 @@ enum SkyCheck {
     private static func check(_ what: String, _ detail: () -> String = { "" }, _ condition: () -> Bool) async {
         for _ in 0..<80 where !condition() { try? await Task.sleep(for: .milliseconds(50)) }
         report(what, condition(), detail())
+    }
+
+    // MARK: Full screen
+
+    /// Plays AppKit: a window with nothing in it but a toolbar, over the main one or above it. Whether AppKit's own looks like this only full screen can tell.
+    static func pretendToolbar(over window: NSWindow, height: CGFloat, isAbove: Bool) -> NSWindow {
+        let made = NSWindow(contentRect: NSRect(x: window.frame.minX, y: window.frame.maxY - (isAbove ? 0 : height), width: window.frame.width, height: height), styleMask: [.borderless], backing: .buffered, defer: true)
+        made.isReleasedWhenClosed = false
+        made.contentView = NSView(frame: NSRect(origin: .zero, size: made.frame.size))
+        return made
+    }
+
+    /// How far two pictures are apart at most, from 0 to 1, at places all over. The first begins `from` points further down in the other.
+    private static func difference(_ one: NSBitmapImageRep?, _ other: NSBitmapImageRep?, from otherTop: CGFloat = 0, height: CGFloat) -> CGFloat {
+        guard let one, let other else { return 1 }
+        var most: CGFloat = 0
+        for x in stride(from: 4, to: min(one.pixelsWide, other.pixelsWide), by: 23) {
+            for y in stride(from: 0, to: Int(height * 2), by: 7) {
+                guard let a = one.colorAt(x: x, y: y), let b = other.colorAt(x: x, y: y + Int(otherTop * 2)) else { return 1 }
+                most = max(most, abs(a.redComponent - b.redComponent), abs(a.greenComponent - b.greenComponent), abs(a.blueComponent - b.blueComponent))
+            }
+        }
+        return most
+    }
+
+    private static func inTwoPieces(_ browser: BrowserWindowController) async {
+        guard let window = browser.window else { return report("full screen: there is a window", false) }
+        let scene = browser.scene, sky = scene.sky, usual = sky.weather, scenery = Settings.scenery, appearance = NSApp.appearance
+        await check("in a window, nothing is laid behind the toolbar") { scene.fullScreen.strip == nil && window.titlebarAppearsTransparent }
+        for isAbove in [false, true] {
+            let host = pretendToolbar(over: window, height: 90, isAbove: isAbove), place = isAbove ? "above the window" : "over the window"
+            let buttons = NSView(frame: NSRect(x: 0, y: 0, width: 50, height: 50))
+            host.contentView?.addSubview(buttons)
+            scene.fullScreen.follow(host)
+            guard let strip = scene.fullScreen.strip else { report("full screen, toolbar \(place): the sky is there", false); continue }
+            report("full screen, toolbar \(place): the sky fills it, behind the buttons", host.contentView?.subviews.first === strip && strip.frame == host.contentView?.bounds)
+            for (name, isDark) in [("day", false), ("night", true)] {
+                NSApp.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+                for weather in [Weather.clear, .rain, .storm, .still] {
+                    scene.show(weather)
+                    // As one view of the whole size would paint it.
+                    let whole = SkyView(weather: weather)
+                    let height = window.frame.height + (isAbove ? 90 : 0)
+                    whole.frame = NSRect(x: 0, y: 0, width: window.frame.width, height: height)
+                    await check("full screen, toolbar \(place), \(weather) by \(name): one sky without a step", { "\(sky.state)" }) {
+                        scene.fullScreen.update()
+                        whole.sidebarTextEnd = sky.sidebarTextEnd + (isAbove ? 90 : 0)
+                        whole.titleEnd = sky.titleEnd
+                        let picture = whole.picture(), step = isAbove ? 90.0 : 0
+                        return strip.weather == weather && difference(strip.picture(), picture, height: 90) < 0.03 && difference(sky.picture(), picture, from: step, height: height - step) < 0.03
+                    }
+                }
+            }
+            NSApp.appearance = appearance
+            for new in [Scenery.off, .soft, .full] {
+                Settings.scenery = new
+                await check("full screen, toolbar \(place): scenery \(new) holds there, too") { isAbove || difference(strip.picture(), sky.picture(), height: 90) < 0.03 }
+            }
+            // Tabs came.
+            host.setFrame(NSRect(x: host.frame.minX, y: host.frame.minY - (isAbove ? 0 : 36), width: host.frame.width, height: 126), display: false)
+            await check("full screen, toolbar \(place): it grows with the tabs") { strip.frame.height == 126 && (isAbove ? sky.part?.offset.y == 126 : difference(strip.picture(), sky.picture(), height: 126) < 0.03) }
+            scene.fullScreen.follow(nil)
+            await check("full screen, toolbar \(place): it goes, and the sky of the window is whole again") { strip.superview == nil && scene.fullScreen.strip == nil && sky.part == nil && host.appearance == nil }
+        }
+        (NSApp.appearance, Settings.scenery) = (appearance, scenery)
+        scene.show(usual)
     }
 
     // MARK: Weather

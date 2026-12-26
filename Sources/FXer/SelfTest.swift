@@ -1183,6 +1183,7 @@ enum SelfTest {
         await sidebarButtonInFullScreen(browser)
         await press("f", [.command, .control], queued: true)
         await check("and leaves it") { !window.styleMask.contains(.fullScreen) }
+        await check("with the sky in one piece again") { browser.scene.fullScreen.strip == nil && browser.scene.sky.part == nil && window.titlebarAppearsTransparent }
         try? await Task.sleep(for: .seconds(1.2))
         window.setFrame(before, display: true)
         window.makeKeyAndOrderFront(nil)

@@ -33,6 +33,13 @@ extension SelfTest {
     static func sidebarButtonInFullScreen(_ browser: BrowserWindowController) async {
         guard let window = browser.window else { return }
         await besideTheSidebar(browser, browser.model.path)
+        await skyInFullScreen(browser, "without tabs")
+        AppDelegate.shared.openTab(at: browser.model.path, beside: window)
+        window.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(for: .seconds(1))
+        await skyInFullScreen(browser, "with tabs")
+        for other in window.tabbedWindows ?? [] where other !== window { other.close() }
+        try? await Task.sleep(for: .seconds(1))
         for isHidden in [true, false] {
             window.toolbar?.validateVisibleItems()
             let button = controls(window)["sidebar"] as? NSButton
@@ -41,6 +48,20 @@ extension SelfTest {
             await check("toolbar: a click \(isHidden ? "hides the sidebar" : "brings it back") there") { browser.scene.places.isSidebarHidden == isHidden }
             try? await Task.sleep(for: .milliseconds(500))
         }
+    }
+
+    /// What the window server shows, at the left edge where no cloud and no text is: the sky goes on from the window to the toolbar.
+    private static func skyInFullScreen(_ browser: BrowserWindowController, _ what: String) async {
+        guard let window = browser.window else { return }
+        let full = browser.scene.fullScreen
+        await check("toolbar: in full screen \(what), the sky is behind it") { full.strip?.window != nil && full.strip?.window === browser.scene.name.window && window.titlebarAppearsTransparent && full.strip!.frame.width >= window.frame.width - 1 }
+        try? await Task.sleep(for: .seconds(1))
+        guard let strip = full.strip, let host = strip.window, let picture = DevTools.wholePicture(of: window) else { _ = await check("toolbar: a picture of full screen", { false }); return }
+        let scale = CGFloat(picture.pixelsHigh) / window.frame.height, seam = window.frame.maxY - host.convertToScreen(strip.convert(strip.bounds, to: nil)).minY
+        func colour(_ y: CGFloat) -> [CGFloat] { picture.colorAt(x: Int(5 * scale), y: Int(y * scale)).map { [$0.redComponent, $0.greenComponent, $0.blueComponent] } ?? [0, 0, 0] }
+        let above = colour(seam - 3), below = colour(seam + 3), top = colour(6)
+        print("      full screen \(what): the toolbar's window is \(host.frame), the main one \(window.frame), colours \(top) \(above) \(below)")
+        await check("toolbar: in full screen \(what), there is no step where it ends, and no black") { zip(above, below).allSatisfy { abs($0 - $1) < 0.05 } && top.reduce(0, +) > 0.05 && zip(top, below).allSatisfy { abs($0 - $1) < 0.35 } }
     }
 
     /// Back and Forward begin with the sheet, wherever the sidebar's divider goes, and nothing is drawn between them and the sidebar's button.

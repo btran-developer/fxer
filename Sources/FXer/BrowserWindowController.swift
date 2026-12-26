@@ -636,10 +636,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // MARK: Window
 
-    // In full screen the toolbar is a window of its own, with black behind it instead of the sky.
+    // In full screen the toolbar is a window of its own, with black behind it until `FullScreenSky` has found it.
     func windowWillEnterFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = false }
+    func windowDidEnterFullScreen(_ notification: Notification) { scene.followToolbar() }
     func windowWillExitFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = true }
-    func windowDidFailToEnterFullScreen(_ window: NSWindow) { window.titlebarAppearsTransparent = true }
+    func windowDidExitFullScreen(_ notification: Notification) { scene.followToolbar() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { scene.followToolbar() }
 
     func windowDidResize(_ notification: Notification) { rememberFrame() }
     func windowDidMove(_ notification: Notification) { rememberFrame() }

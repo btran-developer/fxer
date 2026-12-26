@@ -4,6 +4,7 @@ import FXCore
 /// How a window is put together: the sky at the back, the places on it, and everything else on one sheet in front.
 final class WindowScene: NSViewController {
     let sky = SkyView()
+    private(set) lazy var fullScreen = FullScreenSky(sky)
     let sheet: SheetViewController
     let places: PlacesSplit
     private let shade = SheetShade()
@@ -22,6 +23,7 @@ final class WindowScene: NSViewController {
         addChild(places)
         sidebar.onLayout = { [weak self] in self?.makeWay() }
         name.onLayout = { [weak self] in self?.makeWay() }
+        name.onMove = { [weak self] in self?.followToolbar() }
     }
 
     @available(*, unavailable)
@@ -59,20 +61,36 @@ final class WindowScene: NSViewController {
     private func makeWay() {
         sky.sidebarTextEnd = places.isSidebarHidden ? 0 : sidebar.textEnd(in: sky)
         if name.window != nil { sky.titleEnd = name.convert(name.bounds, to: nil).maxX }
+        fullScreen.update()
+    }
+
+    /// In full screen the toolbar goes to a window that AppKit makes, and comes back later. Tabs that are opened there have it from the start.
+    /// Without the sky behind it, a see-through title bar is black there.
+    func followToolbar() {
+        guard let window = view.window else { return }
+        let host = name.window === window ? nil : name.window
+        fullScreen.follow(host)
+        window.titlebarAppearsTransparent = !window.styleMask.contains(.fullScreen) || fullScreen.strip != nil
     }
 
     func show(_ weather: Weather) {
         guard weather != sky.weather else { return }
         sky.show(weather)
         updateAppearance()
+        fullScreen.update()
     }
 
     private func appearanceDidChange() {
         sky.appearanceDidChange()
+        fullScreen.strip?.appearanceDidChange()
         updateAppearance()
+        fullScreen.update()
     }
 
-    @objc private func sceneryDidChange() { updateAppearance() }
+    @objc private func sceneryDidChange() {
+        updateAppearance()
+        fullScreen.update()
+    }
 
     /// In a storm by day the sky is dark, and what stands on it has to be light. The sheet stays as it is.
     func updateAppearance() {
@@ -116,6 +134,8 @@ final class TitleLabel: NSTextField {
     private lazy var limit = widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest)
     private static let widest: CGFloat = 420, narrowest: CGFloat = 60
     var onLayout: (() -> Void)?
+    /// To another window, or to none.
+    var onMove: (() -> Void)?
 
     init() {
         super.init(frame: .zero)
@@ -141,6 +161,12 @@ final class TitleLabel: NSTextField {
         guard limit.constant != wanted else { return }
         // Not at once: during layout AppKit goes on with the old width.
         RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.limit.constant = wanted } }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // The window's own style is only right once AppKit is through with moving things.
+        if window != nil { RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.onMove?() } } }
     }
 
     override var mouseDownCanMoveWindow: Bool { true }
