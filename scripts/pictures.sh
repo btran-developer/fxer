@@ -24,7 +24,8 @@ if [[ ! -d "$BEFORE/$APP_NAME.app" ]]; then
 fi
 scripts/build.sh --debug --out "$OUT/now" > "$DIR/build.log" 2>&1 || { cat "$DIR/build.log"; exit 1; }
 
-scripts/sample-project.sh "$DIR" > /dev/null
+# Get Info tells the age of the last commit, to the second when it is fresh.
+GIT_AUTHOR_DATE="2025-01-02T10:30:00" GIT_COMMITTER_DATE="2025-01-02T10:30:00" scripts/sample-project.sh "$DIR" > /dev/null
 SAMPLE="$DIR/projects/lighthouse"
 # Dates and ages are on show. A day long past reads the same whenever the pictures are taken.
 find "$DIR/projects" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +

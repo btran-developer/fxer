@@ -111,6 +111,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - An app comes to the front only when started with `open -n -W … --args`, not by its binary. (`ui-test.sh`)
 - `bench.sh` and `sky-check.sh` need no keyboard, but do show windows: not while the screen is in use.
 - `CGEvent.postToPid` does nothing, silently, without the Accessibility permission, so a test with it proves nothing.
+- While the Mac is locked, or nothing of a window can be seen, AppKit's animations don't run: the sidebar says that it is collapsed and is still there.
+  Pictures "without the sidebar" were the list once more, and passed. → **Do:** take them with the Mac unlocked; `compare-pictures.swift` refuses two scenes
+  that look alike. (`pictures.sh`)
+- Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
+  date, commits too. (`pictures.sh`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.

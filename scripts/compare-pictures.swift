@@ -68,4 +68,10 @@ for name in before.union(now).sorted() {
     save(old, new, area, to: "\(root)/changed/\(name)")
     print("CHANGED  \(name): \(count) pixels, within \(Int(area.width)) × \(Int(area.height)) at \(Int(area.minX)), \(Int(area.minY)). See \(root)/changed/\(name)")
 }
+// Every scene shows something of its own. One that looks like another was not set up, and "same" says nothing about it.
+let scenes = now.sorted().compactMap { name in Picture("\(root)/now/\(name)").map { (name, $0) } }
+for (index, scene) in scenes.enumerated() {
+    guard let twin = scenes[..<index].first(where: { $0.1.width == scene.1.width && $0.1.height == scene.1.height && $0.1.bytes == scene.1.bytes }) else { continue }
+    print("FAIL  \(scene.0): the same picture as \(twin.0), so it checks nothing. While the Mac is locked, the sidebar doesn't go away")
+}
 print("\(changed) of \(before.union(now).count) pictures changed")
