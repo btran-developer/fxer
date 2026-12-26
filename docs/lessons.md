@@ -27,6 +27,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
 - **Look at the whole picture, not only at what you took it for.** The sidebar button was grey in the README's pictures and in every release, and
   nobody saw it, because the tests pressed the keys. → **Do:** test each control by a click on itself, and ask of every grey one why. (0.7.3, `ToolbarCheck`)
+  The next look found "Toggle Sidebar: Not available now" in a picture of ⌘K: a command that only a part of the window knows is lost when nothing has the keyboard.
+  → **Do:** let the window's controller know every command.
 - **Ask why the neighbour passed.** The preview's divider passed on the screen where the manual's failed, because no file was selected there.
   With Markdown in it, it had the same fault. → **Do:** test with the content that comes closest. (0.7.2, `ClearingTextView`)
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:

@@ -125,6 +125,15 @@ extension SelfTest {
         list.setStyle(.list)
         window.makeFirstResponder(list.keyboardView)
 
+        // When nothing in the window has the keyboard, nobody but the window itself is asked.
+        window.makeFirstResponder(nil)
+        let lost = MenuCommands.all(for: browser).filter { command in
+            // macOS's own window and app do these, and are always asked for one that is in front.
+            command.obstacle == "Not available now" && !([window, NSApp] as [NSObject]).contains { $0.responds(to: command.item.action!) } && command.item.action != #selector(NSText.selectAll(_:))
+        }.map(\.title)
+        await check("⌘K offers every command of the window, also when nothing has the keyboard\(lost.isEmpty ? "" : ", but not: " + lost.joined(separator: ", "))") { lost.isEmpty }
+        window.makeFirstResponder(list.keyboardView)
+
         // The manual, which has no button for its sidebar, because that can't be hidden.
         ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
         guard let manual = ManualWindowController.shared, let page = manual.window, let bar = page.toolbar else { _ = await check("toolbar: the manual opens") { false }; return }

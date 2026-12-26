@@ -681,7 +681,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func showAsIcons(_ sender: Any?) { setStyle(.icons) }
     @objc func showAsList(_ sender: Any?) { setStyle(.list) }
     @objc func showAsColumns(_ sender: Any?) { setStyle(.columns) }
-    @objc private func togglePlaces(_ sender: Any?) { scene.places.toggleSidebar(sender) }
+    /// Asked by its own button, and by the menu and ⌘K when nothing in the window has the keyboard.
+    @objc func toggleSidebar(_ sender: Any?) { scene.places.toggleSidebar(sender) }
     @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setStyle(FolderStyle.allCases[sender.selectedIndex]) }
     @objc func enlargeIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: true) { Settings.iconSize = size } }
     @objc func shrinkIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: false) { Settings.iconSize = size } }
@@ -768,7 +769,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         guard window?.attachedSheet == nil else { return "Finish the open question first" }
         if action == #selector(showPalette), palette.isVisible { return nil }
         // As the menu and the keys, at any time.
-        if action == #selector(togglePlaces) { return nil }
+        if action == #selector(toggleSidebar) { return nil }
         if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
@@ -876,7 +877,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// AppKit's own stays grey, because it only looks for AppKit's kind of sidebar. A split view as the target turns it down, too.
     private func sidebarTool() -> NSToolbarItem {
-        let item = tool(Tool.sidebar, "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S", #selector(togglePlaces))
+        let item = tool(Tool.sidebar, "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S", #selector(toggleSidebar))
         scene.places.onHide = { [weak self, weak item] in
             guard let self, let item else { return }
             label(item, scene.places.isSidebarHidden ? "Show Sidebar" : "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S")
