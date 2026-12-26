@@ -1,0 +1,30 @@
+name: Checks
+
+# GitHub's Macs cost ten times what its Linux machines do, and a private repository has about 190 of their minutes a month for free.
+# So one job, only for pull requests that change the app, and only the steps that say the same there as on a real Mac:
+# `edges` and `pace` depend on the machine's speed and display. scripts/check.sh runs everything before a release.
+on:
+  pull_request:
+    paths: ["Sources/**", "Tests/**", "Resources/**", "scripts/**", "docs/**", "Package.swift", ".github/workflows/checks.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+          swift --version
+      - run: scripts/check.sh unit manual hidden sky
+      - if: failure()
+        run: tail -n 200 .build-check/*.log

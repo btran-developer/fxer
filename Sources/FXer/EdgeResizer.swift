@@ -185,15 +185,18 @@ final class EdgeResizer: NSResponder {
     }
 
     /// The arrow again, where the pointer still is the one of what it came from. Costs next to nothing as long as it is the arrow.
-    /// When it only moved, just over rows and tiles, which never have another one.
+    /// When it only moved, just over rows and tiles, which have another one only where a name is edited.
     private func clearLeftover(at place: NSPoint, movedOnly: Bool) {
         guard NSCursor.current !== NSCursor.arrow, !surroundings.isPressed(), let frame = window.contentView?.superview else { return }
         let point = window.convertPoint(fromScreen: place)
-        guard let hit = frame.hitTest(frame.convert(point, from: nil)), movedOnly ? hit is NSTableView || hit is NSCollectionView : !hasOwnPointer(hit, at: point),
+        guard let hit = frame.hitTest(frame.convert(point, from: nil)), !hasOwnPointer(hit, at: point), !movedOnly || isInRows(hit),
               surroundings.window(place) === window else { return }
         restore(at: place)
         confirm()
     }
+
+    /// A row or tile, or a name or picture in one. A name being edited is text, and `hasOwnPointer` knows that.
+    private func isInRows(_ view: NSView) -> Bool { sequence(first: view, next: \.superview).contains { $0 is NSTableView || $0 is NSCollectionView } }
 
     /// Whether AppKit shows another pointer than the arrow there, by a cursor rectangle that nobody can ask for.
     private func hasOwnPointer(_ view: NSView, at point: NSPoint) -> Bool {

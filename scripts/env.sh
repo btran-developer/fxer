@@ -16,8 +16,6 @@ if [[ -z "${SDKROOT:-}" && -d "$DEV_DIR/SDKs/MacOSX26.sdk" ]]; then
   export SDKROOT="$DEV_DIR/SDKs/MacOSX26.sdk"
 fi
 
-SWIFT_FLAGS=()
-# SwiftPM's default build system does not start with only the Command Line Tools.
-if [[ "$DEV_DIR" == *CommandLineTools* ]]; then
-  SWIFT_FLAGS+=(--build-system native)
-fi
+# SwiftPM's default build system does not start with only the Command Line Tools. With Xcode the same one is used, so
+# that a build elsewhere is the build here.
+SWIFT_FLAGS=(--build-system native)

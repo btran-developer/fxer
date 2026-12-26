@@ -17,7 +17,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - **A run with a missing section looks like a pass.** One part of the self-test left without a word after the window was built differently.
   → **Do:** fail when something needed is not found, and compare the number of checks with the last run. (f13a391)
 - **Checks that aren't in the release list don't get run.** 0.7.0 went out with a window that couldn't get narrow, because `--edges` was not run.
-  → **Do:** before a release: `test.sh`, `check-manual.sh`, `ui-test.sh`, `sky-check.sh`, `FXer --edges`, `FXer --edges-on-screen`, `bench.sh`. (7ed5692)
+  → **Do:** run `scripts/check.sh`, which has them all, and build with `scripts/release.sh`, which refuses without it. Add a new check there. (7ed5692)
 - **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
   both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
 - **`FXer --edges` depends on the folder it is given.** In an empty one, 24 checks fail the first time and none the second, because the run leaves
@@ -30,6 +30,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   With Markdown in it, it had the same fault. → **Do:** test with the content that comes closest. (0.7.2, `ClearingTextView`)
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
   a press with the arrows showing dragged a folder.
+
+- **A nearly empty folder hides faults.** `--edges` passed with 5 files and failed with 60: the pointer was then over the names in the rows, not over the
+  empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
+- **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run builds with an older one; keep it green.
 
 ## The pointer (cursors)
 
@@ -118,6 +122,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - An app comes to the front only when started with `open -n -W … --args`, not by its binary. (`ui-test.sh`)
 - `bench.sh` and `sky-check.sh` need no keyboard, but do show windows: not while the screen is in use.
 - `CGEvent.postToPid` does nothing, silently, without the Accessibility permission, so a test with it proves nothing.
+- While the Mac is locked, or nothing of a window can be seen, AppKit's animations don't run: the sidebar says that it is collapsed and is still there.
+  Pictures "without the sidebar" were the list once more, and passed. → **Do:** switch movement off for pictures (`Motion.isStill`). `compare-pictures.swift` refuses
+  two scenes that look alike. (`pictures.sh`)
+- Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
+  date, commits too. (`pictures.sh`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.

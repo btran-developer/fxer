@@ -182,22 +182,25 @@ final class OperationCenter {
 
     // MARK: Asking
 
+    /// One answer, given on the main thread and waited for on the operation's.
+    private nonisolated final class Answer: Sendable {
+        let decision = Mutex(Decision(.cancel))
+        let isGiven = DispatchSemaphore(value: 0)
+    }
+
     /// Called on the operation's own thread, which waits there for the answer.
     private func resolver(for window: NSWindow?) -> FileOperations.Resolver {
         { [weak window] conflict in
-            let answer = Mutex<Decision>(Decision(.cancel))
-            let answered = DispatchSemaphore(value: 0)
-            withExtendedLifetime(answered) {
-                DispatchQueue.main.async {
-                    Task { @MainActor in
-                        let decision = await OperationCenter.shared.ask(conflict, in: window)
-                        answer.withLock { $0 = decision }
-                        answered.signal()
-                    }
+            let answer = Answer()
+            DispatchQueue.main.async {
+                Task { @MainActor in
+                    let decision = await OperationCenter.shared.ask(conflict, in: window)
+                    answer.decision.withLock { $0 = decision }
+                    answer.isGiven.signal()
                 }
-                answered.wait()
             }
-            return answer.withLock { $0 }
+            answer.isGiven.wait()
+            return answer.decision.withLock { $0 }
         }
     }
 

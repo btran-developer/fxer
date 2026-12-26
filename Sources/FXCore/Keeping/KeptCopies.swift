@@ -254,7 +254,7 @@ public final class KeptCopies: @unchecked Sendable {
 
     /// Nothing may be fetched meanwhile: `reading` sees to it.
     static func haveSameContents(_ a: String, _ b: String) -> Bool {
-        let files = [a, b].map { open($0, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) }
+        let files = [a, b].map { (path: String) in open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC) }
         defer { for file in files where file >= 0 { close(file) } }
         guard files.allSatisfy({ $0 >= 0 }) else { return false }
         let size = 1 << 18
