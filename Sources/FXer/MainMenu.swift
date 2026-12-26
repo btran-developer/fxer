@@ -1,7 +1,7 @@
 import AppKit
 import FXCore
 
-/// Every action FXer has is in here, with its shortcut.
+/// Every action FXer has is in here, with its shortcut. None takes three of ⌃⌥⇧⌘, which is hard on the hand: rather none, and a button where it is needed.
 enum MainMenu {
     private typealias Browser = BrowserWindowController
     private static let up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
@@ -135,12 +135,12 @@ enum MainMenu {
             item("Keep All Changes", #selector(Browser.markAllSeen)),
             item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
             item("Discard Change", #selector(Browser.putBack)),
-            item("Comment on Lines…", #selector(Browser.commentOnLines), "c", [.command, .control]),
-            item("Comment on File…", #selector(Browser.commentOnFile), "c", [.command, .control, .option]),
-            item("Copy Comments for Agent", #selector(Browser.copyComments), "c", [.command, .control, .shift]),
-            item("Check the Answers", #selector(Browser.toggleAnswers), "g", [.command, .option, .shift]),
+            item("Comment…", #selector(Browser.commentOnLines), "c", [.command, .control]),
+            item("Comment on File…", #selector(Browser.commentOnFile)),
+            item("Copy Comments for Agent", #selector(Browser.copyComments)),
+            item("Check the Answers", #selector(Browser.toggleAnswers), "g", [.command, .control]),
             item("Settle Comment", #selector(Browser.settleComments), "m", [.command, .control]),
-            item("Ask Again…", #selector(Browser.askAgain), "a", [.command, .control, .shift]),
+            item("Ask Again…", #selector(Browser.askAgain), "r", [.command, .control]),
             item("Track Changes Here", #selector(Browser.keepTrack)),
             item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
             .separator(),

@@ -72,7 +72,7 @@ To tell an agent about a file, [let it see your selection](#let-an-agent-see-wha
 ## Review what an agent changed
 <!-- find: review, review changes, keep, discard, reject, accept, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, track, keep track, since you looked, seen, mark as seen -->
 
-You ask an agent for one thing, and it changes twelve files. Were they all meant? Git shows them mixed with your own unfinished work, and leaves out files such as `.env`. **Review Changes** lists only what changed since you last looked, whoever did it. You keep or discard each file. It works with every agent, and without git, too.
+You ask an agent for one thing, and it changes twelve files. Were they all meant? Git shows them mixed with your own unfinished work, and leaves out files such as `.env`. **Review Changes** lists only what changed since you last chose Keep, whoever did it. You keep or discard each file. It works with every agent, and without git, too.
 
 1. Press ⌃⌘A in a project to start your agent. FXer tracks the project from then on. That is all there is to set up.
 2. When the agent is done, press ⌥⌘G. You see each file that is new, changed or deleted.
@@ -96,17 +96,17 @@ This doesn’t replace a backup: the copies are on the same disk as your files.
 Tell your agent what to change right where you see it, instead of describing the place in words.
 
 1. In **Review Changes** (⌥⌘G) or **What Changed** (⌘G), turn on the preview with ⇧⌘P.
-2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line.
+2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line. Without lines on show, it comments on the whole file.
 3. Write what should change, and press Return. A bubble marks the line. Click it to change or delete the comment.
 4. When you are through, go to your agent and say “go through my FXer comments”. It fetches them by itself, if you [connected it](#let-an-agent-see-what-you-selected).
-   For any other agent, click **Copy Comments** above the list, or press ⌃⇧⌘C, and paste.
+   For any other agent, click **Copy Comments** above the list, and paste.
 5. When the agent is done, [check the answers](#check-the-answers).
 
-Your agent gets the file and line, the line itself, and what you wrote. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them. If they got lost, let it ask again, or press ⌃⇧⌘C again.
+Your agent gets the file and line, the line itself, and what you wrote. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them. If they got lost, let it ask again, or copy them again.
 
 Do you only want to know why something is there? Turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
 
-To say something about a whole file, such as “Remove this”, right-click it and choose **Comment on File…**, or press ⌃⌥⌘C. This also works for pictures and for deleted files.
+To say something about a whole file, such as “Remove this”, right-click it and choose **Comment on File…**. This also works for pictures and for deleted files.
 
 You can comment on any text file in the preview, not only on changed ones. For Markdown, choose **Source** above the text first.
 
@@ -115,10 +115,10 @@ You can comment on any text file in the preview, not only on changed ones. For M
 
 Your agent says it is done. Did it do what you asked, and did it change anything else? You don’t have to read everything again to find out.
 
-1. Press ⌥⇧⌘G, or click **Check Answers** above the changes.
+1. Press ⌃⌘G, or click **Check Answers** above the changes.
 2. **Your Comments** lists each comment that your agent got, and what became of its lines: *Changed*, *Changed nearby*, *Not changed*, *Deleted*, or *Back* when something removed is there again. A question says *Question*.
 3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
-4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⇧⌘A, **Ask Again**, change your words if you like, and give your agent the comments once more.
+4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
 5. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
 
 FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment. **All Changes** above the list goes to Review Changes.

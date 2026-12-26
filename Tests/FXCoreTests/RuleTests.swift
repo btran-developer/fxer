@@ -55,11 +55,18 @@ import Testing
 
     /// Losing a file is the worst that FXer could do, so few places are able to.
     @Test func onlyAFewPlacesCanDelete() throws {
-        #expect(try Self.breaches(#"\b(removeItem|replaceItem|replaceItemAt|moveItem|removefile|unlinkat|renameat)\("#, in: shipped) == [])
+        #expect(try Self.breaches(#"\b(removeItem|replaceItem|replaceItemAt|moveItem|removefile|renameat)\("#, in: shipped) == [])
+        // Its requests, in the folder that it has open.
+        #expect(try Self.breaches(#"\bunlinkat\("#, in: shipped, allowed: ["SharedComments"]) == [])
         #expect(try Self.breaches(#"(^|[^.\w])(unlink|rmdir)\(|Darwin\.remove\("#, in: shipped,
                                   allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "SharedComments", "ShellCommand", "AgentSkill"]) == [])
         #expect(try Self.breaches(#"Darwin\.rename\(|\brename(x_np)?\([^)]*RENAME"#, in: shipped, allowed: ["Disk"]) == [])
         #expect(try Self.breaches(#"\btrashItem\("#, in: shipped, allowed: ["Trash"]) == [])
+    }
+
+    /// Three of them at once are hard on the hand. A person said so of two that were.
+    @Test func noShortcutTakesThreeModifiers() throws {
+        #expect(try Self.breaches(#"(\.(command|control|option|shift)\b[, ]*){3}"#, in: shipped.filter { $0.name == "MainMenu" }) == [])
     }
 
     /// Looking at a folder must never run anything in it.

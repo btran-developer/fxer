@@ -133,6 +133,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - What the preview shows is not always what the file has: JSON is laid out afresh, long lines are cut. Comments took their numbers from there, and "Changed" was said of
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
 - "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
+- Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)
 - A text with a higher compression resistance than the split view's holding priority (260) pushes the divider: a JSON file's long facts made the preview wider. → **Do:** keep names and facts below it. (`PreviewView`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
