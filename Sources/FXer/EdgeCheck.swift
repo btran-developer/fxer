@@ -412,16 +412,27 @@ enum EdgeCheck {
                 let far = [200, 170, 230].map { line.x() + $0 * (line.x() > 500 ? -1 : 1) }.first { !(hit($0, y) is any Dividing) }
                 if let far { move(far, y) }
                 check("\(name), height \(Int(y)): no arrows far away", far != nil && !shows())
+                /// The toolbar's gap follows the sidebar a turn of the run loop later: AppKit ignores a new width during layout. A hand is slower than that, this check isn't.
+                func follow() async {
+                    guard isInToolbar else { return }
+                    let start = ContinuousClock.now
+                    while !(hit(line.x(), y) is PlacesGap && hit(line.x() + 4, y) is PlacesGap && !(hit(line.x() + 14, y) is PlacesGap)), start.duration(to: .now) < .seconds(1) { try? await Task.sleep(for: .milliseconds(5)) }
+                    let late = start.duration(to: .now)
+                    if late > .milliseconds(100) { check("\(name), height \(Int(y)): the toolbar follows at once (\(late))", false) }
+                }
                 for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar || kind != "manual" {
                     let before = line.width(), x = line.x()
                     move(x + offset, y)
                     await drag(x + offset, y, by: line.by)
                     let after = line.width()
+                    await follow()
                     check("\(name), height \(Int(y)): a press at \(offset) resizes, \(Int(before)) to \(Int(after))", abs(after - before - line.by) < 1.5)
                     move(x + offset + line.by * 4, y)
                     check("\(name), height \(Int(y)): no arrows after that drag", !shows() && !resizer.isOnDivider && window.isMovable)
                     move(line.x(), y)
                     await drag(line.x(), y, by: before - after)
+                    await follow()
+                    if isInToolbar { check("\(name), height \(Int(y)): and back again, \(Int(line.width()))", abs(line.width() - before) < 1.5) }
                 }
             }
             // The button stays down and the pointer runs ahead, past where the divider can go.
