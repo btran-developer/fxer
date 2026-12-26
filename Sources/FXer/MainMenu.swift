@@ -135,6 +135,8 @@ enum MainMenu {
             item("Keep All Changes", #selector(Browser.markAllSeen)),
             item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
             item("Discard Change", #selector(Browser.putBack)),
+            item("Comment on Lines…", #selector(Browser.commentOnLines), "c", [.command, .control]),
+            item("Copy Comments for Agent", #selector(Browser.copyComments), "c", [.command, .control, .shift]),
             item("Track Changes Here", #selector(Browser.keepTrack)),
             item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
             .separator(),

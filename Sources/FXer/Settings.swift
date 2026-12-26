@@ -112,6 +112,11 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(loginPath, forKey: "loginPath") } }
     }
 
+    /// On lines, for an agent, by the folder that is reviewed.
+    static var comments: [String: ReviewComments] = UserDefaults.standard.data(forKey: "comments").flatMap { try? JSONDecoder().decode([String: ReviewComments].self, from: $0) } ?? [:] {
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(comments), forKey: "comments") } }
+    }
+
     /// Which folders you go to, for Cmd-K. Never leaves this Mac.
     static var habits: FolderHabits = {
         UserDefaults.standard.data(forKey: "folderHabits").flatMap { try? JSONDecoder().decode(FolderHabits.self, from: $0) } ?? FolderHabits()

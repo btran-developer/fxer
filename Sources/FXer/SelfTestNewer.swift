@@ -407,6 +407,7 @@ extension SelfTest {
         select("plan.md")
         browser.sidePreview.show(list.selectedItems.first, in: nil)
         await check("with the difference since then") { if case .diff(let diff, _, _) = browser.sidePreview.content { diff.added == 1 && diff.removed == 1 } else { false } }
+        await commenting(browser, list.selectedItems.first, base)
 
         await check("a right-click offers both, whichever app is in front") { offered() == ["Keep Change", "Discard Change"] }
         browser.toggleLooked(nil)
@@ -466,6 +467,35 @@ extension SelfTest {
             menu.delegate?.menuNeedsUpdate?(menu)
             return menu.items.filter { !$0.isHidden && [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.putBack)].contains($0.action) }.map(\.title)
         }
+    }
+
+    /// A word on a line, for the agent.
+    private static func commenting(_ browser: BrowserWindowController, _ item: FileItem?, _ root: String) async {
+        let view = browser.sidePreview, bar = browser.list.changesBar
+        await check("without a folder to review there is nothing to comment on") { !view.canComment }
+        view.show(item, in: nil, reviewed: root)
+        await check("the numbers beside a difference take comments") { view.canComment && view.code.onLines != nil }
+        guard case .diff(let diff, _, _) = view.content, let added = diff.lines.firstIndex(where: { $0.kind == .added }) else { return }
+        // Where a click on the numbers leads, by the mouse itself.
+        var asked: ClosedRange<Int>?
+        let usual = view.code.onLines
+        view.code.onLines = { lines, _ in asked = lines }
+        let place = view.code.reveal(added), point = view.code.numbers.convert(NSPoint(x: place.midX, y: place.midY), to: nil)
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+            if kind == .leftMouseDown { view.code.numbers.mouseDown(with: event) } else { view.code.numbers.mouseUp(with: event) }
+        }
+        await check("a click on a number means that line") { asked == added...added }
+        view.code.onLines = usual
+        view.commentForTest("Say it in words.", on: added...added)
+        await check("a comment is marked on its line, and counted above the list") { view.code.marked == [added] && !bar.comments.isHidden && bar.comments.title == "Copy 1 Comment" }
+        browser.copyComments(nil)
+        await check("copied, it is one message with the file, the line and the words") {
+            let text = FileClipboard.shared.pasteboard.string(forType: .string) ?? ""
+            return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && view.code.marked.isEmpty && bar.comments.isHidden
+        }
+        Settings.comments = [:]
+        view.show(item, in: nil)
     }
 
     /// Starting an agent is enough to be able to review what it did.

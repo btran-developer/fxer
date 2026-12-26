@@ -277,7 +277,8 @@ final class ChangesBar: NSView {
     let status = NSTextField(labelWithString: "")
     var onSeen: (() -> Void)?
     var onUnsee: (() -> Void)?
-    let seen = BarButton(), unsee = BarButton()
+    var onComments: (() -> Void)?
+    let seen = BarButton(), unsee = BarButton(), comments = BarButton()
     let scopes = {
         let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
         made.selectedSegmentBezelColor = Theme.accent
@@ -299,8 +300,11 @@ final class ChangesBar: NSView {
         seen.toolTip = "Everything is fine as it is. The list starts anew"
         seen.onClick = { [weak self] in self?.onSeen?() }
         unsee.onClick = { [weak self] in self?.onUnsee?() }
+        comments.surface = .filled
+        comments.onClick = { [weak self] in self?.onComments?() }
+        comments.toolTip = "Copy all comments as one message, to paste into your agent (⌃⇧⌘C)"
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310)] as [(NSView, Float)] {
             view.isHidden = true
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -311,7 +315,7 @@ final class ChangesBar: NSView {
         done.toolTip = "Back to the folder (esc)"
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [title, scopes, status, gap, unsee, seen, done])
+        let row = NSStackView(views: [title, scopes, status, gap, unsee, comments, seen, done])
         row.spacing = 10
         let line = LineView()
         for view in [row, line] {
@@ -329,8 +333,12 @@ final class ChangesBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// - Parameter marked: how many files the last mark was about, if it can be taken back.
-    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int) {
+    /// - Parameters:
+    ///   - marked: how many files the last mark was about, if it can be taken back.
+    ///   - open: how many comments wait to be copied.
+    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int, comments open: Int) {
+        comments.isHidden = open == 0
+        comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
         title.stringValue = scope == .sinceLooked ? "Review Changes" : "What Changed"
         seen.isHidden = scope != .sinceLooked || count == 0
         unsee.isHidden = scope != .sinceLooked || marked == 0

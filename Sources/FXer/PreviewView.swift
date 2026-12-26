@@ -39,6 +39,9 @@ final class PreviewView: NSView {
     private var shownKey: String?
     private var work: Task<Void, Never>?
     private var showsSource = false
+    /// For comments: the lines on show, the folder they count from, and the file in it.
+    private var lines: [ReviewComment.Line] = []
+    private var subject: (root: String, path: String)?
     /// Beside the columns, where the next column already shows what is in a folder.
     private let isColumn: Bool
 
@@ -114,6 +117,7 @@ final class PreviewView: NSView {
             body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
         ])
+        NotificationCenter.default.addObserver(self, selector: #selector(markComments), name: Comments.didChange, object: nil)
         show(nil, in: nil)
     }
 
@@ -136,9 +140,15 @@ final class PreviewView: NSView {
 
     // MARK: Showing
 
-    /// - Parameter root: the project's, for diffs.
-    func show(_ item: FileItem?, in root: String?, count: Int = 1) {
+    /// - Parameters:
+    ///   - root: the project's, for diffs.
+    ///   - reviewed: the folder whose files can be commented on.
+    func show(_ item: FileItem?, in root: String?, count: Int = 1, reviewed: String? = nil) {
         work?.cancel()
+        // Until the new file is on show, nobody may comment on the one before under its name.
+        var subject: (root: String, path: String)?
+        if let item, let reviewed, let path = PathFormats.relative(item.path, to: reviewed) { subject = (reviewed, path) }
+        if subject?.root != self.subject?.root || subject?.path != self.subject?.path { self.subject = nil }
         guard let item, count == 1 else {
             shownKey = nil
             title.stringValue = ""
@@ -161,6 +171,7 @@ final class PreviewView: NSView {
             guard !Task.isCancelled else { return }
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
+            self.subject = subject
             display(content, keepsPlace: isSame)
         }
     }
@@ -172,6 +183,8 @@ final class PreviewView: NSView {
         quickLook?.removeFromSuperview()
         quickLook = nil
         shownKey = nil
+        subject = nil
+        code.onLines = nil
     }
 
     @objc private func modeChanged() {
@@ -186,6 +199,7 @@ final class PreviewView: NSView {
 
     private func display(_ new: Content, keepsPlace: Bool) {
         content = new
+        lines = []
         var shown: NSView = messageBox, isMarkdown = false
         var facts: [String] = [], cut: String?
         switch new {
@@ -208,6 +222,7 @@ final class PreviewView: NSView {
                 for (index, line) in source.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
                 where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = Theme.red.withAlphaComponent(0.16) }
             }
+            self.lines = ReviewComment.Line.all(in: source.text)
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
             facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
             cut = source.part.map { "Only the first \($0.shown.formatted(.byteCount(style: .file))) of \($0.of.formatted(.byteCount(style: .file))) is shown" }
@@ -221,6 +236,7 @@ final class PreviewView: NSView {
                     sign: line.kind == .added ? "+" : line.kind == .removed ? "−" : nil
                 )
             }
+            self.lines = diff.lines.map { .init(old: $0.old, new: $0.new, text: $0.text) }
             code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace)
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
@@ -260,7 +276,48 @@ final class PreviewView: NSView {
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         detail.stringValue = facts.joined(separator: "  ·  ")
         detail.toolTip = detail.stringValue
+        code.onLines = shown === code && subject != nil ? { [weak self] in self?.comment(on: $0, at: $1) } : nil
+        markComments()
     }
+
+    // MARK: Comments
+
+    private var comments: [ReviewComment] { subject.map { subject in Comments.shared.of(subject.root).open.filter { $0.path == subject.path } } ?? [] }
+
+    @objc private func markComments() { code.marked = Set(comments.compactMap { $0.place(in: lines) }) }
+
+    var canComment: Bool { code.onLines != nil && lines.contains { $0.new != nil || $0.old != nil } }
+
+    /// From the keyboard: about the selected text, or else the first line that changed.
+    func comment() {
+        guard canComment else { return }
+        let changed = lines.firstIndex { ($0.new == nil) != ($0.old == nil) } ?? 0
+        let chosen = code.selectedLines ?? changed...changed
+        let place = code.reveal(chosen.lowerBound)
+        comment(on: chosen, at: place)
+    }
+
+    private func comment(on chosen: ClosedRange<Int>, at place: NSRect) {
+        guard let subject, chosen.upperBound < lines.count else { return }
+        let about = Array(lines[chosen]), there = comments.first { $0.place(in: lines).map(chosen.contains) == true }
+        guard let sample = there ?? ReviewComment(path: subject.path, lines: about, text: "x") else { return NSSound.beep() }
+        let words = (sample.isAboutRemoved ? "Removed line" : "Line") + (sample.first == sample.last ? " \(sample.first)" : "s \(sample.first)–\(sample.last)")
+        CommentEditor.show(there?.text ?? "", about: words, isNew: there == nil, at: place, of: code.numbers) { text in
+            guard let text else { return }
+            Self.save(text, about, subject, instead: there?.id)
+        }
+    }
+
+    private static func save(_ text: String, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
+        Comments.shared.change(subject.root) { comments in
+            if let instead { comments.change(instead, to: text) } else if let new = ReviewComment(path: subject.path, lines: about, text: text) { comments.add(new) }
+        }
+    }
+
+    #if DEBUG || FXER_TOOLS
+    /// As if typed into the bubble, which a hidden window can't show.
+    func commentForTest(_ text: String, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, Array(lines[chosen]), subject, instead: nil) } }
+    #endif
 
     // MARK: Loading
 

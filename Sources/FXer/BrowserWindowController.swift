@@ -75,6 +75,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         list.pathBar.onPick = { [weak self] in self?.go(to: $0) }
         list.onTrashQuiet = { [weak self] in self?.trashGenerated(nil) }
+        NotificationCenter.default.addObserver(self, selector: #selector(commentsDidChange), name: Comments.didChange, object: nil)
         list.isPreviewed = { [weak self] in self?.sidePreviewItem.isCollapsed == false }
         list.configure = { [weak self] table in
             table.onOpen = { self?.openSelection(nil) }
@@ -700,7 +701,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
-        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
+        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(commentOnLines), #selector(copyComments), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(copyScreenshotPath), #selector(copyAgentNote), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
@@ -749,6 +750,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(stopKeepingTrack): return model.kept == nil ? "FXer doesn’t track this folder" : nil
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
             return reviewObstacle(to: action)
+        case #selector(commentOnLines): return commentingPreview == nil ? "Preview a text file first (⇧⌘P)" : nil
+        case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
         case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
@@ -923,10 +926,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 0)
     }
 
+    /// The one in front, if a text is on show in it.
+    var commentingPreview: PreviewView? {
+        let shown = previewPanel.isVisible ? previewPanel.preview : sidePreviewItem.isCollapsed ? list.columnPreview : sidePreview
+        return shown.canComment ? shown : nil
+    }
+
     private func updatePreviews() {
         let selected = list.selectedItems
         for (view, isShown) in [(previewPanel.preview, previewPanel.isVisible), (sidePreview, !sidePreviewItem.isCollapsed)] where isShown {
-            view.show(selected.first, in: model.project?.root, count: selected.count)
+            view.show(selected.first, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot)
         }
     }
 

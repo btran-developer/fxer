@@ -89,6 +89,20 @@ Your files are copied inside your Mac only, where no other user can read them. T
 
 This doesn’t replace a backup: the copies are on the same disk as your files.
 
+## Comment on lines for your agent
+<!-- find: comment, comments, code review, review, annotate, note, feedback, line, prompt, pull request, agent, ai, claude code, codex, cursor, amp -->
+
+Tell your agent what to change right where you see it, instead of describing the place in words.
+
+1. In **Review Changes** (⌥⌘G) or **What Changed** (⌘G), turn on the preview with ⇧⌘P.
+2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line.
+3. Write what should change, and press Return. A bubble marks the line. Click it to change or delete the comment.
+4. When you are through, click **Copy Comments** above the list, or press ⌃⇧⌘C. Go to your agent and paste.
+
+The message names each file and line, quotes the line, and says what you wrote. So it works with every agent, and FXer sends nothing by itself. Copied comments leave the list. If you lost the message, press ⌃⇧⌘C again.
+
+You can comment on any text file in the preview, not only on changed ones. For Markdown, choose **Source** above the text first.
+
 ## Let an agent see what you selected
 <!-- find: connect, skill, skills, SKILL.md, fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
 

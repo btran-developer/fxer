@@ -37,6 +37,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
 | Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
+| Comments | On text only. Copying the last ones once more works until you copy new ones |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
@@ -125,6 +126,8 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
 | Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
+| Comment on Lines | ⌃⌘C, or click a line number in the preview |
+| Copy Comments for Agent | ⌃⇧⌘C. All comments as one message, with files and lines. Paste it into any agent |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
 | Run | ⌥⌘R. The project’s own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |

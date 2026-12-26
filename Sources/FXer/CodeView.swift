@@ -18,6 +18,11 @@ final class CodeView: NSView {
     let scroll = QuietScrollView()
     private let gutter = Gutter()
     private var gutterWidth: NSLayoutConstraint!
+    /// Lines that were chosen by their numbers, and where they are in `numbers`. Without it a click there does nothing.
+    var onLines: ((ClosedRange<Int>, NSRect) -> Void)? { didSet { gutter.updateHint() } }
+    /// Lines somebody commented on.
+    var marked: Set<Int> = [] { didSet { gutter.needsDisplay = true } }
+    var numbers: NSView { gutter }
     /// Where each line begins in the text.
     private var starts: [Int] = []
     private(set) var wraps = false
@@ -76,6 +81,21 @@ final class CodeView: NSView {
     }
 
     @objc private func scrolled() { gutter.needsDisplay = true }
+
+    /// The lines with selected text. Nil when nothing is selected.
+    var selectedLines: ClosedRange<Int>? {
+        let range = text.selectedRange()
+        guard range.length > 0, !starts.isEmpty else { return nil }
+        func line(_ index: Int) -> Int { max(0, (starts.firstIndex { $0 > index } ?? starts.count) - 1) }
+        return line(range.location)...line(range.upperBound - 1)
+    }
+
+    /// Scrolls there and says where that is in `numbers`.
+    func reveal(_ line: Int) -> NSRect {
+        if starts.indices.contains(line) { text.scrollRangeToVisible(NSRange(location: starts[line], length: 0)) }
+        layoutSubtreeIfNeeded()
+        return gutter.place(of: line...line)
+    }
 
     private func setWrapping(_ wanted: Bool) {
         guard wanted != wraps || scroll.hasHorizontalScroller == wanted else { return }
@@ -146,9 +166,56 @@ final class CodeView: NSView {
     }
 
     private final class Gutter: NSView {
+        private static let comment = Pictures.symbol(Theme.Icon.comment, size: 11, [Theme.accentLine]), add = Pictures.symbol(Theme.Icon.addComment, size: 11, [Theme.accentLine])
         weak var code: CodeView?
         var lines: [Line] = [], hasOld = false, column: CGFloat = 20
         override var isFlipped: Bool { true }
+        // In the preview panel, the background moves the window.
+        override var mouseDownCanMoveWindow: Bool { false }
+        private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
+        private var chosen: ClosedRange<Int>? { didSet { needsDisplay = true } }
+        private var pressed: Int?
+
+        func updateHint() { toolTip = code?.onLines == nil ? nil : "Click a line number to comment for your agent, or drag over several" }
+
+        init() {
+            super.init(frame: .zero)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        /// Only lines with a number: there are none between two parts of a difference.
+        private func line(at event: NSEvent) -> Int? {
+            guard let code, code.onLines != nil else { return nil }
+            let y = min(max(convert(event.locationInWindow, from: nil).y, 0), bounds.height - 1) + code.scroll.contentView.bounds.minY
+            return code.rows(in: NSRect(x: 0, y: y, width: 1, height: 1)).first { $0.y <= y && y < $0.y + $0.height && lines.indices.contains($0.line) && (lines[$0.line].number ?? lines[$0.line].old) != nil }?.line
+        }
+
+        override func mouseMoved(with event: NSEvent) { hovered = line(at: event) }
+        override func mouseExited(with event: NSEvent) { hovered = nil }
+
+        override func mouseDown(with event: NSEvent) {
+            pressed = line(at: event)
+            chosen = pressed.map { $0...$0 }
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            if let pressed, let now = line(at: event) { chosen = min(pressed, now)...max(pressed, now) }
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            defer { pressed = nil; chosen = nil; hovered = nil }
+            if let chosen { code?.onLines?(chosen, place(of: chosen)) }
+        }
+
+        func place(of lines: ClosedRange<Int>) -> NSRect {
+            guard let code else { return bounds }
+            let offset = code.scroll.contentView.bounds.minY, rows = code.rows(in: bounds.offsetBy(dx: 0, dy: offset)).filter { lines.contains($0.line) }
+            guard let first = rows.first, let last = rows.last else { return NSRect(x: 0, y: bounds.midY, width: bounds.width, height: 1) }
+            return NSRect(x: 0, y: first.y - offset, width: bounds.width, height: last.y + last.height - first.y).intersection(bounds)
+        }
 
         override func draw(_ dirtyRect: NSRect) {
             Theme.page.setFill()
@@ -166,6 +233,15 @@ final class CodeView: NSView {
                 }
                 if hasOld { put(line.old, endingAt: column, attributes) }
                 put(line.number, endingAt: hasOld ? column * 2 : column, attributes)
+                if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }
+                // A bubble where there is a comment, and where a click would make one.
+                let isMarked = code.marked.contains(row.line)
+                if isMarked || row.line == hovered, let bubble = isMarked ? Self.comment : Self.add {
+                    let place = NSRect(x: 3, y: y + (CodeView.lineHeight - bubble.size.height) / 2, width: bubble.size.width, height: bubble.size.height)
+                    Theme.page.setFill()
+                    place.insetBy(dx: -2, dy: 0).fill()
+                    bubble.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                }
                 put(line.sign, endingAt: bounds.width - 4, [.font: Theme.code(12, .bold), .foregroundColor: line.sign == "+" ? Theme.green : Theme.red])
             }
         }

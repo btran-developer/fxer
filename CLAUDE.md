@@ -35,6 +35,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Keeping`: Review Changes, called Since You Looked until 0.7. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
   `KeptFolders` says which folders are kept. `Looking` in the app shares them between tabs. `Reviewing` is the window's part. Only two moments count, the start and when a change is kept (`markSeen`), so nothing depends on noticing a change in time.
+- `Sources/FXCore/Review`: comments on lines and the one message made of them, for any agent. `Comments` in the app keeps them; `PreviewView` and the numbers of `CodeView` take them.
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `AgentSkill` (what tells agents about it), `RevealPlan`,

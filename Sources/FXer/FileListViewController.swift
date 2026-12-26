@@ -116,6 +116,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.onClose = { [weak self] in _ = self?.endFilter() }
         changesBar.onSeen = { NSApp.sendAction(#selector(BrowserWindowController.markAllSeen), to: nil, from: nil) }
         changesBar.onUnsee = { NSApp.sendAction(#selector(BrowserWindowController.takeBackSeen), to: nil, from: nil) }
+        changesBar.onComments = { NSApp.sendAction(#selector(BrowserWindowController.copyComments), to: nil, from: nil) }
         changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
         filterBar.onChange = { [weak self] in self?.model.setFilter($0, subfolders: $1) }
@@ -272,7 +273,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         name.width = max(before, (table.enclosingScrollView?.contentSize.width ?? 0) - others - 20)
     }
 
-    private func updateBars() {
+    func updateBars() {
         projectBar.isHidden = model.project == nil
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room.
@@ -283,7 +284,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             let look = changes.scope == .sinceLooked ? model.kept?.look : nil
             let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
             let text = changes.isRunning ? "Looking…" : count == 0 ? "" : isCut ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files"
-            changesBar.show(changes.scope, status: text, count: count, marked: look?.lastMarked ?? 0)
+            changesBar.show(changes.scope, status: text, count: count, marked: look?.lastMarked ?? 0, comments: Comments.shared.of(model.lookedRoot).open.count)
         }
         layoutBars()
         updateWeather()
@@ -1114,7 +1115,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         let item = selectedItems.count == 1 ? selectedItems[0] : nil
         let folder = item.flatMap { $0.isFolder ? $0.path : nil }
         let preview: NSView? = isPreviewed?() == true ? nil : columnPreview, isFile = item != nil && folder == nil
-        if preview == nil { columnPreview.stop() } else { columnPreview.show(item, in: model.project?.root, count: selectedItems.count) }
+        if preview == nil { columnPreview.stop() } else { columnPreview.show(item, in: model.project?.root, count: selectedItems.count, reviewed: model.lookedRoot) }
         if let folder, let next = after.first, next.path == folder {
             after.dropFirst().forEach { $0.stop(sparing: model) }
             columns.show(before + [next], active: active, preview: preview, needsPreview: false)

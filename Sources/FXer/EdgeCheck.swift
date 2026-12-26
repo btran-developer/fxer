@@ -47,7 +47,7 @@ enum EdgeCheck {
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))
             // The bar of Review Changes has the most to fit in.
-            if kind.hasPrefix("all") { browser.list.changesBar.show(.sinceLooked, status: "1,234 files", count: 1234, marked: 1234) }
+            if kind.hasPrefix("all") { browser.list.changesBar.show(.sinceLooked, status: "1,234 files", count: 1234, marked: 1234, comments: 1234) }
             drags(kind, window, window.edges, from: start)
             await pointers(kind, window, window.edges, from: start)
         }

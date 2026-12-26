@@ -86,4 +86,17 @@ extension BrowserWindowController {
             if outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash(items.count == 1 ? "Change discarded. ⌘Z brings it back" : "\(items.count) changes discarded. ⌘Z brings them back", isGood: true) }
         }
     }
+
+    // MARK: Comments for an agent
+
+    @objc func commentOnLines(_ sender: Any?) { commentingPreview?.comment() }
+
+    /// One message for any agent. It isn't sent anywhere: a person pastes it where they want it.
+    @objc func copyComments(_ sender: Any?) {
+        guard let (count, prompt) = Comments.shared.handOver(model.lookedRoot) else { return }
+        FileClipboard.shared.put(text: prompt)
+        list.pathBar.flash("\(count == 1 ? "1 comment" : "\(count) comments") copied. Paste into your agent", isGood: true)
+    }
+
+    @objc func commentsDidChange() { list.updateBars() }
 }
