@@ -90,7 +90,7 @@ enum Theme {
     static let onAccent = NSColor.white
     static let onAccentSecondary = colour(0xE3F0FB, 0xEBF5FD, dusk: (0xEEE8FA, 0xF1ECFC), door: (0xE2F4F0, 0xE6F6F6))
     /// A selected row while the keyboard is elsewhere.
-    static let chosen = colour(0xD6E3ED, 0x22394C, dusk: (0xE3DAF0, 0x33284C), door: (0xD3E6DF, 0x1F3B47))
+    static let chosen = colour(0xD6E3ED, 0x22394C, dusk: (0xE7DFF3, 0x33284C), door: (0xD3E6DF, 0x1F3B47))
     /// Behind lists and text: the sheet in front of the sky.
     static let page = colour(0xFBFDFE, 0x0F1B27, dusk: (0xFDFBFE, 0x171226), door: (0xFBFDFB, 0x0F1A26))
     /// Behind what floats above them.

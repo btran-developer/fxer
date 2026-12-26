@@ -54,7 +54,9 @@ extension SkyCheck {
         Settings.scenery = .off
         for theme in WindowTheme.allCases {
             Settings.theme = theme
-            let wanted = parts(Theme.colour(Theme.plainSky, in: theme)), sky = browser.scene.sky.picture()?.colorAt(x: 8, y: 8).map(parts) ?? []
+            var wanted: [Int] = []
+            browser.scene.sky.effectiveAppearance.performAsCurrentDrawingAppearance { wanted = parts(Theme.colour(Theme.plainSky, in: theme)) }
+            let sky = browser.scene.sky.picture()?.colorAt(x: 8, y: 8).map(parts) ?? []
             report("theme: with the scenery off, the background has the colour of \(theme)", !sky.isEmpty && isNear(sky, wanted), "\(sky), not \(wanted)")
         }
         other?.close()
@@ -113,8 +115,8 @@ extension SkyCheck {
         layer.render(in: context)
         // The small pictures in Settings show every theme at once, on purpose.
         for button in themeButtons(in: view) {
-            let place = button.convert(button.bounds, to: nil)
-            context.clear(CGRect(x: place.minX, y: place.minY, width: place.width, height: place.height))
+            // A layer is rendered the way its own view counts, upside down or not.
+            context.clear(button.convert(button.bounds, to: view))
         }
         // One look for each dot: a window has a million of them, and this is asked many times.
         let known = UnsafeMutablePointer<Bool>.allocate(capacity: 1 << 24)
