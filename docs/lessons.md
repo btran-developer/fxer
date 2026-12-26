@@ -149,6 +149,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   two scenes that look alike. (`pictures.sh`)
 - Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
   date, commits too. (`pictures.sh`)
+- The pictures of work done after 0.8.0 were compared with 0.7.3, because the version number is only raised at the next release. Nine differences that were
+  nothing new could have hidden a real one. → **Do:** ask git which release came before, not `Info.plist`. (`pictures.sh`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
