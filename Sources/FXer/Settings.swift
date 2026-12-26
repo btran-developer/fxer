@@ -35,9 +35,12 @@ enum Settings {
     static let sceneryDidChange = Notification.Name("Settings.sceneryDidChange")
 
     /// Contrast and transparency settings of the Mac come first.
-    static var shownScenery: Scenery {
+    static var shownScenery: Scenery { macDisplay().hidesSky ? .off : scenery }
+
+    /// Tests and pictures are the same on every Mac, and bring their own.
+    static var macDisplay: () -> MacDisplay = {
         let mac = NSWorkspace.shared
-        return isEphemeral ? scenery : mac.accessibilityDisplayShouldIncreaseContrast || mac.accessibilityDisplayShouldReduceTransparency ? .off : scenery
+        return isEphemeral ? .init() : .init(reducesTransparency: mac.accessibilityDisplayShouldReduceTransparency, increasesContrast: mac.accessibilityDisplayShouldIncreaseContrast)
     }
 
     static var showsPreview: Bool = UserDefaults.standard.bool(forKey: "showsPreview") {

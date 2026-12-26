@@ -680,6 +680,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func showAsIcons(_ sender: Any?) { setStyle(.icons) }
     @objc func showAsList(_ sender: Any?) { setStyle(.list) }
     @objc func showAsColumns(_ sender: Any?) { setStyle(.columns) }
+    @objc private func togglePlaces(_ sender: Any?) { scene.places.toggleSidebar(sender) }
     @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setStyle(FolderStyle.allCases[sender.selectedIndex]) }
     @objc func enlargeIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: true) { Settings.iconSize = size } }
     @objc func shrinkIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: false) { Settings.iconSize = size } }
@@ -765,6 +766,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let center = OperationCenter.shared
         guard window?.attachedSheet == nil else { return "Finish the open question first" }
         if action == #selector(showPalette), palette.isVisible { return nil }
+        // As the menu and the keys, at any time.
+        if action == #selector(togglePlaces) { return nil }
         if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
@@ -840,6 +843,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Toolbar
 
     private enum Tool {
+        static let sidebar = NSToolbarItem.Identifier("sidebar")
         static let back = NSToolbarItem.Identifier("back")
         static let forward = NSToolbarItem.Identifier("forward")
         static let up = NSToolbarItem.Identifier("up")
@@ -849,7 +853,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace, Tool.views]
+        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace, Tool.views]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -858,6 +862,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
         switch id {
+        case Tool.sidebar: sidebarTool()
         case Tool.back: tool(id, "Back", Theme.Icon.back, "⌘[", #selector(goBack))
         case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", #selector(goForward))
         case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", #selector(goUp))
@@ -866,6 +871,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case Tool.title: titleTool()
         default: nil
         }
+    }
+
+    /// AppKit's own stays grey, because it only looks for AppKit's kind of sidebar. A split view as the target turns it down, too.
+    private func sidebarTool() -> NSToolbarItem {
+        let item = tool(Tool.sidebar, "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S", #selector(togglePlaces))
+        scene.places.onHide = { [weak self, weak item] in
+            guard let self, let item else { return }
+            label(item, scene.places.isSidebarHidden ? "Show Sidebar" : "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S")
+        }
+        return item
     }
 
     private func titleTool() -> NSToolbarItem {
@@ -889,13 +904,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func tool(_ id: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ keys: String, _ action: Selector) -> NSToolbarItem {
         let item = NSToolbarItem(itemIdentifier: id)
-        item.label = label
-        item.toolTip = "\(label) (\(keys))"
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+        self.label(item, label, symbol, keys)
         item.isBordered = true
         item.target = self
         item.action = action
         return item
+    }
+
+    private func label(_ item: NSToolbarItem, _ label: String, _ symbol: String, _ keys: String) {
+        item.label = label
+        item.toolTip = "\(label) (\(keys))"
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
     }
 
     // MARK: Window

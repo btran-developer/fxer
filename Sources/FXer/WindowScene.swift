@@ -5,7 +5,7 @@ import FXCore
 final class WindowScene: NSViewController {
     let sky = SkyView()
     let sheet: SheetViewController
-    private let places: PlacesSplit
+    let places: PlacesSplit
     private let shade = SheetShade()
     private let sidebar: SidebarViewController
     /// Beside the traffic lights and buttons, on the sky.
@@ -198,7 +198,8 @@ final class PlacesSplit: GripSplitViewController {
     private var wanted: Bool?
     private var slides = 0
 
-    /// Without AppKit's kind of sidebar it says that it can't, and the menu, the keys and the toolbar pass it by.
+    /// Without AppKit's kind of sidebar it says that it can't, and the menu and the keys pass it by. AppKit's own button in the toolbar
+    /// doesn't even ask, so the window has one of its own.
     nonisolated override func responds(to selector: Selector!) -> Bool { selector == #selector(NSSplitViewController.toggleSidebar(_:)) || super.responds(to: selector) }
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
@@ -208,7 +209,12 @@ final class PlacesSplit: GripSplitViewController {
     override func splitViewDidResizeSubviews(_ notification: Notification) {
         super.splitViewDidResizeSubviews(notification)
         sheet.isAlone = side.isCollapsed
+        if side.isCollapsed != wasHidden { wasHidden = side.isCollapsed; onHide?() }
     }
+
+    private var wasHidden = false
+    /// It went, or came back: by the button, a key or the divider.
+    var onHide: (() -> Void)?
 }
 
 /// Holds the list and the preview beside it.

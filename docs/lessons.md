@@ -22,6 +22,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
 - **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; only the
   on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
+- **Look at the whole picture, not only at what you took it for.** The sidebar button was grey in the README's pictures and in every release, and
+  nobody saw it, because the tests pressed the keys. → **Do:** test each control by a click on itself, and ask of every grey one why. (0.7.3, `ToolbarCheck`)
 - **Ask why the neighbour passed.** The preview's divider passed on the screen where the manual's failed, because no file was selected there.
   With Markdown in it, it had the same fault. → **Do:** test with the content that comes closest. (0.7.2, `ClearingTextView`)
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
@@ -54,8 +56,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Two places that measure a grid's width differently invalidate its layout for ever. → **Do:** measure it once. (`IconGrid`)
 - Setting one `column.width` in code after a drag can make a table wider than its view, because AppKit already gave the space to the last column.
   → **Do:** put all widths back. (0.7.2, `EdgeCheck`)
-- `NSSplitViewController` denies `toggleSidebar` unless the sidebar is AppKit's own kind, so menu, keys and button go dead without an error.
-  → **Do:** override `responds(to:)` and the validation, as `PlacesSplit` does. (ff827d0)
+- `NSSplitViewController` denies `toggleSidebar` unless the sidebar is AppKit's own kind, so menu and keys go dead without an error.
+  → **Do:** override `responds(to:)` and the validation, as `PlacesSplit` does. (ff827d0) That doesn't reach the toolbar: AppKit's `.toggleSidebar`
+  item only looks for a sidebar of AppKit's kind and asks nobody. → **Do:** an item of our own, whose target is the window. (0.7.3, `sidebarTool`)
+- SwiftUI's `onChange` runs after `body`. Whatever `body` reads from `Settings` is then still the old choice, and nothing draws it again: the
+  Scenery sentence was always one choice behind. → **Do:** let `body` read only its own state, and test by using the control. (0.7.3, `SceneryPicker`)
 - Hiding a view that has the keyboard hands it to the neighbour, which here opened the neighbour's folder. → **Do:** move the keyboard first. (cbdd5fa)
 - AppKit's Tab order runs through its own passing views; when one goes, the rest can't be reached. → **Do:** see `recalculateKeyViewLoop` in
   `BrowserWindow`. (de9d01d)

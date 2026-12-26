@@ -320,6 +320,8 @@ extension SelfTest {
         await handingOver(browser, work)
         await sinceLooked(browser, work)
         await quickArrows(browser, work)
+        await toolbars(browser, work)
+        await scenery()
     }
 
     /// What `fxer selection` reads, and what goes to agents over the clipboard.

@@ -38,7 +38,9 @@ struct HabitPickers: View {
 
 /// How much of the painted sky there is.
 struct SceneryPicker: View {
+    /// All that the words depend on. Read from `Settings` in `body`, they were those of the choice before: it changes only afterwards.
     @State private var scenery = Settings.scenery
+    @State private var mac = Settings.macDisplay()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -49,14 +51,13 @@ struct SceneryPicker: View {
             }
             .pickerStyle(.segmented)
             .fixedSize()
-            Text(Settings.shownScenery == .off && scenery != .off
-                ? "Off for now, because this Mac is set to increase contrast or to reduce transparency."
-                : "The sky behind the window. It rains while a project has changes to commit, and clears up when it has none.")
-                .font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            Text(scenery.words).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            if let obstacle = scenery.obstacle(mac) { Text(obstacle).font(.callout).fixedSize(horizontal: false, vertical: true) }
         }
         .onChange(of: scenery) { Settings.scenery = scenery }
         // The menu has it, too.
         .onReceive(NotificationCenter.default.publisher(for: Settings.sceneryDidChange)) { _ in if scenery != Settings.scenery { scenery = Settings.scenery } }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)) { _ in mac = Settings.macDisplay() }
     }
 }
 

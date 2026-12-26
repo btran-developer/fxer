@@ -30,4 +30,17 @@ import Testing
         try git(temp.path, "commit", "-qam", "settled")
         #expect(now() == .clear)
     }
+
+    @Test func theWordsSayWhatIsChosenAndWhatOverridesIt() {
+        #expect(Set(Scenery.allCases.map(\.words)).count == 3)
+        for scenery in Scenery.allCases {
+            for (transparency, contrast) in [(false, false), (true, false), (false, true), (true, true)] {
+                let said = scenery.obstacle(MacDisplay(reducesTransparency: transparency, increasesContrast: contrast))
+                #expect((said != nil) == (scenery != .off && (transparency || contrast)))
+                #expect((said?.contains("Reduce transparency") ?? false) == (transparency && scenery != .off))
+                #expect((said?.contains("Increase contrast") ?? false) == (contrast && scenery != .off))
+                #expect(said?.contains(transparency && contrast ? " are on in " : " is on in ") ?? true)
+            }
+        }
+    }
 }

@@ -59,7 +59,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Your folders, all disks and the Trash. ⌥⌘S hides it. ⌃⌘S does too, unless macOS or another app uses it |
+| Sidebar | Your folders, all disks and the Trash. ⌥⌘S or the button above it hides it, and brings it back. ⌃⌘S does too, unless macOS or another app uses it |
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
@@ -181,7 +181,7 @@ The words in the project bar say the same as the sky, so you miss nothing with t
 <!-- find: dark mode, light mode, theme, voiceover, reduce motion, contrast -->
 
 - Light and dark follow your Mac.
-- The sky turns off by itself while **Increase Contrast** or **Reduce Transparency** is on.
+- The sky doesn’t show while **Increase contrast** or **Reduce transparency** is on in System Settings. FXer’s Settings then say which one it is.
 - Rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
 - Everything you can use has a name for VoiceOver, and FXer’s own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
 - The font of the titles is Zen Maru Gothic, under the SIL Open Font License, which comes with the app.

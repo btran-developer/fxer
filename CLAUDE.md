@@ -48,7 +48,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -91,6 +91,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 ## Conventions
 
+- A new toolbar button goes into `ToolbarCheck.swift`, which clicks what AppKit made of it. It must not be grey when its action could run.
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
 - The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both.
 - The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.

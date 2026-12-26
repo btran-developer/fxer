@@ -254,6 +254,7 @@ enum Theme {
         static let back = "chevron.left"
         static let forward = "chevron.right"
         static let up = "arrow.up"
+        static let sidebar = "sidebar.leading"
         static let unfolded = "chevron.down"
         static let internalDisk = "internaldrive"
         static let allClean = "sun.max"
