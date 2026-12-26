@@ -92,6 +92,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with
   what was shown before. (0.10.0, `CutNotice`)
+- A picture that is repeated, or sinks behind an edge, repeats and cuts whatever stands in it: two doors beside the welcome sheet, and only the head of one below Trash in a small window. Every check of
+  colours and sizes passed. → **Do:** look at the smallest window, the widest one and the welcome screen, and let a landmark show once and whole, or not at all. (after 0.10.0, `SkyView.arrangeStrips`)
+- `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 

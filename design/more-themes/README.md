@@ -4,6 +4,8 @@
 `before-nightfall.png`, `beyond-the-door.png` and `settings.png` show the target, `colours.json` has the exact colours, `paint.py` draws the pictures in `Resources/Scenes`.
 All of it was drawn for FXer. The names shown in the app are ours: never name a film in the app, the manual or a picture.
 
+`app/` has pictures of the app itself, taken with `scripts/snapshot.sh` once both were built.
+
 ## What each shows
 
 | | Before nightfall | Beyond the door |
@@ -21,6 +23,7 @@ Three for each theme, weather and appearance, in their final colours and at twic
 
 - `air`, 640 x 320: bottom left, behind the ground. Never repeated.
 - `ground`, 640 x 172: bottom left, repeated to the right as often as the window is wide. Its right end continues its left one.
+  The door shows once: beside the welcome sheet the meadow goes on with the still picture, and in a window so small that only its head would show, the meadow is left out.
 - `top`, 620 x 56: top right. Follows the rule of today's top clouds: it moves out to the right for the title, or goes.
 
 Low ones follow the rule of today's low clouds, each for itself: the top edge is at `max(height - own height, end of the places + gap)`, so they sink behind the window's edge instead of reaching text.

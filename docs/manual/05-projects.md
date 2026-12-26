@@ -27,13 +27,14 @@ The picture behind the sidebar and the toolbar shows how your project is doing. 
 
 In dark mode it is the same weather at night, with the moon out instead of the sun. The project bar says the same in words, such as “All clean”, “3 changes” or “1 conflict”.
 
-Two other themes tell the same with other pictures. Choose one under **View ▸ Theme** or in Settings, where you see all three. The colours of the whole app change with it, at once and in every window.
+This theme is called After the rain. Two others tell the same with other pictures. Choose one under **View ▸ Theme** or in Settings, where you see all three. The colours of the whole app change with it, at once and in every window.
 
-| Theme | Nothing to commit | Changes | Conflict | No git |
-| --- | --- | --- | --- | --- |
-| After the rain | The sun is out | Light rain | Storm | A few clouds |
-| Before nightfall | A comet crosses | Clouds and a loose thread | The comet breaks apart | A quiet evening |
-| Beyond the door | The door is shut | The door stands ajar | The door is wide open, with a red glow | Only the meadow |
+| Your project | Before nightfall | Beyond the door |
+| --- | --- | --- |
+| Nothing to commit | A comet crosses | The door is shut |
+| Changes | Clouds and a loose thread | The door stands ajar |
+| Conflict | The comet breaks apart | The door is wide open, with a red glow |
+| No git | A quiet evening | Only the meadow |
 
 If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**. The colours of the theme stay.
 
