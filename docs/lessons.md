@@ -20,6 +20,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** before a release: `test.sh`, `check-manual.sh`, `ui-test.sh`, `sky-check.sh`, `FXer --edges`, `FXer --edges-on-screen`, `bench.sh`. (7ed5692)
 - **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
   both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
+- **`FXer --edges` depends on the folder it is given.** In an empty one, 24 checks fail the first time and none the second, because the run leaves
+  files there; a sample project fails 14, in 0.7.2 as well. → **Do:** compare versions on the same folder, in the same state. (0.7.3, not cured yet)
 - **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; only the
   on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
 - **Look at the whole picture, not only at what you took it for.** The sidebar button was grey in the README's pictures and in every release, and

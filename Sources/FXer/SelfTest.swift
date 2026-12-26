@@ -1182,6 +1182,7 @@ enum SelfTest {
         await press("f", [.command, .control], queued: true)
         await check("Ctrl-Cmd-F fills the screen") { window.styleMask.contains(.fullScreen) }
         try? await Task.sleep(for: .seconds(1.2))
+        await sidebarButtonInFullScreen(browser)
         await press("f", [.command, .control], queued: true)
         await check("and leaves it") { !window.styleMask.contains(.fullScreen) }
         try? await Task.sleep(for: .seconds(1.2))

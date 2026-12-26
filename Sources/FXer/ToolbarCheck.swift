@@ -7,11 +7,12 @@ import Vision
 /// Every button in every toolbar: it is grey only when what it does can't be done, and a click on what AppKit made of it does it.
 extension SelfTest {
     /// The controls that AppKit made for the items, by identifier.
+    /// In full screen the toolbar is in a window of its own.
     private static func controls(_ window: NSWindow) -> [String: NSControl] {
         func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
         var found: [String: NSControl] = [:]
-        for view in all(window.contentView!.superview!) where "\(Swift.type(of: view))".contains("ToolbarItemViewer") {
-            guard view.responds(to: NSSelectorFromString("item")), let item = view.value(forKey: "item") as? NSToolbarItem else { continue }
+        for view in NSApp.windows.compactMap({ $0.contentView?.superview }).flatMap(all) where "\(Swift.type(of: view))".contains("ToolbarItemViewer") {
+            guard view.responds(to: NSSelectorFromString("item")), let item = view.value(forKey: "item") as? NSToolbarItem, item.toolbar === window.toolbar else { continue }
             found[item.itemIdentifier.rawValue] = all(view).compactMap { $0 as? NSControl }.first { $0 is NSButton || $0 is NSSegmentedControl }
         }
         return found
@@ -29,6 +30,18 @@ extension SelfTest {
             next = one.nextResponder
         }
         return window.windowController?.responds(to: action) == true
+    }
+
+    static func sidebarButtonInFullScreen(_ browser: BrowserWindowController) async {
+        guard let window = browser.window else { return }
+        for isHidden in [true, false] {
+            window.toolbar?.validateVisibleItems()
+            let button = controls(window)["sidebar"] as? NSButton
+            await check("toolbar: in full screen the button is there, and not grey") { button?.isEnabled == true && button?.window !== window && (button?.window?.frame.contains(button?.accessibilityFrame().origin ?? .zero) ?? false) }
+            button?.performClick(nil)
+            await check("toolbar: a click \(isHidden ? "hides the sidebar" : "brings it back") there") { browser.scene.places.isSidebarHidden == isHidden }
+            try? await Task.sleep(for: .milliseconds(500))
+        }
     }
 
     static func toolbars(_ browser: BrowserWindowController, _ work: String) async {
