@@ -13,7 +13,7 @@ import FXCore
 ///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
-///     FXer --check-manual     compares the manual with the menus and tries its links and search; needs no keyboard
+///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
@@ -36,7 +36,8 @@ enum DevTools {
         }
         if arguments.contains("--check-manual") {
             Settings.isEphemeral = true
-            Task { exit(await ManualCheck.report() ? 0 : 1) }
+            guard let list = value("--check-manual"), !list.hasPrefix("--") else { fail("--check-manual needs docs/commands.txt") }
+            Task { exit(await ManualCheck.report(list: list, accepts: arguments.contains("--accept")) ? 0 : 1) }
             return true
         }
         let output = value("--snapshot")

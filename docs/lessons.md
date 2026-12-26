@@ -83,6 +83,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   what it had hidden the last time, so a person beside a busy terminal never saw "Put Back". → **Do:** give a menu its window, and never ask the app who
   is in front. That this was the cause is a guess: it wasn't seen happening. (`menuNeedsUpdate`)
 
+- macOS adds a copy of our Full Screen item to the View menu, with our identifier. The menus compared as sets were equal, and `check-manual.sh --accept` still wrote the command twice.
+  → **Do:** after a tool wrote a file, run what reads it, and run the tool once more: nothing may change. (`ManualCheck.listed`)
+
 ## Keyboard and timing
 
 - Keys arrive faster than the disk answers. A key that acts on "what is selected" may then act one folder higher, and ⌘⌫ trashes the wrong thing.
@@ -158,6 +161,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
+- The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts
+  in the app's own tips. → **Do:** compare the name together with the shortcut (`docs/commands.txt`), and let a test fail for each new thing until the manual or a list with a reason names it. (`ManualSyncTests`)
 
 ## Working with the person
 

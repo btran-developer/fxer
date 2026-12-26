@@ -135,7 +135,7 @@ final class ProjectBar: NSView {
             changes.set(review ?? "Recent files", symbol: review == nil ? Theme.Icon.recent : Theme.Icon.looked, colour: Theme.secondary)
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
-        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : hasGit ? "\(all) not committed\(review.map { ", " + $0 } ?? ""). Show them (⌘G)" : "Show what changed (⌘G)"
+        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict. Show changes (⌘G)" : hasGit ? "\(all) not committed\(review.map { ", " + $0 } ?? ""). Show changes (⌘G)" : "Show changes (⌘G)"
         changes.isOn = scope != nil
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
@@ -339,7 +339,7 @@ final class ChangesBar: NSView {
         choice.segmentCount = all.count
         for (index, (scope, count)) in all.enumerated() {
             choice.setLabel(scope.title + (count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? ""), forSegment: index)
-            choice.setToolTip(scope.note + (scope.keys.map { " (\($0))" } ?? ""), forSegment: index)
+            choice.setToolTip(scope.note + (scope.command.map { " " + $0 } ?? ""), forSegment: index)
         }
         choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
         note.stringValue = text
@@ -388,11 +388,12 @@ extension BrowserModel.ChangeScope {
         }
     }
 
-    var keys: String? {
+    /// The way there without the switch.
+    var command: String? {
         switch self {
         case .sinceCommit, .lastHour, .lastDay: nil
-        case .sinceLooked: "⌥⌘G"
-        case .answers: "⌃⌘G"
+        case .sinceLooked: "Review Changes (⌥⌘G)"
+        case .answers: "Check the Answers (⌃⌘G)"
         }
     }
 }

@@ -118,7 +118,10 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
   `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
   How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
-  `scripts/check-manual.sh` compares shortcuts and commands with the menus, and tries the links, the search and ⌘K. It needs no keyboard.
+  `docs/commands.txt` lists every command with its shortcut and the other words the manual has for it. `scripts/check-manual.sh` compares it with the real menus, and tries the links,
+  the search and ⌘K; it needs no keyboard. `ManualSyncTests` then holds the manual, and the app's own tips and messages, against that list, and against the buttons, settings, limits and `scripts/fxer`.
+  After changing a command or shortcut: `scripts/check-manual.sh --accept`, then mend every place that `scripts/test.sh` names. Say what a shortcut does wherever one is written.
+  No check can tell whether a page is clear, or still true when only behaviour changed. So whoever changes behaviour reads its page and follows the steps in the app, before the pull request.
 - Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. `SkyCheck` measures contrast: add a new pair of text and background there.
 - The weather follows git, only changes when that does, and always agrees with the words in the project bar. Nothing in the sky moves by itself. Clouds get their colours once and then are only moved, never stretched.
   `design/after-the-rain/clouds/paint.py` paints them, in grey; to change one, change the script, run it, and copy the places it prints to `Artwork`.

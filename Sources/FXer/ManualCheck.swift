@@ -36,6 +36,62 @@ enum ManualCheck {
         return problems
     }
 
+    // MARK: docs/commands.txt
+
+    /// Every command with its shortcut, also the second one of those that have two, as a line of `docs/commands.txt`.
+    private static func listed() -> [String] {
+        // Theirs depend on this Mac and on the project.
+        let varying: Set = ["Open In", "Open In Agent", "Run"]
+        func lines(_ menu: NSMenu, _ path: String) -> [String] {
+            menu.items.flatMap { item -> [String] in
+                let here = path + " ▸ " + item.title
+                if varying.contains(item.title) { return ["- | \(here) ▸ …"] }
+                if let submenu = item.submenu { return lines(submenu, here) }
+                guard item.identifier == MainMenu.ours, let action = item.action, !usual.contains(item.title), !item.isHidden || item.allowsKeyEquivalentWhenHidden else { return [] }
+                // macOS gives Full Screen the globe key, and a shifted bracket is still a bracket.
+                let keys = action == #selector(NSWindow.toggleFullScreen(_:)) ? "⌃⌘F" : MenuCommands.keys(of: item).replacing("{", with: "[").replacing("}", with: "]")
+                // Folders that somebody added to the sidebar.
+                if keys.isEmpty, action == #selector(BrowserWindowController.goToPlace) { return [] }
+                return ["\(keys.isEmpty ? "-" : keys) | \(here)"]
+            }
+        }
+        let all = (NSApp.mainMenu?.items ?? []).flatMap { top in top.submenu.map { lines($0, $0.title) } ?? [] }
+        // macOS adds a copy of our Full Screen, with our identifier. Nothing else may be there twice: `theListIsThere` would say so.
+        return all.enumerated().filter { !$0.element.hasPrefix("⌃⌘F | ") || all.firstIndex(of: $0.element) == $0.offset }.map(\.element)
+    }
+
+    /// Compares the menus with the list that `ManualSyncTests` holds against the manual.
+    /// - Parameter accepts: writes the list anew. Other words for a command go along, also when only its name changed, and a name that is gone is noted.
+    static func list(at file: String, accepts: Bool) -> [String] {
+        guard let old = try? String(contentsOfFile: file, encoding: .utf8) else { return ["\(file) can’t be read"] }
+        let now = listed()
+        guard now.count > 80 else { return ["only \(now.count) commands were found in the menus"] }
+        let rows = old.split(separator: "\n").map(String.init).filter { !$0.hasPrefix("#") }
+        func command(_ row: String) -> String { row.components(separatedBy: " | ").prefix(2).joined(separator: " | ") }
+        func parts(_ row: String) -> (keys: String, path: String, words: String) {
+            let all = row.components(separatedBy: " | ")
+            return (all[0], all.count > 1 ? all[1] : "", all.count > 2 ? all[2] : "")
+        }
+        func name(_ path: String) -> String { (path.components(separatedBy: " ▸ ").last ?? "").replacing("…", with: "") }
+        let known = rows.filter { !$0.hasPrefix("gone | ") }, before = Set(known.map(command)), paths = Set(now.map { parts($0).path }), names = Set(paths.map(name))
+        if accepts {
+            func words(_ line: String) -> String {
+                let (keys, path, _) = parts(line)
+                let same = known.map(parts).first { $0.path == path } ?? known.map(parts).first { $0.keys == keys && keys != "-" && !paths.contains($0.path) }
+                return same.map { $0.words.isEmpty ? "" : " | " + $0.words } ?? ""
+            }
+            let gone = known.map { name(parts($0).path) }.filter { !names.contains($0) } + rows.filter { $0.hasPrefix("gone | ") }.map { parts($0).path }.filter { !names.contains($0) }
+            let head = old.split(separator: "\n").filter { $0.hasPrefix("#") }.joined(separator: "\n")
+            let commands = now.map { $0 + words($0) }, past = Set(gone).sorted().map { "gone | " + $0 }
+            let text = ([head] + commands + past).joined(separator: "\n") + "\n"
+            do { try text.write(toFile: file, atomically: true, encoding: .utf8) } catch { return ["\(file) can’t be written: \(error.localizedDescription)"] }
+            print("\(file) says what the menus say now. scripts/test.sh names each place in the manual and in the app that doesn’t yet")
+            return []
+        }
+        let wrong = now.filter { !before.contains($0) }.map { "the menus have “\($0)”, and \(file) doesn’t" } + before.subtracting(now).sorted().map { "\(file) has “\($0)”, and the menus don’t" }
+        return wrong.isEmpty ? [] : wrong + ["when that is meant: scripts/check-manual.sh --accept, and then mend what scripts/test.sh names"]
+    }
+
     /// Whether the manual stays below everything else in Cmd-K, unless somebody asks a question.
     static func palette(_ manual: Manual) -> [String] {
         let titles = MenuCommands.all().map(\.title)
@@ -158,9 +214,10 @@ enum ManualCheck {
         return problems
     }
 
-    static func report() async -> Bool {
-        let manual = await ManualLibrary.loading.value
-        let problems = problems(in: manual) + palette(manual) + (await returnKey()) + (await window(manual))
+    static func report(list file: String, accepts: Bool) async -> Bool {
+        // First, because asking a command whether it can run also changes its title.
+        let menus = list(at: file, accepts: accepts), manual = await ManualLibrary.loading.value
+        let problems = menus + problems(in: manual) + palette(manual) + (await returnKey()) + (await window(manual))
         problems.forEach { print("FAIL  \($0)") }
         print("\(manual.topics.count) topics in \(manual.chapters.count) chapters, \(problems.count) problems")
         return problems.isEmpty

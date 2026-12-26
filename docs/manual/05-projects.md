@@ -8,7 +8,8 @@ FXer notices when a folder belongs to a project: when it has git, or a file such
 In a project, a slim bar above the files shows its name, what it is made with, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
 
 - Click the name, or press ⇧⌘↑, to go to the top folder of the project.
-- Click the number of changes to see them.
+- Click the number of changes to see them. Without git, it says **Recent files** instead.
+- Once FXer [tracks the project](#review-what-an-agent-changed), a second number says how many changed files are still to review, or **All reviewed**.
 
 FXer only reads git. To commit, pull or switch branches, use your terminal or editor.
 
@@ -52,7 +53,7 @@ In **Not Committed**, the files are in groups: conflicts, staged, not staged and
 
 With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
 
-In a project without git, the switch says **Recent** instead, and lists the files from the last hour or the last day.
+In a project without git, the switch says **Recent** instead, and lists recent files. Choose **Last Hour** or **Last Day** below it. **Done** takes you back to the folder here, too.
 
 ## Start an AI agent
 <!-- find: claude code, codex, cursor, amp, gemini, grok, copilot, opencode, aider, ai, agent, assistant, open agent, add agent -->
@@ -91,7 +92,7 @@ You ask an agent for one thing, and it changes twelve files. Were they all meant
 
 For an agent that you start elsewhere, or a folder that is no project, go there **before** it starts and type “track” in ⌘K. **Track Changes Here** does the same by hand. FXer can’t know what was there earlier.
 
-If you kept something too early, choose **Project ▸ Review Kept Changes Again**. It lists again what you kept last.
+If you kept something too early, choose **Project ▸ Review Kept Changes Again**. It lists again what you kept last. “3 kept. Review again” above the list does the same.
 
 FXer remembers the state you last kept, and not the steps in between. If an agent changes a file five times before you look, you can go back to the start, but not to the third version. So keep what is good before you ask for the next thing.
 
@@ -130,7 +131,7 @@ Your agent says it is done. Did it do what you asked, and did it change anything
 4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
 5. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
 
-FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment.
+FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment. **All Changes** above the list goes to Review Changes.
 
 Hand over your comments when the agent has stopped. Whatever it still changes after that counts as changed since then. Handing them over keeps nothing: [Review Changes](#review-what-an-agent-changed) lists the same files as before.
 
