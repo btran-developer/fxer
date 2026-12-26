@@ -95,6 +95,8 @@ extension SkyCheck {
 
     private static func isNear(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 2 } }
 
+    private static func themeButtons(in view: NSView) -> [ThemeButton] { view.subviews.flatMap { ($0 as? ThemeButton).map { [$0] } ?? themeButtons(in: $0) } }
+
     /// How many dots of a window have a colour that only one of the two themes has.
     private static func amount(of theme: WindowTheme, not other: WindowTheme, in window: NSWindow?) -> Int {
         guard let window, let view = window.contentView, view.bounds.width > 0 else { return 0 }
@@ -109,12 +111,22 @@ extension SkyCheck {
             wanted = all.map { parts(Theme.colour($0, in: theme)) }.filter { colour in !others.contains { isNear($0, colour) } }
         }
         layer.render(in: context)
-        var found = 0
-        for place in 0..<(width * height) {
-            let dot = data + place * 4
-            guard dot[3] == 255 else { continue }
-            let colour = [Int(dot[0]), Int(dot[1]), Int(dot[2])]
-            if wanted.contains(where: { isNear($0, colour) }) { found += 1 }
+        // The small pictures in Settings show every theme at once, on purpose.
+        for button in themeButtons(in: view) {
+            let place = button.convert(button.bounds, to: nil)
+            context.clear(CGRect(x: place.minX, y: place.minY, width: place.width, height: place.height))
+        }
+        // One look for each dot: a window has a million of them, and this is asked many times.
+        let known = UnsafeMutablePointer<Bool>.allocate(capacity: 1 << 24)
+        known.initialize(repeating: false, count: 1 << 24)
+        defer { known.deallocate() }
+        func near(_ part: Int) -> ClosedRange<Int> { max(0, part - 2)...min(255, part + 2) }
+        for colour in wanted { for red in near(colour[0]) { for green in near(colour[1]) { for blue in near(colour[2]) { known[red << 16 | green << 8 | blue] = true } } } }
+        var found = 0, dot = UnsafePointer(data)
+        let end = dot + width * height * 4
+        while dot < end {
+            if dot[3] == 255, known[Int(dot[0]) << 16 | Int(dot[1]) << 8 | Int(dot[2])] { found += 1 }
+            dot += 4
         }
         return found
     }

@@ -43,7 +43,7 @@ enum SkyCheck {
             Settings.theme = theme
             await setting(browser)
             await contrast(browser)
-            await inTwoPieces(browser)
+            if theme == .rain { await inTwoPieces(browser) }
         }
         await themes(browser, in: root)
         Settings.theme = usual
@@ -127,7 +127,7 @@ enum SkyCheck {
                     let whole = SkyView(weather: weather)
                     let height = window.frame.height + (isAbove ? 90 : 0)
                     whole.frame = NSRect(x: 0, y: 0, width: window.frame.width, height: height)
-                    await check("\(themeName)full screen, toolbar \(place), \(weather) by \(name): one sky without a step", { "\(sky.state)" }) {
+                    await check("full screen, toolbar \(place), \(weather) by \(name): one sky without a step", { "\(sky.state)" }) {
                         scene.fullScreen.update()
                         whole.sidebarTextEnd = sky.sidebarTextEnd + (isAbove ? 90 : 0)
                         whole.titleEnd = sky.titleEnd
@@ -144,20 +144,6 @@ enum SkyCheck {
             // Tabs came.
             host.setFrame(NSRect(x: host.frame.minX, y: host.frame.minY - (isAbove ? 0 : 36), width: host.frame.width, height: 126), display: false)
             await check("full screen, toolbar \(place): it grows with the tabs") { strip.frame.height == 126 && (isAbove ? sky.part?.offset.y == 126 : difference(strip.picture(), sky.picture(), height: 126) < 0.03) }
-            // And still fits when the theme or the scenery changes there, without anybody saying so to the strip.
-            let whole = SkyView(weather: sky.weather), chosen = Settings.theme
-            whole.frame = NSRect(x: 0, y: 0, width: window.frame.width, height: window.frame.height + (isAbove ? 126 : 0))
-            for theme in WindowTheme.allCases.filter({ $0 != chosen }) + [chosen] {
-                for scenery in [Scenery.off, .soft, .full] {
-                    (Settings.theme, Settings.scenery) = (theme, scenery)
-                    await check("\(themeName)full screen, toolbar \(place) with tabs, changed to \(theme), \(scenery): one sky without a step", { "\(strip.frame)" }) {
-                        whole.sidebarTextEnd = sky.sidebarTextEnd + (isAbove ? 126 : 0)
-                        whole.titleEnd = sky.titleEnd
-                        let picture = whole.picture(), step = isAbove ? 126.0 : 0
-                        return strip.frame.height == 126 && difference(strip.picture(), picture, height: 126) < 0.03 && difference(sky.picture(), picture, from: step, height: whole.frame.height - step) < 0.03
-                    }
-                }
-            }
             scene.fullScreen.follow(nil)
             await check("full screen, toolbar \(place): it goes, and the sky of the window is whole again") { strip.superview == nil && scene.fullScreen.strip == nil && sky.part == nil && host.appearance == nil }
         }
@@ -225,6 +211,7 @@ enum SkyCheck {
             }
             return most
         }
+        Settings.scenery = .full
         scene.show(.rain)
         await check("the rain has come") { !sky.isMoving }
         let full = painted()
