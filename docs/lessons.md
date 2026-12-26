@@ -92,6 +92,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Letters strewn over a long path beat a real name. → **Do:** rank by the name itself, and test with long temporary paths. (3b2bed9)
 - macOS keeps ⌘? for the Help menu and takes it from any menu item that has it, silently. → **Do:** press new shortcuts through the queue
   (`queued: true`) in the self-test. (ee3e610)
+- `--edges` failed one of 1639 checks in 1 of 8 runs, just as a display woke up: 0.12 s was too short a wait for a look every 0.04 s. Not proven to be that.
+  → **Do:** wait longer for what must happen and print how late it was. A `late` line in many runs is a fault to look for, not noise. (`EdgeCheck`)
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files

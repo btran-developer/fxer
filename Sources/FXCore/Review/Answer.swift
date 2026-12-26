@@ -26,8 +26,8 @@ public struct Answer: Sendable, Hashable {
         public var line: Int?
     }
 
-    /// How far from its lines a change still counts as beside them.
-    static let near = 3
+    /// How many unchanged lines may stand between its own and a change that still counts as beside them, such as an empty one.
+    static let near = 1
     /// Larger files are not read for this.
     static let sizeLimit = 20_000_000
 
@@ -82,7 +82,7 @@ public struct Answer: Sendable, Hashable {
             if let number = line.old { old = number }
             switch line.kind {
             case .removed:
-                if first <= old, old <= last { touched.append(index) } else if first - near <= old, old <= last + near { beside.append(index) }
+                if first <= old, old <= last { touched.append(index) } else if first - near - 1 <= old, old <= last + near + 1 { beside.append(index) }
                 if old < first { shift -= 1 }
             case .added:
                 // It stands after line `old` of the file before.

@@ -131,6 +131,7 @@ import Testing
         #expect(try answer(ten, diff, 5...5) == .init(state: .changed, rows: 4...6))
         #expect(try answer(ten, diff, 3...6) == .init(state: .changed, rows: 4...6))
         #expect(try answer(ten, diff, 7...7) == .init(state: .nearby, rows: 4...6, line: 9))
+        #expect(try answer(ten, diff, 8...8) == .init(state: .same, line: 10))
         #expect(try answer(ten, diff, 10...10) == .init(state: .same, line: 12))
     }
 

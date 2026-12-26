@@ -227,12 +227,12 @@ final class NameCell: NSTableCellView, Renaming {
             "was " + (PathTools.parent(of: "/" + old) == PathTools.parent(of: "/" + (item.change?.path ?? "")) ? PathTools.name(of: old) : old)
         }
         let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
-        target.stringValue = answer.map { "“\($0.comment.text.replacing("\n", with: " "))”" } ?? [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
+        target.stringValue = answer.map { (item.location.map { "in \($0)  " } ?? "") + "“\($0.comment.text.replacing("\n", with: " "))”" } ?? [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
         target.lineBreakMode = original == nil && answer == nil ? .byTruncatingMiddle : .byTruncatingTail
         targetColour = item.location == nil ? Theme.tertiary : Theme.secondary
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
-        toolTip = answer?.comment.text ?? (item.change == nil ? item.key : item.change?.path)
+        toolTip = answer.map { "\($0.comment.path)\n\($0.comment.text)" } ?? (item.change == nil ? item.key : item.change?.path)
         let isCut = FileClipboard.shared.isCut(item.path)
         alphaValue = isCut ? 0.45 : 1
         icon.alphaValue = item.isBrokenLink || item.isDeleted ? 0.4 : decoration.isIgnored || (item.isHidden && !QuietFolders.isUsefulHidden(item.name)) ? 0.55 : 1
