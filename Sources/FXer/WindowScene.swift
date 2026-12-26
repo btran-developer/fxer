@@ -68,12 +68,13 @@ final class WindowScene: NSViewController {
     }
 
     /// In full screen the toolbar goes to a window that AppKit makes, and comes back later. Tabs that are opened there have it from the start.
-    /// Without the sky behind it, a see-through title bar is black there.
     func followToolbar() {
         guard let window = view.window else { return }
         let host = name.window === window ? nil : name.window
         fullScreen.follow(host)
-        window.titlebarAppearsTransparent = !window.styleMask.contains(.fullScreen) || fullScreen.strip != nil
+        // It has a place of its own there, so the buttons have to find the edge of the sheet again: now, and once AppKit has laid it out.
+        places.onResize?()
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.places.onResize?() } }
     }
 
     func show(_ weather: Weather) {
