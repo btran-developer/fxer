@@ -73,6 +73,14 @@ extension SelfTest {
         await open(harbor)
         func titles() -> [String] { (window.tabbedWindows ?? [window]).map(\.title) }
         AppDelegate.shared.openTab(at: other, beside: window)
+        // A person sees the new one at once, so it has to be whole by then.
+        if let new = window.tabbedWindows?.last, let fresh = new.windowController as? BrowserWindowController {
+            func distance() -> CGFloat { controls(new)["back"].map { $0.convert($0.bounds, to: nil).minX - fresh.scene.places.splitView.arrangedSubviews[0].frame.maxX } ?? -1 }
+            let rows = fresh.sidebar.rows.count, first = distance(), size = new.frame.size
+            await Task.yield()
+            let second = distance()
+            await check("a new tab opens with its places, and its buttons where they stay: \(rows) rows, Back \(first) and \(second) from the sheet") { rows == browser.sidebar.rows.count && rows > 3 && size == window.frame.size && first > 6 && first < 14 && second == first }
+        }
         await check("two tabs with the same name say their branches") { titles() == ["harbor · main", "harbor · fog-horn"] }
         await check("and each says where it is") { window.tab.toolTip == harbor }
         model.open(plain)

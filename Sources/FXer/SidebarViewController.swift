@@ -95,8 +95,13 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
             center.addObserver(self, selector: #selector(reload), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(reload), name: Places.didChange, object: nil)
+        // What another window found last, so that a new tab doesn't open without its places.
+        rows = Self.found
+        table.reloadData()
         reload()
     }
+
+    private static var found: [Row] = []
 
     @objc func reload() {
         let favourites = Places.all, fixed = Self.fixedVolumes
@@ -125,6 +130,8 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     private func show(_ new: [Row]) {
+        Self.found = new
+        guard new != rows else { return }
         rows = new
         table.reloadData()
         highlight(currentPath)

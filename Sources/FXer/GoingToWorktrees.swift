@@ -19,7 +19,7 @@ extension BrowserWindowController: FolderTab {
         TabNaming.name(window)
         let project = projectOnShow, path = model.path, steps = HeaderSteps(path, title: folderName, root: project?.root)
         // The name would jump aside when the project's comes before it. So the header waits for that, as the rows do.
-        if project == nil, model.phase == .loading, scene.name.steps != nil {
+        if project == nil, model.phase == .loading {
             naming = Task {
                 try? await Task.sleep(for: .milliseconds(200))
                 if !Task.isCancelled { scene.name.show(steps, path: path, facts: []) }

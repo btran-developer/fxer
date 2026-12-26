@@ -242,6 +242,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let window else { openWindow(at: path, view: .init(selection: names)); return }
         let controller = add(BrowserWindowController(path: path, style: style, view: .init(selection: names)))
         guard let tab = controller.window else { return }
+        // In its place before anybody sees it. Otherwise its buttons move aside a moment later.
+        controller.layOut(in: window.frame)
         window.addTabbedWindow(tab, ordered: .above)
         tab.makeKeyAndOrderFront(nil)
     }

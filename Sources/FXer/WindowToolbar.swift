@@ -13,6 +13,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     private let actions: Actions
     private var style: FolderStyle
     private weak var viewPicker: NSToolbarItemGroup?
+    private weak var gap: PlacesGap?
 
     init(scene: WindowScene, style: FolderStyle, target: AnyObject, actions: Actions) {
         self.scene = scene
@@ -27,6 +28,12 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     func show(_ style: FolderStyle) {
         self.style = style
         viewPicker?.selectedIndex = FolderStyle.allCases.firstIndex(of: style)!
+    }
+
+    /// The widths that otherwise come a moment later. Not during layout.
+    func settle() {
+        gap?.invalidateIntrinsicContentSize()
+        scene.name.invalidateIntrinsicContentSize()
     }
 
     private enum Tool {
@@ -73,6 +80,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     private func placesTool() -> NSToolbarItem {
         let item = NSToolbarItem(itemIdentifier: Tool.places), gap = PlacesGap(scene.splitView)
         item.view = gap
+        self.gap = gap
         item.isBordered = false
         item.visibilityPriority = .high
         // AppKit makes no item narrower than a button, which is too much beside a hidden sidebar.

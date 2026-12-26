@@ -147,6 +147,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window?.toolbar?.validateVisibleItems()
     }
 
+    /// All of it, for a window that nobody sees yet.
+    func layOut(in frame: NSRect) {
+        window?.setFrame(frame, display: false)
+        window?.layoutIfNeeded()
+        tools?.settle()
+        window?.layoutIfNeeded()
+    }
+
     func go(to path: String) {
         model.open(path)
         window?.makeFirstResponder(list.keyboardView)

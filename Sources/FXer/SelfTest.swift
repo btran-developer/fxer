@@ -11,6 +11,12 @@ enum SelfTest {
     private(set) static var isHidden = false
 
     private static func runHidden(_ root: String) async -> Bool {
+        // Nothing slides while the Mac is locked or its display is off, and whoever waits for the end of a slide waits for ever.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+            Motion.isStill = true
+            print("      the Mac is locked or its display is off, so this run is without movement")
+        }
         isHidden = true
         NSApp.setActivationPolicy(.prohibited)
         FileClipboard.shared.pasteboard = NSPasteboard.withUniqueName()

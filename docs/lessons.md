@@ -86,7 +86,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   the sky had gone. → **Do:** find that window by a view of ours in it (`FullScreenSky`), and never by its class.
   Its content grows when a tab is opened there, and doesn't resize what is in it: the row of tabs was black, but only for tabs that came later. → **Do:** follow its frame yourself, and let a stand-in be as unhelpful as the real one.
   In 0.10.0 the title bar was made plain on the way there and see-through again on arrival. That was a blink, and a tab opened there kept AppKit's plain layer above our sky, although the window said it was see-through. Our check
-  opened a tab and then looked at the first one. → **Do:** leave `titlebarAppearsTransparent` alone, put the sky in as soon as the toolbar moves (`TitleLabel.onMove`), and look at the window that a person would see. (0.11.0)
+  opened a tab and then looked at the first one. → **Do:** leave `titlebarAppearsTransparent` alone, put the sky in as soon as the toolbar moves (`FolderHeader.onMove`), and look at the window that a person would see. (0.11.0)
   A tab that isn't chosen has a window that calls itself visible. → **Do:** ask the window server which are on the screen. (0.10.0, `DevTools.wholePicture`)
 - A view in the toolbar that could be shorter isn't: AppKit takes the whole item away, and buttons with it, as soon as the wish doesn't fit. A long folder name emptied the toolbar of a narrow window.
   → **Do:** give it a largest width that follows the window. (0.10.0, `FolderHeader.follow`)
@@ -128,7 +128,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** check that a test's own tidying up worked, or the failure shows somewhere else. (0.10.0, `EdgeCheck.follow`)
 - An open menu gives its badges no more room than they had at the start: "…" became "2" instead of "2 changes". A larger `minimumWidth` made it worse, and the drawn sketch of the menu showed nothing of it.
   → **Do:** put text that comes later into the item's words, behind a tab with its place from the start, and look at the real menu. (0.10.0, `NSMenuItem.show(count:)`)
-- With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac. → **Do:** look at when the display went off before looking for a fault. (`pmset -g log`)
+- With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac, and 2 of 344 when the display went off in the middle. → **Do:** look at when the display went off before looking for a fault (`pmset -g log`).
+  A run that begins on a locked Mac is without movement and says so (`runHidden`): run it again before a release if it does.
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files
