@@ -432,6 +432,10 @@ extension SelfTest {
         browser.putBack(nil)
         await check("so does what was in a file") { still() && read("plan.md") == "one\ntwo\n" && keys() == ["A src/new.ts", "D .env"] }
         await check("and the next one is selected") { list.selectedItems.map(\.name) == [".env"] }
+        // As when the folder is read only after the list of changes is up to date.
+        model.refresh(selecting: [base + "/plan.md"])
+        try? await Task.sleep(for: .milliseconds(500))
+        await check("and stays selected when the folder is read late") { list.selectedItems.map(\.name) == [".env"] }
         await press("z", .command)
         await check("(undone)") { still() && read("plan.md") == "one\n2\n" && keys().count == 3 }
 

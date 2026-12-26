@@ -89,6 +89,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** queue the step until the rows are there, and select nothing in between. Test with queued keys and a slow reader. (00bf1f9, 3de0673)
 - In a search with late results, Return may open a row that only just took the place of another. → **Do:** tie Return to what was shown when it was
   pressed. (c48072b, a466123)
+- After a discard nothing was selected, once, on a slow Mac: the folder was read after the list of changes, and looked for a name where rows have other keys.
+  It had been so since 0.7.0. → **Do:** when two loads end in the same list, try both orders. (`BrowserModel.wantedSelection`)
 - Letters strewn over a long path beat a real name. → **Do:** rank by the name itself, and test with long temporary paths. (3b2bed9)
 - macOS keeps ⌘? for the Help menu and takes it from any menu item that has it, silently. → **Do:** press new shortcuts through the queue
   (`queued: true`) in the self-test. (ee3e610)

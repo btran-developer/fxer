@@ -248,7 +248,8 @@ final class BrowserModel {
         case .success(let loaded):
             let unchanged = !arriving && previous == .ready && loaded == allItems
             phase = .ready
-            let wanted = arriving ? nil : wantedSelection
+            // The rows of a list of changes have other keys, and what is selected there is decided by `loadChanges`.
+            let wanted = arriving || changes != nil ? nil : wantedSelection
             if !arriving { wantedSelection = nil }
             if !unchanged || wanted != nil {
                 allItems = loaded
