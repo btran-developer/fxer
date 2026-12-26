@@ -15,6 +15,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var previewed: [FileItem] = []
     let sidePreview = PreviewView()
     private let sidePreviewItem: NSSplitViewItem
+    private(set) lazy var previewWidth = PreviewWidth(sidePreviewItem, in: scene.sheet.split.splitView)
     let previewPanel = PreviewPanel()
     let scene: WindowScene
     private var tools: WindowToolbar?
@@ -100,6 +101,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             self?.window?.makeKey()
             NSApp.sendAction(action, to: item.target, from: item)
         }
+        _ = previewWidth
         list.projectBar.nameMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
         list.projectBar.runMenu = { [weak self] in
@@ -678,17 +680,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func toggleSidePreview(_ sender: Any?) {
         sidePreviewItem.isCollapsed.toggle()
         Settings.showsPreview = !sidePreviewItem.isCollapsed
-        if !sidePreviewItem.isCollapsed { widenSidePreview() }
+        if !sidePreviewItem.isCollapsed { previewWidth.appear() }
         if sidePreviewItem.isCollapsed { sidePreview.stop() }
         updatePreviews()
         window?.recalculateKeyViewLoop()
-    }
-
-    /// Enough for code, as far as the list can spare it.
-    private func widenSidePreview() {
-        let split = scene.sheet.split.splitView
-        split.layoutSubtreeIfNeeded()
-        split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 0)
     }
 
     /// The one in front.

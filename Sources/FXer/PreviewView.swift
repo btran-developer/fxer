@@ -14,8 +14,8 @@ final class PreviewView: NSView {
         case message(String, detail: String, symbol: String)
     }
 
-    let title = NSTextField(labelWithString: "")
-    let detail = NSTextField(labelWithString: "")
+    let heading = PreviewHeading()
+    var title: NSTextField { heading.title }
     let mode = {
         let made = NSSegmentedControl(labels: ["Read", "Source"], trackingMode: .selectOne, target: nil, action: nil)
         made.selectedSegmentBezelColor = Theme.accent
@@ -57,14 +57,6 @@ final class PreviewView: NSView {
     init(isPanel: Bool = false, isColumn: Bool = false) {
         self.isColumn = isColumn
         super.init(frame: .zero)
-        title.font = Theme.font(12.5, .semibold)
-        title.lineBreakMode = .byTruncatingMiddle
-        // Below what holds the preview's width, or a long name would push the divider.
-        title.setContentCompressionResistancePriority(.init(240), for: .horizontal)
-        detail.font = Theme.font(11.5)
-        detail.textColor = Theme.secondary
-        detail.lineBreakMode = .byTruncatingTail
-        detail.setContentCompressionResistancePriority(.init(230), for: .horizontal)
         mode.controlSize = .small
         mode.selectedSegment = 0
         mode.target = self
@@ -90,9 +82,7 @@ final class PreviewView: NSView {
             guard let path = self?.shownPath, let editor = Launcher.shared.preferred(.editor) else { return }
             Task { if await Launcher.shared.open([FileLocation(path: path)], in: editor) != nil { NSSound.beep() } }
         }
-        let gap = NSView()
-        gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let bar = NSStackView(views: [title, detail, gap, fileComment, wrap, mode])
+        let bar = NSStackView(views: [heading, fileComment, wrap, mode])
         bar.spacing = 8
         let line = LineView()
 
@@ -127,7 +117,7 @@ final class PreviewView: NSView {
         noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             notice.topAnchor.constraint(equalTo: line.bottomAnchor), notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor), noticeHeight,
-            bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
+            heading.heightAnchor.constraint(equalTo: bar.heightAnchor), bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             answerCard.topAnchor.constraint(equalTo: notice.bottomAnchor), answerCard.leadingAnchor.constraint(equalTo: leadingAnchor), answerCard.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -317,8 +307,7 @@ final class PreviewView: NSView {
         wrap.contentTintColor = Settings.wrapsCode ? Theme.onAccent : Theme.accentLine
         notice.show(cut)
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
-        detail.stringValue = facts.joined(separator: "  ·  ")
-        detail.toolTip = detail.stringValue
+        heading.facts = facts
         code.whyNotOnLines = subject == nil ? nil : whyNot
         code.onLines = shown === code && subject != nil && whyNot == nil ? { [weak self] in self?.comment(on: $0, at: $1) } : nil
         markComments()

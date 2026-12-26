@@ -206,8 +206,9 @@ final class NameCell: NSTableCellView, Renaming {
         mark.stringValue = answer?.word ?? decoration.change?.letter ?? ""
         markColour = answer?.colour ?? decoration.change.map(Theme.colour) ?? Theme.mark
         mark.font = answer == nil ? Theme.code(11, .bold) : Theme.font(11, .semibold)
-        markWidth.constant = answer == nil ? Self.letterWidth : ceil(mark.intrinsicContentSize.width)
         let showsDrop = decoration.change == nil && decoration.hasChangesInside
+        // Without a sign, the name has its room.
+        markWidth.constant = answer != nil ? ceil(mark.intrinsicContentSize.width) : mark.stringValue.isEmpty && !showsDrop ? 0 : Self.letterWidth
         if showsDrop || hasDrop {
             drop.isHidden = !showsDrop
             drop.toolTip = "Something inside has changed"

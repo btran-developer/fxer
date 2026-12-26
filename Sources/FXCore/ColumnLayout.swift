@@ -8,6 +8,8 @@ public struct ColumnLayout: Equatable, Sendable {
     public static let strip: CGFloat = 30
     /// Narrower than this, names can't be read, and a strip says more.
     public static let narrowest: CGFloat = 110
+    /// A column that somebody came through gives up here already, because next to its signs a few letters are left of each name.
+    static let readable: CGFloat = 150
     /// What the column in use keeps for as long as possible.
     public static let comfortable: CGFloat = 180
     public static let previewLimit: CGFloat = 240
@@ -29,7 +31,7 @@ public struct ColumnLayout: Equatable, Sendable {
         var excess = widths.reduce(0, +) + panel - total
         let first = min(max(active, 0), max(0, widths.count - 1))
         for index in 0..<first where excess > 0 {
-            let spare = widths[index] - Self.narrowest
+            let spare = widths[index] - Self.readable
             if excess <= spare { widths[index] -= excess; excess = 0 } else { excess -= widths[index] - Self.strip; widths[index] = Self.strip }
         }
         func shrink(_ index: Int, to least: CGFloat) {

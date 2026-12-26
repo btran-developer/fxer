@@ -9,7 +9,17 @@ protocol Dividing: NSView {}
 /// AppKit asks for the arrows by a cursor rectangle, and after a drag nobody took them away again: the pointer kept them over the
 /// rows, where a press takes a file.
 class GripSplitView: NSSplitView, Dividing {
+    /// Somebody moved a divider. AppKit's notification can't tell that from a window that changed its size.
+    var onDrag: (() -> Void)?
+
     override func resetCursorRects() {}
+
+    /// AppKit follows the mouse in there, until it is let go.
+    override func mouseDown(with event: NSEvent) {
+        let before = arrangedSubviews.map(\.frame.width)
+        super.mouseDown(with: event)
+        if arrangedSubviews.map(\.frame.width) != before { onDrag?() }
+    }
 
     /// As soon as the arrows show, a press resizes, also in a window behind the one in use.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

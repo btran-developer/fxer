@@ -289,7 +289,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let cell = NSTableCellView()
         let label = NSTextField(labelWithString: "")
-        label.lineBreakMode = .byTruncatingTail
+        label.lineBreakMode = .byTruncatingMiddle
         label.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(label)
         var leading = label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2)

@@ -560,6 +560,12 @@ final class PaletteCell: NSTableCellView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// A few letters of a place say nothing. The tooltip or the title has it then.
+    override func layout() {
+        super.layout()
+        detail.alphaValue = detail.frame.width < min(64, detail.intrinsicContentSize.width) ? 0 : 1
+    }
+
     private var isEnabled = true
     override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }
 

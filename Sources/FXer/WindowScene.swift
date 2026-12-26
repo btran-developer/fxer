@@ -113,6 +113,8 @@ final class BrowserWindow: ResizingWindow {
 
 /// The name of the folder, in the font for titles. The window still has its title, for tabs, the Window menu and VoiceOver.
 final class TitleLabel: NSTextField {
+    private lazy var limit = widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest)
+    private static let widest: CGFloat = 420, narrowest: CGFloat = 60
     var onLayout: (() -> Void)?
 
     init() {
@@ -126,12 +128,20 @@ final class TitleLabel: NSTextField {
         lineBreakMode = .byTruncatingMiddle
         // A long name is shortened before the toolbar would push buttons out of sight.
         setContentCompressionResistancePriority(.init(200), for: .horizontal)
-        widthAnchor.constraint(lessThanOrEqualToConstant: 420).isActive = true
+        limit.isActive = true
         setAccessibilityElement(false)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    /// AppKit shortens nothing in a toolbar: a name that is too long goes, and buttons with it. So it is told how much there is.
+    func follow(_ room: CGFloat) {
+        let wanted = min(max(room, Self.narrowest), Self.widest)
+        guard limit.constant != wanted else { return }
+        // Not at once: during layout AppKit goes on with the old width.
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.limit.constant = wanted } }
+    }
 
     override var mouseDownCanMoveWindow: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

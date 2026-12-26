@@ -32,20 +32,31 @@ private struct Message<Actions: View>: View {
         self.actions = actions()
     }
 
+    /// In a low window the picture goes first, because the words and the buttons are what helps.
     var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(Font(Theme.font(34))).foregroundStyle(Color(nsColor: colour)) }
-            }
-            .accessibilityHidden(true)
-            .padding(.bottom, 12)
-            Text(title).font(Font(Theme.title(19))).foregroundStyle(Color(nsColor: Theme.text)).accessibilityAddTraits(.isHeader)
-            if !text.isEmpty { Text(text).foregroundStyle(Color(nsColor: Theme.secondary)).padding(.top, 3) }
-            VStack(spacing: 8) { actions }.padding(.top, 14)
+        ViewThatFits(in: .vertical) {
+            words(hasPicture: true, isWhole: true)
+            words(hasPicture: false, isWhole: true)
+            words(hasPicture: false, isWhole: false)
         }
         .multilineTextAlignment(.center)
-        .padding(24)
         .tint(Color(nsColor: Theme.accentLine))
+    }
+
+    private func words(hasPicture: Bool, isWhole: Bool) -> some View {
+        VStack(spacing: 0) {
+            if hasPicture {
+                Group {
+                    if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(Font(Theme.font(34))).foregroundStyle(Color(nsColor: colour)) }
+                }
+                .accessibilityHidden(true)
+                .padding(.bottom, 12)
+            }
+            Text(title).font(Font(Theme.title(19))).foregroundStyle(Color(nsColor: Theme.text)).lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: isWhole).accessibilityAddTraits(.isHeader).help(title)
+            if !text.isEmpty { Text(text).foregroundStyle(Color(nsColor: Theme.secondary)).fixedSize(horizontal: false, vertical: isWhole).padding(.top, 3).help(text) }
+            VStack(spacing: 8) { actions }.padding(.top, 14)
+        }
+        .padding(hasPicture ? 24 : 12)
     }
 }
 

@@ -778,7 +778,7 @@ enum SelfTest {
         await press(" ")
         await check("Space shows what was in it") { browser.previewPanel.isVisible && shownText().hasSuffix("old") }
         await press(down)
-        await check("and the difference for the next") { selected() == ["main.ts"] && shownText().contains("let b = 2\nlet b = 3") && browser.previewPanel.preview.detail.stringValue.contains("+1  −1") }
+        await check("and the difference for the next") { selected() == ["main.ts"] && shownText().contains("let b = 2\nlet b = 3") && browser.previewPanel.preview.heading.facts.contains("+1  −1") }
         await git("add", "src/main.ts")
         await check("staging elsewhere moves it to its group") { list.rowKeys.contains("/heading/Staged") && model.items.first { $0.name == "main.ts" }?.change?.section == .staged }
         await press("\u{1b}")

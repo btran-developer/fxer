@@ -79,6 +79,9 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         scene.places.onResize = { [weak self, weak gap, weak item] in
             guard let self, let item else { return }
             gap?.follow()
+            // The buttons on both sides of it are always as wide.
+            let places = scene.places, start = places.isSidebarHidden ? 136 : places.splitView.arrangedSubviews[0].frame.maxX
+            scene.name.follow(places.splitView.bounds.width - start - 278)
             if item.isHidden != scene.places.isSidebarHidden { item.isHidden = scene.places.isSidebarHidden }
         }
         return item

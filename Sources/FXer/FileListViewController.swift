@@ -33,6 +33,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     /// Whether a file is already shown beside the list.
     var isPreviewed: (() -> Bool)?
     let pathBar = PathBar()
+    private lazy var listColumns = ListColumns(whole.table, in: whole.scroll)
     let projectBar = ProjectBar()
     let changesBar = ChangesBar()
     let filterBar = FilterBar()
@@ -259,25 +260,11 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         view.window?.recalculateKeyViewLoop()
     }
 
-    private func hideColumns(_ hidden: Set<ItemOrder.Column>) {
-        let table = whole.table
-        let changing = [ItemOrder.Column.kind, .size, .modified].compactMap { column in table.tableColumn(withIdentifier: .init(column.rawValue)).map { ($0, hidden.contains(column)) } }.filter { $0.isHidden != $1 }
-        guard !changing.isEmpty, let name = table.tableColumn(withIdentifier: .init(ItemOrder.Column.name.rawValue)) else { return }
-        // The table fits the names again when the column returns. When it goes, that isn't enough if
-        // the columns were wider than the list, as they are beside the preview.
-        let before = name.width
-        for (column, isHidden) in changing { column.isHidden = isHidden }
-        guard changing.contains(where: \.1) else { return }
-        let columns = table.tableColumns.filter { !$0.isHidden }
-        let others = columns.map { $0.width + table.intercellSpacing.width }.reduce(0, +) - name.width
-        name.width = max(before, (table.enclosingScrollView?.contentSize.width ?? 0) - others - 20)
-    }
-
     func updateBars() {
         projectBar.isHidden = model.project == nil
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room. So do the words of a comment and what became of it.
-        hideColumns(model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind])
+        listColumns.unwanted = model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind]
         if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees.count ?? 0, looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count

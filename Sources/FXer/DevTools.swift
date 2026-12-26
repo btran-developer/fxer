@@ -17,6 +17,7 @@ import FXCore
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
+///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -79,7 +80,7 @@ enum DevTools {
             KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
         }
         // No personal places or disk names in pictures.
-        Settings.favourites = Places.standard.map(\.path)
+        Settings.favourites = Places.standard.map(\.path) + [value("--favourite")].compactMap(\.self)
         SidebarViewController.fixedVolumes = [.header("Volumes"), .place(name: "Macintosh HD", symbol: "internaldrive", path: "/")]
         NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
 
@@ -211,6 +212,7 @@ enum DevTools {
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
             try? await Task.sleep(for: .seconds(1.5))
         }
+        if let text = value("--say") { browser.list.pathBar.flash(text, isGood: true); try? await Task.sleep(for: .milliseconds(300)) }
         if arguments.contains("--worktrees") {
             browser.showWorktrees(nil)
             try? await Task.sleep(for: .seconds(2))

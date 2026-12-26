@@ -463,6 +463,7 @@ extension SelfTest {
         await check("and leaves the files alone") { looking.folders.isEmpty && model.kept == nil && read("plan.md") == "one\n2\n" && looking.store?.all().isEmpty == true }
         looking.scriptedAnswer = nil
         await trackedAgent(browser, work)
+        await looks(browser, work)
         looking.close()
         func still() -> Bool { center.active.isEmpty }
         /// As a right-click does, just before the menu shows.
