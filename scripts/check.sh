@@ -40,6 +40,15 @@ edges_folder() {
   echo "$DIR/$1/files"
 }
 
+# About twice what each took on an M1 Pro when this was written, so that only something really slower fails, not a busy Mac.
+limits() {
+  awk '{ print; fflush() }
+    function most(what, ms) { if (match($0, /median:? [0-9.]+/)) { split(substr($0, RSTART, RLENGTH), a, " "); if (a[2] + 0 > ms) print "FAIL  " what ": " a[2] " ms, and " ms " at most" } }
+    /^rows:/ { most("opening a folder", 200) }
+    /a frame/ { most("a frame", 25) }
+    /^palette:/ { most("a letter in the palette", 45) }'
+}
+
 run() {
   case "$1" in
     unit) scripts/test.sh ;;
@@ -47,7 +56,7 @@ run() {
     hidden) scripts/ui-test.sh --without-keyboard ;;
     edges) scripts/build.sh --debug --out .build-ui && app --edges --folder "$(edges_folder hidden)" ;;
     sky) scripts/sky-check.sh ;;
-    pace) scripts/bench.sh ;;
+    pace) scripts/bench.sh | limits ;;
     pictures) scripts/pictures.sh ;;
     screen) scripts/ui-test.sh ;;
     edges-on-screen) scripts/build.sh --debug --out .build-ui && app --edges-on-screen --folder "$(edges_folder screen)" ;;

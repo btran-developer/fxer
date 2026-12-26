@@ -338,7 +338,7 @@ enum EdgeCheck {
         for line in found {
             let name = "\(kind), \(line.name)"
             for y in line.heights {
-                var wrong: [String] = [], reach: [CGFloat] = []
+                var wrong: [String] = [], reach: [CGFloat] = [], bars = 0
                 let isInToolbar = y > window.contentLayoutRect.maxY
                 for offset in stride(from: CGFloat(-14), through: 14, by: 0.5) {
                     let x = line.x()
@@ -348,6 +348,8 @@ enum EdgeCheck {
                     move(x + offset, y)
                     let view = hit(x + offset, y), takes = view === line.view || isInToolbar && view.map { "\(type(of: $0))".contains("Separator") } ?? false
                     if takes { reach.append(offset) }
+                    // A scroll bar beside the divider keeps its clicks, so the grip ends there.
+                    if view is NSScroller, (-4.5...4).contains(offset) { bars += 1 }
                     if !onLine || shows() != takes { wrong.append("\(offset): \(shows() ? "arrows" : "none") over \(view.map { "\(type(of: $0))" } ?? "nothing")") }
                     // AppKit says that the pointer is over something else by this event alone.
                     NSCursor.resizeLeftRight.set()
@@ -360,7 +362,8 @@ enum EdgeCheck {
                     }
                 }
                 check("\(name), height \(Int(y)): arrows exactly where it takes the click (\(reach.first ?? 0) to \(reach.last ?? 0))", wrong.isEmpty)
-                check("\(name), height \(Int(y)): the grip is nine points wide (\(CGFloat(reach.count) / 2))", reach.count == 18 && reach.last! - reach.first! == 8.5)
+                check("\(name), height \(Int(y)): the grip is nine points wide (\(CGFloat(reach.count) / 2)\(bars > 0 ? ", and \(CGFloat(bars) / 2) of a scroll bar" : ""))",
+                      reach.count + bars == 18 && bars <= 2 && reach.last! - reach.first! == CGFloat(reach.count - 1) / 2)
                 if !wrong.isEmpty { print("     \(wrong.count) wrong: \(wrong.prefix(4).joined(separator: "; "))") }
                 // Text hears of the pointer by itself, and after us: its own area then sets its own pointer.
                 var texts = Set<String>()
@@ -523,6 +526,20 @@ enum EdgeCheck {
                     tell(isMove, point)
                     check("words: the text pointer stays in \(name) (\(hit(point).map { "\(type(of: $0))" } ?? "nothing"))", NSCursor.current === NSCursor.iBeam)
                 }
+            }
+            browser.list.selectForTest("words.swift")
+            window.makeFirstResponder(browser.list.table)
+            browser.list.beginRename()
+            let editor = window.firstResponder as? NSTextView
+            check("words: a name is being edited", editor != nil)
+            if let editor {
+                let name = editor.convert(NSPoint(x: editor.visibleRect.minX + 20, y: editor.visibleRect.midY), to: nil)
+                for isMove in [true, false] {
+                    NSCursor.iBeam.set()
+                    tell(isMove, name)
+                    check("words: the text pointer stays in the name being edited (\(hit(name).map { "\(type(of: $0))" } ?? "nothing"))", NSCursor.current === NSCursor.iBeam)
+                }
+                editor.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
             }
             window.makeFirstResponder(browser.list.table)
             NSCursor.iBeam.set()

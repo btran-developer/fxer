@@ -3,7 +3,9 @@ import AppKit
 /// Short movements that show where things went. Everything is in its final place at once, and only the drawing catches up,
 /// so nothing ever waits for them.
 enum Motion {
-    static var isOn: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// For pictures: AppKit's animations don't run in a window that nobody can see, as on a locked Mac.
+    static var isStill = false
+    static var isOn: Bool { !isStill && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Rows glide from where they were to where they are after `change`, and new ones fade in.
     static func glide(_ table: NSTableView, key: (Int) -> String?, _ change: () -> Void) {

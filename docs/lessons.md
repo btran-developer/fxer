@@ -27,6 +27,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
   a press with the arrows showing dragged a folder.
 
+- **A nearly empty folder hides faults.** `--edges` passed with 5 files and failed with 60: the pointer was then over the names in the rows, not over the
+  empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
+- **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run builds with an older one; keep it green.
+
 ## The pointer (cursors)
 
 - `NSCursor.current` is what the app asked for, not what is on the screen. The two can differ after a drag. → **Do:** judge by `NSCursor.currentSystem`,
@@ -112,8 +116,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - `bench.sh` and `sky-check.sh` need no keyboard, but do show windows: not while the screen is in use.
 - `CGEvent.postToPid` does nothing, silently, without the Accessibility permission, so a test with it proves nothing.
 - While the Mac is locked, or nothing of a window can be seen, AppKit's animations don't run: the sidebar says that it is collapsed and is still there.
-  Pictures "without the sidebar" were the list once more, and passed. → **Do:** take them with the Mac unlocked; `compare-pictures.swift` refuses two scenes
-  that look alike. (`pictures.sh`)
+  Pictures "without the sidebar" were the list once more, and passed. → **Do:** switch movement off for pictures (`Motion.isStill`). `compare-pictures.swift` refuses
+  two scenes that look alike. (`pictures.sh`)
 - Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
   date, commits too. (`pictures.sh`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.

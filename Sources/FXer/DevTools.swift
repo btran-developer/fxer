@@ -49,6 +49,7 @@ enum DevTools {
         guard let folder = value("--folder") else { fail("--folder is missing") }
 
         Settings.isEphemeral = true
+        Motion.isStill = output != nil
         Settings.showsHidden = arguments.contains("--hidden")
         Settings.order = ItemOrder()
         Settings.returnRenames = false
