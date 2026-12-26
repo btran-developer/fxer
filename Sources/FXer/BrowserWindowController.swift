@@ -5,7 +5,7 @@ import Quartz
 /// One tab: sidebar, list and toolbar, plus every action that works on them.
 ///
 /// Actions live here, and not in the list, so that the menus keep working when the sidebar has the focus.
-final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation, SelectionSource {
+final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, NSToolbarItemValidation, SelectionSource {
     let model: BrowserModel
     let list: FileListViewController
     let sidebar = SidebarViewController()
@@ -16,6 +16,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private let sidePreviewItem: NSSplitViewItem
     let previewPanel = PreviewPanel()
     let scene: WindowScene
+    private var tools: WindowToolbar?
+    /// For Copy As.
+    var gitHub = GitHubAnswer()
 
     init(path: String, style: FolderStyle = Settings.style, view: NavigationHistory.ViewState = .init()) {
         model = BrowserModel(path: path, view: view)
@@ -46,10 +49,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
         window.edges.attach()
         window.delegate = self
-        let toolbar = NSToolbar(identifier: "browser")
-        toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
-        window.toolbar = toolbar
+        let tools = WindowToolbar(scene: scene, style: list.style, target: self, actions: .init(
+            toggleSidebar: #selector(toggleSidebar), back: #selector(goBack), forward: #selector(goForward), up: #selector(goUp), pickView: #selector(viewPicked)))
+        self.tools = tools
+        window.toolbar = tools.toolbar
         window.toolbarStyle = .unified
         // The sky goes on behind the toolbar, and the title is on it, in its own font.
         window.titlebarAppearsTransparent = true
@@ -218,7 +221,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         palette.show(on: window, folder: model.path, root: projectRoot ?? model.path, commands: paletteCommands(), tabs: AppDelegate.shared.openTabs(besides: window))
         checkGitHub { [weak self] in
             guard let self, palette.isVisible else { return }
-            palette.update(obstacle: gitHubObstacle, to: #selector(copyGitHubLink))
+            palette.update(obstacle: copyingObstacle(to: #selector(copyGitHubLink)), to: #selector(copyGitHubLink))
         }
     }
 
@@ -266,7 +269,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Project
 
     private var project: (folder: String, root: String?)?
-    private var projectRoot: String? { project?.folder == model.path ? project?.root : nil }
+    var projectRoot: String? { project?.folder == model.path ? project?.root : nil }
 
     private func findProject() {
         let folder = model.path
@@ -319,7 +322,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Sidebar
 
     /// The one selected folder, or the one on show.
-    private var favourite: String? {
+    var favourite: String? {
         let selected = list.selectedItems
         return selected.isEmpty ? model.path : selected.count == 1 && selected[0].isFolder ? selected[0].path : nil
     }
@@ -366,6 +369,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Answers for a person in the self-test.
     var scriptedTrash: ((String) -> Bool)?
+    /// Instead of the Mac's own setting.
+    var scriptedScreenshots: String?
 
     /// How this tab looks, to open it again.
     var saved: SavedSession.Tab {
@@ -383,169 +388,22 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         if !Settings.showsHidden, names.contains(where: { $0.hasPrefix(".") && !QuietFolders.isUsefulHidden($0) }) { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
     }
 
-    // MARK: Opening in other apps
-
-    @objc func showInFinder(_ sender: Any?) {
-        guard !SystemSetup.showInFinder(subjects.map(\.path)) else { return }
-        report("Finder did not answer.", detail: "Try again in a moment.")
-    }
+    // MARK: Selection
 
     /// What is selected, or else the folder on show.
-    private var subjects: [FileItem] {
+    var subjects: [FileItem] {
         let selected = list.selectedItems
         return selected.isEmpty ? [FileItem(path: model.path, name: PathTools.name(of: model.path), isFolder: true)] : selected
     }
 
-    @objc func openInEditor(_ sender: Any?) { if let app = Launcher.shared.preferred(.editor) { open(in: app) } }
-    @objc func openInTerminal(_ sender: Any?) { if let app = Launcher.shared.preferred(.terminal) { open(in: app) } }
-
-    @objc func openInApp(_ sender: NSMenuItem) {
-        if let app = Launcher.shared.apps.first(where: { $0.known.id == sender.representedObject as? String }) { open(in: app) }
-    }
-
-    private func open(in app: Launcher.App) {
-        var paths = subjects.map(\.path)
-        if app.known.role == .terminal {
-            // A terminal opens in a folder: the file's own, once each.
-            var seen: Set<String> = []
-            paths = subjects.map { $0.isFolder ? $0.path : PathTools.parent(of: $0.path) ?? "/" }.filter { seen.insert($0).inserted }
-        }
-        launch(paths.map { FileLocation(path: $0) }, in: app)
-    }
-
-    // MARK: Agents
-
-    /// The selected folder, or the one on show.
-    private var agentFolder: String { favourite ?? model.path }
-
     /// For `fxer selection`.
     var sharedSelection: SharedSelection.Content { .init(folder: model.path, paths: selectedPaths) }
-
-    /// FXer hands the note over and leaves every agent's own files alone.
-    @objc func copyAgentNote(_ sender: Any?) {
-        FileClipboard.shared.put(text: AgentNote.text)
-        list.pathBar.flash("Copied. Paste it into your agent’s own instructions", isGood: true)
-    }
-
-    /// Answers for the Mac's own setting in the self-test.
-    var scriptedScreenshots: String?
-
-    @objc func copyScreenshotPath(_ sender: Any?) {
-        let scripted = scriptedScreenshots
-        Task {
-            let (folder, latest) = await Task.detached {
-                let folder = scripted ?? Screenshots.folder(setting: UserDefaults(suiteName: "com.apple.screencapture")?.string(forKey: "location"))
-                return (folder, Result { try Screenshots.latest(in: folder) })
-            }.value
-            switch latest {
-            case .success(let path?):
-                FileClipboard.shared.put(text: path)
-                list.pathBar.flash("Path of “\(PathTools.name(of: path))” copied")
-            case .success(nil): list.pathBar.flash("No screenshot in \((folder as NSString).abbreviatingWithTildeInPath)")
-            case .failure: list.pathBar.flash("FXer can’t read \((folder as NSString).abbreviatingWithTildeInPath)")
-            }
-        }
-    }
-
-    @objc func openAgent(_ sender: Any?) { if let agent = Agents.shared.preferred { start(agent, isChoice: !Agents.shared.choice.isMissing) } }
-
-    @objc func openInAgent(_ sender: NSMenuItem) {
-        if let agent = Agents.shared.found.first(where: { $0.agent.name == sender.representedObject as? String }) { start(agent, isChoice: true) }
-    }
-
-    /// What only stands in for a missing agent doesn't become the choice.
-    private func start(_ agent: Agent.Installed, isChoice: Bool) {
-        guard let app = Launcher.shared.preferred(.terminal), let window else { return }
-        let folder = agentFolder, name = agent.agent.name
-        Task {
-            guard await Agents.shared.isWanted(agent.agent, in: window) else { return }
-            if isChoice { Settings.agent = name }
-            // First, because what it changes at once should be found, too.
-            let isTracked = await trackForAgent(in: folder)
-            switch await Launcher.shared.start(agent, in: folder, with: app) {
-            case .started: list.pathBar.flash("\(name) started in \(app.known.name)" + (isTracked ? ". ⌥⌘G shows what it changes" : ""))
-            case .failed(let problem): report("\(name) could not be started.", detail: problem)
-            case .copyInstead:
-                FileClipboard.shared.put(text: agent.line)
-                list.pathBar.flash("Command copied. Paste it in \(app.known.name)")
-                launch([FileLocation(path: folder)], in: app)
-            }
-        }
-    }
 
     // MARK: Trash
 
     @objc func emptyTrash(_ sender: Any?) {
         guard let window else { return }
         Task { await TrashPlace.empty(in: window) { [weak self] in self?.list.pathBar.flash($0, isGood: $1) } }
-    }
-
-    private func launch(_ locations: [FileLocation], in app: Launcher.App) {
-        Task {
-            if let problem = await Launcher.shared.open(locations, in: app) { report("\(app.known.name) could not be opened.", detail: problem) }
-        }
-    }
-
-    // MARK: Copy As
-
-    private func copyText(_ texts: [String], _ what: String, separator: String = "\n") {
-        FileClipboard.shared.put(text: texts.joined(separator: separator))
-        list.pathBar.flash(texts.count == 1 ? "\(what) copied" : "\(texts.count) copied")
-    }
-
-    @objc func copyPath(_ sender: Any?) { copyText(subjects.map(\.path), "Path") }
-    @objc func copyShellPath(_ sender: Any?) { copyText(subjects.map { PathFormats.shell($0.path) }, "Shell path", separator: " ") }
-    @objc func copyName(_ sender: Any?) { copyText(subjects.map(\.name), "Name") }
-
-    @objc func copyProjectPath(_ sender: Any?) {
-        guard let root = projectRoot else { return }
-        copyText(subjects.map { PathFormats.relative($0.path, to: root) ?? $0.path }, "Project path")
-    }
-
-    /// Relative to the project where there is one, so the link works in its README.
-    @objc func copyMarkdown(_ sender: Any?) {
-        copyText(subjects.map { item in
-            PathFormats.markdown(name: item.name, destination: projectRoot.flatMap { PathFormats.relative(item.path, to: $0) } ?? item.path)
-        }, "Markdown link")
-    }
-
-    @objc func copyGitHubLink(_ sender: Any?) {
-        checkGitHub { [weak self] in
-            guard let self else { return }
-            switch gitHub?.result {
-            case .success(let link): copyText([link], "GitHub link")
-            case .failure(let reason): list.pathBar.flash(reason.text)
-            case nil: break
-            }
-        }
-    }
-
-    private var gitHub: (path: String, result: Result<String, GitHubLink.Reason>)?
-
-    private var gitHubObstacle: String? {
-        guard subjects.count == 1 else { return "Select one item" }
-        if let gitHub, gitHub.path == subjects[0].path, case .failure(let reason) = gitHub.result { return reason.text }
-        return nil
-    }
-
-    /// Sent by the menu as it opens.
-    @objc func checkGitHubLink(_ sender: Any?) {
-        checkGitHub { (sender as? NSMenu)?.update() }
-    }
-
-    private func checkGitHub(then: @escaping () -> Void) {
-        guard subjects.count == 1, let item = subjects.first else { return then() }
-        Task {
-            let path = item.path, isFolder = item.isFolder
-            // May wait for git, so on a queue of its own and not among the threads all tasks share.
-            let result = await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitHubLink.make(for: path, isFolder: isFolder)) }
-            }
-            // The selection may have moved on meanwhile.
-            guard subjects.map(\.path) == [path] else { return }
-            gitHub = (path, result)
-            then()
-        }
     }
 
     private func ask(_ title: String, placeholder: String, button: String, onSubmit: @escaping (String) async -> String?) {
@@ -640,11 +498,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func setStyle(_ wanted: FolderStyle) {
         list.setStyle(wanted)
-        viewPicker?.selectedIndex = FolderStyle.allCases.firstIndex(of: wanted)!
+        tools?.show(wanted)
         if !isInFilter { window?.makeFirstResponder(list.keyboardView) }
     }
-
-    private weak var viewPicker: NSToolbarItemGroup?
 
     @objc func sortByColumn(_ sender: NSMenuItem) {
         if let raw = sender.representedObject as? String, let column = ItemOrder.Column(rawValue: raw) { list.sort(by: column) }
@@ -739,8 +595,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
         switch action {
         case #selector(emptyTrash): return TrashPlace.obstacle
-        case #selector(openAgent), #selector(openInAgent):
-            return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : Agents.shared.preferred == nil ? "No agent found: add yours in Settings" : favourite == nil && selected.count > 1 ? "Select one folder" : nil
+        case #selector(openInEditor), #selector(openInTerminal), #selector(openAgent), #selector(openInAgent), #selector(runCommand):
+            return openingObstacle(to: action)
         case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
         case #selector(enlargeIcons), #selector(shrinkIcons):
             guard list.showsIcons else { return "Only in the icon view (⌘1)" }
@@ -758,7 +614,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
         case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
         case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil
-        case #selector(runCommand): return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : nil
         case #selector(trashGenerated): return model.quiet.isEmpty ? "No generated folders here" : nil
         case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty && Places.undoTitle == nil ? "Nothing to undo" : nil
         case #selector(redoLast): return center.isReverting ? "Busy undoing" : center.ledger.redo.isEmpty && Places.redoTitle == nil ? "Nothing to redo" : nil
@@ -785,90 +640,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(newFolder), #selector(newItemByPath): return unreadable
         // May come first: it applies as soon as the rows are there.
         case #selector(showFilter): return model.phase == .loading ? nil : unreadable
-        case #selector(copyProjectPath): return projectRoot == nil ? "Not in a project" : nil
-        case #selector(copyGitHubLink):
-            return gitHubObstacle
-        case #selector(openInEditor): return Launcher.shared.preferred(.editor) == nil ? "No editor found" : nil
-        case #selector(openInTerminal): return Launcher.shared.preferred(.terminal) == nil ? "No terminal found" : nil
+        case #selector(copyProjectPath), #selector(copyGitHubLink): return copyingObstacle(to: action)
         default: return nil
         }
-    }
-
-    // MARK: Toolbar
-
-    private enum Tool {
-        static let sidebar = NSToolbarItem.Identifier("sidebar")
-        static let back = NSToolbarItem.Identifier("back")
-        static let forward = NSToolbarItem.Identifier("forward")
-        static let up = NSToolbarItem.Identifier("up")
-        static let views = NSToolbarItem.Identifier("views")
-        static let places = NSToolbarItem.Identifier("places")
-        static let title = NSToolbarItem.Identifier("title")
-    }
-
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace, Tool.views]
-    }
-
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarDefaultItemIdentifiers(toolbar)
-    }
-
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool) -> NSToolbarItem? {
-        switch id {
-        case Tool.sidebar: sidebarTool()
-        case Tool.back: tool(id, "Back", Theme.Icon.back, "⌘[", #selector(goBack))
-        case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", #selector(goForward))
-        case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", #selector(goUp))
-        case Tool.views: viewTool()
-        case Tool.places: NSTrackingSeparatorToolbarItem(identifier: id, splitView: scene.splitView, dividerIndex: 0)
-        case Tool.title: titleTool()
-        default: nil
-        }
-    }
-
-    /// AppKit's own stays grey, because it only looks for AppKit's kind of sidebar. A split view as the target turns it down, too.
-    private func sidebarTool() -> NSToolbarItem {
-        let item = tool(Tool.sidebar, "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S", #selector(toggleSidebar))
-        scene.places.onHide = { [weak self, weak item] in
-            guard let self, let item else { return }
-            label(item, scene.places.isSidebarHidden ? "Show Sidebar" : "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S")
-        }
-        return item
-    }
-
-    private func titleTool() -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: Tool.title)
-        item.view = scene.name
-        item.label = "Folder"
-        item.isBordered = false
-        item.visibilityPriority = .low
-        return item
-    }
-
-    private func viewTool() -> NSToolbarItem {
-        let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
-        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns"], target: self, action: #selector(viewPicked))
-        group.label = "View"
-        group.toolTip = "Icons (⌘1), list (⌘2) or columns (⌘3)"
-        group.selectedIndex = FolderStyle.allCases.firstIndex(of: list.style)!
-        viewPicker = group
-        return group
-    }
-
-    private func tool(_ id: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ keys: String, _ action: Selector) -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: id)
-        self.label(item, label, symbol, keys)
-        item.isBordered = true
-        item.target = self
-        item.action = action
-        return item
-    }
-
-    private func label(_ item: NSToolbarItem, _ label: String, _ symbol: String, _ keys: String) {
-        item.label = label
-        item.toolTip = "\(label) (\(keys))"
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
     }
 
     // MARK: Window
