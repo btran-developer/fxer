@@ -88,7 +88,9 @@ if [ "$wants" = review ]; then
   look || fail "there are no comments in FXer about the files in $here"
   if [ "$state" = new ]; then
     # FXer notes how the files are now, before the agent goes on, so that it can show what came of each comment. It takes the request away, and says when it is done.
-    if { printf '%s\n' "$root" > "$requests/.$$" && mv "$requests/.$$" "$requests/$$"; } 2>/dev/null; then
+    # Others can write there, too: "set -C" writes to nothing that is there already, also not through a link.
+    if [ ! -L "$requests" ] && [ ! -e "$requests/$$" ] && [ ! -L "$requests/$$" ] &&
+      (set -C; printf '%s\n' "$root" > "$requests/.$$" && mv "$requests/.$$" "$requests/$$") 2>/dev/null; then
       tries=0
       while [ "$state" = new ] && [ "$tries" -lt 150 ]; do
         # Nobody has taken it for three seconds.

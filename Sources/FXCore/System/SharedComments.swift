@@ -37,14 +37,30 @@ public struct SharedComments: Sendable {
     /// Blocking.
     public func remove() { unlink(path) }
 
+    /// The script waits a little longer for somebody to take its request. An older one has nobody behind it who would hear the answer.
+    static let patience = 3.0
+
     /// Blocking. macOS tidies up temporary folders, so it can be gone. True when it was made anew.
     public func makeFolder() -> Bool { mkdir(requests, 0o700) == 0 }
 
-    /// Blocking. The folders that somebody wants the comments of. Other programs can write there, too, so these are only compared with the folders that have comments.
+    /// Blocking. The folders that somebody wants the comments of. Other programs can write there, too. So these are only compared with the folders that have comments,
+    /// links are never followed, neither in place of a request nor of the whole folder, and a request counts only while the script that left it still runs.
     public func takeRequests() -> [String] {
-        ((try? Disk.children(of: requests)) ?? []).filter { !$0.hasPrefix(".") }.compactMap { name in
-            let file = Disk.join(requests, name)
-            guard let stamp = Stamp(file), stamp.type == S_IFREG, stamp.size < 10_000, let data = FileManager.default.contents(atPath: file), unlink(file) == 0 else { return nil }
+        let folder = open(requests, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard folder >= 0 else { return [] }
+        defer { close(folder) }
+        var info = stat()
+        guard fstat(folder, &info) == 0, info.st_uid == getuid() else { return [] }
+        return ((try? Disk.children(of: requests)) ?? []).compactMap { name in
+            // The script names it after its process.
+            guard let process = pid_t(name), process > 0, String(process) == name else { return nil }
+            let file = openat(folder, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            let handle = file < 0 ? nil : FileHandle(fileDescriptor: file, closeOnDealloc: true)
+            // Always by the folder that was looked at above, whatever is at its path by now. A link goes, not what it leads to.
+            guard unlinkat(folder, name, 0) == 0, let handle, fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_size < 10_000,
+                  abs(Date().timeIntervalSince1970 - Double(info.st_mtimespec.tv_sec) - Double(info.st_mtimespec.tv_nsec) / 1e9) < Self.patience,
+                  kill(process, 0) == 0 || errno == EPERM,
+                  let data = try? handle.read(upToCount: 10_000) else { return nil }
             return String(decoding: data, as: UTF8.self).split(separator: "\n").first.map(String.init)
         }
     }
@@ -56,7 +72,7 @@ public final class FolderBell: @unchecked Sendable {
 
     /// Nil when the folder isn't there.
     public init?(_ path: String, onRing: @escaping @Sendable () -> Void) {
-        let folder = open(path, O_EVTONLY | O_CLOEXEC)
+        let folder = open(path, O_EVTONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard folder >= 0 else { return nil }
         source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: folder, eventMask: .write, queue: .global(qos: .userInitiated))
         source.setEventHandler { onRing() }

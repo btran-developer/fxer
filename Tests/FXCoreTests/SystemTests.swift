@@ -322,6 +322,28 @@ import Testing
         shared.remove()
         #expect(Stamp(shared.path) == nil)
         withExtendedLifetime(bell) {}
+
+        // Anybody can leave something there. Only a fresh request of a running script counts, and no link is followed.
+        let own = SharedComments(in: temp.path, requests: temp.path + "/own"), me = "\(getpid())", request = own.requests + "/" + me
+        #expect(own.makeFolder())
+        func leave(_ name: String) throws { try Data("\(root)\n".utf8).write(to: URL(filePath: own.requests + "/" + name)) }
+        try leave(me)
+        #expect(own.takeRequests() == [root] && own.takeRequests() == [])
+        try leave("notes")
+        try leave("0" + me)
+        // No process has this number.
+        try leave("99999999")
+        #expect(own.takeRequests() == [])
+        #expect(try Disk.children(of: own.requests).sorted() == ["0" + me, "notes"].sorted())
+        try leave(me)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -10)], ofItemAtPath: request)
+        #expect(own.takeRequests() == [] && Stamp(request) == nil)
+        symlink(own.requests + "/notes", request)
+        #expect(own.takeRequests() == [] && Stamp(request) == nil && Stamp(own.requests + "/notes") != nil)
+        let linked = SharedComments(in: temp.path, requests: temp.path + "/linked")
+        try leave(me)
+        symlink(own.requests, linked.requests)
+        #expect(!linked.makeFolder() && linked.takeRequests() == [] && FolderBell(linked.requests) {} == nil && Stamp(request) != nil)
     }
 
     @Test func screenshots() throws {

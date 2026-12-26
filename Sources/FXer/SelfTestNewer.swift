@@ -586,11 +586,13 @@ extension SelfTest {
         guard let comment = ReviewComment(path: "near.txt", lines: [.init(old: nil, new: 1, text: "first line")], text: "Say more.") else { return }
         Comments.shared.change(root) { $0.add(comment) }
         await check("a comment is there for agents, and still new") { shared().contains("=\(real)\nnew\n") && shared().contains("Say more.") }
+        /// As the script does, all at once.
+        func ask(_ text: String) { try? Data(text.utf8).write(to: URL(filePath: store.requests + "/\(getpid())"), options: .atomic) }
         try? await Task.sleep(for: .milliseconds(200))
-        files.createFile(atPath: store.requests + "/1", contents: Data("/elsewhere\n".utf8))
-        await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/1") }
+        ask("/elsewhere\n")
+        await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/\(getpid())") }
         await check("who asks for another folder changes nothing") { Comments.shared.of(root).open.count == 1 && shared().contains("\nnew\n") }
-        files.createFile(atPath: store.requests + "/2", contents: Data("\(real)\n".utf8))
+        ask("\(real)\n")
         await check("once an agent asks, it is given, with the moment noted") {
             shared().contains("=\(real)\ngiven\n") && Comments.shared.of(root).open.isEmpty && model.kept?.look?.asked[comment.id] != nil
         }
