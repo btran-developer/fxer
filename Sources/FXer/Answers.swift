@@ -91,6 +91,7 @@ extension Answer {
 
     /// In a sentence.
     var story: String {
+        if state == .unknown { return "FXer has no copy from when you copied this comment, so it can’t compare." }
         let what = comment.isAboutFile ? "This file" : comment.first == comment.last ? "This line" : "These lines"
         let fact = switch state {
         case .same: comment.isAboutRemoved ? "\(what) did not come back" : "\(what) did not change"
@@ -98,7 +99,7 @@ extension Answer {
         case .nearby: "\(what) did not change, but something right beside did"
         case .deleted: "The file was deleted"
         case .back: comment.isAboutRemoved ? "\(what) came back" : "The file is there again"
-        case .unknown: return "FXer has no copy from when you copied this comment, so it can’t compare."
+        case .unknown: ""
         }
         return fact + " since you copied your comments." + (comment.isQuestion ? state == .same ? " Your agent’s answer is where you asked it." : " You only asked a question." : "")
     }

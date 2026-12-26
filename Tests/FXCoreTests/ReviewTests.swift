@@ -93,7 +93,7 @@ import Testing
         _ = comments.handOver()
         #expect(comments.asked.map { $0.given?.number } == [2, 1] && Set(comments.asked.map { $0.given?.round }).count == 1)
         comments.settle([one.id])
-        let again = try #require(comments.handOver())
+        let second = comments.handOver(), again = try #require(second)
         #expect(!again.isNew && ReviewComment.prompt(again.comments, in: "/w").hasSuffix("""
             2. b, whole file
 
@@ -106,7 +106,7 @@ import Testing
         comments.change(two.id, to: "Two?", isQuestion: true)
         #expect(comments.open.isEmpty)
         comments.change(two.id, to: "Remove it.")
-        let third = try #require(comments.handOver())
+        let last = comments.handOver(), third = try #require(last)
         #expect(third.isNew && third.comments.map(\.isRepeated) == [true] && third.comments[0].given?.round != again.comments[0].given?.round)
         #expect(ReviewComment.prompt(third.comments, in: "/w").contains("(I asked about this before, and it isn’t right yet.)"))
         // What nobody copied yet can't be settled.

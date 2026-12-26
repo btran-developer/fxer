@@ -354,7 +354,7 @@ final class PreviewView: NSView {
 
     private func comment(on chosen: ClosedRange<Int>, at place: NSRect) {
         guard let subject, chosen.upperBound < lines.count else { return }
-        let about = Array(lines[chosen]), there = comments.first { place(of: $0).map(chosen.contains) == true }
+        let about = Array(lines[chosen]), there = comments.first { self.place(of: $0).map(chosen.contains) == true }
         guard let sample = there ?? ReviewComment(path: subject.path, lines: about, text: "x") else { return NSSound.beep() }
         let words = (sample.isAboutRemoved ? "Removed line" : "Line") + (sample.first == sample.last ? " \(sample.first)" : "s \(sample.first)–\(sample.last)")
         CommentEditor.show(there, about: words, at: place, of: code.numbers) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
