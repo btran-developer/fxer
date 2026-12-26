@@ -122,9 +122,9 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
-| What Changed | ⌘G. Without git, files from the last hour or day |
+| What Changed | ⌘G. What isn’t committed yet, your own work and your agent’s. Without git, files from the last hour or day |
 | Difference | Space or ⇧⌘P in What Changed |
-| Review Changes | ⌥⌘G. What is new, changed or deleted since you last looked, whoever did it. With or without git |
+| Review Changes | ⌥⌘G. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
 | Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |

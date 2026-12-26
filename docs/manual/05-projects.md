@@ -71,7 +71,7 @@ To tell an agent about a file, [let it see your selection](#let-an-agent-see-wha
 ## Review what an agent changed
 <!-- find: review, review changes, keep, discard, reject, accept, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, track, keep track, since you looked, seen, mark as seen -->
 
-You ask an agent for one thing, and it changes twelve files. Were they all meant? Git shows them mixed with your own unfinished work, and leaves out files such as `.env`. **Review Changes** lists only what changed since you last looked, whoever did it. You keep or discard each file. It works with every agent, and without git, too.
+You ask an agent for one thing, and it changes twelve files. Were they all meant? Git shows them mixed with your own unfinished work, and leaves out files such as `.env`. **Review Changes** lists only what changed since you last chose Keep, whoever did it. You keep or discard each file. It works with every agent, and without git, too.
 
 1. Press ⌃⌘A in a project to start your agent. FXer tracks the project from then on. That is all there is to set up.
 2. When the agent is done, press ⌥⌘G. You see each file that is new, changed or deleted.
