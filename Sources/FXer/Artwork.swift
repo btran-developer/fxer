@@ -46,6 +46,8 @@ nonisolated enum Artwork {
     static let air = Cloud("air", 0, -320, 640, 320)
     /// Repeated like the strip.
     static let ground = Cloud("ground", 0, -172, 640, 172)
+    /// With less of the meadow than this, only the head of the door would look over the edge of a small window.
+    static let doorNeeds: CGFloat = 80
     static let sceneTop = Cloud("top", -620, 0, 620, 56)
 
     static func clouds(in weather: Weather, _ theme: WindowTheme) -> [Cloud] {

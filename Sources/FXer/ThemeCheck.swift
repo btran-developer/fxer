@@ -6,6 +6,7 @@ import FXCore
 extension SkyCheck {
     static func themes(_ browser: BrowserWindowController, in root: String) async {
         pictures()
+        oneDoor()
         let appearance = NSApp.appearance, scenery = Settings.scenery
         // By day the sheets of all themes are nearly the same white.
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -81,6 +82,25 @@ extension SkyCheck {
             }
         }
         report("theme: every picture is there, in the size it is given", wrong.isEmpty, wrong.joined(separator: ", "))
+    }
+
+    /// Not a second one beside the welcome sheet, and not only its head in a small window.
+    private static func oneDoor() {
+        let before = (Settings.theme, Settings.scenery)
+        (Settings.theme, Settings.scenery) = (.door, .full)
+        func colours(_ sky: SkyView, _ size: NSSize, at places: [NSPoint]) -> [[Int]] {
+            sky.frame = NSRect(origin: .zero, size: size)
+            let picture = sky.picture()
+            return places.map { picture?.colorAt(x: Int($0.x * 2), y: Int($0.y * 2)).map(parts) ?? [] }
+        }
+        // The middle of the door, and the same place where the meadow repeats.
+        let welcome = colours(SkyView(weather: .rain, isWelcome: true), NSSize(width: 800, height: 700), at: [NSPoint(x: 77, y: 624), NSPoint(x: 717, y: 624)])
+        report("theme: one door beside the welcome sheet", !welcome[0].isEmpty && !isNear(welcome[0], welcome[1]), "\(welcome)")
+        let small = SkyView(weather: .clear)
+        small.sidebarTextEnd = 280
+        let edge = colours(small, NSSize(width: 580, height: 320), at: [NSPoint(x: 92, y: 316), NSPoint(x: 20, y: 316)])
+        report("theme: a small window shows no head of a door", !edge[0].isEmpty && zip(edge[0], edge[1]).allSatisfy { abs($0 - $1) < 12 }, "\(edge)")
+        (Settings.theme, Settings.scenery) = before
     }
 
     private static func isChanged(_ what: String, _ window: NSWindow?, _ old: WindowTheme, _ new: WindowTheme) async {

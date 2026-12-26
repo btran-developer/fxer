@@ -67,7 +67,7 @@ extension SelfTest {
         let page = Page(VStack { ThemePicker(); SceneryPicker() })
         await pause()
         let buttons = page.controls(ThemeButton.self)
-        await check("theme: there is a picture for each, in one group of radio buttons") {
+        await check("theme: there is a picture for each, in one group of radio buttons: \(buttons.map { "\($0.theme) \($0.accessibilityRole()?.rawValue ?? "none") \($0.accessibilityLabel() ?? "none")" })") {
             buttons.map(\.theme) == WindowTheme.allCases && buttons.allSatisfy { $0.superview === buttons[0].superview && $0.accessibilityRole() == .radioButton && $0.accessibilityLabel() == $0.theme.title }
         }
         for theme in [WindowTheme.dusk, .door, .rain, .door] {

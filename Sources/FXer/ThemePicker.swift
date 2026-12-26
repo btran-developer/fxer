@@ -77,6 +77,7 @@ final class ThemeButton: NSButton {
         setButtonType(.radio)
         title = theme.title
         isBordered = false
+        setAccessibilityRole(.radioButton)
         setAccessibilityLabel(theme.title)
         load()
     }

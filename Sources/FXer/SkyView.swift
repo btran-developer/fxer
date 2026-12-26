@@ -195,9 +195,9 @@ final class SkyView: NSView {
         }
     }
 
-    private func cloudLayer(_ cloud: Artwork.Cloud, night: Bool) -> CALayer {
+    private func cloudLayer(_ cloud: Artwork.Cloud, night: Bool, as weather: Weather? = nil) -> CALayer {
         let made = CALayer()
-        made.contents = CloudPictures.picture(of: cloud, painted, night: night, theme)
+        made.contents = CloudPictures.picture(of: cloud, weather ?? painted, night: night, theme)
         made.contentsScale = CloudPictures.scale
         made.anchorPoint = .zero
         made.bounds = CGRect(origin: .zero, size: cloud.bounds.size)
@@ -230,7 +230,7 @@ final class SkyView: NSView {
         func height(_ cloud: Artwork.Cloud) -> CGFloat { max(size.height + cloud.bounds.minY, sidebarTextEnd + Theme.cloudGap) }
         for (cloud, layer) in lowClouds { layer.position = CGPoint(x: cloud.bounds.minX, y: height(cloud)) }
         rightCloud?.position = CGPoint(x: size.width - 150 + Artwork.rainNear.bounds.minX, y: size.height + Artwork.rainNear.bounds.minY + 40)
-        arrangeStrips(size.width, height(strip))
+        arrangeStrips(size.width, height(strip), bottom: size.height)
 
         // Those behind the toolbar move out to the right, or go when that takes too much of them.
         for (cloud, layer) in topClouds {
@@ -260,17 +260,18 @@ final class SkyView: NSView {
     private var strip: Artwork.Cloud { theme == .rain ? Artwork.strip : Artwork.ground }
 
     /// A strip of sky shows below the sheet, however wide the window is.
-    private func arrangeStrips(_ width: CGFloat, _ y: CGFloat) {
+    private func arrangeStrips(_ width: CGFloat, _ y: CGFloat, bottom: CGFloat) {
         let step = strip.bounds.width, needed = Int((width / step).rounded(.up))
         while strips.count < needed {
-            let made = cloudLayer(strip, night: Self.isNight)
+            // One door is enough: the meadow goes on without it, as in still weather. Elsewhere the sheet hides where the next would be.
+            let made = cloudLayer(strip, night: Self.isNight, as: theme == .door && painted == .clear && !strips.isEmpty ? .still : nil)
             // In front of the clouds, and behind the rain.
             art.insertSublayer(made, below: rain)
             strips.append(made)
         }
         for (index, layer) in strips.enumerated() {
             layer.position = CGPoint(x: CGFloat(index) * step, y: y)
-            layer.isHidden = index >= needed
+            layer.isHidden = index >= needed || theme == .door && bottom - y < Artwork.doorNeeds
         }
     }
 
