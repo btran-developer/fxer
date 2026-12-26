@@ -97,14 +97,17 @@ extension BrowserWindowController {
 
     // MARK: Comments for an agent
 
-    @objc func commentOnLines(_ sender: Any?) { commentingPreview.comment() }
+    /// On the lines in the preview, or else on the whole file. So one shortcut does for both.
+    @objc func commentOnLines(_ sender: Any?) {
+        if commentingPreview.canComment { commentingPreview.comment() } else { commentOnFile(sender) }
+    }
 
     /// One message for any agent. It isn't sent anywhere: a person pastes it where they want it.
     @objc func copyComments(_ sender: Any?) {
         let root = model.lookedRoot
         guard let (comments, prompt, isNew) = Comments.shared.handOver(root) else { return }
         FileClipboard.shared.put(text: prompt)
-        list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌥⇧⌘G", isGood: true)
+        list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌃⌘G", isGood: true)
         guard isNew else { return }
         Task {
             if await Looking.shared.beginRound(comments, in: root, mayTrack: model.project?.root == root) == false { list.pathBar.flash("Copied, but FXer could not note how the files are now") }
@@ -113,7 +116,7 @@ extension BrowserWindowController {
 
     @objc func commentsDidChange(_ note: Notification) {
         if note.userInfo?["root"] as? String == model.lookedRoot, let count = note.userInfo?["read"] as? Int {
-            list.pathBar.flash("Your agent got \(count == 1 ? "your comment" : "your \(count) comments"). When it is done, check the answers with ⌥⇧⌘G", isGood: true)
+            list.pathBar.flash("Your agent got \(count == 1 ? "your comment" : "your \(count) comments"). When it is done, check the answers with ⌃⌘G", isGood: true)
         }
         model.commentsDidChange()
         list.updateBars()

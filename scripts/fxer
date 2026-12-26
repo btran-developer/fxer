@@ -100,7 +100,7 @@ if [ "$wants" = review ]; then
         look || break
       done
     fi
-    [ "$state" = given ] || echo "fxer: FXer could not note that you read these comments. Before you change anything, ask the user to press Control-Shift-Command-C in FXer, so that it can show what you change." >&2
+    [ "$state" = given ] || echo "fxer: FXer could not note that you read these comments. Before you change anything, ask the user to click Copy Comments in FXer, so that it can show what you change." >&2
   fi
   printf '%s\n' "$text"
   exit 0

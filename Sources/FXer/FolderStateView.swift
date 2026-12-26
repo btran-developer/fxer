@@ -93,7 +93,7 @@ struct FolderStateView: View {
             case .allSeen:
                 Message("Nothing to review", icon: Theme.Icon.clear, colour: Theme.warm, text: "FXer tracks this folder. Whatever changes from now on is listed here, also while FXer is closed.")
             case .noAnswers:
-                Message("No comments to check", icon: Theme.Icon.askedComment, text: "Comment on what your agent did, and copy the comments for it (⌃⇧⌘C).\nThen this list shows what became of each one, and what else changed.")
+                Message("No comments to check", icon: Theme.Icon.askedComment, text: "Comment on what your agent did, then tell it to go through them, or copy them for it.\nThen this list shows what became of each one, and what else changed.")
             case .keptUnreadable:
                 Message("FXer can’t compare this folder", icon: Theme.Icon.problem, text: "The folder or FXer’s copies can’t be read. If it stays like this, stop and start again.") {
                     Button("Stop Tracking…", action: stopKeeping)
