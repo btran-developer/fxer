@@ -66,7 +66,7 @@ import Testing
     }
 
     @Test func longOnesAreCut() throws {
-        let lines = (1...40).map { ReviewComment.Line(old: nil, new: $0, text: "line \($0)") }
+        let lines = (1...40).map { (number: Int) in ReviewComment.Line(old: nil, new: number, text: "line \(number)") }
         let prompt = ReviewComment.prompt([try #require(ReviewComment(path: "a", lines: lines, text: "All of it."))], in: "/")
         #expect(prompt.contains("a, lines 1–40\n") && prompt.contains("   > line 12\n   > …\n\n   All of it.\n") && !prompt.contains("line 13"))
     }

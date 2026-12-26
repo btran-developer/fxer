@@ -471,7 +471,13 @@ extension SelfTest {
 
     /// A word on a line, for the agent.
     private static func commenting(_ browser: BrowserWindowController, _ item: FileItem?, _ root: String) async {
-        let view = browser.sidePreview, bar = browser.list.changesBar
+        // One of its own, because the window's may be folded away, and then has no lines to click.
+        let view = PreviewView(), bar = browser.list.changesBar
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        view.show(item, in: nil)
+        await check("(the difference)", quiet: true) { if case .diff = view.content { true } else { false } }
         await check("without a folder to review there is nothing to comment on") { !view.canComment }
         view.show(item, in: nil, reviewed: root)
         await check("the numbers beside a difference take comments") { view.canComment && view.code.onLines != nil }
@@ -494,8 +500,7 @@ extension SelfTest {
             let text = FileClipboard.shared.pasteboard.string(forType: .string) ?? ""
             return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && view.code.marked.isEmpty && bar.comments.isHidden
         }
-        Settings.comments = [:]
-        view.show(item, in: nil)
+        view.stop()
     }
 
     /// Starting an agent is enough to be able to review what it did.

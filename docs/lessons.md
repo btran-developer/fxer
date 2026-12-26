@@ -118,6 +118,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Compiling needs macOS: Linux containers have no Swift for this, so a change made there is unbuilt until a Mac has built it. Say so.
 - Merging two green branches can give code that doesn't build, or lose half of a change in the window's code. → **Do:** build and run every check on
   the merge itself. (1b7393e, f13a391)
+- `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
+  its own. (`AgentSkillTests`)
+- A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
 - AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start

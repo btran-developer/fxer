@@ -73,7 +73,8 @@ import Testing
 }
 
 @Suite struct AgentSkillTests {
-    private let claude = Agent.known.first { $0.command == "claude" }!, codex = Agent.known.first { $0.command == "codex" }!
+    private let claude = Agent.known.first { $0.command == "claude" }!
+    private let codex = Agent.known.first { $0.command == "codex" }!
 
     @Test func itGoesWhereTheAgentsLook() throws {
         let temp = try TempFolder(), skill = AgentSkill(home: temp.path)
