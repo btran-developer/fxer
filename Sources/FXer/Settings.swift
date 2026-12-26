@@ -96,6 +96,11 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(tracksAgents, forKey: "tracksAgents") } }
     }
 
+    /// What the list of changes shows first: what is to review, or what isn't committed. Whichever somebody looked at last.
+    static var reviewsFirst: Bool = UserDefaults.standard.bool(forKey: "reviewsFirst") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(reviewsFirst, forKey: "reviewsFirst") } }
+    }
+
     static var ownAgents: [Agent] = UserDefaults.standard.data(forKey: "ownAgents").flatMap { try? JSONDecoder().decode([Agent].self, from: $0) }?
         // Written by hand, one could switch its questions off.
         .filter { Agent.problem(name: $0.name, command: $0.command, arguments: $0.arguments) == nil } ?? [] {

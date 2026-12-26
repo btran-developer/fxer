@@ -504,7 +504,7 @@ extension SelfTest {
             let text = FileClipboard.shared.pasteboard.string(forType: .string) ?? ""
             return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && bar.comments.isHidden
         }
-        await check("and stays visible, as one that an agent has") { view.code.marked.isEmpty && view.code.asked == [added] && bar.answers.title == "Check 1 Answer" && !bar.answers.isHidden }
+        await check("and stays visible, as one that an agent has") { view.code.marked.isEmpty && view.code.asked == [added] && bar.choices.contains(.answers) && bar.choice.label(forSegment: bar.choices.count - 1) == "Answers  1" }
         // Beside the project, so that it isn't one of the changes there.
         let laidOut = root + "-numbers.json"
         FileManager.default.createFile(atPath: laidOut, contents: Data(#"{"a":1,"b":2}"#.utf8))
@@ -577,7 +577,7 @@ extension SelfTest {
         browser.putBack(nil)
         await check("what nobody asked for goes back to that moment") { files.contents(atPath: root + "/same.txt") == Data("same".utf8) && model.items.isEmpty && list.shownState == .noAnswers }
         write("plan.md", "one\n2\n")
-        list.changesBar.onAnswers?(.sinceLooked)
+        list.changesBar.chooseForTest(.sinceLooked)
         await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 && list.table.tableColumns.count { !$0.isHidden } == 3 }
         list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
         await check("(as before)", quiet: true) { list.selectedItems.map(\.name) == ["plan.md"] }
@@ -607,6 +607,13 @@ extension SelfTest {
         ask("\(real)\n")
         await check("once an agent asks, it is given, with the moment noted") {
             shared().contains("=\(real)\ngiven\n") && Comments.shared.of(root).open.isEmpty && model.kept?.look?.asked[comment.id] != nil
+        }
+        if let other = ReviewComment(path: "near.txt", text: "One more.") {
+            Comments.shared.change(root) { $0.add(other) }
+            try? await Task.sleep(for: .milliseconds(150))
+            await check("a comment written meanwhile doesn't take their place") { shared().contains("\ngiven\n") && shared().contains("Say more.") && !shared().contains("One more.") }
+            await check("but comes next") { shared().contains("\nnew\n") && shared().contains("One more.") }
+            Comments.shared.change(root) { $0.change(other.id, to: "", isQuestion: false) }
         }
         write("first line\nsecond line\nTHIRD\n")
         browser.toggleAnswers(nil)
@@ -654,6 +661,22 @@ extension SelfTest {
         files.createFile(atPath: project + "/src/made.ts", contents: Data("let a = 1\n".utf8))
         browser.toggleLooked(nil)
         await check("and what it makes is there to review") { model.items.map(\.name) == ["made.ts"] }
+        let bar = browser.list.changesBar, button = browser.list.projectBar.changes
+        await check("the switch offers both lists, and says what this one is") {
+            bar.choices == [.lastHour, .sinceLooked] && bar.choice.selectedSegment == 1 && bar.choice.label(forSegment: 1) == "To Review  1" && bar.note.stringValue.contains("since you last chose Keep")
+        }
+        await check("one button in the project bar says how many") { button.title == "1 to review" && button.isOn }
+        await press("g", .command)
+        await check("Cmd-G leaves either list") { model.changes == nil && !button.isOn }
+        await press("g", .command)
+        await check("and comes back to the one that was on show") { model.changes?.scope == .sinceLooked }
+        bar.chooseForTest(.lastHour)
+        await check("the switch goes to the other") { model.changes?.scope == .lastHour && bar.choice.selectedSegment == 0 && !bar.scopes.isHidden && bar.seen.isHidden }
+        await press("g", .command)
+        await press("g", .command)
+        await check("which is remembered, too") { model.changes?.scope == .lastHour }
+        bar.chooseForTest(.sinceLooked)
+        await check("(back)", quiet: true) { model.items.map(\.name) == ["made.ts"] && model.changes?.scope == .sinceLooked }
         browser.openAgent(nil)
         await check("a second start leaves that as it is") { started == 4 && looking.folders.count == 1 && model.items.map(\.name) == ["made.ts"] }
         browser.toggleLooked(nil)

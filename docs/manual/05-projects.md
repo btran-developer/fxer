@@ -38,11 +38,21 @@ Nothing is checked out and no file changes, so this is safe while an agent works
 ## See what changed
 <!-- find: git status, diff, staged, untracked, review, compare, modified, commit -->
 
-Press ⌘G. Every changed file of the project is listed in one place, in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. A new file is shown whole. ⌘G or Escape takes you back.
+Press ⌘G, or click the number of changes above the files. A switch at the top chooses what you see, and the line below it says what that is:
+
+| Switch | What it lists |
+| --- | --- |
+| **Not Committed** | Everything since your last commit: your own work and your agent’s |
+| **To Review** | What changed since you last chose Keep, whoever did it. [More on this](#review-what-an-agent-changed) |
+| **Answers** | What became of the comments your agent got. It is there once you have [commented](#comment-on-lines-for-your-agent) |
+
+So a commit empties the first list, and only **Keep Change** empties the second. ⌘G opens the one you used last.
+
+In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. A new file is shown whole. ⌘G or Escape takes you back.
 
 With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
 
-In a project without git, the list shows the files from the last hour or the last day.
+In a project without git, the switch says **Recent** instead, and lists the files from the last hour or the last day.
 
 ## Start an AI agent
 <!-- find: claude code, codex, cursor, amp, gemini, grok, copilot, opencode, aider, ai, agent, assistant, open agent, add agent -->
@@ -94,7 +104,7 @@ This doesn’t replace a backup: the copies are on the same disk as your files.
 
 Tell your agent what to change right where you see it, instead of describing the place in words.
 
-1. In **Review Changes** (⌥⌘G) or **What Changed** (⌘G), turn on the preview with ⇧⌘P.
+1. In any list of [changes](#see-what-changed) (⌘G), turn on the preview with ⇧⌘P.
 2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line. Without lines on show, it comments on the whole file.
 3. Write what should change, and press Return. A bubble marks the line. Click it to change or delete the comment.
 4. When you are through, go to your agent and say “go through my FXer comments”. It fetches them by itself, if you [connected it](#let-an-agent-see-what-you-selected).
@@ -114,7 +124,7 @@ You can comment on any text file in the preview, not only on changed ones. For M
 
 Your agent says it is done. Did it do what you asked, and did it change anything else? You don’t have to read everything again to find out.
 
-1. Press ⌃⌘G, or click **Check Answers** above the changes.
+1. Press ⌃⌘G, or choose **Answers** in the switch above the changes.
 2. **Your Comments** lists each comment that your agent got, and what became of its lines: *Changed*, *Changed nearby*, *Not changed*, *Deleted*, or *Back* when something removed is there again. A question says *Question*.
 3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
 4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
@@ -153,7 +163,7 @@ For a chat that can’t run commands, select the files, press ⇧⌘C and paste.
 | A | Added, and will be part of the next commit |
 | U | New, and git doesn’t know it yet |
 | R | Renamed |
-| D | Deleted. You see these in What Changed |
+| D | Deleted. You see these in the list of changes (⌘G) |
 | ! | In conflict, and needs your decision |
 | Drop of rain | Something inside this folder changed |
 | ? | FXer can’t tell. This happens with some Git LFS files |

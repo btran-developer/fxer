@@ -102,7 +102,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         list.projectBar.onRoot = { [weak self] in self?.goToProject(nil) }
         list.projectBar.onPackage = { [weak self] in if let package = self?.model.project?.package { self?.go(to: package) } }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
-        list.projectBar.onLooked = { [weak self] in self?.toggleLooked(nil) }
         list.projectBar.runMenu = { [weak self] in
             let menu = NSMenu()
             menu.items = MainMenu.runItems(for: self)
@@ -286,8 +285,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func toggleChanges(_ sender: Any?) {
-        guard let project = model.project else { return }
-        if model.changes?.scope.isKept == false { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
+        if model.changes != nil { model.endChanges() } else { model.showChanges(model.usualChanges) }
         window?.makeFirstResponder(list.keyboardView)
     }
 
@@ -375,7 +373,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// How this tab looks, to open it again.
     var saved: SavedSession.Tab {
         let view = model.phase == .ready ? list.currentViewState() : model.history.current.view
-        // What Changed and filters show other rows.
+        // Changes and filters show other rows.
         let isPlain = model.changes == nil && !model.isFiltering
         return .init(path: model.path, style: list.style, selection: isPlain ? view.selection.sorted() : [], scroll: isPlain ? view.scrollOffset : nil)
     }
@@ -426,7 +424,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// A file can be listed twice in What Changed.
+    /// A file can be listed twice among the changes.
     private var selectedPaths: [String] {
         var seen: Set<String> = []
         return list.selectedItems.map(\.path).filter { seen.insert($0).inserted }
@@ -525,7 +523,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(compressSelection):
             let selected = list.selectedItems
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
-        case #selector(toggleChanges): item.title = model.changes?.scope.isKept == false ? "Back to the Folder" : "What Changed"
+        case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "Show Changes"
         case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Review Changes"
         case #selector(toggleAnswers): item.title = model.changes?.scope == .answers ? "Back to the Folder" : "Check the Answers"
         case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
@@ -597,7 +595,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(emptyTrash): return TrashPlace.obstacle
         case #selector(openInEditor), #selector(openInTerminal), #selector(openAgent), #selector(openInAgent), #selector(runCommand):
             return openingObstacle(to: action)
-        case #selector(toggleChanges), #selector(goToProject): return model.project == nil ? "Not in a project" : nil
+        case #selector(toggleChanges): return model.project == nil && model.kept == nil ? "Not in a project" : nil
+        case #selector(goToProject): return model.project == nil ? "Not in a project" : nil
         case #selector(enlargeIcons), #selector(shrinkIcons):
             guard list.showsIcons else { return "Only in the icon view (⌘1)" }
             let isLarger = action == #selector(enlargeIcons)

@@ -116,7 +116,6 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.onClose = { [weak self] in _ = self?.endFilter() }
         changesBar.onSeen = { NSApp.sendAction(#selector(BrowserWindowController.markAllSeen), to: nil, from: nil) }
         changesBar.onUnsee = { NSApp.sendAction(#selector(BrowserWindowController.takeBackSeen), to: nil, from: nil) }
-        changesBar.onAnswers = { [weak self] in self?.model.showChanges($0) }
         changesBar.onComments = { NSApp.sendAction(#selector(BrowserWindowController.copyComments), to: nil, from: nil) }
         changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
@@ -284,8 +283,18 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
             let count = Set(changes.items.map(\.path)).count
             let look = changes.scope.isKept ? model.kept?.look : nil, comments = Comments.shared.of(model.lookedRoot)
             let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
-            let text = changes.isRunning ? "Looking…" : count == 0 ? "" : isCut ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files"
-            changesBar.show(changes.scope, status: changes.scope == .answers ? "" : text, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, asked: comments.asked.count)
+            let choices = model.changeScopes.map { scope in
+                let count: Int? = switch scope {
+                case .sinceCommit: model.status?.changeCount
+                case .lastHour, .lastDay: nil
+                case .sinceLooked: model.kept?.look?.changes.count
+                case .answers: comments.asked.count
+                }
+                return (scope, count)
+            }
+            // Without a folder that is tracked, the list itself says what this would be.
+            let note = changes.scope == .sinceLooked && model.kept == nil ? "" : changes.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + changes.scope.note
+            changesBar.show(changes.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count)
         }
         layoutBars()
         updateWeather()

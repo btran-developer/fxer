@@ -129,7 +129,7 @@ enum MainMenu {
         run.submenu = runMenu
         runMenu.delegate = runDelegate
         _ = add("Project", [
-            item("What Changed", #selector(Browser.toggleChanges), "g"),
+            item("Show Changes", #selector(Browser.toggleChanges), "g"),
             item("Review Changes", #selector(Browser.toggleLooked), "g", [.command, .option]),
             item("Keep Change", #selector(Browser.markSeen), "m", [.command, .shift]),
             item("Keep All Changes", #selector(Browser.markAllSeen)),

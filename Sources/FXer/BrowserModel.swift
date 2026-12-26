@@ -372,8 +372,17 @@ final class BrowserModel {
     /// What Review Changes is about here, kept or not yet: the project, or else the folder.
     var lookedRoot: String { kept?.root ?? project?.root ?? path }
 
+    /// What there is to choose from here, in the order of the switch.
+    var changeScopes: [ChangeScope] {
+        let recent: [ChangeScope] = project.map { [$0.isRepository ? .sinceCommit : changes?.scope == .lastDay ? .lastDay : .lastHour] } ?? []
+        let hasAnswers = changes?.scope == .answers || !Comments.shared.of(lookedRoot).asked.isEmpty
+        return recent + [.sinceLooked] + (hasAnswers ? [.answers] : [])
+    }
+    var usualChanges: ChangeScope { Settings.reviewsFirst && kept != nil ? .sinceLooked : changeScopes[0] }
+
     func showChanges(_ scope: ChangeScope) {
         guard project != nil || scope.isKept else { return }
+        Settings.reviewsFirst = scope.isKept
         if scope != .answers { leaveAnswers() }
         filterText = ""
         includesSubfolders = false

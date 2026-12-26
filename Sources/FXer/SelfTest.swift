@@ -945,7 +945,7 @@ enum SelfTest {
         await check("and ends") { names(1).count > 1 }
         browser.window?.makeFirstResponder(list.table)
         await press("g", .command)
-        await check("What Changed is a list") { view.isHidden && model.changes != nil }
+        await check("changes are a list") { view.isHidden && model.changes != nil }
         await press("g", .command)
         await check("and then the columns are back") { !view.isHidden && model.changes == nil && shown().first == "columns" && list.table.superview != nil }
         await press("[", .command)

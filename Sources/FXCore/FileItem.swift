@@ -23,7 +23,7 @@ public struct FileItem: Sendable, Hashable, Identifiable {
     /// Set for search results from subfolders: the folder it is in, relative to the one searched.
     public var location: String?
 
-    /// Set in What Changed, where one file can be listed twice: staged, and changed again since.
+    /// Set among what isn't committed, where one file can be listed twice: staged, and changed again since.
     public var change: ChangedFile?
 
     /// Listed, but no longer there.

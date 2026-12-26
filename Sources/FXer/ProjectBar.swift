@@ -7,13 +7,12 @@ final class ProjectBar: NSView {
     var onPackage: (() -> Void)?
     var onChanges: (() -> Void)?
     var onWorktree: ((Worktree) -> Void)?
-    var onLooked: (() -> Void)?
     private var worktrees: [Worktree] = []
     private var counting: Task<Void, Never>?
     /// Fills the menu when it opens.
     var runMenu: (() -> NSMenu)?
 
-    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), looked = BarButton(), run = BarButton()
+    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), run = BarButton()
     let stack = NSTextField(labelWithString: "")
     let branch = NSTextField(labelWithString: "")
     private let branchIcon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.branch, accessibilityDescription: nil)!)
@@ -36,8 +35,6 @@ final class ProjectBar: NSView {
         run.set("Run", image: Pictures.symbol(Theme.Icon.run, size: 9.5, [Theme.warm]))
         run.surface = .filled
         changes.surface = .outlined
-        looked.onClick = { [weak self] in self?.onLooked?() }
-        looked.surface = .outlined
         tree.onClick = { [weak self] in
             guard let self else { return }
             let menu = worktreeMenu()
@@ -55,13 +52,13 @@ final class ProjectBar: NSView {
 
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, looked, gap, run], in: .leading)
+        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, gap, run], in: .leading)
         row.spacing = 6
         row.setCustomSpacing(12, after: stack)
         row.setCustomSpacing(4, after: branchIcon)
         row.setCustomSpacing(8, after: branch)
         // In a narrow window the least needed goes first.
-        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (looked, 735), (changes, 740), (run, 745)] as [(NSView, Float)] {
+        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (changes, 740), (run, 745)] as [(NSView, Float)] {
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
             view.setContentHuggingPriority(.init(600), for: .horizontal)
         }
@@ -87,12 +84,9 @@ final class ProjectBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int?, shows scope: BrowserModel.ChangeScope?) {
-        looked.isHidden = (count ?? 0) == 0 && scope?.isKept != true
-        // Nil before anything was compared, or when FXer doesn't keep track here.
-        looked.set(count.map { $0 == 0 ? "All reviewed" : "\($0.formatted()) to review" } ?? "Review changes", symbol: Theme.Icon.looked, colour: Theme.secondary)
-        looked.toolTip = "What changed since you last chose Keep, whoever did it, also in files that git ignores (⌥⌘G)"
-        looked.isOn = scope?.isKept == true
+    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked unseen: Int?, shows scope: BrowserModel.ChangeScope?) {
+        // One button for both, because they are one place. Nil before anything was compared, or when FXer doesn't keep track here.
+        let review = unseen.flatMap { $0 == 0 ? nil : "\($0.formatted()) to review" }, more = review.map { " · " + $0 } ?? ""
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
         package.isHidden = project.packagePath == nil
@@ -129,20 +123,20 @@ final class ProjectBar: NSView {
             if count == 0, shown?.root == project.root, (shown?.count ?? 0) > 0 { Motion.pop(changes) }
             shown = (project.root, count)
             if count == 0, status.unsureCount > 0 {
-                changes.set("\(status.unsureCount.formatted()) unclear", symbol: Theme.Icon.unclear, colour: Theme.secondary)
+                changes.set("\(status.unsureCount.formatted()) unclear" + more, symbol: Theme.Icon.unclear, colour: Theme.secondary)
             } else if count == 0 {
-                changes.set("All clean", image: Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
+                changes.set("All clean" + more, image: Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
             } else if status.conflictCount > 0 {
-                changes.set(status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts", image: Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
+                changes.set((status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts") + more, image: Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
             } else {
-                changes.set(count == 1 ? "1 change" : "\(count.formatted()) changes", image: Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
+                changes.set((count == 1 ? "1 change" : "\(count.formatted()) changes") + more, image: Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
             }
         } else {
-            changes.set("Recent files", symbol: Theme.Icon.recent, colour: Theme.secondary)
+            changes.set(review ?? "Recent files", symbol: review == nil ? Theme.Icon.recent : Theme.Icon.looked, colour: Theme.secondary)
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
-        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : hasGit ? "What isn’t committed yet, your own work and your agent’s (⌘G)" : "What changed in the last hour or day (⌘G)"
-        changes.isOn = scope.map { !$0.isKept } ?? false
+        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : hasGit ? "\(all) not committed\(review.map { ", " + $0 } ?? ""). Show them (⌘G)" : "Show what changed (⌘G)"
+        changes.isOn = scope != nil
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
     }
@@ -269,35 +263,33 @@ final class BarButton: NSButton {
     @objc private func clicked() { onClick?() }
 }
 
-/// Above the list while it shows what changed.
+/// Above the list while it shows changes: which ones, in a switch, and below that what they are.
 final class ChangesBar: NSView {
     var onClose: (() -> Void)?
     var onScope: ((BrowserModel.ChangeScope) -> Void)?
-    let title = NSTextField(labelWithString: "What Changed")
-    let status = NSTextField(labelWithString: "")
     var onSeen: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
-    /// Goes to the comments that an agent was given, or from there back to all changes.
-    var onAnswers: ((BrowserModel.ChangeScope) -> Void)?
-    private var other = BrowserModel.ChangeScope.answers
-    let seen = BarButton(), unsee = BarButton(), comments = BarButton(), answers = BarButton()
-    let scopes = {
-        let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
-        made.selectedSegmentBezelColor = Theme.accent
-        return made
-    }()
+    let note = NSTextField(labelWithString: "")
+    let seen = BarButton(), unsee = BarButton(), comments = BarButton()
+    let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
+    private(set) var choices: [BrowserModel.ChangeScope] = []
 
     init() {
         super.init(frame: .zero)
-        title.font = Theme.title(14)
-        status.font = Theme.font(11.5)
-        status.textColor = Theme.secondary
-        status.lineBreakMode = .byTruncatingTail
-        status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
+        choice.trackingMode = .selectOne
+        choice.setAccessibilityLabel("Which changes")
+        choice.action = #selector(choose)
         scopes.controlSize = .small
-        scopes.target = self
         scopes.action = #selector(scopeChanged)
+        for control in [choice, scopes] {
+            control.selectedSegmentBezelColor = Theme.accent
+            control.target = self
+        }
+        note.font = Theme.font(11.5)
+        note.textColor = Theme.secondary
+        note.lineBreakMode = .byTruncatingTail
+        note.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         seen.surface = .outlined
         seen.set("Keep All")
         seen.toolTip = "Everything is fine as it is. The list starts anew"
@@ -306,11 +298,9 @@ final class ChangesBar: NSView {
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
         comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
-        answers.surface = .outlined
-        answers.onClick = { [weak self] in if let self { onAnswers?(other) } }
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310), (answers, 305)] as [(NSView, Float)] {
-            view.isHidden = true
+        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
+            view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
         let done = BarButton()
@@ -318,19 +308,21 @@ final class ChangesBar: NSView {
         done.set("Done")
         done.onClick = { [weak self] in self?.onClose?() }
         done.toolTip = "Back to the folder (esc)"
-        let gap = NSView()
-        gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [title, scopes, status, gap, unsee, comments, answers, seen, done])
-        row.spacing = 10
+        let gap = NSView(), gapBelow = NSView()
+        for view in [gap, gapBelow] { view.setContentHuggingPriority(.init(1), for: .horizontal) }
+        let row = NSStackView(views: [choice, gap, unsee, comments, seen, done]), below = NSStackView(views: [note, gapBelow, scopes])
+        for stack in [row, below] { stack.spacing = 10 }
         let line = LineView()
-        for view in [row, line] {
+        for view in [row, below, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 36),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 15), row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            heightAnchor.constraint(equalToConstant: 62),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13), row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            row.centerYAnchor.constraint(equalTo: topAnchor, constant: 20),
+            below.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 15), below.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            below.centerYAnchor.constraint(equalTo: topAnchor, constant: 47),
             line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
@@ -339,26 +331,68 @@ final class ChangesBar: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// - Parameters:
+    ///   - all: what the switch offers, each with how many there are, if that is known.
     ///   - marked: how many files the last mark was about, if it can be taken back.
     ///   - open: how many comments wait to be copied.
-    ///   - asked: how many an agent was given, which nobody settled yet.
-    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int, comments open: Int, asked: Int) {
-        let isAnswers = scope == .answers
-        other = isAnswers ? .sinceLooked : .answers
-        answers.isHidden = asked == 0 && !isAnswers
-        answers.set(isAnswers ? "All Changes" : asked == 1 ? "Check 1 Answer" : "Check \(asked.formatted()) Answers")
-        answers.toolTip = isAnswers ? "Everything that changed since you last chose Keep (⌥⌘G)" : "What became of the comments your agent got, and what else changed (⌃⌘G)"
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int) {
+        choices = all.map(\.0)
+        choice.segmentCount = all.count
+        for (index, (scope, count)) in all.enumerated() {
+            choice.setLabel(scope.title + (count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? ""), forSegment: index)
+            choice.setToolTip(scope.note + (scope.keys.map { " (\($0))" } ?? ""), forSegment: index)
+        }
+        choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
+        note.stringValue = text
+        note.toolTip = text
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
-        title.stringValue = isAnswers ? "Check the Answers" : scope == .sinceLooked ? "Review Changes" : "What Changed"
         seen.isHidden = scope != .sinceLooked || count == 0
         unsee.isHidden = scope != .sinceLooked || marked == 0
         unsee.set(marked == 1 ? "1 kept. Review again" : "\(marked.formatted()) kept. Review again", colour: Theme.secondary)
         unsee.toolTip = "List again what you kept last"
         scopes.isHidden = scope != .lastHour && scope != .lastDay
         scopes.selectedSegment = scope == .lastDay ? 1 : 0
-        status.stringValue = text
     }
 
+    @objc private func choose() { if choices.indices.contains(choice.selectedSegment) { onScope?(choices[choice.selectedSegment]) } }
     @objc private func scopeChanged() { onScope?(scopes.selectedSegment == 1 ? .lastDay : .lastHour) }
+
+    #if DEBUG || FXER_TOOLS
+    /// As a click on the switch does.
+    func chooseForTest(_ scope: BrowserModel.ChangeScope) {
+        choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
+        choose()
+    }
+    #endif
+}
+
+extension BrowserModel.ChangeScope {
+    /// On the switch.
+    var title: String {
+        switch self {
+        case .sinceCommit: "Not Committed"
+        case .lastHour, .lastDay: "Recent"
+        case .sinceLooked: "To Review"
+        case .answers: "Answers"
+        }
+    }
+
+    /// Below it.
+    var note: String {
+        switch self {
+        case .sinceCommit: "Everything since your last commit: your own work and your agent’s."
+        case .lastHour: "Files modified in the last hour."
+        case .lastDay: "Files modified in the last day."
+        case .sinceLooked: "What changed since you last chose Keep, whoever did it, also in files that git ignores."
+        case .answers: "What became of the comments your agent got, and what else changed since then."
+        }
+    }
+
+    var keys: String? {
+        switch self {
+        case .sinceCommit, .lastHour, .lastDay: nil
+        case .sinceLooked: "⌥⌘G"
+        case .answers: "⌃⌘G"
+        }
+    }
 }

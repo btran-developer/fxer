@@ -171,7 +171,7 @@ enum Theme {
     static func digits(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: weight) }
     static func code(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .monospacedSystemFont(ofSize: size, weight: weight) }
 
-    /// Titles: of the window, of What Changed, of messages in empty folders. The system's rounded font where ours is missing.
+    /// Titles: of the window, of messages in empty folders. The system's rounded font where ours is missing.
     static func title(_ size: CGFloat) -> NSFont {
         if hasTitleFont, let font = NSFont(name: titleFont, size: size) { return font }
         let system = NSFont.systemFont(ofSize: size, weight: .bold)

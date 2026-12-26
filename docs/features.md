@@ -35,7 +35,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone. Something added in the very last moment, or to a folder already in the Trash, goes too |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
-| What Changed | Up to 5,000 files |
+| Not Committed | Up to 5,000 files |
 | Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
 | Comments | On lines only in text, on a whole file always. Not on lines where FXer shows other lines than the file has, as in JSON formatted for reading; its differences take them. The last ones can be handed over once more until there are new ones |
 | Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, for text over 20 MB, and for lines that had changed already when your agent got the comments |
@@ -122,9 +122,10 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
-| What Changed | ⌘G. What isn’t committed yet, your own work and your agent’s. Without git, files from the last hour or day |
-| Difference | Space or ⇧⌘P in What Changed |
-| Review Changes | ⌥⌘G. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
+| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens the one you used last |
+| Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
+| Difference | Space or ⇧⌘P in any list of changes |
+| Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
 | Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
@@ -133,7 +134,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
-| Check the Answers | ⌃⌘G, or **Check Answers** above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
+| Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Settle Comment, Ask Again | ⌃⌘M when it is fine, ⌃⌘R when it isn’t |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |

@@ -8,8 +8,9 @@ final class CommentSharing {
     /// Nil in test runs, unless they bring their own.
     var store: SharedComments? = Settings.isEphemeral ? nil : SharedComments(in: SystemSetup.support, requests: NSTemporaryDirectory() + (Bundle.main.bundleIdentifier ?? "dev.btran.fxer") + ".comments")
     private var bell: FolderBell?
-    /// Being handed over. They stay new until it is noted how the files are.
-    private var busy: Set<String> = []
+    /// The messages being handed over, by project. They stay new until it is noted how the files are, and then stand there as given for a moment, even when
+    /// somebody has already written another comment. Otherwise whoever waits would get only that one.
+    private var handing: [String: (text: String, isDone: Bool)] = [:]
     private let queue = DispatchQueue(label: "dev.btran.fxer.comments", qos: .userInitiated)
 
     func begin() {
@@ -22,8 +23,9 @@ final class CommentSharing {
 
     @objc private func update() {
         guard let store else { return }
-        let entries = Comments.shared.roots.sorted().compactMap { root in
-            Comments.shared.of(root).message(in: root).map { SharedComments.Entry(root: root, isNew: $0.isNew || busy.contains(root), message: $0.text) }
+        let entries = Comments.shared.roots.sorted().compactMap { root -> SharedComments.Entry? in
+            if let now = handing[root] { return SharedComments.Entry(root: root, isNew: !now.isDone, message: now.text) }
+            return Comments.shared.of(root).message(in: root).map { SharedComments.Entry(root: root, isNew: $0.isNew, message: $0.text) }
         }
         queue.async {
             let isNew = store.makeFolder()
@@ -44,14 +46,19 @@ final class CommentSharing {
             let asked = Set(store.takeRequests())
             return asked.isEmpty ? [] : roots.filter { asked.contains(PathTools.realPath($0) ?? $0) }
         }
-        for root in wanted where !busy.contains(root) && !Comments.shared.of(root).open.isEmpty {
-            busy.insert(root)
+        for root in wanted where handing[root] == nil {
+            guard let message = Comments.shared.of(root).message(in: root), message.isNew else { continue }
+            handing[root] = (message.text, false)
             Task {
-                guard let given = Comments.shared.handOver(root) else { busy.remove(root); return }
+                guard let given = Comments.shared.handOver(root) else { handing[root] = nil; return }
                 let isProject = await Looking.inBackground { ProjectInfo.detect(at: root)?.root == root }
                 _ = await Looking.shared.beginRound(given.comments, in: root, mayTrack: isProject)
-                busy.remove(root)
+                handing[root]?.isDone = true
                 NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "read": given.comments.count])
+                // The script looks ten times a second.
+                try? await Task.sleep(for: .seconds(1))
+                handing[root] = nil
+                update()
             }
         }
     }
