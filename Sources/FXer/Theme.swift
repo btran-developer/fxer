@@ -139,8 +139,14 @@ enum Theme {
         light: colour(0xFFFFFF, 0xFFFFFF)
     )
 
-    /// The cloud in empty folders, on the sheet and not on the sky.
-    static let messageCloud = [colour(0x6F9CC4, 0x2B4A60), colour(0xA3C2DC, 0x3F667D), colour(0xDCEAF5, 0x5B8BA3), colour(0xF3F8FC, 0x8DB9CC)]
+    /// The cloud in empty folders, on the sheet and not on the sky. From its deepest shade to its brightest light.
+    /// The other themes use the clouds of their own clear sky, as `design/more-themes/paint.py` has them.
+    static let messageCloud = [
+        colour(0x6F9CC4, 0x2B4A60, dusk: (0x9A86C4, 0x2E1F4E), door: (0x7FB4BE, 0x1E2A58)),
+        colour(0xA3C2DC, 0x3F667D, dusk: (0xC9A6D0, 0x4E336C), door: (0xB4D8D6, 0x2F437A)),
+        colour(0xDCEAF5, 0x5B8BA3, dusk: (0xF0C4CF, 0x80507E), door: (0xE2F0E4, 0x4A689A)),
+        colour(0xF3F8FC, 0x8DB9CC, dusk: (0xFFFAF0, 0xBC7688), door: (0xFFFFFF, 0x82A2C2)),
+    ]
     static let messageRay = colour(0xFFF0BF, 0x24394A, dusk: (0xFFE6C4, 0x3A2A4E), door: (0xFFF0BF, 0x24394A))
 
     /// One kind of weather, by day or by night.

@@ -29,7 +29,7 @@ Soft and an inactive window fade them as today. Off hides them and shows `plainS
 ## Colours
 
 A theme brings its own values for the names in `colours.json`; everything else in `Theme` (git, code, warm, notice) is the same in all.
-They hold also with the scenery off. The colours in the file pass 4.5 to 1 on page and panel, by calculation; `SkyCheck` has to measure the rest.
+The cloud in empty folders is not in the file: it has the cloud colours of the clear sky in `paint.py`. All of them hold also with the scenery off. The colours in the file pass 4.5 to 1 on page and panel, by calculation; `SkyCheck` has to measure the rest.
 
 ## Small signs
 

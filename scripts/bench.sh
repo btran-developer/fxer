@@ -10,6 +10,8 @@ mkdir -p "$MANUAL"
 cp docs/manual/*.md docs/features.md "$MANUAL/"
 mkdir -p "$MANUAL/../Clouds"
 cp Resources/Clouds/*.png "$MANUAL/../Clouds/"
+mkdir -p "$MANUAL/../Scenes"
+cp Resources/Scenes/*.webp "$MANUAL/../Scenes/"
 
 DIR="$(mktemp -d /private/tmp/fxer-bench.XXXXXX)"
 trap 'rm -rf "$DIR"' EXIT
