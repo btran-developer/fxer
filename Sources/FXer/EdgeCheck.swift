@@ -182,6 +182,15 @@ enum EdgeCheck {
         func isBack() -> Bool { !showsArrows && resizer.edges.isEmpty && window.isMovable }
 
         window.setFrame(start, display: true)
+        /// macOS can wake FXer late, as when a display goes on, and then this Mac was busy and no arrow stuck. So how late it was is said, and only half a second is a fault.
+        func wait(_ name: String, until isDone: () -> Bool) async {
+            let begin = ContinuousClock.now
+            await look()
+            while !isDone(), ContinuousClock.now - begin < .milliseconds(500) { try? await Task.sleep(for: .milliseconds(5)) }
+            let took = ContinuousClock.now - begin
+            if took > Theme.pointerCheck * 4 { print("late  \(name): after \(took.formatted(.units(allowed: [.milliseconds])))") }
+            check(name, isDone())
+        }
         for place in places {
             func from(_ name: String) -> String { "\(kind), pointer: \(name), \(place.name)" }
             arrive(place)
@@ -192,8 +201,7 @@ enum EdgeCheck {
             await look()
             check(from("arrows also in AppKit's zone outside"), showsArrows)
             pointer = point(place, -8, of: start)
-            await look()
-            check(from("gone further out, unannounced"), isBack())
+            await wait(from("gone further out, unannounced"), until: isBack)
             arrive(place)
             pointer = point(place, -60, of: start)
             resizer.mouseExited(with: crossing(.mouseExited))
@@ -203,8 +211,7 @@ enum EdgeCheck {
             check(from("gone at once inwards"), isBack())
             arrive(place)
             pointer = middle
-            await look()
-            check(from("gone after a jump to the middle, unannounced"), isBack())
+            await wait(from("gone after a jump to the middle, unannounced"), until: isBack)
             // As AppKit leaves them, when the pointer jumps from its zone past ours.
             NSCursor.frameResize(position: .left, directions: .all).set()
             resizer.mouseEntered(with: crossing(.mouseEntered))
