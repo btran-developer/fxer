@@ -34,6 +34,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - **Look at a recording or picture from the person frame by frame.** Stills of the second pointer report showed a fault nobody had described:
   a press with the arrows showing dragged a folder.
 
+- **Short names hide faults, too.** Every sample had names like `tide.ts`. The first look with names of 200 letters, in three window sizes, found nine faults, one of which had widened the window since the first
+  release. → **Do:** take the pictures with `scripts/long-names.sh` as well, and look at the narrowest window first. (0.10.0)
 - **A nearly empty folder hides faults.** `--edges` passed with 5 files and failed with 60: the pointer was then over the names in the rows, not over the
   empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
 - **A stand-in is not a choice.** Settings showed the first agent it found when the chosen one was missing, and a picker that saves on every change
@@ -80,7 +82,13 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   full screen since 0.5, and a person had to say so. → **Do:** use `PlacesGap`. (0.10.0, `ToolbarCheck.besideTheSidebar`)
 - A toolbar measures a view of ours only when it hears of a new size outside of layout, and never makes an item narrower than a button. → **Do:** invalidate from the run loop, and hide the item where
   it should be gone. (`PlacesGap`)
-- In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d)
+- In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d) We knew that and left it plain, and a person asked where
+  the sky had gone. → **Do:** find that window by a view of ours in it (`FullScreenSky`), and never by its class.
+- A view in the toolbar that could be shorter isn't: AppKit takes the whole item away, and buttons with it, as soon as the wish doesn't fit. A long folder name emptied the toolbar of a narrow window.
+  → **Do:** give it a largest width that follows the window. (0.10.0, `TitleLabel.follow`)
+- One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
+- A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
+- `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept

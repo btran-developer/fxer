@@ -3,6 +3,7 @@
 Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party dependencies, no Xcode project.
 
 **Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
+Known things to mend later are in `docs/later.md`, and nowhere else. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
 After a surprise, a fault found by a person, or a second try at the same thing, add it there in the same branch.
 
 ## Commands
@@ -44,7 +45,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
-  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
+  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
   Run both before a release: only the second sees the pointer that macOS really shows. Cursor rectangles are applied anew only when the arrows are still on the screen.
@@ -53,6 +54,10 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   AppKit still does the dragging. A new divider conforms to `Dividing`, and a window with dividers is a `ResizingWindow` with `edges.attach()`. Both checks above try every divider.
   It also brings the arrow back after text, links and the borders of titles, because macOS tells only its tracking area. A view that shows another pointer by a cursor rectangle must be known to `hasOwnPointer`.
   Text that begins at a divider is a `ClearingTextView`, whose scroll view starts beside the grip. `--edges` measures every grip: nine points.
+- `ProjectBar` shows only what is needed all the time, placed by `ProjectBarLayout` (core, tested). The rest is in the menu on the name, made in `GoingToWorktrees`; `WorktreeChoice` (core, tested) says which worktrees it shows and what each
+  is called, `WorktreeList` is the list of all, and `WorktreeCounts` asks git, three at a time and only for those on show.
+- In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
+- `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share until somebody drags it, `PreviewHeading` its line of words.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
 - `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
 - `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.
@@ -60,7 +65,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `SelfTestLooks.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -103,6 +108,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 ## Conventions
 
+- Names can be 200 letters long. Whatever shows one is shortened in the middle, has all of it in a tooltip, and never holds the window wide. `scripts/long-names.sh` makes a project of them, `SelfTestLooks` measures.
 - A new toolbar button goes into `ToolbarCheck.swift`, which clicks what AppKit made of it. It must not be grey when its action could run.
 - `Tests/FXCoreTests/RuleTests.swift` holds the rules of this file that can be read off the source: who may delete, start programs, name the window or the app, and
   how long a file may get. Its lists should only get shorter. A new rule of that kind goes there, too.

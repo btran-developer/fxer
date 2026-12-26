@@ -30,6 +30,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | --- | --- |
 | Sidebar | Holds folders, not files. They can’t be renamed or grouped there |
 | Columns | Widths you set last until the tab is closed. The preview’s width is kept |
+| List | In a narrow window it leaves out the kind, then the size, then the date. They come back with the room |
+| Preview beside the list | Takes its share of the window until you drag its edge. That width lasts until the window is closed |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
 | Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
 | Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone. Something added in the very last moment, or to a folder already in the Trash, goes too |

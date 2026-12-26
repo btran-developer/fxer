@@ -36,6 +36,11 @@ SAMPLE="$DIR/projects/lighthouse"
 # Dates and ages are on show. A day long past reads the same whenever the pictures are taken.
 find "$DIR/projects" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +
 mkdir "$DIR/empty"
+GIT_AUTHOR_DATE="2025-01-02T10:30:00" GIT_COMMITTER_DATE="2025-01-02T10:30:00" scripts/long-names.sh "$DIR/long" > "$DIR/long.path"
+LONG="$(cat "$DIR/long.path")"
+LONG_SRC="$LONG/packages/authentication-and-authorisation-service-with-single-sign-on-and-audit-log/src"
+LONG_FILE=verify-single-sign-on-tokens-and-write-every-decision-to-the-audit-log.integration.test.ts
+find "$DIR/long" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +
 
 shoot() { # app, where to, name, options
   local app="$1" out="$2/$3.png"; shift 3
@@ -64,6 +69,23 @@ scenes() { # app, where to
   shoot "$1" "$2" shortcuts --folder "$s" --shortcuts
   shoot "$1" "$2" welcome --folder "$s" --welcome
   shoot "$1" "$2" manual --folder "$s" --manual rename
+  shoot "$1" "$2" tabs --folder "$s" --tabs
+  shoot "$1" "$2" long-list --folder "$LONG"
+  shoot "$1" "$2" long-list-narrow --folder "$LONG" --width 580 --height 320
+  shoot "$1" "$2" long-list-wide-dark --folder "$LONG" --width 1800 --height 700 --dark
+  shoot "$1" "$2" long-icons-narrow --folder "$LONG" --icons --width 580 --height 320
+  shoot "$1" "$2" long-columns --folder "$LONG_SRC" --from "$LONG" --columns --select short.ts
+  shoot "$1" "$2" long-columns-wide --folder "$LONG_SRC" --from "$LONG" --columns --select short.ts --width 1800 --height 700
+  shoot "$1" "$2" long-preview --folder "$LONG_SRC" --side-preview --select "$LONG_FILE"
+  shoot "$1" "$2" long-changes-narrow --folder "$LONG" --changes --width 580 --height 320
+  shoot "$1" "$2" long-tabs --folder "$LONG" --tabs --dark
+  shoot "$1" "$2" long-info --folder "$LONG_SRC" --info --select "$LONG_FILE"
+  shoot "$1" "$2" long-palette-narrow --folder "$LONG" --palette single --width 580 --height 320
+  # New in 0.10.0. An older version ignores what it doesn't know and shows the list, so these say CHANGED once.
+  # The list of worktrees says how long ago each was used, so a few pixels there always differ.
+  shoot "$1" "$2" project-menu --folder "$LONG" --project-menu
+  shoot "$1" "$2" worktrees --folder "$LONG" --worktrees
+  shoot "$1" "$2" full-screen-sky --folder "$s" --as-full-screen --width 1440 --height 780
 }
 
 rm -rf "$OUT/pictures"

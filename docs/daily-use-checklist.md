@@ -40,7 +40,7 @@ Try these once with files that don't matter. Everything should also be undone by
 
 `scripts/make-worktree-sample.sh FOLDER` makes a small made-up repository to try this with.
 
-- [ ] Open its `bakery-prices`. Click Worktree above the list: four checkouts, with branch and changes. Go to another one.
+- [ ] Open its `bakery-prices`. Click the project's name above the list: four checkouts, with branch and changes. Go to another one.
 
 ## External and network disks
 
