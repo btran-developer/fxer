@@ -129,6 +129,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - `#require(x.mutating())` doesn't compile, because the macro holds `x` in a constant. It cost two runs on GitHub. → **Do:** call it on a line of its own and give `#require` the result.
 - What the preview shows is not always what the file has: JSON is laid out afresh, long lines are cut. Comments took their numbers from there, and "Changed" was said of
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
+- "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
