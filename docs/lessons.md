@@ -81,7 +81,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
   what it had hidden the last time, so a person beside a busy terminal never saw "Put Back". → **Do:** give a menu its window, and never ask the app who
-  is in front. That this was the cause is a guess: it wasn't seen happening. (`MainMenu.ContextMenu`)
+  is in front. That this was the cause is a guess: it wasn't seen happening. (`menuNeedsUpdate`)
 
 ## Keyboard and timing
 

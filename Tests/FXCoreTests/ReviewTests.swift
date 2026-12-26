@@ -30,12 +30,14 @@ import Testing
 
     @Test func oneMessageForAll() throws {
         var comments = ReviewComments()
-        #expect(comments.handOver() == nil)
+        let nothing = comments.handOver()
+        #expect(nothing == nil)
         for (path, lines, text) in [("src/b.ts", 2...2, "Keep this."), ("src/a.ts", 3...4, "Don’t print.\n\nUse the log.")] {
             comments.add(try #require(ReviewComment(path: path, lines: Array(diff[lines]), text: text)))
         }
-        let given = try #require(comments.handOver())
-        #expect(comments.open.isEmpty && comments.handOver() == given)
+        let first = comments.handOver(), again = comments.handOver()
+        let given = try #require(first)
+        #expect(comments.open.isEmpty && again == given)
         #expect(ReviewComment.prompt(given, in: "/work/harbor") == """
             I reviewed the files in /work/harbor. Please address these 2 comments:
 

@@ -86,7 +86,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
                 defer { FileClipboard.shared.endCut() }
                 return FileClipboard.shared.isCut || self?.list.endFilter() == true
             }
-            table.menu = MainMenu.context(for: self)
+            table.menu = self.map(MainMenu.context(for:))
         }
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
         palette.onTopic = { ManualWindowController.show($0) }

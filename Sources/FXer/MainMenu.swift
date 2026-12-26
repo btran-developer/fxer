@@ -348,21 +348,8 @@ enum MainMenu {
         }
     }
 
-    /// Leaves out what makes no sense for the files at hand, so that the menu stays short.
-    /// It belongs to one window and asks that one: while another app is in front, as a terminal is, AppKit finds no window to ask.
-    private final class ContextMenu: NSMenu, NSMenuDelegate {
-        weak var browser: Browser?
-
-        func menuNeedsUpdate(_ menu: NSMenu) {
-            guard let browser else { return }
-            for item in items where item.tag == isOptional {
-                item.target = browser
-                item.isHidden = browser.obstacle(to: item.action) != nil
-            }
-        }
-    }
-
-    private static let isOptional = 8
+    /// What a context menu leaves out when it makes no sense for the files at hand.
+    fileprivate static let isOptional = 8
 
     private static func onlyWhenPossible(_ item: NSMenuItem) -> NSMenuItem {
         item.tag = isOptional
@@ -370,9 +357,8 @@ enum MainMenu {
     }
 
     static func context(for browser: BrowserWindowController) -> NSMenu {
-        let menu = ContextMenu(title: "")
-        menu.browser = browser
-        menu.delegate = menu
+        let menu = NSMenu()
+        menu.delegate = browser
         menu.items = [
             item("Open", #selector(Browser.openSelection)),
             item("Preview", #selector(Browser.togglePreview)),
@@ -409,5 +395,15 @@ enum MainMenu {
         item.identifier = ours
         if !key.isEmpty { item.keyEquivalentModifierMask = modifiers }
         return item
+    }
+}
+
+/// The context menu asks its own window: while another app is in front, as a terminal is, AppKit finds no window to ask, and a right-click works all the same.
+extension BrowserWindowController: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        for item in menu.items where item.tag == MainMenu.isOptional {
+            item.target = self
+            item.isHidden = obstacle(to: item.action) != nil
+        }
     }
 }

@@ -111,7 +111,8 @@ import Testing
         try FileManager.default.removeItem(atPath: folder)
         try temp.folder("elsewhere")
         try temp.link(".agents/skills/fxer", to: temp.path + "/elsewhere")
-        #expect(skill.install(for: [codex]) != nil && skill.uninstall() != nil && (try Disk.children(of: temp.path + "/elsewhere")).isEmpty)
+        #expect(skill.install(for: [codex]) != nil && skill.uninstall() != nil)
+        #expect(try Disk.children(of: temp.path + "/elsewhere").isEmpty)
     }
 
     @Test func anEarlierFXersIsBroughtUpToDate() throws {
