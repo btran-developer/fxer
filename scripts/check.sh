@@ -35,7 +35,9 @@ done
 if [[ ${#STEPS[@]} -eq 0 ]]; then STEPS=("${ALL[@]}"); fi
 
 mkdir -p "$LOGS/passed"
-DIR="$(mktemp -d /private/tmp/fxer-check.XXXXXX)"
+# Numbers, because the letters of a random name can match what a check types into ⌘K.
+DIR=/private/tmp/fxer-check.$$
+mkdir -m 700 "$DIR"
 trap 'rm -rf "$DIR"' EXIT
 
 # Every window clear as air, so that somebody can go on working.

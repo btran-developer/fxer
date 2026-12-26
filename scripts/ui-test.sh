@@ -5,7 +5,9 @@
 source "$(dirname "$0")/env.sh"
 # Not in build/, where a copy may be in use.
 scripts/build.sh --debug --out .build-ui
-DIR="$(mktemp -d /private/tmp/fxer-ui-test.XXXXXX)"
+# Numbers, because the letters of a random name can match what a check types into ⌘K.
+DIR=/private/tmp/fxer-ui-test.$$
+mkdir -m 700 "$DIR"
 # macOS should not take this copy for the FXer that other apps open.
 FORGET=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/$APP_NAME.app" > /dev/null 2>&1 || true' EXIT

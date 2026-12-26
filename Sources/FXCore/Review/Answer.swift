@@ -128,6 +128,11 @@ public struct Answer: Sendable, Hashable {
     public static func linesNow(_ comment: ReviewComment, _ asked: KeptCopies.Asked?, in root: String) -> [ReviewComment.Line] {
         guard case .changed(let change) = asked, change.kind == .modified, let copy = change.kept?.copy else { return [] }
         let place = place(of: comment, asked, in: root)
+        // Its own lines are still there, maybe at another number. For `nearby` the rows are what changed beside them.
+        if place.state == .nearby || place.state == .same, !comment.isAboutRemoved {
+            guard let line = place.line, line > 0, let now = lines(of: Disk.join(root, change.path)) else { return [] }
+            return Array(now.dropFirst(line - 1).prefix(comment.last - comment.first + 1))
+        }
         guard let rows = place.rows, let diff = Diff.load(from: copy, to: Disk.join(root, change.path)), rows.upperBound < diff.lines.count else { return [] }
         return diff.lines[rows].map { .init(old: $0.old, new: $0.new, text: $0.text) }
     }

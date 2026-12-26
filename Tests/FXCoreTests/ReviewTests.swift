@@ -163,6 +163,37 @@ import Testing
     }
 
     /// "Changed" is only said of lines that were compared.
+    /// Asked again, a comment names its own lines as they are now, and never those that changed beside them.
+    @Test func whatAskingAgainNames() throws {
+        let temp = try TempFolder(), before = (1...9).map { "line \($0)" }
+        func now(_ after: [String], about range: ClosedRange<Int>) throws -> [ReviewComment.Line] {
+            for (name, lines) in [("copy", before), ("a", after)] { try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(filePath: temp.path + "/" + name)) }
+            let about = Array(ReviewComment.Line.all(in: before.joined(separator: "\n"))[(range.lowerBound - 1)..<range.upperBound])
+            let change = ChangedFile(path: "a", original: nil, kind: .modified, section: .changedSince, kept: KeptState(copy: temp.path + "/copy", now: nil))
+            return Answer.linesNow(try #require(ReviewComment(path: "a", lines: about, text: "x")), .changed(change), in: temp.path)
+        }
+        func numbers(_ lines: [ReviewComment.Line]) -> [String] { lines.compactMap { line in line.new.map { "\($0) \(line.text)" } } }
+        // Changed: what stands there instead.
+        var after = before
+        after[6] = "LINE 7"
+        #expect(numbers(try now(after, about: 7...7)) == ["7 LINE 7"])
+        // Changed nearby, one line in between.
+        after = before
+        after[4] = "LINE 5"
+        #expect(numbers(try now(after, about: 7...7)) == ["7 line 7"])
+        #expect(numbers(try now(after, about: 7...8)) == ["7 line 7", "8 line 8"])
+        // The same, but lower than it was.
+        #expect(numbers(try now(["new", "newer"] + before, about: 7...7)) == ["9 line 7"])
+        // Moved elsewhere.
+        #expect(numbers(try now(["line 7"] + before.filter { $0 != "line 7" }, about: 7...7)) == ["1 line 7"])
+        // Nothing to compare with: the comment keeps the lines it has.
+        let comment = try #require(ReviewComment(path: "a", lines: [.init(old: nil, new: 7, text: "line 7")], text: "x"))
+        #expect(Answer.linesNow(comment, nil, in: temp.path).isEmpty && Answer.linesNow(comment, .same, in: temp.path).isEmpty)
+        for kind in [ChangeKind.deleted, .added] {
+            #expect(Answer.linesNow(comment, .changed(.init(path: "a", original: nil, kind: kind, section: .changedSince)), in: temp.path).isEmpty)
+        }
+    }
+
     @Test func whatCannotBeCompared() throws {
         let lost = try #require(ReviewComment(path: "a", lines: [.init(old: nil, new: 5, text: "not in the copy")], text: "x"))
         #expect(Answer.place(of: lost, in: Diff.parse("@@ -5 +5 @@\n-line 5\n+LINE 5\n"), before: ReviewComment.Line.all(in: ten)) == .init(state: .unclear))
