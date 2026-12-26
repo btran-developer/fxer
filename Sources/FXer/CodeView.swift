@@ -20,6 +20,8 @@ final class CodeView: NSView {
     private var gutterWidth: NSLayoutConstraint!
     /// Lines that were chosen by their numbers, and where they are in `numbers`. Without it a click there does nothing.
     var onLines: ((ClosedRange<Int>, NSRect) -> Void)? { didSet { gutter.updateHint() } }
+    /// Said beside the numbers when they take no comments although it is text.
+    var whyNotOnLines: String? { didSet { gutter.updateHint() } }
     /// Lines somebody commented on.
     var marked: Set<Int> = [] { didSet { gutter.needsDisplay = true } }
     /// Those whose comment an agent has already.
@@ -179,7 +181,7 @@ final class CodeView: NSView {
         private var chosen: ClosedRange<Int>? { didSet { needsDisplay = true } }
         private var pressed: Int?
 
-        func updateHint() { toolTip = code?.onLines == nil ? nil : "Click a line number to comment for your agent, or drag over several" }
+        func updateHint() { toolTip = code?.onLines == nil ? code?.whyNotOnLines : "Click a line number to comment for your agent, or drag over several" }
 
         init() {
             super.init(frame: .zero)

@@ -97,7 +97,7 @@ extension BrowserWindowController {
 
     // MARK: Comments for an agent
 
-    @objc func commentOnLines(_ sender: Any?) { commentingPreview?.comment() }
+    @objc func commentOnLines(_ sender: Any?) { commentingPreview.comment() }
 
     /// One message for any agent. It isn't sent anywhere: a person pastes it where they want it.
     @objc func copyComments(_ sender: Any?) {

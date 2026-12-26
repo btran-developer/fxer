@@ -9,11 +9,13 @@ public struct Answer: Sendable, Hashable {
         case deleted
         /// What was gone is there again.
         case back
-        /// There is no copy to compare with, or git gave no answer.
+        /// There is no copy to compare with.
         case unknown
+        /// The file changed, but whether these lines did can't be told: they are not in the copy, or it can't be compared line by line.
+        case unclear
 
         /// Whether the row of the comment shows a difference.
-        public var isChange: Bool { self != .same && self != .unknown }
+        public var isChange: Bool { self != .same && self != .unknown && self != .unclear }
     }
 
     public let comment: ReviewComment
@@ -57,7 +59,8 @@ public struct Answer: Sendable, Hashable {
         default: break
         }
         if comment.isAboutFile { return Place(state: .changed) }
-        guard let copy = change.kept?.copy, let diff = Diff.load(from: copy, to: Disk.join(root, change.path)), let before = lines(of: copy) else { return Place(state: .unknown) }
+        guard let copy = change.kept?.copy else { return Place(state: .unknown) }
+        guard let diff = Diff.load(from: copy, to: Disk.join(root, change.path)), let before = lines(of: copy) else { return Place(state: .unclear) }
         return place(of: comment, in: diff, before: before)
     }
 
@@ -69,13 +72,14 @@ public struct Answer: Sendable, Hashable {
 
     /// - Parameter before: the whole file as it was when the comment was given to the agent.
     public static func place(of comment: ReviewComment, in diff: Diff, before: [ReviewComment.Line]) -> Place {
-        if comment.isAboutFile || diff.isBinary { return Place(state: .changed) }
+        if comment.isAboutFile { return Place(state: .changed) }
+        if diff.isBinary { return Place(state: .unclear) }
         let lines = diff.lines
         if comment.isAboutRemoved {
-            return run(comment.quote, in: lines).map { Place(state: .back, rows: $0, line: lines[$0.lowerBound].new) } ?? Place(state: .same)
+            return run(comment.quote, in: lines).map { Place(state: .back, rows: $0, line: lines[$0.lowerBound].new) } ?? Place(state: diff.isTruncated ? .unclear : .same)
         }
-        // It was changed already between writing the comment and copying it.
-        guard let start = comment.place(in: before) else { return Place(state: .changed) }
+        // Such as when it was changed already between writing the comment and copying it. Nobody compared these lines then.
+        guard let start = comment.place(in: before) else { return Place(state: .unclear) }
         let first = start + 1, last = first + comment.last - comment.first
         var old = 0, shift = 0, touched: [Int] = [], beside: [Int] = []
         for (index, line) in lines.enumerated() {
@@ -97,7 +101,7 @@ public struct Answer: Sendable, Hashable {
         }
         if let from = touched.first, let to = touched.last { return Place(state: .changed, rows: whole(from...to, in: lines)) }
         // What git left out may be about these lines.
-        if diff.isTruncated, old <= last + near { return Place(state: .unknown) }
+        if diff.isTruncated, old <= last + near { return Place(state: .unclear) }
         if let from = beside.first, let to = beside.last { return Place(state: .nearby, rows: whole(from...to, in: lines), line: first + shift) }
         return Place(state: .same, line: first + shift)
     }

@@ -52,6 +52,8 @@ enum DevTools {
 
         Settings.isEphemeral = true
         Motion.isStill = output != nil
+        // Whole lines, or what macOS says in between cuts an "ok" in two, and it isn't counted.
+        setlinebuf(stdout)
         Settings.showsHidden = arguments.contains("--hidden")
         Settings.order = ItemOrder()
         Settings.returnRenames = false

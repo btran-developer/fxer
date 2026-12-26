@@ -10,6 +10,8 @@ public struct PreviewText: Sendable, Equatable {
     /// What was changed for reading.
     public let notes: [String]
     public let lineCount: Int
+    /// Whether line 5 here is line 5 of the file. Not when it was laid out afresh, or has the line ends of an old Mac.
+    public private(set) var hasOwnLines: Bool
     /// Only the beginning is there: how much, and of how much. Nil when it is whole.
     public private(set) var part: (shown: Int64, of: Int64)?
 
@@ -35,21 +37,27 @@ public struct PreviewText: Sendable, Equatable {
 
     static func make(_ data: Data, name: String, size: Int64) -> Result<PreviewText, Problem> {
         guard var text = decode(data, isCut: size > Int64(data.count)) else { return .failure(.binary) }
-        var notes: [String] = []
+        var notes: [String] = [], hasOwnLines = true
         let isCut = size > Int64(data.count)
         let language = Language.of(fileName: name)
         if language.name == "JSON", !isCut, let formatted = JSONLayout.format(text) {
             if formatted != text.trimmingCharacters(in: .whitespacesAndNewlines) { notes.append("Formatted for reading") }
+            // The same, except for empty lines after it.
+            hasOwnLines = text.replacing("\r\n", with: "\n").utf8.starts(with: formatted.utf8)
             text = formatted
         }
         var made = PreviewText(text, language: language, notes: notes)
+        if !hasOwnLines { made.hasOwnLines = false }
         if isCut { made.part = (Int64(data.count), size) }
         return .success(made)
     }
 
     public init(_ source: String, language: Language, notes: [String] = []) {
         var notes = notes, lines: [Substring] = [], hasLong = false
-        let source = source.utf8.contains(13) ? source.replacing("\r\n", with: "\n").replacing("\r", with: "\n") : source
+        var source = source
+        if source.utf8.contains(13) { source = source.replacing("\r\n", with: "\n") }
+        hasOwnLines = !source.utf8.contains(13)
+        if !hasOwnLines { source = source.replacing("\r", with: "\n") }
         for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
             if line.utf8.count > Self.lineLimit, line.count > Self.lineLimit { hasLong = true; lines.append(line.prefix(Self.lineLimit) + "…") } else { lines.append(line) }
         }

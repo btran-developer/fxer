@@ -217,6 +217,7 @@ final class PreviewView: NSView {
         subject = nil
         show(nil, nil)
         code.onLines = nil
+        code.whyNotOnLines = nil
     }
 
     private func show(_ answer: Answer?, _ rows: ClosedRange<Int>?) {
@@ -237,6 +238,7 @@ final class PreviewView: NSView {
     private func display(_ new: Content, keepsPlace: Bool) {
         content = new
         lines = []
+        var whyNot: String?
         var shown: NSView = messageBox, isMarkdown = false
         var facts: [String] = [], cut: String?
         switch new {
@@ -259,7 +261,8 @@ final class PreviewView: NSView {
                 for (index, line) in source.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
                 where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = Theme.red.withAlphaComponent(0.16) }
             }
-            self.lines = ReviewComment.Line.all(in: source.text)
+            // A comment names lines of the file, and the agent looks for them there.
+            if source.hasOwnLines { self.lines = ReviewComment.Line.all(in: source.text) } else { whyNot = "These aren’t the line numbers of the file. Use Comment on File instead (⌃⌥⌘C)" }
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
             facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
             cut = source.part.map { "Only the first \($0.shown.formatted(.byteCount(style: .file))) of \($0.of.formatted(.byteCount(style: .file))) is shown" }
@@ -313,7 +316,8 @@ final class PreviewView: NSView {
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         detail.stringValue = facts.joined(separator: "  ·  ")
         detail.toolTip = detail.stringValue
-        code.onLines = shown === code && subject != nil ? { [weak self] in self?.comment(on: $0, at: $1) } : nil
+        code.whyNotOnLines = subject == nil ? nil : whyNot
+        code.onLines = shown === code && subject != nil && whyNot == nil ? { [weak self] in self?.comment(on: $0, at: $1) } : nil
         markComments()
     }
 
@@ -342,6 +346,9 @@ final class PreviewView: NSView {
     }
 
     var canComment: Bool { code.onLines != nil && lines.contains { $0.new != nil || $0.old != nil } }
+
+    /// Why there can be none on lines, for the menu.
+    var commentObstacle: String? { canComment ? nil : code.whyNotOnLines ?? "Preview a text file first (⇧⌘P)" }
 
     /// From the keyboard: about the selected text, or else the first line that changed.
     func comment() {
@@ -380,6 +387,7 @@ final class PreviewView: NSView {
         switch content {
         case .diff: return place.rows
         case .text(let text, _), .markdown(_, let text):
+            guard text.hasOwnLines else { return nil }
             let line = place.line.map { $0 - 1 } ?? comment.place(in: ReviewComment.Line.all(in: text.text))
             return line.flatMap { $0 < text.lineCount ? $0...min($0 + comment.last - comment.first, text.lineCount - 1) : nil }
         default: return nil

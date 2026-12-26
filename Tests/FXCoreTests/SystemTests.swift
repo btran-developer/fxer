@@ -89,6 +89,20 @@ import Testing
         #expect(PathTools.isFolder(temp.path + "/.claude/skills"))
     }
 
+    /// Half a skill would count as somebody else's, for ever.
+    @Test func aFullDiskLeavesNothing() throws {
+        struct Full: Error {}
+        let temp = try TempFolder(), skill = AgentSkill(home: temp.path)
+        try temp.folder(".claude")
+        let problem = skill.install(for: [claude, codex]) { file in
+            try file.write(contentsOf: Data("---".utf8))
+            throw Full()
+        }
+        #expect(problem != nil && skill.state(for: [claude, codex]) == .missing)
+        #expect(!Disk.exists(temp.path + "/.agents") && !Disk.exists(temp.path + "/.claude/skills") && Disk.exists(temp.path + "/.claude"))
+        #expect(skill.install(for: [claude, codex]) == nil)
+    }
+
     /// Without any agent it is ready for those that come.
     @Test func withoutAgents() throws {
         let temp = try TempFolder(), skill = AgentSkill(home: temp.path)

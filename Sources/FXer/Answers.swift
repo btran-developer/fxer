@@ -81,14 +81,14 @@ extension Answer {
         case .nearby: "Changed nearby"
         case .deleted: "Deleted"
         case .back: "Back"
-        case .unknown: "Can’t tell"
+        case .unknown, .unclear: "Can’t tell"
         }
     }
 
     var colour: NSColor {
         switch state {
         case .same: comment.isQuestion ? Theme.secondary : Theme.orange
-        case .unknown: Theme.secondary
+        case .unknown, .unclear: Theme.secondary
         default: comment.isQuestion ? Theme.orange : Theme.green
         }
     }
@@ -96,6 +96,7 @@ extension Answer {
     /// In a sentence.
     var story: String {
         if state == .unknown { return "FXer has no copy from when you copied this comment, so it can’t compare." }
+        if state == .unclear { return "The file changed since you copied your comments, but FXer can’t tell whether \(comment.first == comment.last ? "this line" : "these lines") did." }
         let what = comment.isAboutFile ? "This file" : comment.first == comment.last ? "This line" : "These lines"
         let fact = switch state {
         case .same: comment.isAboutRemoved ? "\(what) did not come back" : "\(what) did not change"
@@ -103,7 +104,7 @@ extension Answer {
         case .nearby: "\(what) did not change, but something right beside did"
         case .deleted: "The file was deleted"
         case .back: comment.isAboutRemoved ? "\(what) came back" : "The file is there again"
-        case .unknown: ""
+        case .unknown, .unclear: ""
         }
         return fact + " since you copied your comments." + (comment.isQuestion ? state == .same ? " Your agent’s answer is where you asked it." : " You only asked a question." : "")
     }

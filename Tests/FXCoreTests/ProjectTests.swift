@@ -480,6 +480,20 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         #expect(PreviewText.load(temp.path) == .failure(.binary) && PreviewText.load(temp.path + "/no") == .failure(.missing))
     }
 
+    /// Whoever points at line 5 must mean line 5 of the file.
+    @Test func whoseLinesTheyAre() throws {
+        func isOwn(_ text: String, _ name: String = "a.json") throws -> Bool { try PreviewText.make(Data(text.utf8), name: name, size: Int64(text.utf8.count)).get().hasOwnLines }
+        let one = #"{"a":1,"b":2}"#, laidOut = "{\n  \"a\": 1,\n  \"b\": 2\n}"
+        #expect(try !isOwn(one))
+        #expect(try isOwn(laidOut + "\n\n"))
+        #expect(try isOwn(laidOut.replacing("\n", with: "\r\n")))
+        #expect(try !isOwn("\n" + laidOut))
+        // Not valid, so it is shown as it is.
+        #expect(try isOwn("{\n\"a\":"))
+        #expect(try isOwn("a\r\nb\n", "a.txt"))
+        #expect(try !isOwn("a\rb", "a.txt"))
+    }
+
     @Test func json() {
         #expect(JSONLayout.format(#"{"b":1.10,"a":[],"c":{ },"d":[1,"x,{\"y"]}"#) == "{\n  \"b\": 1.10,\n  \"a\": [],\n  \"c\": {},\n  \"d\": [\n    1,\n    \"x,{\\\"y\"\n  ]\n}")
         #expect(JSONLayout.format("{a}") == nil && JSONLayout.format("5") == "5")
