@@ -42,12 +42,19 @@ nonisolated enum Artwork {
     /// Along the bottom of the window. Its right end continues its left one.
     static let strip = Cloud("strip", 0, -74, 640, 74, opacity: 0.95)
 
-    static func clouds(in weather: Weather) -> [Cloud] {
+    // The pictures of the other themes, from `Resources/Scenes`: `design/more-themes/paint.py`. They have their colours already.
+    static let air = Cloud("air", 0, -320, 640, 320)
+    /// Repeated like the strip.
+    static let ground = Cloud("ground", 0, -172, 640, 172)
+    static let sceneTop = Cloud("top", -620, 0, 620, 56)
+
+    static func clouds(in weather: Weather, _ theme: WindowTheme) -> [Cloud] {
+        guard theme == .rain else { return [air, ground, sceneTop] }
         switch weather {
-        case .clear: [clearLow, strip]
-        case .rain: [rainTop, rainFar, rainNear, strip]
-        case .storm: [stormTop, stormFar, stormNear, strip]
-        case .still: [stillTop, clearLow, strip]
+        case .clear: return [clearLow, strip]
+        case .rain: return [rainTop, rainFar, rainNear, strip]
+        case .storm: return [stormTop, stormFar, stormNear, strip]
+        case .still: return [stillTop, clearLow, strip]
         }
     }
 

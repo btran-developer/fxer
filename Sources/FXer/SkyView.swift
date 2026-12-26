@@ -5,6 +5,7 @@ import ImageIO
 /// The painted sky that fills the window behind everything else.
 ///
 /// Every cloud gets its colours once for each kind of weather, and from then on is only moved. Nothing here runs on its own.
+/// After the rain is made of clouds, light and streaks. The other themes have three pictures for each weather, which follow the same rules.
 final class SkyView: NSView {
     private(set) var weather = Weather.still
     /// Where text ends, measured from the top and from the left. Clouds and rain make way for it.
@@ -29,12 +30,16 @@ final class SkyView: NSView {
     /// Only at the first launch, where the right side shows, too.
     private var rightCloud: CALayer?
 
-    /// Rays of light over the clouds that rained: the first launch.
-    private let isAfterRain: Bool
+    /// The first launch: nothing at the top, and the best of what the theme has.
+    private let isWelcome: Bool
+    private var theme: WindowTheme { Settings.theme }
+    /// Rays of light over the clouds that rained.
+    private var isAfterRain: Bool { isWelcome && theme == .rain }
+    private var painted: Weather { isWelcome && theme != .rain ? .clear : weather }
 
-    init(weather: Weather = .still, isAfterRain: Bool = false) {
+    init(weather: Weather = .still, isWelcome: Bool = false) {
         self.weather = weather
-        self.isAfterRain = isAfterRain
+        self.isWelcome = isWelcome
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
@@ -52,6 +57,7 @@ final class SkyView: NSView {
         art.addSublayer(sun)
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(sceneryDidChange), name: Settings.sceneryDidChange, object: nil)
+        center.addObserver(self, selector: #selector(themeDidChange), name: Settings.themeDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(sceneryDidChange), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         rebuild()
     }
@@ -68,7 +74,7 @@ final class SkyView: NSView {
     static var isNight: Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
     private var scenery: Scenery { Settings.shownScenery }
     /// Text on it has to be light.
-    var isDark: Bool { scenery == .off ? Self.isNight : Theme.sky(weather, night: Self.isNight).isDark }
+    var isDark: Bool { scenery == .off ? Self.isNight : Theme.sky(painted, night: Self.isNight, in: theme).isDark }
 
     func show(_ new: Weather) {
         guard new != weather else { return }
@@ -92,10 +98,16 @@ final class SkyView: NSView {
         rebuild()
     }
 
+    /// Like another weather.
+    @objc private func themeDidChange() {
+        crossFade()
+        rebuild()
+    }
+
     func appearanceDidChange() { rebuild() }
 
     /// The colour that it begins with at the top.
-    var topColour: NSColor { scenery == .off ? Theme.plainSky : Theme.sky(weather, night: Self.isNight).stops[0] }
+    var topColour: NSColor { scenery == .off ? Theme.plainSky : Theme.sky(painted, night: Self.isNight, in: theme).stops[0] }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -129,7 +141,7 @@ final class SkyView: NSView {
 
     private func rebuild() {
         without {
-            let night = Self.isNight, sky = isAfterRain ? Theme.skyAfterRain(night: night) : Theme.sky(weather, night: night)
+            let night = Self.isNight, sky = isAfterRain ? Theme.skyAfterRain(night: night) : Theme.sky(painted, night: night, in: theme)
             let appearance = NSAppearance(named: night ? .darkAqua : .aqua)!
             var ray = CGColor.clear
             appearance.performAsCurrentDrawingAppearance {
@@ -140,14 +152,14 @@ final class SkyView: NSView {
             }
             art.isHidden = scenery == .off
             art.opacity = artOpacity
-            sun.isHidden = weather != .clear
-            rain.isHidden = isAfterRain || weather != .rain && weather != .storm
+            sun.isHidden = theme != .rain || weather != .clear
+            rain.isHidden = theme != .rain || isAfterRain || weather != .rain && weather != .storm
 
             (topClouds.map(\.layer) + lowClouds.map(\.layer) + strips + beams.map(\.layer) + [rightCloud].compactMap { $0 }).forEach { $0.removeFromSuperlayer() }
             (topClouds, lowClouds, strips, beams, rightCloud) = ([], [], [], [], nil)
             guard scenery != .off else { return }
 
-            for beam in isAfterRain || weather == .clear ? Artwork.clearBeams : weather == .rain ? Artwork.rainBeams : [] {
+            for beam in theme != .rain ? [] : isAfterRain || weather == .clear ? Artwork.clearBeams : weather == .rain ? Artwork.rainBeams : [] {
                 let made = CAGradientLayer()
                 // Soft on both sides.
                 let strengths: [CGFloat] = [0, 0.5, 1, 1, 0.5, 0]
@@ -161,6 +173,9 @@ final class SkyView: NSView {
             }
             @MainActor func add(_ cloud: Artwork.Cloud) -> (Artwork.Cloud, CALayer) { (cloud, cloudLayer(cloud, night: night)) }
             switch weather {
+            case _ where theme != .rain:
+                topClouds = isWelcome ? [] : [add(Artwork.sceneTop)]
+                lowClouds = [add(Artwork.air)]
             case .clear: lowClouds = [add(Artwork.clearLow)]
             case .rain:
                 topClouds = isAfterRain ? [] : [add(Artwork.rainTop)]
@@ -182,7 +197,7 @@ final class SkyView: NSView {
 
     private func cloudLayer(_ cloud: Artwork.Cloud, night: Bool) -> CALayer {
         let made = CALayer()
-        made.contents = CloudPictures.picture(of: cloud, weather, night: night)
+        made.contents = CloudPictures.picture(of: cloud, painted, night: night, theme)
         made.contentsScale = CloudPictures.scale
         made.anchorPoint = .zero
         made.bounds = CGRect(origin: .zero, size: cloud.bounds.size)
@@ -215,7 +230,7 @@ final class SkyView: NSView {
         func height(_ cloud: Artwork.Cloud) -> CGFloat { max(size.height + cloud.bounds.minY, sidebarTextEnd + Theme.cloudGap) }
         for (cloud, layer) in lowClouds { layer.position = CGPoint(x: cloud.bounds.minX, y: height(cloud)) }
         rightCloud?.position = CGPoint(x: size.width - 150 + Artwork.rainNear.bounds.minX, y: size.height + Artwork.rainNear.bounds.minY + 40)
-        arrangeStrips(size.width, height(Artwork.strip))
+        arrangeStrips(size.width, height(strip))
 
         // Those behind the toolbar move out to the right, or go when that takes too much of them.
         for (cloud, layer) in topClouds {
@@ -229,7 +244,7 @@ final class SkyView: NSView {
             layer.position = CGPoint(x: Artwork.beamCrossing, y: beam.middle * size.height)
         }
         for shape in [sun, rain] { shape.frame = CGRect(origin: .zero, size: size) }
-        guard !isAfterRain else { return }
+        guard theme == .rain, !isAfterRain else { return }
         switch weather {
         case .clear:
             // Beside the view picker with its three buttons.
@@ -242,11 +257,13 @@ final class SkyView: NSView {
         }
     }
 
+    private var strip: Artwork.Cloud { theme == .rain ? Artwork.strip : Artwork.ground }
+
     /// A strip of sky shows below the sheet, however wide the window is.
     private func arrangeStrips(_ width: CGFloat, _ y: CGFloat) {
-        let step = Artwork.strip.bounds.width, needed = Int((width / step).rounded(.up))
+        let step = strip.bounds.width, needed = Int((width / step).rounded(.up))
         while strips.count < needed {
-            let made = cloudLayer(Artwork.strip, night: Self.isNight)
+            let made = cloudLayer(strip, night: Self.isNight)
             // In front of the clouds, and behind the rain.
             art.insertSublayer(made, below: rain)
             strips.append(made)
@@ -283,7 +300,7 @@ final class SkyView: NSView {
 
     /// All that its picture depends on, in words.
     var state: String {
-        "\(weather), \(bounds.size), places to \(sidebarTextEnd), title to \(titleEnd), opacity \(art.opacity), \(isWindowActive ? "active" : "not active"), night \(Self.isNight), clouds at \((topClouds + lowClouds).map(\.layer.position)), moving \(isMoving)"
+        "\(theme), \(weather), \(bounds.size), places to \(sidebarTextEnd), title to \(titleEnd), opacity \(art.opacity), \(isWindowActive ? "active" : "not active"), night \(Self.isNight), clouds at \((topClouds + lowClouds).map(\.layer.position)), moving \(isMoving)"
     }
 
     /// The sky as it is on screen, at twice the size, for measuring and for pictures.
@@ -314,35 +331,59 @@ enum CloudPictures {
         private let done = DispatchGroup()
         private var image: CGImage?
 
-        init(_ cloud: Artwork.Cloud, _ shades: [[Float]]) {
-            DispatchQueue.global(qos: .userInteractive).async(group: done) { self.image = CloudPictures.paint(cloud, shades) }
+        init(_ make: @escaping @Sendable () -> CGImage?) {
+            DispatchQueue.global(qos: .userInteractive).async(group: done) { self.image = make() }
         }
 
         var picture: CGImage? { done.wait(); return image }
     }
 
-    private struct Sky: Hashable { let weather: Weather, night: Bool }
+    private struct Sky: Hashable { let theme: WindowTheme, weather: Weather, night: Bool }
     private static var skies: [(sky: Sky, clouds: [String: Coming])] = []
 
     /// Starts on the first sky a window shows, and on the two that most often follow, before there is a window.
     static func atLaunch() {
         guard Settings.shownScenery != .off else { return }
-        for weather in [Weather.still, .rain, .clear] { prepare(weather, night: SkyView.isNight) }
+        for weather in [Weather.still, .rain, .clear] { prepare(weather, night: SkyView.isNight, Settings.theme) }
     }
 
     /// Starts on all clouds of a sky, side by side.
-    static func prepare(_ weather: Weather, night: Bool) {
-        let sky = Sky(weather: weather, night: night)
+    static func prepare(_ weather: Weather, night: Bool, _ theme: WindowTheme) {
+        let sky = Sky(theme: theme, weather: weather, night: night)
         guard !skies.contains(where: { $0.sky == sky }) else { return }
-        let shades = parts(Theme.sky(weather, night: night).cloud)
         // Three are enough to go back and forth. Those on show stay with their windows.
         if skies.count == 3 { skies.removeFirst() }
-        skies.append((sky, Dictionary(uniqueKeysWithValues: Artwork.clouds(in: weather).map { ($0.name, Coming($0, shades)) })))
+        skies.append((sky, Dictionary(uniqueKeysWithValues: makers(weather, night: night, theme).map { ($0.cloud.name, Coming($0.make)) })))
     }
 
-    static func picture(of cloud: Artwork.Cloud, _ weather: Weather, night: Bool) -> CGImage? {
-        prepare(weather, night: night)
-        return skies.first { $0.sky == Sky(weather: weather, night: night) }?.clouds[cloud.name]?.picture
+    /// How each picture of a sky is made, on whatever thread.
+    static func makers(_ weather: Weather, night: Bool, _ theme: WindowTheme) -> [(cloud: Artwork.Cloud, make: @Sendable () -> CGImage?)] {
+        let shades = parts(Theme.sky(weather, night: night, in: theme).cloud)
+        return Artwork.clouds(in: weather, theme).map { cloud in
+            if theme == .rain { return (cloud, { paint(cloud, shades) }) }
+            let file = sceneFile(theme, weather, night: night, cloud)
+            return (cloud, { scene(file) })
+        }
+    }
+
+    static func picture(of cloud: Artwork.Cloud, _ weather: Weather, night: Bool, _ theme: WindowTheme) -> CGImage? {
+        prepare(weather, night: night, theme)
+        return skies.first { $0.sky == Sky(theme: theme, weather: weather, night: night) }?.clouds[cloud.name]?.picture
+    }
+
+    static func sceneFile(_ theme: WindowTheme, _ weather: Weather, night: Bool, _ cloud: Artwork.Cloud) -> String {
+        "\(theme.rawValue)-\(weather.rawValue)-\(night ? "dark" : "light")-\(cloud.name)"
+    }
+
+    /// A picture that has its colours already. Unpacked here, and not when it is first drawn on the main thread.
+    nonisolated static func scene(_ file: String) -> CGImage? {
+        guard let file = Bundle.main.url(forResource: file, withExtension: "webp", subdirectory: "Scenes"), let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let packed = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let width = packed.width, height = packed.height
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(packed, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     /// - Parameter colours: from the deepest shade to the brightest light, at equal distances.

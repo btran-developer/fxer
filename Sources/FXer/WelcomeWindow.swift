@@ -11,8 +11,8 @@ private struct WelcomeView: View {
             HStack(spacing: 14) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Hello! This is FXer.").font(Font(Theme.title(26))).foregroundStyle(Color(nsColor: Theme.onSky))
-                    Text("Finder’s habits work here, and it knows your projects.").foregroundStyle(Color(nsColor: Theme.onSkySecondary))
+                    Text("Hello! This is FXer.").font(Font(Theme.title(26))).foregroundStyle(Theme.paint(Theme.onSky))
+                    Text("Finder’s habits work here, and it knows your projects.").foregroundStyle(Theme.paint(Theme.onSkySecondary))
                 }
             }
             card
@@ -21,7 +21,7 @@ private struct WelcomeView: View {
         .padding(.top, 26).padding(.bottom, 44)
         .frame(width: 860)
         .background(SkyBackground())
-        .tint(Color(nsColor: Theme.accent))
+        .tint(Theme.paint(Theme.accent))
         .onExitCommand(perform: close)
     }
 
@@ -32,9 +32,9 @@ private struct WelcomeView: View {
                 tip("Space", "Preview, with code in colour", "⌘3", "Columns, and ⌘2 for a list")
             }
             .font(.callout)
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             HabitPickers()
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             CodeFolderOffer()
             ViewerToggle()
             AgentConnector()
@@ -47,8 +47,8 @@ private struct WelcomeView: View {
         }
         .padding(26)
         .background {
-            RoundedRectangle(cornerRadius: Theme.sheetCorner, style: .continuous).fill(Color(nsColor: Theme.page))
-                .shadow(color: Color(nsColor: Theme.shadow), radius: 16, y: 6)
+            RoundedRectangle(cornerRadius: Theme.sheetCorner, style: .continuous).fill(Theme.paint(Theme.page))
+                .shadow(color: Theme.paint(Theme.shadow), radius: 16, y: 6)
         }
     }
 
@@ -63,12 +63,12 @@ private struct WelcomeView: View {
 
     private func key(_ text: String) -> some View {
         Text(text).font(.callout.weight(.medium)).padding(.horizontal, 7).padding(.vertical, 2)
-            .background(Color(nsColor: Theme.wash), in: .rect(cornerRadius: 5)).gridColumnAlignment(.trailing)
+            .background(Theme.paint(Theme.wash), in: .rect(cornerRadius: 5)).gridColumnAlignment(.trailing)
     }
 }
 
 private struct SkyBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> SkyView { SkyView(weather: .rain, isAfterRain: true) }
+    func makeNSView(context: Context) -> SkyView { SkyView(weather: .rain, isWelcome: true) }
     func updateNSView(_ view: SkyView, context: Context) { if context.environment.colorScheme != context.coordinator.scheme { context.coordinator.scheme = context.environment.colorScheme; view.appearanceDidChange() } }
     func makeCoordinator() -> Shown { Shown() }
     final class Shown { var scheme: ColorScheme? }
@@ -85,7 +85,7 @@ private struct CodeFolderOffer: View {
                 HStack {
                     Text("Your code seems to be in **\((found as NSString).abbreviatingWithTildeInPath)**")
                     Spacer(minLength: 16)
-                    if isAdded { Text("In the sidebar").foregroundStyle(Theme.quiet) } else { Button("Add to Sidebar") { Places.add([found]); isAdded = true }.tint(Color(nsColor: Theme.accentLine)) }
+                    if isAdded { Text("In the sidebar").foregroundStyle(Theme.quiet) } else { Button("Add to Sidebar") { Places.add([found]); isAdded = true }.tint(Theme.paint(Theme.accentLine)) }
                 }
             }
         }

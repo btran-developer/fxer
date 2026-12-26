@@ -42,6 +42,7 @@ final class WindowScene: NSViewController {
         // Not the window's own appearance, which a storm changes.
         appearanceWatch = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in Task { @MainActor in self?.appearanceDidChange() } }
         NotificationCenter.default.addObserver(self, selector: #selector(sceneryDidChange), name: Settings.sceneryDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(sceneryDidChange), name: Settings.themeDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(sceneryDidChange), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
     }
 
