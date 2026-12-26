@@ -63,7 +63,8 @@ FXer searches names, not the text inside files. For that, press ⇧⌘E and sear
 The sidebar holds your favourite folders, every connected disk and the Trash. ⌥⌘S (Option, Command and S) or the button at the top left hides it or brings it back. ⌃⌘S (Control, Command and S) does the same, unless macOS or another app uses it.
 
 - **Add a folder:** select it and press ⌃⌘T (Control, Command and T), or drag it between two places in the sidebar.
-- **Change the order:** drag a place up or down.
+- **Change the order:** drag a place up or down, or right-click it and choose **Move Up** or **Move Down**.
+- **Open it in a tab:** right-click it and choose **Open in New Tab**.
 - **Remove one:** right-click it and choose **Remove from Sidebar**. The folder itself stays where it is, and ⌘Z right afterwards brings the place back.
 
 To get the usual folders back, right-click the empty part of the sidebar and choose **Restore Standard Places**. This takes out the folders you added. ⌘Z brings them back.
