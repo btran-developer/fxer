@@ -19,6 +19,13 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **How likely:** likely, and a small nuisance.
 - **Why it waits:** one width can't be right for a small and a full-screen window. It has to be kept as a share, together with that of the columns.
 
+## The toolbar is plain for half a second on the way into full screen
+
+- **What happens:** while macOS makes the window larger, the strip with the toolbar has no sky. It comes as soon as the window has arrived. Coming back, it is there all the time.
+- **When:** each time full screen begins.
+- **How likely:** certain, and easy to miss.
+- **Why it waits:** macOS shows pictures of its own during that time. Without a plain background the strip was black there.
+
 ## The footer counts a file twice
 
 - **What happens:** in Not Committed, a file that is staged and changed again afterwards is in two sections, and the footer counts rows: “2,403 items” where the bar says 2,402 changes.

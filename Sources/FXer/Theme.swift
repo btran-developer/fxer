@@ -109,6 +109,8 @@ enum Theme {
     static let mark = colour(0x2F7CBA, 0x8ECBEE, dusk: (0xC0385C, 0xFF8FA8), door: (0x8A6100, 0xF2C46A))
     static let added = colour(0xE2F3E8, 0x143229)
     static let removed = colour(0xFBE6E6, 0x3A1F28)
+    /// Numbers in a menu, which AppKit draws on its own background and turns light on the chosen row.
+    static let menuDetail = NSColor.secondaryLabelColor
     /// How much of its own colour is behind a badge's text.
     static let badge = 0.15
     static let badgeOnAccent = NSColor.black.withAlphaComponent(0.2)
@@ -309,6 +311,8 @@ enum Theme {
     static let edgeGripOutside: CGFloat = 3
     /// How far to each side of its line a divider can be taken: nine points in all, as between columns and in the toolbar.
     static let dividerGrip: CGFloat = 4
+    /// Between the longest name in a menu and the numbers at its right edge.
+    static let menuGap: CGFloat = 28
     static let dividerGripOverScroller: CGFloat = 2
     /// How far around the border of a column's title AppKit shows its arrows at most.
     static let titleBorderReach: CGFloat = 5

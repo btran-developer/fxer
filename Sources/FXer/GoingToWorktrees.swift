@@ -39,13 +39,14 @@ extension BrowserWindowController {
             menu.addItem(.separator())
             menu.addItem(.sectionHeader(title: shown.count < all.count ? "Recent Worktrees" : "Worktrees"))
             var items: [String: NSMenuItem] = [:]
+            let end = NSMenuItem.countEnd(for: shown.map { labels[$0.path] ?? $0.name })
             for tree in shown {
                 let item = NSMenuItem(title: labels[tree.path] ?? tree.name, action: #selector(pickWorktree), keyEquivalent: "")
                 item.target = self
                 item.representedObject = tree
                 item.state = tree.isCurrent ? .on : .off
                 item.toolTip = tree.explained(used[tree.path])
-                item.badge = NSMenuItemBadge(string: "…")
+                item.show(count: "…", endingAt: end)
                 items[tree.path] = item
                 menu.addItem(item)
             }
@@ -54,7 +55,7 @@ extension BrowserWindowController {
                 more.target = self
                 menu.addItem(more)
             }
-            menuCounts.count(items, of: shown.map(\.path), in: menu)
+            menuCounts.count(items, of: shown.map(\.path), endingAt: end, in: menu)
             model.repository?.findWorktrees()
         }
         if let made = project.madeWith {
@@ -100,14 +101,40 @@ extension Worktree {
     }
 }
 
+/// A worktree, with its changes at the right edge. The counts come while the menu is open, when AppKit no longer makes room: a badge that got
+/// longer lost its end, "2 changes" was "2". So they are part of the words, and their place is there from the start.
+extension NSMenuItem {
+    /// Where the counts end, for all in one menu.
+    static func countEnd(for names: [String]) -> CGFloat {
+        let font = NSFont.menuFont(ofSize: 0)
+        func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
+        return ((names.map(width).max() ?? 0) + Theme.menuGap + width("9,999 changes")).rounded(.up)
+    }
+
+    /// Without the count: AppKit makes the title from all the words.
+    var name: String { title.components(separatedBy: "\t")[0] }
+
+    /// Nil for one that never had any.
+    var count: String? { attributedTitle.flatMap { $0.string.contains("\t") ? $0.string.components(separatedBy: "\t").last : nil } }
+
+    func show(count: String, endingAt end: CGFloat) {
+        let style = NSMutableParagraphStyle(), font = NSFont.menuFont(ofSize: 0), name = name
+        style.tabStops = [NSTextTab(textAlignment: .right, location: end)]
+        let words = NSMutableAttributedString(string: name + "\t", attributes: [.font: font, .paragraphStyle: style])
+        words.append(NSAttributedString(string: count, attributes: [.font: font, .paragraphStyle: style, .foregroundColor: Theme.menuDetail]))
+        attributedTitle = words
+        setAccessibilityLabel(name + ", " + count)
+    }
+}
+
 /// Fills in the changes while the menu is open, and stops when it closes.
 final class MenuCounts: NSObject, NSMenuDelegate {
     private var counts = WorktreeCounts()
 
-    func count(_ items: [String: NSMenuItem], of paths: [String], in menu: NSMenu) {
+    func count(_ items: [String: NSMenuItem], of paths: [String], endingAt end: CGFloat, in menu: NSMenu) {
         counts.stop()
         counts = WorktreeCounts()
-        counts.onCount = { path, text in items[path]?.badge = NSMenuItemBadge(string: text) }
+        counts.onCount = { path, text in items[path]?.show(count: text, endingAt: end) }
         menu.delegate = self
         counts.want(paths)
     }
