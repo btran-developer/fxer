@@ -86,6 +86,10 @@ scenes() { # app, where to
   shoot "$1" "$2" project-menu --folder "$LONG" --project-menu
   shoot "$1" "$2" worktrees --folder "$LONG" --worktrees
   shoot "$1" "$2" full-screen-sky --folder "$s" --as-full-screen --width 1440 --height 780
+  # New in 0.11.0, so these say CHANGED once, too.
+  shoot "$1" "$2" deep --folder "$s/src/components" --point-at-name
+  shoot "$1" "$2" deep-dark --folder "$s/src/components" --dark
+  shoot "$1" "$2" same-tabs --folder "$s/src" --tab "$DIR/projects/tide-api/src"
 }
 
 rm -rf "$OUT/pictures"
