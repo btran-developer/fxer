@@ -575,8 +575,8 @@ private final class MenuSketch: NSView {
             }
             let words: [NSAttributedString.Key: Any] = [.font: item.isSectionHeader ? Theme.font(11, .semibold) : Theme.font(13), .foregroundColor: item.isEnabled && !item.isSectionHeader ? Theme.text : Theme.secondary]
             if item.state == .on { ("✓" as NSString).draw(at: NSPoint(x: 10, y: y + 4), withAttributes: words) }
-            (item.title as NSString).draw(at: NSPoint(x: item.isSectionHeader ? 14 : 26, y: y + 4), withAttributes: words)
-            let right = (item.badge?.stringValue ?? (item.keyEquivalent.isEmpty ? "" : "⇧⌘↑")) as NSString
+            (item.name as NSString).draw(at: NSPoint(x: item.isSectionHeader ? 14 : 26, y: y + 4), withAttributes: words)
+            let right = (item.count ?? (item.keyEquivalent.isEmpty ? "" : "⇧⌘↑")) as NSString
             let quiet: [NSAttributedString.Key: Any] = [.font: Theme.font(11), .foregroundColor: Theme.secondary]
             right.draw(at: NSPoint(x: bounds.width - 14 - right.size(withAttributes: quiet).width, y: y + 5), withAttributes: quiet)
         }

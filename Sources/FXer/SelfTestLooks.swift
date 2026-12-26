@@ -80,9 +80,13 @@ extension SelfTest {
                 shown.count == min(count, 5) && menu.items.count == (isMany ? 11 : 5 + count) && menu.items.contains { $0.title == (isMany ? "Recent Worktrees" : "Worktrees") }
                     && menu.items.contains { $0.title == "All \(count) Worktrees…" } == isMany && menu.items.last?.title == "Made with Node · npm"
             }
-            await check("with \(count): the one we are in is there and ticked, and no two are called the same") { shown.count { $0.state == .on } == 1 && Set(shown.map(\.title)).count == shown.count && shown.first { $0.state == .on }?.title == "main" }
-            await check("with \(count): where each is can be read, and how many changes comes") { shown.allSatisfy { $0.toolTip?.contains("/shop\(count)") == true && $0.badge?.stringValue == "no answer" } }
+            await check("with \(count): the one we are in is there and ticked, and no two are called the same") { shown.count { $0.state == .on } == 1 && Set(shown.map(\.name)).count == shown.count && shown.first { $0.state == .on }?.name == "main" }
+            await check("with \(count): where each is can be read, and how many changes comes") { shown.allSatisfy { $0.toolTip?.contains("/shop\(count)") == true && $0.count == "no answer" && $0.title == $0.name + "\tno answer" } }
             menu.delegate?.menuDidClose?(menu)
+            // The real menu keeps the width it opens with.
+            let opens = menu.size.width
+            trees(menu).forEach { $0.show(count: "9,999 changes", endingAt: NSMenuItem.countEnd(for: trees(menu).map(\.name))) }
+            await check("with \(count): it opens as wide as it needs to be when the counts are there") { opens > 200 && menu.size.width == opens }
         }
         await check("git is asked for those on show only, a few at a time, and never on the main thread") { git.asked == 2 + 5 * 4 && git.most <= WorktreeCounts.atOnce && !git.onMain }
         await check("the name says to VoiceOver what the menu holds") { bar.name.accessibilityLabel() == "shop200, 200 worktrees, Made with Node · npm" }
@@ -91,7 +95,7 @@ extension SelfTest {
         git.hold(true)
         let before = git.asked
         menu = browser.projectMenu()
-        await check("while a disk is slow, the menu is there without numbers") { trees(menu).allSatisfy { $0.badge?.stringValue == "…" } && git.running == WorktreeCounts.atOnce }
+        await check("while a disk is slow, the menu is there without numbers") { trees(menu).allSatisfy { $0.count == "…" } && git.running == WorktreeCounts.atOnce }
         menu.delegate?.menuDidClose?(menu)
         git.hold(false)
         await check("closed, it asks for no more") { git.running == 0 && git.asked == before + WorktreeCounts.atOnce }

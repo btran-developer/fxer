@@ -1169,7 +1169,7 @@ enum SelfTest {
         await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && bar.name.toolTip?.contains("This folder is a worktree") == true && model.repository?.worktrees.map(\.name) == ["both", "side"] }
         let menu = browser.projectMenu(), trees = menu.items.filter { $0.representedObject is Worktree }
         await check("its menu shows all of them, with branch and changes") {
-            trees.count == 2 && menu.items.contains { $0.title == "Worktrees" } && trees[1].title == "side" && trees[1].state == .on && trees[0].badge?.stringValue == "clean" && trees[1].badge?.stringValue == "1 change"
+            trees.count == 2 && menu.items.contains { $0.title == "Worktrees" } && trees[1].name == "side" && trees[1].state == .on && trees[0].count == "clean" && trees[1].count == "1 change"
         }
         if let first = trees.first { menu.performActionForItem(at: menu.index(of: first)) }
         await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.name.toolTip?.contains("2 worktrees") == true }

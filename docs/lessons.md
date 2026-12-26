@@ -117,6 +117,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** wait longer for what must happen and print how late it was. A `late` line in many runs is a fault to look for, not noise. (`EdgeCheck`)
 - Ten checks of `--edges` failed because one drag back had missed: it pressed on the toolbar's gap before that had followed the sidebar, and every width after it was 40 points off.
   → **Do:** check that a test's own tidying up worked, or the failure shows somewhere else. (0.10.0, `EdgeCheck.follow`)
+- An open menu gives its badges no more room than they had at the start: "…" became "2" instead of "2 changes". A larger `minimumWidth` made it worse, and the drawn sketch of the menu showed nothing of it.
+  → **Do:** put text that comes later into the item's words, behind a tab with its place from the start, and look at the real menu. (0.10.0, `NSMenuItem.show(count:)`)
+- With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac. → **Do:** look at when the display went off before looking for a fault. (`pmset -g log`)
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files
