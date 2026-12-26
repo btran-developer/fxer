@@ -60,6 +60,9 @@ F2 | File ▸ Rename
 ⇧⌘P | View ▸ Show Preview Beside the List | preview;Difference
 ⌥⌘S | View ▸ Toggle Sidebar | sidebar;Control, Command and S
 ⌃⌘S | View ▸ Toggle Sidebar | sidebar;Control, Command and S
+- | View ▸ Theme ▸ After the rain
+- | View ▸ Theme ▸ Before nightfall
+- | View ▸ Theme ▸ Beyond the door
 - | View ▸ Scenery ▸ Full
 - | View ▸ Scenery ▸ Soft
 - | View ▸ Scenery ▸ Off

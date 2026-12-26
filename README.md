@@ -11,7 +11,7 @@ overwritten, and what gets replaced or removed goes to the Trash.
 and **Run** starts the project's own commands in your terminal, only when you pick one. Generated folders
 fold into one quiet row with their size. Small letters show what git thinks of each file.
 
-**The sky tells you how the project is.** It rains while there are changes to commit, and clears up when there are none.
+**The sky tells you how the project is.** It rains while there are changes to commit, and clears up when there are none. Two more themes tell it with a comet or a door.
 Conflicts bring a storm. Settings can soften the scenery or turn it off.
 
 **⌘G shows what changed**, and Space or the preview beside the list (⇧⌘P) shows the difference.

@@ -91,6 +91,13 @@ enum MainMenu {
             entry.representedObject = column.rawValue
             sort.submenu?.addItem(entry)
         }
+        let theme = NSMenuItem(title: "Theme", action: nil, keyEquivalent: "")
+        theme.submenu = NSMenu(title: "Theme")
+        for value in WindowTheme.allCases {
+            let entry = item(value.title, #selector(AppDelegate.chooseTheme))
+            entry.representedObject = value.rawValue
+            theme.submenu?.addItem(entry)
+        }
         let scenery = NSMenuItem(title: "Scenery", action: nil, keyEquivalent: "")
         scenery.submenu = NSMenu(title: "Scenery")
         for (title, value) in [("Full", Scenery.full), ("Soft", .soft), ("Off", .off)] {
@@ -117,6 +124,7 @@ enum MainMenu {
             item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
             // macOS lists this one among its own, so it may not arrive everywhere.
             twin(item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control])),
+            theme,
             scenery,
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])

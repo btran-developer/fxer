@@ -49,6 +49,7 @@ struct ChoicePicker: View {
 struct SceneryPicker: View {
     /// All that the words depend on. Read from `Settings` in `body`, they were those of the choice before: it changes only afterwards.
     @State private var scenery = Settings.scenery
+    @State private var theme = Settings.theme
     @State private var mac = Settings.macDisplay()
 
     var body: some View {
@@ -60,12 +61,13 @@ struct SceneryPicker: View {
             }
             .pickerStyle(.segmented)
             .fixedSize()
-            Text(scenery.words).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            Text(scenery.words(in: theme)).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             if let obstacle = scenery.obstacle(mac) { Text(obstacle).font(.callout).fixedSize(horizontal: false, vertical: true) }
         }
         .onChange(of: scenery) { Settings.scenery = scenery }
         // The menu has it, too.
         .onReceive(NotificationCenter.default.publisher(for: Settings.sceneryDidChange)) { _ in if scenery != Settings.scenery { scenery = Settings.scenery } }
+        .onReceive(NotificationCenter.default.publisher(for: Settings.themeDidChange)) { _ in theme = Settings.theme }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)) { _ in mac = Settings.macDisplay() }
     }
 }
@@ -78,7 +80,7 @@ struct RecentFolders: View {
             HStack {
                 Text("Recent folders")
                 Spacer()
-                Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders).tint(Color(nsColor: Theme.accentLine))
+                Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders).tint(Theme.paint(Theme.accentLine))
             }
             Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(Theme.quiet)
         }
@@ -89,21 +91,22 @@ struct RecentFolders: View {
 private struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            ThemePicker()
             SceneryPicker()
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             HabitPickers(showsAgent: true)
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             ViewerToggle()
             AgentConnector()
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             KeptList()
-            Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             RecentFolders()
         }
         .padding(24)
         .frame(width: 500)
-        .tint(Color(nsColor: Theme.accent))
-        .background(Color(nsColor: Theme.page))
+        .tint(Theme.paint(Theme.accent))
+        .background(Theme.paint(Theme.page))
     }
 }
 

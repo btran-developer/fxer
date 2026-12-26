@@ -21,6 +21,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var controllers: [BrowserWindowController] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Before anything asks for a colour.
+        Theme.use(Settings.theme)
         ManualLibrary.load()
         // Before the self-test, which needs it as well.
         OperationCenter.shared.onFilesChanged = { [weak self] in self?.refreshAll() }
@@ -186,6 +188,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func chooseScenery(_ sender: NSMenuItem) {
         if let new = (sender.representedObject as? String).flatMap(Scenery.init) { Settings.scenery = new }
     }
+    @objc func chooseTheme(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String { Settings.theme = WindowTheme(saved: raw) }
+    }
     @objc func showShortcuts(_ sender: Any?) { ShortcutsWindow.toggle() }
 
     /// Catches what live updates can miss, such as changes on network disks.
@@ -282,6 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(chooseScenery) { item.state = item.representedObject as? String == Settings.scenery.rawValue ? .on : .off }
+        if item.action == #selector(chooseTheme) { item.state = item.representedObject as? String == Settings.theme.rawValue ? .on : .off }
         if item.action == #selector(toggleQuietFolders) { item.state = Settings.quietFolders ? .on : .off }
         if item.action == #selector(toggleFoldersFirst) { item.state = Settings.order.foldersAlwaysFirst ? .on : .off }
         if item.action == #selector(toggleHiddenFiles) { item.title = Settings.showsHidden ? "Hide Hidden Files" : "Show Hidden Files" }

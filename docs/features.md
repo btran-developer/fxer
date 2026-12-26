@@ -121,7 +121,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | --- | --- |
 | Project bar | Name, branch, commits ahead or behind, number of changes. Click the name for the project’s folder, its worktrees and what it is made with |
 | Go to Project Root | ⇧⌘↑, or in the menu on the name |
-| Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
+| Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder (a comet or a keyhole in another theme) |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | In the menu on the project’s name: up to five, the ones used last. All of them, to search by typing, from there or from the Project menu. Shows each one’s branch, place, changes and when it was last used |
 | Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens one of the first two, whichever you used last, or the other when that one is empty |
@@ -173,6 +173,7 @@ Open them with ⌘,
 | --- | --- |
 | Return key: opens, or renames as in Finder | Opens |
 | Editor and terminal | The first one found |
+| Theme: After the rain, Before nightfall or Beyond the door | After the rain |
 | Scenery: Full, Soft or Off | Full |
 | “Show in Finder” in other apps opens FXer | Off |
 | AI agents and the terminal | Not connected |
@@ -185,14 +186,15 @@ If the editor, terminal or agent you chose can’t be found, FXer uses another a
 The choices for Return, editor and terminal are also on the screen under Help ▸ Welcome to FXer.
 
 ## The weather, in short
-<!-- find: sky, scenery, clouds, rain, storm, sun, moon, background, wallpaper, theme, look -->
+<!-- find: sky, scenery, clouds, rain, storm, sun, moon, comet, door, background, wallpaper, theme, colours, look -->
 
 | Feature | How |
 | --- | --- |
 | Sky | Behind the sidebar and the toolbar. Clear when there is nothing to commit, rain with changes, a storm with conflicts |
+| Theme | View ▸ Theme, or Settings: After the rain, Before nightfall or Beyond the door. Each has its own picture and colours |
 | Scenery | View ▸ Scenery, or Settings: Full, Soft or Off |
 
-The words in the project bar say the same as the sky, so you miss nothing with the scenery off.
+The words in the project bar say the same as the picture, so you miss nothing with the scenery off.
 
 ## Look and accessibility
 <!-- find: dark mode, light mode, theme, voiceover, reduce motion, contrast -->

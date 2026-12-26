@@ -14,9 +14,9 @@ In a project, a slim bar above the files shows its name, the branch, and how man
 FXer only reads git. To commit, pull or switch branches, use your terminal or editor.
 
 ## The weather behind your files
-<!-- find: sky, scenery, clouds, rain, storm, sun, moon, background, theme, turn off, distracting -->
+<!-- find: sky, scenery, clouds, rain, storm, sun, moon, comet, door, meadow, background, theme, colours, appearance, turn off, distracting -->
 
-The sky behind the sidebar and the toolbar shows how your project is doing.
+The picture behind the sidebar and the toolbar shows how your project is doing. At first it is a sky with clouds, sun and rain.
 
 | Sky | Meaning |
 | --- | --- |
@@ -27,7 +27,15 @@ The sky behind the sidebar and the toolbar shows how your project is doing.
 
 In dark mode it is the same weather at night, with the moon out instead of the sun. The project bar says the same in words, such as “All clean”, “3 changes” or “1 conflict”.
 
-If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
+Two other themes tell the same with other pictures. Choose one under **View ▸ Theme** or in Settings, where you see all three. The colours of the whole app change with it, at once and in every window.
+
+| Theme | Nothing to commit | Changes | Conflict | No git |
+| --- | --- | --- | --- | --- |
+| After the rain | The sun is out | Light rain | Storm | A few clouds |
+| Before nightfall | A comet crosses | Clouds and a loose thread | The comet breaks apart | A quiet evening |
+| Beyond the door | The door is shut | The door stands ajar | The door is wide open, with a red glow | Only the meadow |
+
+If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**. The colours of the theme stay.
 
 ## Go to another worktree
 <!-- find: worktrees, checkout, switch branch, change branch, parallel, recent worktrees, all worktrees, agents -->
@@ -162,7 +170,7 @@ An agent that doesn’t know skills can have the same as a text. Choose **Projec
 For a chat that can’t run commands, select the files, press ⇧⌘C and paste. For a picture of your screen, choose **Edit ▸ Copy Path of Latest Screenshot**, or type “screenshot” in ⌘K.
 
 ## The letters beside files
-<!-- find: M, A, U, R, D, badge, status, marks, dot, drop, question mark, colours, symbols -->
+<!-- find: M, A, U, R, D, badge, status, marks, dot, drop, comet, keyhole, question mark, colours, symbols -->
 
 | Mark | Meaning |
 | --- | --- |
@@ -172,7 +180,7 @@ For a chat that can’t run commands, select the files, press ⇧⌘C and paste.
 | R | Renamed |
 | D | Deleted. You see these in the list of changes (⌘G) |
 | ! | In conflict, and needs your decision |
-| Drop of rain | Something inside this folder changed |
+| Drop of rain, or a small comet or keyhole in another theme | Something inside this folder changed |
 | ? | FXer can’t tell. This happens with some Git LFS files |
 
 In a folder full of projects, each project has a small badge for its main language, such as JS, Py or Rs. **JS +1** means there is one more. Point at the badge to read them all.
