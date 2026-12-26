@@ -43,7 +43,8 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
-- `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
+- `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
+  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
   Run both before a release: only the second sees the pointer that macOS really shows. Cursor rectangles are applied anew only when the arrows are still on the screen.

@@ -49,7 +49,7 @@ enum TrashPlace {
                 guard let consent = question.answered(await ask(question, in: window)) else { return }
                 do {
                     let outcome = try await OperationCenter.shared.during("Emptying the Trash") { try emptier.empty(consent) }
-                    AppDelegate.shared.refreshAll()
+                    OperationCenter.shared.onFilesChanged()
                     if let message = outcome.message { await tell("Not everything could be deleted.", message, in: window) } else { say("The Trash is empty", true) }
                     return
                 } catch EmptyTrash.Failure.changed(let now) {

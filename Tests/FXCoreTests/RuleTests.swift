@@ -89,9 +89,10 @@ import Testing
 
     /// The window and the app know everybody. Whoever else names them ties two parts together, so these lists should only get shorter.
     @Test func fewKnowTheWindowAndTheApp() throws {
-        #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController", "OperationCenter", "TrashPlace"]) == [])
-        #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped,
-                                  allowed: ["BrowserWindowController", "AppDelegate", "FileListViewController", "InfoPanel", "MainMenu", "MenuCommands", "Reviewing", "Answers", "SelectionSharing"]) == [])
+        #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController"]) == [])
+        // Pieces of the window itself: extensions of it, one for each topic.
+        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere"]
+        #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped, allowed: pieces.union(["AppDelegate", "FileListViewController", "MainMenu", "MenuCommands"])) == [])
         #expect(try Self.breaches(#"\bFileListViewController\b"#, in: shipped, allowed: ["FileListViewController", "BrowserWindowController"]) == [])
         // The state of a tab works without any view.
         #expect(try Self.breaches(#"\bimport (AppKit|SwiftUI)\b"#, in: shipped.filter { $0.name == "BrowserModel" }) == [])
@@ -99,7 +100,7 @@ import Testing
 
     /// Long files are where unrelated things get tangled. The two that are long already may not grow further: take something out first.
     @Test func filesStayShort() {
-        let most = ["BrowserWindowController": 1100, "FileListViewController": 1150]
+        let most = ["BrowserWindowController": 810, "FileListViewController": 1150]
         let long = shipped.filter { $0.lines.count > most[$0.name, default: 700] }
         #expect(long.map { "\($0.name).swift: \($0.lines.count) lines" } == [])
     }

@@ -11,7 +11,7 @@ final class InfoPanel: NSPanel {
     static var current: InfoPanel? { made }
     static var isOpen: Bool { made?.isInUse == true }
     /// Whose selection it shows: the window that was in front last.
-    weak var follows: BrowserWindowController?
+    weak var follows: AnyObject?
     private var isInUse = false
     let model = InfoModel()
 

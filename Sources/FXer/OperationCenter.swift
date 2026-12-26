@@ -21,6 +21,9 @@ final class OperationCenter {
     var scriptedAnswer: ((Conflict) -> Decision)?
     var scriptedReport: ((String) -> Void)?
 
+    /// Right after files were changed, before whoever asked for it is told. The app has every window look again.
+    var onFilesChanged: () -> Void = {}
+
     private(set) var active: [Active] = []
     private(set) var ledger = UndoLedger() { didSet { save() } }
     /// Nil in test runs, unless they bring their own.
@@ -77,7 +80,7 @@ final class OperationCenter {
             end(operation)
             ledger.add(outcome.record)
             if !outcome.record.isEmpty { Places.forgetSteps() }
-            AppDelegate.shared.refreshAll()
+            onFilesChanged()
             done?(outcome)
             // Never both at once: what went wrong comes first, and then nothing was left out that matters more.
             if reportsFailures, outcome.failures.isEmpty { report(outcome.leftOut.map { $0 + "." }, title: "Extracted, but some things were left out to keep your files safe:", in: window) }
@@ -116,7 +119,7 @@ final class OperationCenter {
             isReverting = false
             end(operation)
             ledger.finish(outcome, wasUndo: wasUndo)
-            AppDelegate.shared.refreshAll()
+            onFilesChanged()
             guard let failure = outcome.failure, failure != .cancelled else { return }
             // A step that can't be taken back would block all the older ones for good.
             if outcome.reverted.isEmpty { _ = wasUndo ? ledger.takeUndo() : ledger.takeRedo() }
