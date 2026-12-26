@@ -173,9 +173,9 @@ public enum FolderReader {
         }
 
         private func take() -> CheckedContinuation<T, any Error>? {
-            state.withLock {
-                defer { $0.continuation = nil }
-                return $0.continuation
+            state.withLock { state in
+                defer { state.continuation = nil }
+                return state.continuation
             }
         }
     }
