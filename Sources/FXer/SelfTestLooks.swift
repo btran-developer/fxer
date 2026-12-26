@@ -205,6 +205,9 @@ extension SelfTest {
 
         // The preview beside the list takes its share of a window that grows, until somebody chose a width.
         let split = browser.scene.sheet.split.splitView, preview = split.arrangedSubviews[1]
+        // A file that is too long came before. Its notice keeps its words when it goes, and they held the preview wide.
+        browser.sidePreview.notice.show("Only the first 1 MB of 48.2 MB, and only the first 2,000 letters of long lines")
+        browser.sidePreview.notice.show(nil)
         await check("the preview takes its share of a wide window") { abs(preview.frame.width - PreviewWidth.share(of: split.bounds.width)) < 3 && preview.frame.width > 550 }
         window.setFrame(NSRect(x: before.minX, y: before.minY, width: 1000, height: 700), display: true)
         await check("and gives it back") { window.layoutIfNeeded(); return abs(preview.frame.width - PreviewWidth.share(of: split.bounds.width)) < 3 && preview.frame.width < 400 }

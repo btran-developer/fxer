@@ -451,7 +451,8 @@ final class CutNotice: NSView {
         label.textColor = Theme.orange
         label.maximumNumberOfLines = 2
         label.isSelectable = false
-        label.setContentCompressionResistancePriority(.init(300), for: .horizontal)
+        // Below the 260 with which the preview keeps its width, or long words hold it wide.
+        label.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         button.controlSize = .small
         button.target = self
         button.action = #selector(open)

@@ -16,6 +16,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
 ///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
+///     FXer --snapshot out.png --folder /some/folder --real --active --full-screen [--tab-there [--stay]]     in real full screen, also with a tab opened there
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
@@ -236,6 +237,12 @@ enum DevTools {
             // Takes the keyboard for a moment, so only when nobody is using the Mac.
             if arguments.contains("--active") { NSApp.activate(); window.makeKeyAndOrderFront(nil) }
             if arguments.contains("--full-screen") { window.toggleFullScreen(nil); try? await Task.sleep(for: .seconds(3)) }
+            // A tab opened there, and back to the first one. `--stay` shows the new one.
+            if arguments.contains("--tab-there") {
+                AppDelegate.shared.openTab(at: folder, beside: browser.window)
+                if !arguments.contains("--stay") { browser.window?.makeKeyAndOrderFront(nil) }
+                try? await Task.sleep(for: .seconds(2))
+            }
             // Movements have to be over.
             try? await Task.sleep(for: .seconds(1.2))
             // With what floats above it: the palette, or the toolbar in full screen, which is a window of its own there.
@@ -295,7 +302,9 @@ enum DevTools {
         typealias Function = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray"), let top = NSScreen.screens.first?.frame.maxY else { return nil }
         // From front to back, which is also the order in which these float.
-        let others = NSApp.windows.filter { $0 !== main && $0.isVisible && $0.frame.intersects(main.frame) }
+        // Those that macOS really has on the screen: the window behind a tab that isn't chosen calls itself visible, too.
+        let onScreen = Set((CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { $0[kCGWindowNumber as String] as? Int })
+        let others = NSApp.windows.filter { $0 !== main && onScreen.contains($0.windowNumber) && $0.frame.intersects(main.frame) }
         var numbers = (others + [main]).map { UnsafeRawPointer(bitPattern: UInt($0.windowNumber)) }
         let list = CFArrayCreate(nil, &numbers, numbers.count, nil)!
         let area = CGRect(x: main.frame.minX, y: top - main.frame.maxY, width: main.frame.width, height: main.frame.height)

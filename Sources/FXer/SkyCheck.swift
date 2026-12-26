@@ -76,6 +76,8 @@ enum SkyCheck {
         let made = NSWindow(contentRect: NSRect(x: window.frame.minX, y: window.frame.maxY - (isAbove ? 0 : height), width: window.frame.width, height: height), styleMask: [.borderless], backing: .buffered, defer: true)
         made.isReleasedWhenClosed = false
         made.contentView = NSView(frame: NSRect(origin: .zero, size: made.frame.size))
+        // As AppKit's own, which grows for the tabs and leaves what is in it as it was.
+        made.contentView?.autoresizesSubviews = false
         return made
     }
 
