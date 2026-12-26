@@ -81,12 +81,12 @@ F2 | File ▸ Rename
 - | Project ▸ Keep All Changes
 - | Project ▸ Review Kept Changes Again
 - | Project ▸ Discard Change
-⌃⌘C | Project ▸ Comment on Lines…
-⌃⌥⌘C | Project ▸ Comment on File… | whole file
-⌃⇧⌘C | Project ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
-⌥⇧⌘G | Project ▸ Check the Answers | what became of
+⌃⌘C | Project ▸ Comment…
+- | Project ▸ Comment on File… | whole file
+- | Project ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
+⌃⌘G | Project ▸ Check the Answers | what became of
 ⌃⌘M | Project ▸ Settle Comment | Fine now
-⌃⇧⌘A | Project ▸ Ask Again… | Not right yet
+⌃⌘R | Project ▸ Ask Again… | Not right yet
 - | Project ▸ Track Changes Here
 - | Project ▸ Stop Tracking Changes…
 ⇧⌘↑ | Project ▸ Go to Project Root | top folder of the project
@@ -104,4 +104,5 @@ F2 | File ▸ Rename
 - | Help ▸ Welcome to FXer
 ⌘/ | Help ▸ Keyboard Shortcuts | every shortcut
 gone | Since You Looked
+gone | Comment on Lines
 gone | Mark as Seen
