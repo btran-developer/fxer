@@ -9,7 +9,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
-  names of steps run only those. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs some of the steps by itself (`.github/workflows`).
+  names of steps run only those. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
 - `scripts/release.sh` builds the app to install, only from what passed all of `scripts/check.sh` unchanged, and tags it.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.

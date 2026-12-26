@@ -1,7 +1,11 @@
 name: Checks
 
+# GitHub's Macs cost ten times what its Linux machines do, and a private repository has about 190 of their minutes a month for free.
+# So one job, only for pull requests that change the app, and only the steps that say the same there as on a real Mac:
+# `edges` and `pace` depend on the machine's speed and display. scripts/check.sh runs everything before a release.
 on:
-  push:
+  pull_request:
+    paths: ["Sources/**", "Tests/**", "Resources/**", "scripts/**", "docs/**", "Package.swift", ".github/workflows/checks.yml"]
   workflow_dispatch:
 
 permissions:
@@ -13,32 +17,14 @@ concurrency:
 
 jobs:
   checks:
-    strategy:
-      fail-fast: false
-      matrix:
-        steps: ["unit", "manual hidden sky", "edges", "pictures"]
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - if: matrix.steps == 'pictures'
-        run: git tag v0.0.0 HEAD
       - name: Newest Xcode
         run: |
-          ls -d /Applications/Xcode*.app /Library/Developer/CommandLineTools/SDKs/* || true
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
-          swift --version; xcrun --show-sdk-version
-      - run: scripts/check.sh ${{ matrix.steps }}
-      - if: always()
-        run: cat scripts/checks.txt; tail -n 400 .build-check/*.log
-      - if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: logs ${{ strategy.job-index }}
-          path: |
-            .build-check
-            .build-pictures/pictures
-          include-hidden-files: true
-          retention-days: 7
+          swift --version
+      - run: scripts/check.sh unit manual hidden sky
+      - if: failure()
+        run: tail -n 200 .build-check/*.log
