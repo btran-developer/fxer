@@ -608,7 +608,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
             return reviewObstacle(to: action)
         case #selector(commentOnFile), #selector(settleComments), #selector(askAgain): return answerObstacle(to: action)
-        case #selector(commentOnLines): return commentingPreview.commentObstacle
+        case #selector(commentOnLines): return commentingPreview.canComment ? nil : answerObstacle(to: #selector(commentOnFile))
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil

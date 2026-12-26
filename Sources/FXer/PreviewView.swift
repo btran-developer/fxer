@@ -81,7 +81,7 @@ final class PreviewView: NSView {
         fileComment.bezelStyle = .accessoryBarAction
         fileComment.controlSize = .small
         fileComment.imagePosition = .imageOnly
-        fileComment.toolTip = "Comment on the whole file for your agent (⌃⌥⌘C)"
+        fileComment.toolTip = "Comment on the whole file for your agent"
         fileComment.setAccessibilityLabel("Comment on the whole file")
         fileComment.target = self
         fileComment.action = #selector(commentOnFile)
@@ -265,7 +265,7 @@ final class PreviewView: NSView {
                 where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = Theme.red.withAlphaComponent(0.16) }
             }
             // A comment names lines of the file, and the agent looks for them there.
-            if source.hasOwnLines { self.lines = ReviewComment.Line.all(in: source.text) } else { whyNot = "These aren’t the line numbers of the file. Use Comment on File instead (⌃⌥⌘C)" }
+            if source.hasOwnLines { self.lines = ReviewComment.Line.all(in: source.text) } else { whyNot = "These aren’t the line numbers of the file. Use Comment on File instead (⌃⌘C)" }
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
             facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
             cut = source.part.map { "Only the first \($0.shown.formatted(.byteCount(style: .file))) of \($0.of.formatted(.byteCount(style: .file))) is shown" }
@@ -349,9 +349,6 @@ final class PreviewView: NSView {
     }
 
     var canComment: Bool { code.onLines != nil && lines.contains { $0.new != nil || $0.old != nil } }
-
-    /// Why there can be none on lines, for the menu.
-    var commentObstacle: String? { canComment ? nil : code.whyNotOnLines ?? "Preview a text file first (⇧⌘P)" }
 
     /// From the keyboard: about the selected text, or else the first line that changed.
     func comment() {

@@ -91,7 +91,7 @@ final class ProjectBar: NSView {
         looked.isHidden = (count ?? 0) == 0 && scope?.isKept != true
         // Nil before anything was compared, or when FXer doesn't keep track here.
         looked.set(count.map { $0 == 0 ? "All reviewed" : "\($0.formatted()) to review" } ?? "Review changes", symbol: Theme.Icon.looked, colour: Theme.secondary)
-        looked.toolTip = "Files that changed since you last kept them (⌥⌘G)"
+        looked.toolTip = "What changed since you last chose Keep, whoever did it, also in files that git ignores (⌥⌘G)"
         looked.isOn = scope?.isKept == true
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
@@ -141,7 +141,7 @@ final class ProjectBar: NSView {
             changes.set("Recent files", symbol: Theme.Icon.recent, colour: Theme.secondary)
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
-        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : "What changed (⌘G)"
+        changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : hasGit ? "What isn’t committed yet, your own work and your agent’s (⌘G)" : "What changed in the last hour or day (⌘G)"
         changes.isOn = scope.map { !$0.isKept } ?? false
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
@@ -305,7 +305,7 @@ final class ChangesBar: NSView {
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
-        comments.toolTip = "Copy all comments as one message, to paste into your agent (⌃⇧⌘C). A connected agent gets them by itself: say “go through my FXer comments”"
+        comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
         answers.surface = .outlined
         answers.onClick = { [weak self] in if let self { onAnswers?(other) } }
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
@@ -347,7 +347,7 @@ final class ChangesBar: NSView {
         other = isAnswers ? .sinceLooked : .answers
         answers.isHidden = asked == 0 && !isAnswers
         answers.set(isAnswers ? "All Changes" : asked == 1 ? "Check 1 Answer" : "Check \(asked.formatted()) Answers")
-        answers.toolTip = isAnswers ? "Everything that is new since you last looked (⌥⌘G)" : "What became of the comments your agent got, and what else changed (⌥⇧⌘G)"
+        answers.toolTip = isAnswers ? "Everything that changed since you last chose Keep (⌥⌘G)" : "What became of the comments your agent got, and what else changed (⌃⌘G)"
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
         title.stringValue = isAnswers ? "Check the Answers" : scope == .sinceLooked ? "Review Changes" : "What Changed"

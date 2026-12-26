@@ -8,7 +8,7 @@ enum SelfTest {
     private static var checks = 0
 
     /// The checks that need no window on the screen: what came with 0.6.0. For when the Mac is locked or in use.
-    private static var isHidden = false
+    private(set) static var isHidden = false
 
     private static func runHidden(_ root: String) async -> Bool {
         isHidden = true

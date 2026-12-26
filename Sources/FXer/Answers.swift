@@ -17,7 +17,7 @@ extension BrowserWindowController {
             return item.isFolder ? "Only on files" : PathFormats.relative(item.path, to: model.lookedRoot) == nil ? "Not in this project" : TrashPlace.contains(model.path) ? "Not in the Trash" : nil
         }
         let count = selectedAnswers.count
-        if count == 0 || count != list.selectedItems.count { return "Select a comment in Check the Answers (⌥⇧⌘G)" }
+        if count == 0 || count != list.selectedItems.count { return "Select a comment in Check the Answers (⌃⌘G)" }
         return action == #selector(askAgain) && count > 1 ? "Select one comment" : nil
     }
 
@@ -126,7 +126,7 @@ final class AnswerCard: NSView {
         settled.onClick = { NSApp.sendAction(#selector(BrowserWindowController.settleComments), to: nil, from: nil) }
         again.surface = .outlined
         again.set("Ask Again…")
-        again.toolTip = "Not right yet. The comment waits for your agent once more (⌃⇧⌘A)"
+        again.toolTip = "Not right yet. The comment waits for your agent once more (⌃⌘R)"
         again.onClick = { NSApp.sendAction(#selector(BrowserWindowController.askAgain), to: nil, from: nil) }
         for button in [settled, again] { button.setContentCompressionResistancePriority(.init(250), for: .horizontal) }
         let buttons = NSStackView(views: [settled, again]), all = NSStackView(views: [words, story, buttons]), line = LineView()

@@ -511,7 +511,7 @@ extension SelfTest {
         view.show(FolderReader.item(at: laidOut), in: nil, reviewed: PathTools.parent(of: root))
         await check("JSON laid out for reading takes no comments on lines, and says why") {
             guard case .text(let text, _) = view.content else { return false }
-            return text.lineCount == 4 && !view.canComment && view.commentObstacle?.contains("Comment on File") == true && view.code.numbers.toolTip == view.commentObstacle && !view.fileComment.isHidden
+            return text.lineCount == 4 && !view.canComment && view.code.whyNotOnLines?.contains("Comment on File") == true && view.code.numbers.toolTip == view.code.whyNotOnLines && !view.fileComment.isHidden
         }
         if let old = ReviewComment(path: "a", text: "As before") {
             await check("clicking beside the bubble says nothing when nothing was typed") { CommentEditor.forTest(old, saves: false) == nil && CommentEditor.forTest(old, typing: "Other", saves: false) == "Other" }
@@ -542,8 +542,8 @@ extension SelfTest {
         func write(_ path: String, _ text: String) { files.createFile(atPath: root + "/" + path, contents: Data(text.utf8)) }
         func rows() -> [String] { model.items.map { "\($0.name) \($0.change?.answer?.word ?? $0.change?.kind.letter ?? "?")" } }
         await check("(the moment is noted)", quiet: true) { model.kept?.look?.round == [] && model.kept?.look?.asked.count == 1 }
-        await press("g", [.command, .option, .shift])
-        await check("Shift-Opt-Cmd-G lists the comment, and nothing that changed before it was copied") { model.changes?.scope == .answers && rows() == ["plan.md Not changed"] }
+        await press("g", [.command, .control], queued: true)
+        await check("Ctrl-Cmd-G lists the comment, and nothing that changed before it was copied") { model.changes?.scope == .answers && rows() == ["plan.md Not changed"] }
         write("plan.md", "one\nzwei\n")
         write("same.txt", "other")
         await check("then what became of it, and what changed without a comment") { rows() == ["plan.md Changed", "same.txt M"] }
@@ -560,7 +560,19 @@ extension SelfTest {
             browser.obstacle(to: #selector(BrowserWindowController.settleComments)) == nil && browser.obstacle(to: #selector(BrowserWindowController.askAgain)) == nil
                 && browser.obstacle(to: #selector(BrowserWindowController.putBack)) != nil && browser.obstacle(to: #selector(BrowserWindowController.markSeen)) != nil
         }
-        await press("m", [.command, .control])
+        // Only a window on the screen can show the bubble.
+        if !isHidden {
+            func bubble() -> String? { ((NSApp.keyWindow?.firstResponder as? NSTextView)?.delegate as? NSTextField)?.accessibilityLabel() }
+            await press("r", [.command, .control], queued: true)
+            await check("Ctrl-Cmd-R asks again, in a bubble") { bubble() == "Comment on Ask again" }
+            await press("\u{1b}")
+            await check("(closed)", quiet: true) { bubble() == nil && browser.window?.isKeyWindow == true }
+            await press("c", [.command, .control], queued: true)
+            await check("Ctrl-Cmd-C comments on what is selected") { bubble()?.hasPrefix("Comment on ") == true }
+            await press("\u{1b}")
+            await check("(closed, and nothing was said)", quiet: true) { bubble() == nil && browser.window?.isKeyWindow == true && Comments.shared.of(root).open.isEmpty }
+        }
+        await press("m", [.command, .control], queued: true)
         await check("settled, it leaves the list, and the rest stays") { rows() == ["same.txt M"] && list.selectedItems.map(\.name) == ["same.txt"] && Comments.shared.of(root).isEmpty }
         browser.putBack(nil)
         await check("what nobody asked for goes back to that moment") { files.contents(atPath: root + "/same.txt") == Data("same".utf8) && model.items.isEmpty && list.shownState == .noAnswers }
