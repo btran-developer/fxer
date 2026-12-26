@@ -25,6 +25,11 @@ jobs:
           fetch-depth: 0
       - if: matrix.steps == 'pictures'
         run: git tag v0.0.0 HEAD
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app /Library/Developer/CommandLineTools/SDKs/* || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+          swift --version; xcrun --show-sdk-version
       - run: scripts/check.sh --accept ${{ matrix.steps }}
       - if: always()
         run: cat scripts/checks.txt; tail -n 400 .build-check/*.log

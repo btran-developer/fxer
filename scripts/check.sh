@@ -79,7 +79,7 @@ for step in "${STEPS[@]}"; do
   printf '%-5s %-16s %5s checks  %4s s  %s\n' "$state" "$step" "$made" "$((SECONDS - began))" "$why"
   if [[ $state == FAIL ]]; then
     wrong=$((wrong + 1))
-    grep -E '^FAIL|error:|recorded an issue|STOPPED|unbound|limit' "$log" | head -20 | sed 's/^/        /' || true
+    awk '/^FAIL|error:|recorded an issue|STOPPED|unbound/ && !seen[$0]++ && ++n <= 20 { print "        " $0 }' "$log"
     echo "        all of it: $log"
   elif [[ $made -gt $least || "$ACCEPT" == yes ]]; then
     if [[ "$ACCEPT" == yes ]]; then
