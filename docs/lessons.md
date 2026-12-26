@@ -20,8 +20,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** run `scripts/check.sh`, which has them all, and build with `scripts/release.sh`, which refuses without it. Add a new check there. (7ed5692)
 - **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
   both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
-- **`FXer --edges` depends on the folder it is given.** In an empty one, 24 checks fail the first time and none the second, because the run leaves
-  files there; a sample project fails 14, in 0.7.2 as well. → **Do:** compare versions on the same folder, in the same state. (0.7.3, not cured yet)
+- **A test that writes into the folder it was given is another test the second time.** `--edges` failed 24 checks in a new empty folder and none on the
+  next run, which looked like timing: the first run had left a file there. The faults were real, over the words shown in an empty folder.
+  → **Do:** put what a test needs in a place of its own, and try full, empty and missing folders by name in every run. (0.7.3, `EdgeCheck.hidden`)
 - **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; only the
   on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
 - **Look at the whole picture, not only at what you took it for.** The sidebar button was grey in the README's pictures and in every release, and
@@ -33,6 +34,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **A nearly empty folder hides faults.** `--edges` passed with 5 files and failed with 60: the pointer was then over the names in the rows, not over the
   empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
+- **A stand-in is not a choice.** Settings showed the first agent it found when the chosen one was missing, and a picker that saves on every change
+  then saved it. → **Do:** keep what was chosen and what is used apart (`Choice`), and save only from the binding's `set`. (0.7.3, `SettingsCheck`)
 - **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run builds with an older one; keep it green.
 
 ## The pointer (cursors)

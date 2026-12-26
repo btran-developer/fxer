@@ -8,11 +8,17 @@ final class Agents {
     static let didChange = Notification.Name("Agents.didChange")
 
     var found: [Agent.Installed] = [] { didSet { if found != oldValue { NotificationCenter.default.post(name: Self.didChange, object: nil) } } }
-    private var isLooking = false
+    /// While it looks, one that isn't there yet is not missing.
+    private(set) var isLooking = false { didSet { if isLooking != oldValue { NotificationCenter.default.post(name: Self.didChange, object: nil) } } }
     private var hasAskedShell = false
 
     /// The one used last, or else the first there is.
-    var preferred: Agent.Installed? { found.first { $0.agent.name == Settings.agent } ?? found.first }
+    var preferred: Agent.Installed? { found.first { $0.agent.name == choice.used?.id } }
+
+    var choice: Choice {
+        func option(_ name: String) -> Choice.Option { .init(id: name, name: name) }
+        return Choice(found: found.map { option($0.agent.name) }, chosen: Settings.agent.map(option))
+    }
 
     /// Looks in the usual folders at once, and nothing is started for that. Only when somebody wants an agent is
     /// their shell asked where else it looks for commands.
@@ -52,6 +58,8 @@ final class Agents {
     func remove(_ agent: Agent) {
         Settings.ownAgents.removeAll { $0 == agent }
         found.removeAll { $0.agent == agent }
+        // Taken away on purpose, so it won't be back.
+        if Settings.agent == agent.name { Settings.agent = nil }
     }
 
     /// Some agents act without asking. That is said once, before the first time.
@@ -76,7 +84,8 @@ final class Agents {
 /// Which agent ⌃⌘A starts, and one's own.
 struct AgentSettings: View {
     @State private var found = Agents.shared.found
-    @State private var choice = Agents.shared.preferred?.agent.name ?? ""
+    @State private var choice = Agents.shared.choice
+    @State private var isLooking = Agents.shared.isLooking
     @State private var own = Settings.ownAgents
     @State private var isAdding = false
     @State private var name = ""
@@ -85,16 +94,11 @@ struct AgentSettings: View {
 
     /// Rows of a form, so that it lines up with the editor and the terminal.
     var body: some View {
-        Picker("Agent  ⌃⌘A", selection: $choice) {
-            if found.isEmpty { Text("None found").tag("") }
-            ForEach(found, id: \.agent.name) { Text($0.agent.name).tag($0.agent.name) }
-        }
-        .fixedSize()
+        ChoicePicker(title: "Agent  ⌃⌘A", choice: choice, isLooking: isLooking) { Settings.agent = $0; choice = Agents.shared.choice }
         .onAppear { Agents.shared.refresh(askingShell: true) }
-        .onChange(of: choice) { if !choice.isEmpty { Settings.agent = choice } }
         .onReceive(NotificationCenter.default.publisher(for: Agents.didChange)) { _ in
             found = Agents.shared.found
-            choice = Agents.shared.preferred?.agent.name ?? ""
+            (choice, isLooking) = (Agents.shared.choice, Agents.shared.isLooking)
         }
         Text("Opens in your terminal, in the folder you are in,\nwith its usual questions before it acts.")
             .font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
@@ -103,7 +107,7 @@ struct AgentSettings: View {
                 Text(agent.name)
                 Text(([agent.command] + agent.arguments).joined(separator: " ")).font(Font(Theme.code(11))).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                 if !found.contains(where: { $0.agent == agent }) { Text("Not found").font(.callout).foregroundStyle(Theme.quiet) }
-                Button("Remove") { Agents.shared.remove(agent); own = Settings.ownAgents }.controlSize(.small).accessibilityLabel("Remove \(agent.name)")
+                Button("Remove") { Agents.shared.remove(agent); own = Settings.ownAgents; choice = Agents.shared.choice }.controlSize(.small).accessibilityLabel("Remove \(agent.name)")
             }
         }
         if isAdding {

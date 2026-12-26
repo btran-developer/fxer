@@ -1,0 +1,163 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+import SwiftUI
+import Vision
+
+/// What Settings says and saves, in windows that are never shown.
+extension SelfTest {
+    /// A part of Settings, whose words are read from its picture, because SwiftUI tells them to nobody else here.
+    private final class Page {
+        let host: NSView, window: NSWindow
+
+        init(_ part: some View) {
+            host = NSHostingView(rootView: part.frame(width: 452))
+            window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+        }
+
+        func controls<T: NSView>(_ kind: T.Type) -> [T] {
+            func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+            host.layoutSubtreeIfNeeded()
+            return all(host).compactMap { $0 as? T }
+        }
+
+        func drawn() -> Data {
+            host.layoutSubtreeIfNeeded()
+            guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return Data() }
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            return bitmap.tiffRepresentation ?? Data()
+        }
+
+        func said() -> String {
+            host.layoutSubtreeIfNeeded()
+            let size = NSSize(width: host.bounds.width * 3, height: host.bounds.height * 3)
+            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return "" }
+            bitmap.size = host.bounds.size
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            // On paper of its own: with nothing behind it, black words were lost.
+            guard let drawn = bitmap.cgImage, let paper = CGContext(data: nil, width: drawn.width, height: drawn.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return "" }
+            let place = CGRect(origin: .zero, size: size)
+            paper.setFillColor(.white)
+            paper.fill(place)
+            paper.draw(drawn, in: place)
+            guard let picture = paper.makeImage() else { return "" }
+            let request = VNRecognizeTextRequest()
+            try? VNImageRequestHandler(cgImage: picture).perform([request])
+            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ").replacing("’", with: "'")
+        }
+    }
+
+    private static func pause() async { try? await Task.sleep(for: .milliseconds(200)) }
+
+    static func settings(_ browser: BrowserWindowController) async {
+        await scenery()
+        await choices(browser)
+        await recentFolders()
+    }
+
+    private static func scenery() async {
+        let before = Settings.scenery, realMac = Settings.macDisplay
+        Settings.scenery = .full
+        let page = Page(SceneryPicker())
+        await pause()
+        guard let control = page.controls(NSSegmentedControl.self).first else { _ = await check("scenery: there is a choice") { false }; return }
+        for (index, scenery) in [(2, Scenery.off), (0, .full), (1, .soft), (2, .off), (1, .soft), (0, .full)] {
+            control.selectedSegment = index
+            control.sendAction(control.action, to: control.target)
+            await pause()
+            let words = page.said()
+            await check("scenery: \(scenery) is chosen, and it says: \(words)") { Settings.scenery == scenery && words.contains(scenery.words.dropLast()) && !words.contains("Not showing") && !words.contains("for now") }
+        }
+        // The Mac's settings change while the window is open.
+        for mac in [MacDisplay(reducesTransparency: true), .init(reducesTransparency: true, increasesContrast: true), .init(increasesContrast: true), .init()] {
+            Settings.macDisplay = { mac }
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+            await pause()
+            let words = page.said()
+            await check("scenery: the Mac's own settings are named as soon as they change: \(words)") {
+                Settings.shownScenery == (mac.hidesSky ? .off : .full) && words.contains(Scenery.full.words) && words.contains("Not showing") == mac.hidesSky
+                    && words.contains("Reduce transparency") == mac.reducesTransparency && words.contains("Increase contrast") == mac.increasesContrast
+            }
+        }
+        Settings.macDisplay = realMac
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        Settings.scenery = before
+    }
+
+    /// An agent or app that can't be found now stays the choice, and Settings says what is used until it is back.
+    private static func choices(_ browser: BrowserWindowController) async {
+        let agents = Agents.shared, launcher = Launcher.shared, usual = agents.found, apps = launcher.apps
+        let some = Agent.known.filter { $0.note == nil }.prefix(2).map { Agent.Installed(agent: $0, path: "/usr/local/bin/" + $0.command) }
+        guard some.count == 2, let zed = KnownApp.all.first(where: { $0.name == "Zed" }), let ghostty = KnownApp.all.first(where: { $0.name == "Ghostty" }),
+              let terminal = apps.first(where: { $0.known.role == .terminal && $0.known != ghostty }), let editor = apps.first(where: { $0.known.role == .editor && $0.known != zed }) else {
+            _ = await check("choices: agents and apps to choose from") { false }
+            return
+        }
+        let chosen = some[0].agent.name, other = some[1].agent.name
+        for (name, first) in [("found at first", some), ("not found yet when Settings opens", [])] {
+            Settings.agent = chosen
+            agents.found = first
+            let page = Page(HabitPickers(showsAgent: true))
+            await pause()
+            agents.found = [some[1]]
+            await pause()
+            await check("choices: \(chosen), \(name), stays the choice when only \(other) is there") { Settings.agent == chosen }
+            Settings.agent = chosen
+            let words = page.said()
+            await check("choices: and it says so: \(words)") { words.contains("\(chosen) wasn't found, so \(other) is used until it is back") }
+            agents.found = some
+            await pause()
+            await check("choices: \(chosen) is back, and nothing more is said") { Settings.agent == chosen && agents.preferred?.agent.name == chosen && !page.said().contains("wasn't found") }
+        }
+        // Starting what stands in for it is no choice either.
+        agents.found = [some[1]]
+        var plans = 0
+        launcher.scripted = { _ in plans += 1 }
+        browser.openAgent(nil)
+        await check("choices: starting \(other) instead leaves \(chosen) the choice") { plans == 1 && Settings.agent == chosen }
+        launcher.scripted = nil
+
+        (Settings.editor, Settings.terminal) = (zed.id, ghostty.id)
+        launcher.apps = [editor, terminal]
+        let page = Page(HabitPickers(showsAgent: true))
+        await pause()
+        let words = page.said()
+        for (gone, used) in [(zed.name, editor.known.name), (ghostty.name, terminal.known.name)] {
+            await check("choices: \(gone) is gone, and it says so: \(words)") { words.contains("\(gone) wasn't found, so \(used) is used until it is back") }
+        }
+        await check("choices: and both stay the choice") { Settings.editor == zed.id && Settings.terminal == ghostty.id }
+        // Somebody picks what is there.
+        let menus = page.controls(NSPopUpButton.self)
+        for (what, name) in [("editor", editor.known.name), ("terminal", terminal.known.name), ("agent", other)] {
+            if let menu = menus.first(where: { $0.itemTitles.contains(name) }), let item = menu.itemTitles.firstIndex(of: name) { menu.menu?.performActionForItem(at: item) }
+            await pause()
+            await check("choices: picking another \(what) is a choice") { (what == "editor" ? Settings.editor == editor.known.id : what == "terminal" ? Settings.terminal == terminal.known.id : Settings.agent == other) }
+        }
+        await check("choices: and then nothing is said") { !page.said().contains("wasn't found") }
+        launcher.apps = apps
+        agents.found = usual
+        (Settings.editor, Settings.terminal, Settings.agent) = (nil, nil, nil)
+    }
+
+    private static func recentFolders() async {
+        let before = Settings.habits
+        Settings.habits = .init()
+        // SwiftUI draws the button itself, so it is judged by looking the same as in a Settings window opened now.
+        let page = Page(RecentFolders())
+        await pause()
+        let empty = page.drawn()
+        for (what, visits) in [("a folder visited while Settings is open can be forgotten", true), ("and not twice", false)] {
+            if visits { Settings.habits.visit("/tmp") } else { Settings.habits = .init() }
+            await pause()
+            let fresh = Page(RecentFolders())
+            await pause()
+            await check("recent folders: \(what)") { !page.drawn().isEmpty && page.drawn() == fresh.drawn() && (page.drawn() == empty) != visits }
+        }
+        Settings.habits = before
+    }
+}
+#endif

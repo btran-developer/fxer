@@ -6,8 +6,8 @@ import SwiftUI
 struct HabitPickers: View {
     var showsAgent = false
     @State private var returnRenames = Settings.returnRenames
-    @State private var editor = Launcher.shared.preferred(.editor)?.known.id ?? ""
-    @State private var terminal = Launcher.shared.preferred(.terminal)?.known.id ?? ""
+    @State private var editor = Launcher.shared.choice(.editor)
+    @State private var terminal = Launcher.shared.choice(.terminal)
 
     var body: some View {
         Form {
@@ -17,22 +17,31 @@ struct HabitPickers: View {
             }
             .pickerStyle(.radioGroup)
             Text("F2 always renames, and ⌘O and ⌘↓ always open.").font(.callout).foregroundStyle(Theme.quiet)
-            picker("Editor", .editor, "⇧⌘E", $editor).padding(.top, 6)
-            picker("Terminal", .terminal, "⇧⌘T", $terminal)
+            ChoicePicker(title: "Editor  ⇧⌘E", choice: editor) { Settings.editor = $0; look() }.padding(.top, 6)
+            ChoicePicker(title: "Terminal  ⇧⌘T", choice: terminal) { Settings.terminal = $0; look() }
             if showsAgent { AgentSettings() }
         }
         .onChange(of: returnRenames) { Settings.returnRenames = returnRenames }
-        .onChange(of: editor) { Settings.editor = editor }
-        .onChange(of: terminal) { Settings.terminal = terminal }
+        .onReceive(NotificationCenter.default.publisher(for: Launcher.didChange)) { _ in look() }
     }
 
-    private func picker(_ title: String, _ role: KnownApp.Role, _ keys: String, _ choice: Binding<String>) -> some View {
-        Picker("\(title)  \(keys)", selection: choice) {
-            let apps = Launcher.shared.apps(role)
-            if apps.isEmpty { Text("None found").tag("") }
-            ForEach(apps, id: \.known.id) { Text($0.known.name).tag($0.known.id) }
+    private func look() { (editor, terminal) = (Launcher.shared.choice(.editor), Launcher.shared.choice(.terminal)) }
+}
+
+/// Saves only what somebody picks here, and says when something else is used.
+struct ChoicePicker: View {
+    let title: String
+    let choice: Choice
+    var isLooking = false
+    let pick: (String) -> Void
+
+    var body: some View {
+        Picker(title, selection: Binding(get: { choice.picked }, set: { if !$0.isEmpty { pick($0) } })) {
+            if choice.options.isEmpty { Text("None found").tag("") }
+            ForEach(choice.options) { Text($0.name).tag($0.id) }
         }
         .fixedSize()
+        if !isLooking, let words = choice.words { Text(words).font(.callout).fixedSize(horizontal: false, vertical: true) }
     }
 }
 
@@ -61,9 +70,23 @@ struct SceneryPicker: View {
     }
 }
 
-private struct SettingsView: View {
+struct RecentFolders: View {
     @State private var rememberedFolders = !Settings.habits.ranked().isEmpty
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("Recent folders")
+                Spacer()
+                Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders).tint(Color(nsColor: Theme.accentLine))
+            }
+            Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(Theme.quiet)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Settings.habitsDidChange)) { _ in rememberedFolders = !Settings.habits.ranked().isEmpty }
+    }
+}
+
+private struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SceneryPicker()
@@ -75,14 +98,7 @@ private struct SettingsView: View {
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             KeptList()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text("Recent folders")
-                    Spacer()
-                    Button("Forget") { Settings.habits = .init(); rememberedFolders = false }.disabled(!rememberedFolders).tint(Color(nsColor: Theme.accentLine))
-                }
-                Text("⌘K lists the folders you use most. The list stays on this Mac.").font(.callout).foregroundStyle(Theme.quiet)
-            }
+            RecentFolders()
         }
         .padding(24)
         .frame(width: 500)

@@ -111,8 +111,9 @@ enum Settings {
     static var habits: FolderHabits = {
         UserDefaults.standard.data(forKey: "folderHabits").flatMap { try? JSONDecoder().decode(FolderHabits.self, from: $0) } ?? FolderHabits()
     }() {
-        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(habits), forKey: "folderHabits") } }
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(habits), forKey: "folderHabits") }; NotificationCenter.default.post(name: habitsDidChange, object: nil) }
     }
+    static let habitsDidChange = Notification.Name("Settings.habitsDidChange")
 
     /// Windows and tabs to open again.
     static var session: SavedSession? {

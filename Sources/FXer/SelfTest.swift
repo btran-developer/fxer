@@ -160,9 +160,7 @@ enum SelfTest {
         await daily(browser, root)
         await manual(browser)
         await newer(browser, root, bin)
-        await SkyCheck.run(browser, in: root)
-        checks += SkyCheck.checks
-        failures += SkyCheck.failures
+        // The sky has a step of its own, which needs no screen: sky-check.sh.
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0

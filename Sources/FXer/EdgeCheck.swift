@@ -36,6 +36,10 @@ enum EdgeCheck {
         setlinebuf(stdout)
         let area = NSScreen.main!.visibleFrame
         let start = NSRect(x: area.minX + 300, y: area.minY + 250, width: 1000, height: 640)
+        // What the checks need besides, in a place of its own: written into `folder`, it made the second run another one than the first.
+        let made = NSTemporaryDirectory() + "fxer-edges-" + UUID().uuidString
+        for name in ["some", "empty"] { try? FileManager.default.createDirectory(atPath: made + "/" + name, withIntermediateDirectories: true) }
+        for i in 1...60 { FileManager.default.createFile(atPath: made + "/some/file\(i).txt", contents: nil) }
         for kind in ["list", "columns", "icons", "list with preview", "all buttons and preview"] {
             Settings.showsPreview = kind.hasSuffix("preview")
             let browser = BrowserWindowController(path: folder, style: kind == "columns" ? .columns : kind == "icons" ? .icons : .list)
@@ -54,15 +58,32 @@ enum EdgeCheck {
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))
             if kind == "columns" {
-                browser.model.open(folder + "/some")
-                try? await Task.sleep(for: .milliseconds(600))
+                await leftovers("columns, one", browser)
+                // The second column comes only from a folder that was opened in the first.
+                for path in [made, made + "/some"] {
+                    browser.model.open(path)
+                    try? await Task.sleep(for: .milliseconds(600))
+                }
             }
             await dividers(kind, window)
             await leftovers(kind, browser)
             withExtendedLifetime(browser) {}
         }
+        // Rows, no rows and no folder: whatever `folder` holds, each is tried in each view. Something else is under the pointer every time.
+        for style in FolderStyle.allCases {
+            for (name, path) in [("full", made + "/some"), ("empty", made + "/empty"), ("missing", made + "/missing")] {
+                Settings.showsPreview = false
+                let browser = BrowserWindowController(path: path, style: style)
+                browser.window!.setFrame(start, display: true)
+                try? await Task.sleep(for: .milliseconds(600))
+                let isRight = switch browser.model.phase { case .ready: browser.model.items.count == (name == "full" ? 60 : 0) && name != "missing"; case .failed: name == "missing"; default: false }
+                check("\(style), \(name) folder: it shows", isRight)
+                await leftovers("\(style), \(name) folder", browser)
+                withExtendedLifetime(browser) {}
+            }
+        }
         do {
-            let words = folder + "/some/words"
+            let words = made + "/some/words"
             try? FileManager.default.createDirectory(atPath: words, withIntermediateDirectories: true)
             try? "let words = 1\n".write(toFile: words + "/words.swift", atomically: true, encoding: .utf8)
             Settings.showsPreview = true
@@ -77,7 +98,7 @@ enum EdgeCheck {
         }
         for (kind, style) in [("Markdown", FolderStyle.list), ("Markdown in columns", .columns)] {
             Settings.showsPreview = style == .list
-            let browser = BrowserWindowController(path: makeProse(in: folder), style: style)
+            let browser = BrowserWindowController(path: makeProse(in: made), style: style)
             browser.window!.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))
             browser.list.selectForTest("tides.md")
@@ -97,6 +118,7 @@ enum EdgeCheck {
         drags("preview", panel, panel.edges, from: start)
         await pointers("preview", panel, panel.edges, from: start)
         panel.contentView = nil
+        try? FileManager.default.removeItem(atPath: made)
         print("\(count - failures) of \(count) right, with windows that were never shown")
         exit(failures == 0 ? 0 : 1)
     }
@@ -379,8 +401,10 @@ enum EdgeCheck {
                     }
                 }
                 check("\(name), height \(Int(y)): no text takes the pointer on the grip\(texts.isEmpty ? "" : ": \(texts.sorted().prefix(3)), \(texts.count) places")", texts.isEmpty)
-                move(line.x() + 200 * (line.x() > 500 ? -1 : 1), y)
-                check("\(name), height \(Int(y)): no arrows far away", !shows())
+                // Another divider may be right there, with arrows of its own.
+                let far = [200, 170, 230].map { line.x() + $0 * (line.x() > 500 ? -1 : 1) }.first { !(hit($0, y) is any Dividing) }
+                if let far { move(far, y) }
+                check("\(name), height \(Int(y)): no arrows far away", far != nil && !shows())
                 for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar {
                     let before = line.width(), x = line.x()
                     move(x + offset, y)
@@ -662,11 +686,20 @@ enum EdgeCheck {
             let frame = window.contentView!.superview!, x = line.x()
             return stride(from: CGFloat(-14), through: 14, by: 0.5).filter { frame.hitTest(frame.convert(NSPoint(x: x + $0, y: 200), from: nil)) === line.view }
         }
+        /// A scroll bar keeps its clicks, as in `dividers`.
+        func barsBeside(_ line: Line) -> Int {
+            let frame = window.contentView!.superview!, x = line.x()
+            return stride(from: CGFloat(-4.5), through: 4, by: 0.5).count { frame.hitTest(frame.convert(NSPoint(x: x + $0, y: 200), from: nil)) is NSScroller }
+        }
         for line in lines(in: window) {
-            for side in [1, -1] as [CGFloat] {
+            // What lies beside a divider is often the same in another view: the places on the left, the list beside them with one file more or less,
+            // and the preview with nothing in it.
+            if kind == "Markdown", line.name == "sidebar" { continue }
+            let sides: [CGFloat] = (kind == "icons" || kind == "columns") && line.name == "sidebar" ? [1] : kind == "icons" && line.name == "preview" ? [-1] : [1, -1]
+            for side in sides {
                 for isSlow in [true, false] {
-                    let grip = reach(of: line)
-                    check("\(kind), \(line.name): the grip is nine points wide", grip.count == 18)
+                    let grip = reach(of: line), bars = barsBeside(line)
+                    check("\(kind), \(line.name): the grip is nine points wide", grip.count + bars == 18 && bars <= 2)
                     for offset in [grip.first, 0, grip.last].compactMap({ $0 }) {
                         let name = "\(kind), \(line.name), taken at \(offset), then \(isSlow ? "slowly" : "in one jump") to the \(side > 0 ? "right" : "left")"
                         let y: CGFloat = 200, x = line.x()

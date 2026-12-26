@@ -9,8 +9,9 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
-  names of steps run only those. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
-- `scripts/release.sh` builds the app to install, only from what passed all of `scripts/check.sh` unchanged, and tags it.
+  names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
+- `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
+  Install only when its owner says so: keep the app that was there as a backup, then tag the commit `vVERSION`.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.
 - Use the scripts, not bare `swift build`: with only the Command Line Tools, SwiftPM's default build system
@@ -28,6 +29,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `Compression` and `Extraction` run macOS's `tar` through `ToolRun`; `ArchiveFormat` recognises an archive by its bytes.
 - `Sources/FXCore/Info`: what Get Info shows: `ItemInfo` (at once), `FolderContents` (counted), `Checksum` (on request). `Preview/Thumbnails` is for the icon view.
 - `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
+  `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
 - `Sources/FXCore/Keeping`: Since You Looked. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
@@ -52,7 +54,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

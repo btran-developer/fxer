@@ -34,8 +34,14 @@ final class Launcher {
 
     /// The one chosen in Settings, or else the best one installed.
     func preferred(_ role: KnownApp.Role) -> App? {
+        let used = choice(role).used?.id
+        return apps(role).first { $0.known.id == used }
+    }
+
+    func choice(_ role: KnownApp.Role) -> Choice {
         let chosen = role == .editor ? Settings.editor : Settings.terminal
-        return apps(role).first { $0.known.id == chosen } ?? apps(role).first
+        func option(_ app: KnownApp) -> Choice.Option { .init(id: app.id, name: app.name) }
+        return Choice(found: apps(role).map { option($0.known) }, chosen: KnownApp.all.first { $0.id == chosen }.map(option))
     }
 
     /// Returns what went wrong, if anything.

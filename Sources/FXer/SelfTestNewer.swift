@@ -320,8 +320,11 @@ extension SelfTest {
         await handingOver(browser, work)
         await sinceLooked(browser, work)
         await quickArrows(browser, work)
-        await toolbars(browser, work)
-        await scenery()
+        // The same with or without a screen, so only once. In full screen the toolbar is another one: see `SelfTest`.
+        if browser.window?.isVisible != true {
+            await toolbars(browser, work)
+            await settings(browser)
+        }
     }
 
     /// What `fxer selection` reads, and what goes to agents over the clipboard.

@@ -47,6 +47,7 @@ enum DevTools {
             return false
         }
         guard let folder = value("--folder") else { fail("--folder is missing") }
+        if ProcessInfo.processInfo.environment["FXER_UNSEEN"] != nil { hideWindows() }
 
         Settings.isEphemeral = true
         Motion.isStill = output != nil
@@ -96,6 +97,15 @@ enum DevTools {
             exit(0)
         }
         return true
+    }
+
+    /// Nobody sees them, and clicks go through. Set again each time before anything is drawn, so that it holds for every window, whoever makes it.
+    private static func hideWindows() {
+        NSApp.setActivationPolicy(.accessory)
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, -1000) { _, _ in
+            MainActor.assumeIsolated { for window in NSApp.windows where window.alphaValue != 0 { (window.alphaValue, window.ignoresMouseEvents) = (0, true) } }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }
 
     private static func snapshot(_ folder: String, to output: String, select: String?) async {

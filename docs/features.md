@@ -165,6 +165,8 @@ Open them with ⌘,
 | AI agent | The first one found, then the one used last |
 | Recent folders | Remembered, on this Mac only. **Forget** clears them |
 
+If the editor, terminal or agent you chose can’t be found, FXer uses another and says so in Settings. Your choice is kept.
+
 The choices for Return, editor and terminal are also on the screen under Help ▸ Welcome to FXer.
 
 ## The weather, in short

@@ -2,35 +2,44 @@
 # Every check there is, in one command. A release needs a full pass of exactly what is released: scripts/release.sh asks for it.
 #
 #   scripts/check.sh                  everything. The Mac must be unlocked and left alone: the real pointer and keyboard are used
-#   scripts/check.sh --without-screen what needs neither. Windows may show for a moment. Doesn't count for a release
-#   scripts/check.sh unit edges       only these steps. Doesn't count for a release
+#   scripts/check.sh --without-screen what needs neither. Its windows can't be seen, except those of the last release for the pictures
+#   scripts/check.sh --left           what has not passed yet on exactly this version, so that the screen is needed only for what needs it
+#   scripts/check.sh --missing        runs nothing: names what --left would run
+#   scripts/check.sh unit edges       only these steps
 #   scripts/check.sh --accept         also notes the new numbers of checks in scripts/checks.txt, after some were added or taken away on purpose
+#
+# Each step that passes is noted for the version it passed on, and a release needs all of them for one version, whenever they ran.
+# The numbers in scripts/checks.txt are not part of the version: noting them after a run doesn't undo it.
 #
 # A step fails when it ends badly, when it prints FAIL, or when it made fewer checks than scripts/checks.txt says:
 # a part of a test that quietly leaves out half of itself looks like a pass otherwise.
 source "$(dirname "$0")/env.sh"
 
 ALL=(unit manual hidden edges sky pace pictures screen edges-on-screen)
-STEPS=() ACCEPT=no FULL=yes
+STEPS=() ACCEPT=no
+EXPECTED=scripts/checks.txt
+LOGS=.build-check
+TREE="$(scripts/release.sh --tree)"
+left() { for step in "${ALL[@]}"; do [[ "$TREE" != changed && "$(cat "$LOGS/passed/$step" 2>/dev/null)" == "$TREE" ]] || echo "$step"; done; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --without-screen) STEPS=(unit manual hidden edges sky pace pictures); FULL=no ;;
+    --without-screen) STEPS=(unit manual hidden edges sky pace pictures) ;;
+    --left) STEPS=($(left)); if [[ ${#STEPS[@]} -eq 0 ]]; then echo "everything has passed on this version"; exit; fi ;;
+    --missing) left; exit ;;
     --accept) ACCEPT=yes ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
-    *) [[ " ${ALL[*]} " == *" $1 "* ]] || { echo "no such step: $1. There are: ${ALL[*]}" >&2; exit 2; }; STEPS+=("$1"); FULL=no ;;
+    *) [[ " ${ALL[*]} " == *" $1 "* ]] || { echo "no such step: $1. There are: ${ALL[*]}" >&2; exit 2; }; STEPS+=("$1") ;;
   esac
   shift
 done
 if [[ ${#STEPS[@]} -eq 0 ]]; then STEPS=("${ALL[@]}"); fi
 
-EXPECTED=scripts/checks.txt
-LOGS=.build-check
-mkdir -p "$LOGS"
-if [[ "$FULL" == yes ]]; then rm -f "$LOGS/passed"; fi
-TREE="$(scripts/release.sh --tree)"
+mkdir -p "$LOGS/passed"
 DIR="$(mktemp -d /private/tmp/fxer-check.XXXXXX)"
 trap 'rm -rf "$DIR"' EXIT
 
+# Every window clear as air, so that somebody can go on working.
+unseen() { FXER_UNSEEN=1 "$@"; }
 app() { ".build-ui/$APP_NAME.app/Contents/MacOS/FXer" "$@"; }
 
 # Something to show at the edges: rows, and a folder in a folder for the columns.
@@ -55,11 +64,16 @@ run() {
     manual) scripts/check-manual.sh ;;
     hidden) scripts/ui-test.sh --without-keyboard ;;
     edges) scripts/build.sh --debug --out .build-ui && app --edges --folder "$(edges_folder hidden)" ;;
-    sky) scripts/sky-check.sh ;;
-    pace) scripts/bench.sh | limits ;;
-    pictures) scripts/pictures.sh ;;
+    sky) unseen scripts/sky-check.sh ;;
+    pace) unseen scripts/bench.sh | limits ;;
+    pictures) unseen scripts/pictures.sh ;;
     screen) scripts/ui-test.sh ;;
-    edges-on-screen) scripts/build.sh --debug --out .build-ui && app --edges-on-screen --folder "$(edges_folder screen)" ;;
+    edges-on-screen)
+      scripts/build.sh --debug --out .build-ui
+      # Through `open`, because macOS lets only apps started that way come to the front. How it ended is then known by its last line alone.
+      open -n -W --stdout "$DIR/pointer" --stderr "$DIR/pointer" ".build-ui/$APP_NAME.app" --args --edges-on-screen --folder "$(edges_folder screen)" -ApplePersistenceIgnoreState YES
+      cat "$DIR/pointer"
+      tail -1 "$DIR/pointer" | awk '$1 != $3 || !/right, with the real pointer/ { exit 1 }' ;;
   esac
 }
 
@@ -86,6 +100,8 @@ for step in "${STEPS[@]}"; do
   elif [[ $made -eq 0 ]]; then state=FAIL why="nothing was checked"
   fi
   printf '%-5s %-16s %5s checks  %4s s  %s\n' "$state" "$step" "$made" "$((SECONDS - began))" "$why"
+  # Whoever changes something while a step runs has tested neither the one nor the other. Fewer checks than noted are never enough for a release.
+  if [[ $state == ok && $made -ge $least && "$TREE" != changed && "$(scripts/release.sh --tree)" == "$TREE" ]]; then echo "$TREE" > "$LOGS/passed/$step"; else rm -f "$LOGS/passed/$step"; fi
   if [[ $state == FAIL ]]; then
     wrong=$((wrong + 1))
     awk '/^FAIL|error:|recorded an issue|STOPPED|unbound/ && !seen[$0]++ && ++n <= 20 { print "        " $0 }' "$log"
@@ -100,8 +116,6 @@ done
 if [[ $wrong -gt 0 ]]; then echo "$wrong of ${#STEPS[@]} steps failed"; exit 1; fi
 echo "all ${#STEPS[@]} steps passed"
 if grep -qE '^CHANGED|^NEW' "$LOGS/pictures.log" 2>/dev/null && [[ " ${STEPS[*]} " == *" pictures "* ]]; then echo "look at what changed on the pictures: $LOGS/pictures.log"; fi
-if [[ "$FULL" == no ]]; then exit; fi
-# What was tested must be what is released, also while the checks were running.
-if [[ "$TREE" == changed || "$(scripts/release.sh --tree)" != "$TREE" ]]; then echo "not noted for a release: commit everything first"; exit; fi
-echo "$TREE" > "$LOGS/passed"
-echo "noted: this version may be released with scripts/release.sh"
+if [[ "$TREE" == changed ]]; then echo "not noted for a release: commit everything first"; exit; fi
+rest="$(left | tr '\n' ' ')"
+if [[ -n "$rest" ]]; then echo "still needed for a release of this version: $rest"; else echo "this version may be released with scripts/release.sh"; fi

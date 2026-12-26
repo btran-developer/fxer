@@ -1,8 +1,6 @@
 #if DEBUG || FXER_TOOLS
 import AppKit
 import FXCore
-import SwiftUI
-import Vision
 
 /// Every button in every toolbar: it is grey only when what it does can't be done, and a click on what AppKit made of it does it.
 extension SelfTest {
@@ -142,61 +140,6 @@ extension SelfTest {
         press("forward")
         await check("toolbar: forward in the manual") { manual.here == second && !isOn("forward") }
         if CommandLine.arguments.contains("--without-keyboard") { for (name, control) in controls(window).sorted(by: { $0.key < $1.key }) { print("     \(name): \(Swift.type(of: control)) at \(control.convert(control.bounds, to: nil))") } }
-    }
-
-    /// The sentence below the choice, in a window that is never shown. Picked with the control itself, because that is where it went stale.
-    static func scenery() async {
-        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
-        let before = Settings.scenery, realMac = Settings.macDisplay, host = NSHostingView(rootView: SceneryPicker().frame(width: 452))
-        Settings.scenery = .full
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        /// Read from the picture, because SwiftUI tells its words to nobody else here.
-        func said() -> String {
-            host.layoutSubtreeIfNeeded()
-            let size = NSSize(width: host.bounds.width * 3, height: host.bounds.height * 3)
-            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width), pixelsHigh: Int(size.height), bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return "" }
-            bitmap.size = host.bounds.size
-            host.cacheDisplay(in: host.bounds, to: bitmap)
-            // On paper of its own: with nothing behind it, black words were lost.
-            guard let drawn = bitmap.cgImage, let paper = CGContext(data: nil, width: drawn.width, height: drawn.height, bitsPerComponent: 8, bytesPerRow: 0,
-                                                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return "" }
-            let place = CGRect(origin: .zero, size: size)
-            paper.setFillColor(.white)
-            paper.fill(place)
-            paper.draw(drawn, in: place)
-            guard let picture = paper.makeImage() else { return "" }
-            let request = VNRecognizeTextRequest()
-            try? VNImageRequestHandler(cgImage: picture).perform([request])
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
-        }
-        try? await Task.sleep(for: .milliseconds(300))
-        guard let control = all(host).compactMap({ $0 as? NSSegmentedControl }).first else { _ = await check("scenery: there is a choice: \(all(host).map { "\(Swift.type(of: $0))" })") { false }; return }
-        for (index, scenery) in [(2, Scenery.off), (0, .full), (1, .soft), (2, .off), (1, .soft), (0, .full)] {
-            control.selectedSegment = index
-            control.sendAction(control.action, to: control.target)
-            try? await Task.sleep(for: .milliseconds(150))
-            let words = said()
-            await check("scenery: \(scenery) is chosen, and it says: \(words)") { Settings.scenery == scenery && words.contains(scenery.words.dropLast()) && !words.contains("Not showing") && !words.contains("for now") }
-        }
-        // The Mac's settings change while the window is open.
-        for mac in [MacDisplay(reducesTransparency: true), .init(reducesTransparency: true, increasesContrast: true), .init(increasesContrast: true), .init()] {
-            Settings.macDisplay = { mac }
-            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-            try? await Task.sleep(for: .milliseconds(150))
-            var words = said()
-            for _ in 0..<20 where words.contains("Not showing") != mac.hidesSky { try? await Task.sleep(for: .milliseconds(50)); words = said() }
-            await check("scenery: the Mac's own settings are named as soon as they change: \(words)") {
-                Settings.shownScenery == (mac.hidesSky ? .off : .full) && words.contains(Scenery.full.words) && words.contains("Not showing") == mac.hidesSky
-                    && words.contains("Reduce transparency") == mac.reducesTransparency && words.contains("Increase contrast") == mac.increasesContrast
-            }
-        }
-        Settings.macDisplay = realMac
-        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        Settings.scenery = before
-        window.contentView = nil
     }
 }
 #endif

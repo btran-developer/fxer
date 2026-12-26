@@ -498,18 +498,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         }
     }
 
-    @objc func openAgent(_ sender: Any?) { if let agent = Agents.shared.preferred { start(agent) } }
+    @objc func openAgent(_ sender: Any?) { if let agent = Agents.shared.preferred { start(agent, isChoice: !Agents.shared.choice.isMissing) } }
 
     @objc func openInAgent(_ sender: NSMenuItem) {
-        if let agent = Agents.shared.found.first(where: { $0.agent.name == sender.representedObject as? String }) { start(agent) }
+        if let agent = Agents.shared.found.first(where: { $0.agent.name == sender.representedObject as? String }) { start(agent, isChoice: true) }
     }
 
-    private func start(_ agent: Agent.Installed) {
+    /// What only stands in for a missing agent doesn't become the choice.
+    private func start(_ agent: Agent.Installed, isChoice: Bool) {
         guard let app = Launcher.shared.preferred(.terminal), let window else { return }
         let folder = agentFolder, name = agent.agent.name
         Task {
             guard await Agents.shared.isWanted(agent.agent, in: window) else { return }
-            Settings.agent = name
+            if isChoice { Settings.agent = name }
             switch await Launcher.shared.start(agent, in: folder, with: app) {
             case .started: list.pathBar.flash("\(name) started in \(app.known.name)")
             case .failed(let problem): report("\(name) could not be started.", detail: problem)
