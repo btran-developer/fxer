@@ -75,7 +75,15 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
     public func place(in lines: [Line]) -> Int? {
         guard let start = quote.first else { return nil }
         func number(_ line: Line) -> Int? { isAboutRemoved ? (line.new == nil ? line.old : nil) : line.new }
-        return lines.indices.filter { lines[$0].text == start && number(lines[$0]) != nil }.min { abs(number(lines[$0])! - first) < abs(number(lines[$1])! - first) }
+        return lines.indices.filter { Self.isSame(lines[$0].text, start) && number(lines[$0]) != nil }.min { abs(number(lines[$0])! - first) < abs(number(lines[$1])! - first) }
+    }
+
+    /// The preview cuts very long lines, and then only the beginning is known.
+    private static func isSame(_ a: String, _ b: String) -> Bool {
+        func isBeginning(_ short: String, of long: String) -> Bool {
+            short.utf8.count > PreviewText.lineLimit && short.last == "…" && short.count == PreviewText.lineLimit + 1 && long.hasPrefix(short.dropLast())
+        }
+        return a == b || isBeginning(a, of: b) || isBeginning(b, of: a)
     }
 
     /// As in the message.

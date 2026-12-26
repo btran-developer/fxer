@@ -59,7 +59,9 @@ public struct AgentSkill: Sendable {
     // MARK: Changing it
 
     /// Blocking. Returns what went wrong. Never over something else.
-    public func install(for agents: [Agent]) -> String? {
+    public func install(for agents: [Agent]) -> String? { install(for: agents) { try $0.write(contentsOf: Data(Self.text.utf8)) } }
+
+    func install(for agents: [Agent], write: (FileHandle) throws -> Void) -> String? {
         var problems: [String] = []
         for folder in wanted(agents) {
             let file = folder + "/SKILL.md"
@@ -68,11 +70,17 @@ public struct AgentSkill: Sendable {
             case .foreign: problems.append("Something else is at \(PathFormats.tilde(folder, home: home)), and was left alone.")
             case .older: if !Disk.writeOwn(Data(Self.text.utf8), to: file) { problems.append("\(PathFormats.tilde(file, home: home)) could not be written.") }
             case .nothing:
+                let new = sequence(first: folder) { PathTools.parent(of: $0) }.prefix { !Disk.exists($0) }
                 try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
                 // Fails when something has that name by now.
                 let made = open(file, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o644)
                 guard made >= 0 else { problems.append("\(PathFormats.tilde(file, home: home)) could not be written: \(String(cString: strerror(errno)))."); continue }
-                do { try FileHandle(fileDescriptor: made, closeOnDealloc: true).write(contentsOf: Data(Self.text.utf8)) } catch { problems.append("There is not enough space on the disk.") }
+                do { try write(FileHandle(fileDescriptor: made, closeOnDealloc: true)) } catch {
+                    // Half of it would later count as somebody else's. Folders go only when they are new and empty.
+                    unlink(file)
+                    for folder in new { rmdir(folder) }
+                    problems.append("\(PathFormats.tilde(file, home: home)) could not be written. There may not be enough space on the disk.")
+                }
             }
         }
         return problems.isEmpty ? nil : problems.joined(separator: " ")

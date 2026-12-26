@@ -49,6 +49,7 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
     private let field = NSTextField(wrappingLabelWithString: "")
     private let question = NSButton(checkboxWithTitle: "Just asking, change nothing", target: nil, action: nil)
     private let isNew: Bool
+    private let before: (text: String, isQuestion: Bool)
     /// Nil when nothing should change.
     private var answer: String?
     private var onEnd: ((String, Bool) -> Void)?
@@ -71,6 +72,7 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
 
     private init(_ comment: ReviewComment?, about lines: String, onEnd: @escaping (String, Bool) -> Void) {
         isNew = comment == nil
+        before = (comment?.text ?? "", comment?.isQuestion == true)
         self.onEnd = onEnd
         super.init(nibName: nil, bundle: nil)
         field.isEditable = true
@@ -134,7 +136,21 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
     }
 
     func popoverDidClose(_ notification: Notification) {
-        if let text = isAnswered ? answer : field.stringValue { onEnd?(text, question.state == .on) }
+        // Clicking elsewhere is no answer when nothing was typed or ticked: that would ask again, for one.
+        let isTouched = field.stringValue != before.text || (question.state == .on) != before.isQuestion
+        if let text = isAnswered ? answer : isTouched ? field.stringValue : nil { onEnd?(text, question.state == .on) }
         onEnd = nil
     }
+
+    #if DEBUG || FXER_TOOLS
+    /// What is said when the bubble closes, which a hidden window can't show. Nil when nothing should change.
+    static func forTest(_ comment: ReviewComment, typing text: String? = nil, saves: Bool) -> String? {
+        var said: String?
+        let editor = CommentEditor(comment, about: "Line") { words, _ in said = words }
+        if let text { editor.field.stringValue = text }
+        if saves { editor.save() }
+        editor.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
+        return said
+    }
+    #endif
 }

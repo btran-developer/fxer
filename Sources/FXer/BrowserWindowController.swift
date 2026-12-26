@@ -752,7 +752,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
             return reviewObstacle(to: action)
         case #selector(commentOnFile), #selector(settleComments), #selector(askAgain): return answerObstacle(to: action)
-        case #selector(commentOnLines): return commentingPreview == nil ? "Preview a text file first (⇧⌘P)" : nil
+        case #selector(commentOnLines): return commentingPreview.commentObstacle
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
@@ -929,11 +929,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         split.setPosition(split.bounds.width - max(300, split.bounds.width * 0.38), ofDividerAt: 0)
     }
 
-    /// The one in front, if a text is on show in it.
-    var commentingPreview: PreviewView? {
-        let shown = previewPanel.isVisible ? previewPanel.preview : sidePreviewItem.isCollapsed ? list.columnPreview : sidePreview
-        return shown.canComment ? shown : nil
-    }
+    /// The one in front.
+    var commentingPreview: PreviewView { previewPanel.isVisible ? previewPanel.preview : sidePreviewItem.isCollapsed ? list.columnPreview : sidePreview }
 
     private func updatePreviews() {
         let selected = list.selectedItems

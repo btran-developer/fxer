@@ -121,10 +121,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Merging two green branches can give code that doesn't build, or lose half of a change in the window's code. → **Do:** build and run every check on
   the merge itself. (1b7393e, f13a391)
 - `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
+  its own. (`AgentSkillTests`)
 - `cancellingMidwayLeavesNothing` failed once on GitHub's Mac: the task that should cancel got its turn only after 300 MB were moved, because other tests filled the pool. → **Do:** let a test that must act in the middle of something do it from a `Thread` of its own.
 - A file whose comment was settled came back as changed without a comment. The hidden check found it, the design had missed it. → **Do:** for each thing that can leave a list, ask which other list it falls into.
 - `#require(x.mutating())` doesn't compile, because the macro holds `x` in a constant. It cost two runs on GitHub. → **Do:** call it on a line of its own and give `#require` the result.
-  its own. (`AgentSkillTests`)
+- What the preview shows is not always what the file has: JSON is laid out afresh, long lines are cut. Comments took their numbers from there, and "Changed" was said of
+  lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)

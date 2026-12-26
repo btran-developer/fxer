@@ -501,6 +501,18 @@ extension SelfTest {
             return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && bar.comments.isHidden
         }
         await check("and stays visible, as one that an agent has") { view.code.marked.isEmpty && view.code.asked == [added] && bar.answers.title == "Check 1 Answer" && !bar.answers.isHidden }
+        // Beside the project, so that it isn't one of the changes there.
+        let laidOut = root + "-numbers.json"
+        FileManager.default.createFile(atPath: laidOut, contents: Data(#"{"a":1,"b":2}"#.utf8))
+        view.show(FolderReader.item(at: laidOut), in: nil, reviewed: PathTools.parent(of: root))
+        await check("JSON laid out for reading takes no comments on lines, and says why") {
+            guard case .text(let text, _) = view.content else { return false }
+            return text.lineCount == 4 && !view.canComment && view.commentObstacle?.contains("Comment on File") == true && view.code.numbers.toolTip == view.commentObstacle && !view.fileComment.isHidden
+        }
+        if let old = ReviewComment(path: "a", text: "As before") {
+            await check("clicking beside the bubble says nothing when nothing was typed") { CommentEditor.forTest(old, saves: false) == nil && CommentEditor.forTest(old, typing: "Other", saves: false) == "Other" }
+            await check("Return does, with the same words too") { CommentEditor.forTest(old, saves: true) == "As before" }
+        }
         view.stop()
         await answers(browser, root)
     }

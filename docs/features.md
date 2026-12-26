@@ -37,8 +37,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
 | Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
-| Comments | On lines only in text, on a whole file always. Copying the last ones once more works until you copy new ones |
-| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, and for text over 20 MB |
+| Comments | On lines only in text, on a whole file always. Not on lines where FXer shows other lines than the file has, as in JSON formatted for reading; its differences take them. Copying the last ones once more works until you copy new ones |
+| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, for text over 20 MB, and for lines that had changed already when you copied |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |

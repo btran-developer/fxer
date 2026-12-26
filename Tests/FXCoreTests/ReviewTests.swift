@@ -151,6 +151,25 @@ import Testing
         #expect(try answer("a {\n}\nb", "@@ -1,3 +1,3 @@\n+}\n a {\n-}\n b\n", 2...2).state == .changed)
     }
 
+    /// The preview cuts such a line, so a comment knows only its beginning.
+    @Test func aLineThatWasCut() throws {
+        let long = String(repeating: "x", count: 3000), before = "\(long)\nb\nc\nd"
+        let cut = ReviewComment.Line.all(in: PreviewText(before, language: .plain).text)[0]
+        let comment = try #require(ReviewComment(path: "a", lines: [cut], text: "x"))
+        #expect(comment.quote[0].count == 2001)
+        let all = ReviewComment.Line.all(in: before)
+        #expect(Answer.place(of: comment, in: Diff.parse("@@ -4 +4 @@\n-d\n+D\n"), before: all) == .init(state: .same, line: 1))
+        #expect(Answer.place(of: comment, in: Diff.parse("@@ -1 +1 @@\n-\(long)\n+\(long)y\n"), before: all).state == .changed)
+    }
+
+    /// "Changed" is only said of lines that were compared.
+    @Test func whatCannotBeCompared() throws {
+        let lost = try #require(ReviewComment(path: "a", lines: [.init(old: nil, new: 5, text: "not in the copy")], text: "x"))
+        #expect(Answer.place(of: lost, in: Diff.parse("@@ -5 +5 @@\n-line 5\n+LINE 5\n"), before: ReviewComment.Line.all(in: ten)) == .init(state: .unclear))
+        #expect(try answer(ten, "Binary files a and b differ\n", 5...5) == .init(state: .unclear))
+        #expect(!Answer.State.unclear.isChange)
+    }
+
     @Test func removedLines() throws {
         #expect(try answer(ten, "@@ -3,1 +3,2 @@\n line 3\n+let gone = 4\n", 4...4, removed: true) == .init(state: .back, rows: 2...2, line: 4))
         #expect(try answer(ten, "@@ -3,1 +3,2 @@\n line 3\n+other\n", 4...4, removed: true) == .init(state: .same))
