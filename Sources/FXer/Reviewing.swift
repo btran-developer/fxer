@@ -1,0 +1,89 @@
+import AppKit
+import FXCore
+
+/// Review Changes: what is new since somebody last looked, to keep or to discard, file by file. The window's part of it; see `Looking` for the rest.
+extension BrowserWindowController {
+    @objc func toggleLooked(_ sender: Any?) {
+        if model.changes?.scope == .sinceLooked { model.endChanges() } else { model.showChanges(.sinceLooked) }
+        window?.makeFirstResponder(list.keyboardView)
+    }
+
+    @objc func keepTrack(_ sender: Any?) {
+        let root = model.lookedRoot
+        Task { if let problem = await Looking.shared.keep(root) { report("FXer can’t track changes in “\(PathTools.name(of: root))”.", detail: problem) } }
+        if model.changes?.scope != .sinceLooked { model.showChanges(.sinceLooked) }
+    }
+
+    @objc func stopKeepingTrack(_ sender: Any?) {
+        guard let folder = model.kept, let window else { return }
+        Task { await Looking.shared.stop(folder, in: window) }
+    }
+
+    /// Before an agent starts in a project, so that nobody has to think of it. Returns whether that began just now.
+    /// Whatever stands in the way, such as a folder that is too large, is no reason to keep the agent from starting.
+    func trackForAgent(in folder: String) async -> Bool {
+        guard Settings.tracksAgents, let project = try? await ProjectInfo.find(at: folder) else { return false }
+        // One that is kept already covers everything in it, except other worktrees.
+        guard project.checkout == .worktree || Looking.shared.folder(around: project.root) == nil else { return false }
+        return await Looking.shared.keepSoon(project.root)
+    }
+
+    /// The selected files that differ from what was last kept. In an ordinary list, too: a file can be discarded wherever somebody finds it.
+    /// Empty when only some of them do.
+    private var selectedForReview: [ChangedFile] {
+        let selected = list.selectedItems
+        if model.changes?.scope == .sinceLooked { return selected.compactMap(\.change) }
+        guard !selected.isEmpty, let kept = model.kept, let look = kept.look else { return [] }
+        let paths = Set(selected.map { PathFormats.relative($0.path, to: kept.root) ?? "" })
+        let found = look.changes.filter { paths.contains($0.path) }
+        return found.count == paths.count ? found : []
+    }
+
+    func reviewObstacle(to action: Selector) -> String? {
+        if action == #selector(markAllSeen) {
+            return model.changes?.scope != .sinceLooked ? "Only in Review Changes (⌥⌘G)" : model.items.isEmpty ? "Nothing to review" : nil
+        }
+        guard !list.selectedItems.isEmpty else { return "Nothing selected" }
+        guard let root = model.kept?.root else { return "FXer doesn’t track this folder" }
+        let changes = selectedForReview
+        if changes.isEmpty { return "Nothing to review here" }
+        return action == #selector(putBack) && changes.contains { KeptItem($0, in: root) == nil } ? "FXer has no earlier copy of this" : nil
+    }
+
+    @objc func markSeen(_ sender: Any?) { mark(selectedForReview) }
+
+    /// What is on show. A file that changed just now stays in the list.
+    @objc func markAllSeen(_ sender: Any?) { mark(model.changes?.scope == .sinceLooked ? model.items.compactMap(\.change) : []) }
+
+    private func mark(_ changes: [ChangedFile]) {
+        guard let kept = model.kept, !changes.isEmpty else { return }
+        let isReview = model.changes?.scope == .sinceLooked
+        if isReview { model.selectNext(after: Set(list.selectedItems.map(\.key))) }
+        Task {
+            guard let count = await kept.markSeen(changes) else { return report("FXer could not note what you kept.", detail: "There may not be enough space on the disk. Everything is still listed.") }
+            if count < changes.count {
+                model.selectNext(after: [])
+                list.pathBar.flash("\(changes.count - count) changed again, and still to review")
+            } else if !isReview {
+                list.pathBar.flash(count == 1 ? "Change kept" : "\(count) changes kept", isGood: true)
+            }
+        }
+    }
+
+    @objc func takeBackSeen(_ sender: Any?) {
+        guard let kept = model.kept else { return }
+        Task { if !(await kept.takeBackMark()) { NSSound.beep() } }
+    }
+
+    @objc func putBack(_ sender: Any?) {
+        guard let kept = model.kept else { return }
+        let items = selectedForReview.compactMap { KeptItem($0, in: kept.root) }
+        guard !items.isEmpty else { return }
+        if model.changes?.scope == .sinceLooked { model.selectNext(after: Set(list.selectedItems.map(\.key))) }
+        run(.putBack(items)) { [weak self] outcome in
+            kept.refresh()
+            if !outcome.failures.isEmpty || outcome.wasCancelled { self?.model.selectNext(after: []) }
+            if outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash(items.count == 1 ? "Change discarded. ⌘Z brings it back" : "\(items.count) changes discarded. ⌘Z brings them back", isGood: true) }
+        }
+    }
+}

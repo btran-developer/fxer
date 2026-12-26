@@ -49,7 +49,7 @@ If there is nothing to undo at all, your Mac may have restarted. Undo doesn’t 
 
 Open a new terminal window first, because an open one doesn’t notice the new command.
 
-If Settings says that no folder of yours is on the shell’s PATH, make the folder `~/.local/bin`, add it to PATH in your shell’s settings, and click **Set Up…** again.
+If Settings says that no folder of yours is on the shell’s PATH, make the folder `~/.local/bin`, add it to PATH in your shell’s settings, and click **Connect** again. An agent that you start with ⌃⌘A finds the command even without that.
 
 ## No editor or terminal found
 <!-- find: missing editor, not listed, open in empty -->

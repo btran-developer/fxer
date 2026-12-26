@@ -94,7 +94,7 @@ private struct SettingsView: View {
             HabitPickers(showsAgent: true)
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             ViewerToggle()
-            CommandInstaller()
+            AgentConnector()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             KeptList()
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)

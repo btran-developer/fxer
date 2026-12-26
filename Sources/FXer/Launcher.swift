@@ -85,7 +85,7 @@ final class Launcher {
     /// Only ever for an agent somebody picked.
     func start(_ agent: Agent.Installed, in folder: String, with app: App) async -> RunResult {
         do {
-            switch try agent.start(in: folder, terminal: app.known, app: app.path, shell: Self.loginShell) {
+            switch try agent.start(in: folder, terminal: app.known, app: app.path, shell: Self.loginShell, tools: Bundle.main.resourcePath) {
             case .copy: return .copyInstead
             case .launch(let plan):
                 if let scripted { scripted(plan); return .started }

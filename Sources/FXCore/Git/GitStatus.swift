@@ -60,7 +60,7 @@ public struct ChangedFile: Sendable, Hashable {
     public let original: String?
     public let kind: ChangeKind
     public let section: ChangeSection
-    /// Only in Since You Looked.
+    /// Only in Review Changes.
     public var kept: KeptState?
 }
 

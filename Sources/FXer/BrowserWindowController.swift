@@ -85,7 +85,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
                 defer { FileClipboard.shared.endCut() }
                 return FileClipboard.shared.isCut || self?.list.endFilter() == true
             }
-            table.menu = MainMenu.context()
+            table.menu = MainMenu.context(for: self)
         }
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
         palette.onTopic = { ManualWindowController.show($0) }
@@ -186,7 +186,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         return PathTools.isFolder(path) ? PathTools.normalize(path) : nil
     }
 
-    private func report(_ text: String, detail: String) {
+    func report(_ text: String, detail: String) {
         if let scripted = OperationCenter.shared.scriptedReport { return scripted(text + "\n" + detail) }
         guard let window else { return }
         let alert = NSAlert()
@@ -285,58 +285,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         guard let project = model.project else { return }
         if model.changes != nil, model.changes?.scope != .sinceLooked { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
         window?.makeFirstResponder(list.keyboardView)
-    }
-
-    // MARK: Since you looked
-
-    @objc func toggleLooked(_ sender: Any?) {
-        if model.changes?.scope == .sinceLooked { model.endChanges() } else { model.showChanges(.sinceLooked) }
-        window?.makeFirstResponder(list.keyboardView)
-    }
-
-    @objc func keepTrack(_ sender: Any?) {
-        let root = model.lookedRoot
-        Task { if let problem = await Looking.shared.keep(root) { report("FXer can’t keep track of “\(PathTools.name(of: root))”.", detail: problem) } }
-        if model.changes?.scope != .sinceLooked { model.showChanges(.sinceLooked) }
-    }
-
-    @objc func stopKeepingTrack(_ sender: Any?) {
-        guard let folder = model.kept, let window else { return }
-        Task { await Looking.shared.stop(folder, in: window) }
-    }
-
-    /// The selected ones that differ from what was seen.
-    private var selectedSinceLooked: [ChangedFile] { model.changes?.scope == .sinceLooked ? list.selectedItems.compactMap(\.change) : [] }
-
-    @objc func markSeen(_ sender: Any?) { mark(selectedSinceLooked) }
-
-    /// What is on show. A file that changed just now stays in the list.
-    @objc func markAllSeen(_ sender: Any?) { mark(model.changes?.scope == .sinceLooked ? model.items.compactMap(\.change) : []) }
-
-    private func mark(_ changes: [ChangedFile]) {
-        guard let kept = model.kept, !changes.isEmpty else { return }
-        model.selectNext(after: Set(list.selectedItems.map(\.key)))
-        Task {
-            guard let count = await kept.markSeen(changes) else { return report("FXer could not note what you have seen.", detail: "There may not be enough space on the disk. Everything is still listed.") }
-            if count < changes.count { model.selectNext(after: []); list.pathBar.flash("\(changes.count - count) changed again and stay in the list") }
-        }
-    }
-
-    @objc func takeBackSeen(_ sender: Any?) {
-        guard let kept = model.kept else { return }
-        Task { if !(await kept.takeBackMark()) { NSSound.beep() } }
-    }
-
-    @objc func putBack(_ sender: Any?) {
-        guard let kept = model.kept else { return }
-        let items = selectedSinceLooked.compactMap { KeptItem($0, in: kept.root) }
-        guard !items.isEmpty else { return }
-        model.selectNext(after: Set(list.selectedItems.map(\.key)))
-        run(.putBack(items)) { [weak self] outcome in
-            kept.refresh()
-            if !outcome.failures.isEmpty || outcome.wasCancelled { self?.model.selectNext(after: []) }
-            if outcome.failures.isEmpty, !outcome.wasCancelled { self?.list.pathBar.flash(items.count == 1 ? "Put back. ⌘Z undoes it" : "\(items.count) put back. ⌘Z undoes it", isGood: true) }
-        }
     }
 
     /// The item carries the command, which its title shows in full.
@@ -475,7 +423,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// FXer hands the note over and leaves every agent's own files alone.
     @objc func copyAgentNote(_ sender: Any?) {
         FileClipboard.shared.put(text: AgentNote.text)
-        list.pathBar.flash("Copied. Paste it into your agent’s AGENTS.md or CLAUDE.md", isGood: true)
+        list.pathBar.flash("Copied. Paste it into your agent’s own instructions", isGood: true)
     }
 
     /// Answers for the Mac's own setting in the self-test.
@@ -511,8 +459,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         Task {
             guard await Agents.shared.isWanted(agent.agent, in: window) else { return }
             if isChoice { Settings.agent = name }
+            // First, because what it changes at once should be found, too.
+            let isTracked = await trackForAgent(in: folder)
             switch await Launcher.shared.start(agent, in: folder, with: app) {
-            case .started: list.pathBar.flash("\(name) started in \(app.known.name)")
+            case .started: list.pathBar.flash("\(name) started in \(app.known.name)" + (isTracked ? ". ⌥⌘G shows what it changes" : ""))
             case .failed(let problem): report("\(name) could not be started.", detail: problem)
             case .copyInstead:
                 FileClipboard.shared.put(text: agent.line)
@@ -606,7 +556,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Changing files
 
     /// Runs in the background and selects what comes out, if it landed in the folder on show.
-    private func run(_ request: Request, done: ((FileOperations.Outcome) -> Void)? = nil) {
+    func run(_ request: Request, done: ((FileOperations.Outcome) -> Void)? = nil) {
         guard let request = TrashPlace.proper(request) else { return NSSound.beep() }
         let begin = ContinuousClock.now
         OperationCenter.shared.run(request, in: window) { [weak self] outcome in
@@ -719,7 +669,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             let selected = list.selectedItems
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
         case #selector(toggleChanges): item.title = model.changes != nil && model.changes?.scope != .sinceLooked ? "Back to the Folder" : "What Changed"
-        case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Since You Looked"
+        case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Review Changes"
         case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
@@ -795,15 +745,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             let isLarger = action == #selector(enlargeIcons)
             return IconLayout.size(after: Settings.iconSize, larger: isLarger) == nil ? "They can’t be any \(isLarger ? "larger" : "smaller")" : nil
         case #selector(toggleLooked): return TrashPlace.contains(model.path) ? "Not in the Trash" : unreadable
-        case #selector(keepTrack): return TrashPlace.contains(model.path) ? "Not in the Trash" : model.kept != nil ? "FXer does already" : unreadable
-        case #selector(stopKeepingTrack): return model.kept == nil ? "FXer doesn’t keep track of this folder" : nil
+        case #selector(keepTrack): return TrashPlace.contains(model.path) ? "Not in the Trash" : model.kept != nil ? "FXer tracks it already" : unreadable
+        case #selector(stopKeepingTrack): return model.kept == nil ? "FXer doesn’t track this folder" : nil
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
-            guard model.changes?.scope == .sinceLooked else { return "Only in Since You Looked (⌥⌘G)" }
-            if action == #selector(markAllSeen) { return model.items.isEmpty ? "Nothing to mark" : nil }
-            guard !selected.isEmpty else { return "Nothing selected" }
-            if action == #selector(putBack), let root = model.kept?.root, selected.contains(where: { $0.change.flatMap { KeptItem($0, in: root) } == nil }) { return "FXer kept no copy of this" }
-            return nil
-        case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was marked" : nil
+            return reviewObstacle(to: action)
+        case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
         case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
         case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil

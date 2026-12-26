@@ -46,7 +46,7 @@ enum EdgeCheck {
             let window = browser.window as! BrowserWindow
             window.setFrame(start, display: true)
             try? await Task.sleep(for: .milliseconds(600))
-            // The bar of Since You Looked has the most to fit in.
+            // The bar of Review Changes has the most to fit in.
             if kind.hasPrefix("all") { browser.list.changesBar.show(.sinceLooked, status: "1,234 files", count: 1234, marked: 1234) }
             drags(kind, window, window.edges, from: start)
             await pointers(kind, window, window.edges, from: start)

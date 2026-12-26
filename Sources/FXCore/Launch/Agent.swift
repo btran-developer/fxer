@@ -145,8 +145,9 @@ extension Agent.Installed {
     /// The script runs in the person's own login shell, so that the agent finds what it would find in any other window.
     /// - Parameters:
     ///   - app: where the terminal is installed.
-    public func start(in folder: String, terminal: KnownApp, app: String, shell: String?, temporary: String = NSTemporaryDirectory()) throws -> Agent.Start {
-        guard terminal.runPlan != .copyInstead, let shell = RunPlan.shell(shell), let script = RunPlan.script(line: line, folder: folder, shell: shell) else { return .copy(line) }
+    ///   - tools: a folder of commands it should find, too, such as `fxer`.
+    public func start(in folder: String, terminal: KnownApp, app: String, shell: String?, tools: String? = nil, temporary: String = NSTemporaryDirectory()) throws -> Agent.Start {
+        guard terminal.runPlan != .copyInstead, let shell = RunPlan.shell(shell), let script = RunPlan.script(line: line, folder: folder, shell: shell, tools: tools) else { return .copy(line) }
         guard let plan = terminal.plan(forScript: try RunPlan.write(script, in: temporary), app: app) else { return .copy(line) }
         return .launch(plan)
     }

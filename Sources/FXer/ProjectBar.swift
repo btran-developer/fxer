@@ -90,8 +90,8 @@ final class ProjectBar: NSView {
     func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int?, shows scope: BrowserModel.ChangeScope?) {
         looked.isHidden = (count ?? 0) == 0 && scope != .sinceLooked
         // Nil before anything was compared, or when FXer doesn't keep track here.
-        looked.set(count.map { $0 == 0 ? "All seen" : "\($0.formatted()) not seen" } ?? "Since you looked", symbol: Theme.Icon.looked, colour: Theme.secondary)
-        looked.toolTip = "What changed since you looked (⌥⌘G)"
+        looked.set(count.map { $0 == 0 ? "All reviewed" : "\($0.formatted()) to review" } ?? "Review changes", symbol: Theme.Icon.looked, colour: Theme.secondary)
+        looked.toolTip = "Files that changed since you last kept them (⌥⌘G)"
         looked.isOn = scope == .sinceLooked
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
@@ -295,8 +295,8 @@ final class ChangesBar: NSView {
         scopes.target = self
         scopes.action = #selector(scopeChanged)
         seen.surface = .outlined
-        seen.set("Mark All as Seen")
-        seen.toolTip = "Compare with how the files are now from here on"
+        seen.set("Keep All")
+        seen.toolTip = "Everything is fine as it is. The list starts anew"
         seen.onClick = { [weak self] in self?.onSeen?() }
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
@@ -331,11 +331,11 @@ final class ChangesBar: NSView {
 
     /// - Parameter marked: how many files the last mark was about, if it can be taken back.
     func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int) {
-        title.stringValue = scope == .sinceLooked ? "Since You Looked" : "What Changed"
+        title.stringValue = scope == .sinceLooked ? "Review Changes" : "What Changed"
         seen.isHidden = scope != .sinceLooked || count == 0
         unsee.isHidden = scope != .sinceLooked || marked == 0
-        unsee.set(marked == 1 ? "1 seen. Take back" : "\(marked.formatted()) seen. Take back", colour: Theme.secondary)
-        unsee.toolTip = "Show again what you marked as seen last"
+        unsee.set(marked == 1 ? "1 kept. Review again" : "\(marked.formatted()) kept. Review again", colour: Theme.secondary)
+        unsee.toolTip = "List again what you kept last"
         scopes.isHidden = scope != .lastHour && scope != .lastDay
         scopes.selectedSegment = scope == .lastDay ? 1 : 0
         status.stringValue = text

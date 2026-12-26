@@ -79,6 +79,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
+- `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
+  what it had hidden the last time, so a person beside a busy terminal never saw "Put Back". → **Do:** give a menu its window, and never ask the app who
+  is in front. That this was the cause is a guess: it wasn't seen happening. (`MainMenu.ContextMenu`)
+
 ## Keyboard and timing
 
 - Keys arrive faster than the disk answers. A key that acts on "what is selected" may then act one folder higher, and ⌘⌫ trashes the wrong thing.
@@ -137,6 +141,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
 
 ## Working with the person
+
+- Words of our own for a known thing aren't understood: "seen" and "put back" had to be explained after a whole tour, "keep" and "discard" are known from
+  git and agents. A step to turn something on was missed or found tedious. → **Do:** use the known word, and let a feature start by itself where that is safe.
 
 - The person doesn't code and tests by using the app. Give the cause in one sentence, what to try, and what wasn't tested.
 - Screen, real pointer, install: each needs a go-ahead for that version. Prepare everything first, then ask once for the whole run.

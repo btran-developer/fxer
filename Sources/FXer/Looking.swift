@@ -166,15 +166,28 @@ final class Looking {
         }
     }
 
-    /// Asks first: after this nothing in there can be put back.
+    /// For an agent that is about to start. Most projects are copied in less than a second, so it waits for that, but never for long.
+    /// Returns whether the folder is kept, or about to be.
+    func keepSoon(_ root: String) async -> Bool {
+        func folder() -> KeptFolder? { folders.first { $0.root == root } }
+        guard store != nil, folder() == nil else { return false }
+        Task { _ = await keep(root) }
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard case .copying = folder()?.phase else { break }
+        }
+        return folder() != nil
+    }
+
+    /// Asks first: after this nothing in there can be discarded.
     func stop(_ folder: KeptFolder, in window: NSWindow?) async {
         guard let store else { return }
         if folder.entry != nil {
             let isWanted: Bool
             if let scriptedAnswer { isWanted = scriptedAnswer() } else {
                 let alert = NSAlert()
-                alert.messageText = "Stop keeping track of “\(PathTools.name(of: folder.root))”?"
-                alert.informativeText = "Your files stay as they are. FXer deletes its copies, so you can’t put anything back as you last saw it."
+                alert.messageText = "Stop tracking changes in “\(PathTools.name(of: folder.root))”?"
+                alert.informativeText = "Your files stay as they are. FXer deletes its copies, so what changed until now can’t be discarded any more."
                 alert.addButton(withTitle: "Stop")
                 alert.addButton(withTitle: "Cancel")
                 let answer: NSApplication.ModalResponse
@@ -209,10 +222,13 @@ final class Looking {
 /// In Settings: all of them, also those that are no longer where they were.
 struct KeptList: View {
     @State private var folders = Looking.shared.folders
+    @State private var tracksAgents = Settings.tracksAgents
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text("Folders FXer keeps track of")
+            Toggle("Track changes in a project when an agent starts there", isOn: $tracksAgents).onChange(of: tracksAgents) { Settings.tracksAgents = tracksAgents }
+            Text("⌥⌘G then shows what it changed, to keep or discard.").font(.callout).foregroundStyle(Theme.quiet)
+            Text("Tracked folders").padding(.top, 6)
             ForEach(folders, id: \.root) { folder in
                 HStack {
                     Text((folder.root as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
@@ -220,7 +236,7 @@ struct KeptList: View {
                     Button("Stop…") { Task { await Looking.shared.stop(folder, in: SettingsWindow.window) } }.tint(Color(nsColor: Theme.accentLine))
                 }
             }
-            Text(folders.isEmpty ? "None yet. Choose Project ▸ Since You Looked in a folder to start." : "Copies of their files stay on this Mac, and only you can read them.")
+            Text(folders.isEmpty ? "None yet. To start with any folder, choose Track Changes Here in ⌘K." : "Copies of their files stay on this Mac, and only you can read them.")
                 .font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
         .onReceive(NotificationCenter.default.publisher(for: Looking.didChange)) { _ in folders = Looking.shared.folders }

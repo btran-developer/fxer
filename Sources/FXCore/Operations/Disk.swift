@@ -203,7 +203,7 @@ enum Disk {
         removeAll(path)
     }
 
-    /// A copy that FXer kept for "Since You Looked", or all of one folder. Never the folder of all of them.
+    /// A copy that FXer kept for Review Changes, or all of one folder. Never the folder of all of them.
     static func removeKept(_ path: String) {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard let kept = parts.lastIndex(of: KeptFolders.name), parts.count > kept + 1, UUID(uuidString: parts[kept + 1]) != nil, !parts.contains("..") else {

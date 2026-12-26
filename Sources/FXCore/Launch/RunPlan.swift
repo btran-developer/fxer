@@ -24,13 +24,15 @@ public enum RunPlan: Sendable, Equatable {
     }
 
     /// `line` is made of quoted words.
-    static func script(line: String, folder: String, shell: String) -> String? {
+    /// - Parameter tools: a folder of commands to find there as well, after all others.
+    static func script(line: String, folder: String, shell: String, tools: String? = nil) -> String? {
         guard !folder.contains("\0") else { return nil }
+        let path = tools.flatMap { $0.contains(where: { ":\0".contains($0) }) ? nil : "export PATH=\"$PATH\":\(PathFormats.quote($0))\n" } ?? ""
         return """
         #!\(shell) -li
         rm -f -- "$0"; rmdir -- "${0%/*}"
         cd -- \(PathFormats.quote(folder)) || exit 1
-        printf '\\n\\033[1m%s\\033[0m\\n\\n' \(PathFormats.quote("$ " + line))
+        \(path)printf '\\n\\033[1m%s\\033[0m\\n\\n' \(PathFormats.quote("$ " + line))
         \(line)
         exec \(shell) -l
 

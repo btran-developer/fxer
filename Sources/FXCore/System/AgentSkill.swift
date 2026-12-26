@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+
+/// Tells a person's agents about FXer: a skill in their own home folder, so that it works in every project and is part of none.
+///
+/// Only one file, and only when somebody asks for it. Whatever else has its name is left alone.
+public struct AgentSkill: Sendable {
+    public enum State: Equatable, Sendable {
+        case missing
+        case installed([String])
+        /// From another version of FXer, or not yet where all agents look.
+        case incomplete
+        /// Something of that name that FXer didn't write, or that was changed since.
+        case taken(String)
+    }
+
+    public static let name = "fxer"
+
+    /// Where agents look for a person's own skills, by their documentation in December 2026. Claude Code reads only the first.
+    /// Codex, Cursor, Grok Build, Gemini and GitHub Copilot read the second. Amp and OpenCode read both, and take two of one name for one.
+    static let claude = ".claude/skills", others = ".agents/skills"
+
+    private let home: String
+    public init(home: String = NSHomeDirectory()) { self.home = home }
+
+    private func folder(_ place: String) -> String { Disk.join(home, place + "/" + Self.name) }
+
+    /// For the agents that are here, or that left a folder.
+    private func wanted(_ agents: [Agent]) -> [String] {
+        let isClaude = { (agent: Agent) in agent.command == "claude" }
+        var places: [String] = []
+        if agents.contains(where: isClaude) || PathTools.isFolder(Disk.join(home, ".claude")) { places.append(Self.claude) }
+        if agents.contains(where: { !isClaude($0) }) || PathTools.isFolder(Disk.join(home, ".agents")) || places.isEmpty { places.append(Self.others) }
+        return places.map(folder)
+    }
+
+    // MARK: What is there
+
+    private enum Found { case nothing, current, older, foreign }
+
+    private func look(_ folder: String) -> Found {
+        guard let stamp = Stamp(folder) else { return .nothing }
+        guard stamp.isFolder else { return .foreign }
+        let file = folder + "/SKILL.md"
+        guard let there = Stamp(file) else { return (try? Disk.children(of: folder))?.isEmpty == true ? .nothing : .foreign }
+        guard there.type == S_IFREG, there.size < 100_000, let data = FileManager.default.contents(atPath: file) else { return .foreign }
+        let text = String(decoding: data, as: UTF8.self)
+        return text == Self.text ? .current : Self.isUntouched(text) ? .older : .foreign
+    }
+
+    /// Blocking.
+    public func state(for agents: [Agent]) -> State {
+        let folders = wanted(agents), found = folders.map(look)
+        if let index = found.firstIndex(of: .foreign) { return .taken(folders[index]) }
+        if found.allSatisfy({ $0 == .current }) { return .installed(folders) }
+        return found.allSatisfy { $0 == .nothing } ? .missing : .incomplete
+    }
+
+    // MARK: Changing it
+
+    /// Blocking. Returns what went wrong. Never over something else.
+    public func install(for agents: [Agent]) -> String? {
+        var problems: [String] = []
+        for folder in wanted(agents) {
+            let file = folder + "/SKILL.md"
+            switch look(folder) {
+            case .current: continue
+            case .foreign: problems.append("Something else is at \(PathFormats.tilde(folder, home: home)), and was left alone.")
+            case .older: if !Disk.writeOwn(Data(Self.text.utf8), to: file) { problems.append("\(PathFormats.tilde(file, home: home)) could not be written.") }
+            case .nothing:
+                try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+                // Fails when something has that name by now.
+                let made = open(file, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0o644)
+                guard made >= 0 else { problems.append("\(PathFormats.tilde(file, home: home)) could not be written: \(String(cString: strerror(errno)))."); continue }
+                do { try FileHandle(fileDescriptor: made, closeOnDealloc: true).write(contentsOf: Data(Self.text.utf8)) } catch { problems.append("There is not enough space on the disk.") }
+            }
+        }
+        return problems.isEmpty ? nil : problems.joined(separator: " ")
+    }
+
+    /// Blocking. Takes away what FXer wrote, as long as nobody changed it, and the folder only when nothing else is in it.
+    public func uninstall() -> String? {
+        var problems: [String] = []
+        for folder in [Self.claude, Self.others].map(folder) {
+            switch look(folder) {
+            case .nothing: continue
+            case .foreign: problems.append("\(PathFormats.tilde(folder, home: home)) was changed since, so it was left alone.")
+            case .current, .older:
+                if unlink(folder + "/SKILL.md") != 0 { problems.append("\(PathFormats.tilde(folder, home: home)) could not be removed.") } else { rmdir(folder) }
+            }
+        }
+        return problems.isEmpty ? nil : problems.joined(separator: " ")
+    }
+
+    // MARK: The text
+
+    /// The last line holds a checksum of all others. So a later FXer knows its own file, and one that somebody changed.
+    static let text = signed("""
+        ---
+        name: fxer
+        description: Works with FXer, the file manager on this Mac. Use it when the user mentions files they selected ("the selected files", "what I selected", "this picture in FXer"), or wants a file or folder shown or opened in FXer.
+        ---
+
+        # FXer
+
+        The user looks at files in FXer, a file manager. The command `fxer` connects you with it.
+
+        - `fxer selection` prints the full path of each file or folder that is selected in FXer, one on each line. Run it when the user refers to a selection, and then work with those files. Don't ask for paths first.
+        - `fxer show <path>` brings a file or folder up in FXer, in front of the user's other windows. Use it when the user asks to see something, or to hand over a finished report or picture. Not for every file you change.
+
+        If `fxer selection` says that nothing is selected or that FXer is not open, tell the user so. If the command is not found, ask the user to click Connect in FXer's settings.
+
+        """)
+
+    static func signed(_ text: String) -> String { text + mark(text) }
+
+    private static func mark(_ text: String) -> String {
+        "<!-- Written by FXer, which updates and removes it. \(SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()) -->\n"
+    }
+
+    private static func isUntouched(_ text: String) -> Bool {
+        guard let start = text.range(of: "<!-- Written by FXer", options: .backwards)?.lowerBound else { return false }
+        return text[start...] == mark(String(text[..<start]))
+    }
+}

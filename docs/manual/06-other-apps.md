@@ -24,7 +24,7 @@ FXer finds the editors and terminals on your Mac and starts with the first one. 
 ## Open FXer from the terminal
 <!-- find: fxer command, fx, command line, cli, shell, path, install -->
 
-Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer shows where the link will go. Click **Add Link** to add it. Nothing else changes. Then, in a new terminal window:
+Open Settings (⌘,) and click **Connect**. FXer adds one link to the command where your terminal looks for commands, and a [skill for AI agents](05-projects.md#let-an-agent-see-what-you-selected). Settings then says where both are. In a new terminal window:
 
 | Type | To |
 | --- | --- |
@@ -36,7 +36,7 @@ Open Settings (⌘,) and click **Set Up…** next to the `fxer` command. FXer sh
 
 A folder or file that is itself called `selection` or `show` opens with `fxer ./selection` and `fxer ./show`.
 
-**Remove** in Settings takes the command away again. If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
+**Remove** in Settings takes both away again. If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
 
 ## Open FXer from other apps
 <!-- find: show in finder, reveal, default file manager, replace finder, browser downloads -->

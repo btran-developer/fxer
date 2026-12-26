@@ -55,6 +55,9 @@ public enum PathFormats {
         }.joined()
     }
 
+    /// `~/dev` for a folder at home.
+    public static func tilde(_ path: String, home: String = NSHomeDirectory()) -> String { relative(path, to: home).map { $0 == "." ? "~" : "~/" + $0 } ?? path }
+
     /// Nil when `path` is not below `root`.
     public static func relative(_ path: String, to root: String) -> String? {
         if path == root { return "." }

@@ -392,11 +392,12 @@ extension SelfTest {
         model.open(base)
         await check("(the folder)", quiet: true) { model.path == base && model.phase == .ready }
         await press("g", [.command, .option])
-        await check("Opt-Cmd-G offers to keep track of an ordinary folder, and does nothing yet") {
+        await check("Opt-Cmd-G offers to track an ordinary folder, and does nothing yet") {
             model.changes?.scope == .sinceLooked && model.changes?.isRunning == false && list.shownState == .notKept("looked") && looking.folders.isEmpty
         }
+        await check("a right-click offers neither to keep nor to discard yet") { offered() == [] }
         browser.keepTrack(nil)
-        await check("once asked, everything counts as seen") { model.kept?.look != nil && model.items.isEmpty && list.shownState == .allSeen }
+        await check("once asked, there is nothing to review yet") { model.kept?.look != nil && model.items.isEmpty && list.shownState == .allSeen }
 
         write("plan.md", "one\n2\n")
         write("src/new.ts", "let b = 2\n")
@@ -407,6 +408,19 @@ extension SelfTest {
         browser.sidePreview.show(list.selectedItems.first, in: nil)
         await check("with the difference since then") { if case .diff(let diff, _, _) = browser.sidePreview.content { diff.added == 1 && diff.removed == 1 } else { false } }
 
+        await check("a right-click offers both, whichever app is in front") { offered() == ["Keep Change", "Discard Change"] }
+        browser.toggleLooked(nil)
+        await check("(the ordinary list)", quiet: true) { model.changes == nil && list.rowKeys.contains("plan.md") }
+        select("same.txt")
+        await check("in the ordinary list not for a file that is the same") { list.selectedItems.map(\.name) == ["same.txt"] && offered() == [] }
+        select("plan.md")
+        await check("but for one that changed") { list.selectedItems.map(\.name) == ["plan.md"] && offered() == ["Keep Change", "Discard Change"] }
+        browser.putBack(nil)
+        await check("which is discarded from there, too") { still() && read("plan.md") == "one\ntwo\n" }
+        await press("z", .command)
+        await check("(undone)", quiet: true) { still() && read("plan.md") == "one\n2\n" }
+        browser.toggleLooked(nil)
+        await check("(back to the review)", quiet: true) { keys() == ["A src/new.ts", "M plan.md", "D .env"] }
         select(".env")
         await check("(a deleted one)", quiet: true) { list.selectedItems.map(\.name) == [".env"] }
         browser.putBack(nil)
@@ -422,7 +436,7 @@ extension SelfTest {
 
         select("new.ts")
         await press("m", [.command, .shift])
-        await check("Shift-Cmd-M takes one as seen, and goes on to the next") { keys() == ["M plan.md", "D .env"] && list.selectedItems.map(\.name) == ["plan.md"] }
+        await check("Shift-Cmd-M keeps one, and goes on to the next") { keys() == ["M plan.md", "D .env"] && list.selectedItems.map(\.name) == ["plan.md"] }
         write("src/new.ts", "let b = 3\n")
         await check("changed again, it returns as changed") { keys() == ["M src/new.ts", "M plan.md", "D .env"] || keys() == ["M plan.md", "M src/new.ts", "D .env"] }
         browser.markAllSeen(nil)
@@ -443,8 +457,52 @@ extension SelfTest {
         browser.stopKeepingTrack(nil)
         await check("and leaves the files alone") { looking.folders.isEmpty && model.kept == nil && read("plan.md") == "one\n2\n" && looking.store?.all().isEmpty == true }
         looking.scriptedAnswer = nil
+        await trackedAgent(browser, work)
         looking.close()
         func still() -> Bool { center.active.isEmpty }
+        /// As a right-click does, just before the menu shows.
+        func offered() -> [String] {
+            guard let menu = list.table.menu else { return ["no menu"] }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            return menu.items.filter { !$0.isHidden && [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.putBack)].contains($0.action) }.map(\.title)
+        }
+    }
+
+    /// Starting an agent is enough to be able to review what it did.
+    private static func trackedAgent(_ browser: BrowserWindowController, _ work: String) async {
+        let files = FileManager.default, model = browser.model, looking = Looking.shared, agents = Agents.shared, usual = agents.found
+        let project = work + "/tracked", plain = work + "/untracked"
+        for path in [project + "/src", plain] { try? files.createDirectory(atPath: path, withIntermediateDirectories: true) }
+        files.createFile(atPath: project + "/package.json", contents: Data("{}".utf8))
+        guard let careful = Agent.known.first(where: { $0.note == nil }) else { return }
+        agents.found = [.init(agent: careful, path: "/usr/local/bin/" + careful.command)]
+        var started = 0
+        Launcher.shared.scripted = { _ in started += 1 }
+        model.open(plain)
+        await check("(an ordinary folder)", quiet: true) { model.path == plain && model.phase == .ready }
+        browser.openAgent(nil)
+        await check("an agent in an ordinary folder starts nothing else") { started == 1 && looking.folders.isEmpty }
+        model.open(project + "/src")
+        await check("(a project)", quiet: true) { model.path == project + "/src" && model.phase == .ready && model.project?.root == project }
+        Settings.tracksAgents = false
+        browser.openAgent(nil)
+        await check("nor in a project, if Settings say so") { started == 2 && looking.folders.isEmpty }
+        Settings.tracksAgents = true
+        browser.openAgent(nil)
+        await check("otherwise the whole project is tracked by the time it starts") { started == 3 && looking.folders.map(\.root) == [project] && looking.folders.first?.phase == .ready }
+        files.createFile(atPath: project + "/src/made.ts", contents: Data("let a = 1\n".utf8))
+        browser.toggleLooked(nil)
+        await check("and what it makes is there to review") { model.items.map(\.name) == ["made.ts"] }
+        browser.openAgent(nil)
+        await check("a second start leaves that as it is") { started == 4 && looking.folders.count == 1 && model.items.map(\.name) == ["made.ts"] }
+        browser.toggleLooked(nil)
+        looking.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("(tidied up)", quiet: true) { looking.folders.isEmpty }
+        looking.scriptedAnswer = nil
+        agents.found = usual
+        Launcher.shared.scripted = nil
+        Settings.agent = nil
     }
 
     /// Arrow keys that come faster than the disk answers. Two folders of the same shape: one is selected, so the column

@@ -87,6 +87,27 @@ import Testing
         #expect(!Disk.exists(folder + "/RAN") && !Disk.exists(paths[0]))
     }
 
+    /// `fxer` without any setup, and after everything that is on the person's own PATH.
+    @Test(arguments: [("/bin/zsh", ".zprofile"), ("/bin/bash", ".bash_profile")]) func itFindsFXersCommand(_ shell: String, _ file: String) throws {
+        let temp = try TempFolder(), tools = temp.path + "/it's FXer.app/$(touch RAN)"
+        for folder in [tools, temp.path + "/home/bin"] { try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) }
+        try Data("export PATH=\"$HOME/bin:$PATH\"\n".utf8).write(to: URL(filePath: temp.path + "/home/" + file))
+        for (path, word) in [(tools + "/fxer", "from-app"), (tools + "/both", "from-app"), (temp.path + "/home/bin/both", "own")] {
+            try Data("#!/bin/sh\necho \(word)\n".utf8).write(to: URL(filePath: path))
+            chmod(path, 0o755)
+        }
+        func run(_ tools: String?) throws -> String {
+            let script = try #require(RunPlan.script(line: "fxer; both", folder: temp.path, shell: shell, tools: tools)).replacing("exec \(shell) -l\n", with: "")
+            let path = try RunPlan.write(script, in: temp.path)
+            return try FXCoreTests.shell(["/usr/bin/env", "-i", "HOME=\(temp.path)/home", "PATH=/usr/bin:/bin", "BASH_SILENCE_DEPRECATION_WARNING=1", shell, "-li", path]).output
+        }
+        #expect(try run(tools).contains("from-app\nown\n"))
+        #expect(try !run(nil).contains("from-app"))
+        #expect(!Disk.exists(temp.path + "/RAN"))
+        // Two folders to a shell, so neither.
+        #expect(RunPlan.script(line: "x", folder: "/", shell: shell, tools: "/a:b")?.contains("PATH") == false)
+    }
+
     @Test(arguments: [("/bin/zsh", ".zshrc"), ("/bin/bash", ".bash_profile")]) func whereTheShellLooks(_ shell: String, _ file: String) throws {
         let temp = try TempFolder()
         try Data("echo hello\nexport PATH=\"/mine/bin:$PATH\"\necho more\n".utf8).write(to: URL(filePath: temp.path + "/" + file))

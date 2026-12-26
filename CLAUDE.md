@@ -33,11 +33,11 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
-- `Sources/FXCore/Keeping`: Since You Looked. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
-  `KeptFolders` says which folders are kept. `Looking` in the app shares them between tabs. Only two moments count, the start and a mark as seen, so nothing depends on noticing a change in time.
+- `Sources/FXCore/Keeping`: Review Changes, called Since You Looked until 0.7. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
+  `KeptFolders` says which folders are kept. `Looking` in the app shares them between tabs. `Reviewing` is the window's part. Only two moments count, the start and when a change is kept (`markSeen`), so nothing depends on noticing a change in time.
 - `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
-- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `RevealPlan`,
+- `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `AgentSkill` (what tells agents about it), `RevealPlan`,
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
@@ -60,7 +60,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 ## Rules for changing files
 
 - Never overwrite: final names are taken with `Disk.rename`, which is exclusive.
-- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`), copies kept for Since You Looked (`Disk.removeKept`) and originals after a verified
+- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`), copies kept for Review Changes (`Disk.removeKept`) and originals after a verified
   move across disks (`TreeCopy.removeOriginal`, item by item). Everything else goes through `Trash`.
 - Say that a kept file is deleted only when `lstat` says so. One that can't be read, or is left out this time, is not.
 - Every change adds a step to the `OperationRecord`, so it can be undone. Undo checks before it touches anything.
@@ -91,7 +91,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 
 ## Rules for settings outside FXer
 
-- `NSFileViewer` and the `fxer` link change only when somebody clicks. Never overwrite what is there; put back what was.
+- `NSFileViewer`, the `fxer` link and the skill for agents (`AgentSkill`) change only when somebody clicks. Nothing for agents is ever written into a project. Never overwrite what is there; put back what was.
 - A debug build is `dev.btran.fxer.debug`, with preferences of its own. Never start a release build to try something: it uses the real ones, and setting HOME does not change that.
 - Tests use a preferences domain and a home of their own. Never set the real `NSFileViewer` from a test or a script.
 - FXer's own Show in Finder uses Finder's service, which does not look at `NSFileViewer`, so it can't lead back here.

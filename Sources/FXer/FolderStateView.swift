@@ -10,7 +10,7 @@ enum FolderState: Equatable {
     case clean, noCommits, nothingRecent
     /// macOS shows what is in there only to apps that may read everything.
     case privateTrash, emptyTrash
-    /// Since You Looked: before it was turned on here, and after.
+    /// Review Changes: before it was turned on here, and after.
     case notKept(String), copying(String, Int, Int), allSeen, keptUnreadable
 }
 
@@ -82,8 +82,8 @@ struct FolderStateView: View {
             case .nothingRecent:
                 Message("Quiet in here", icon: Theme.Icon.quiet, text: "No file was modified in that time.")
             case .notKept(let name):
-                Message("See what changes in “\(name)”", icon: Theme.Icon.looked, text: "From now on, FXer can show you what you or an agent changed, and put any of it back.\nIt keeps copies of the files on this Mac, which take almost no space until the files change.") {
-                    Button("Keep Track of This Folder", action: keep).buttonStyle(.borderedProminent).tint(Color(nsColor: Theme.accent))
+                Message("Track changes in “\(name)”?", icon: Theme.Icon.looked, text: "From then on, this list shows every file that an agent or you changed, to keep or discard.\nFXer keeps copies of the files on this Mac, which take almost no space until the files change.") {
+                    Button("Track Changes Here", action: keep).buttonStyle(.borderedProminent).tint(Color(nsColor: Theme.accent))
                 }
             case .copying(let name, let done, let total):
                 VStack(spacing: 12) {
@@ -91,10 +91,10 @@ struct FolderStateView: View {
                     Button("Stop", action: stopKeeping)
                 }
             case .allSeen:
-                Message("You have seen it all", icon: Theme.Icon.clear, colour: Theme.warm, text: "Whatever changes from now on is listed here, also while FXer is closed.")
+                Message("Nothing to review", icon: Theme.Icon.clear, colour: Theme.warm, text: "FXer tracks this folder. Whatever changes from now on is listed here, also while FXer is closed.")
             case .keptUnreadable:
                 Message("FXer can’t compare this folder", icon: Theme.Icon.problem, text: "The folder or FXer’s copies can’t be read. If it stays like this, stop and start again.") {
-                    Button("Stop Keeping Track…", action: stopKeeping)
+                    Button("Stop Tracking…", action: stopKeeping)
                 }
             case .emptyTrash:
                 Message("The Trash is empty", picture: Pictures.clearSkies)

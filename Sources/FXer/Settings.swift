@@ -91,6 +91,11 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(agent, forKey: "agent") } }
     }
 
+    /// Whether an agent that starts in a project makes FXer keep copies there, for Review Changes.
+    static var tracksAgents: Bool = UserDefaults.standard.object(forKey: "tracksAgents") as? Bool ?? true {
+        didSet { if !isEphemeral { UserDefaults.standard.set(tracksAgents, forKey: "tracksAgents") } }
+    }
+
     static var ownAgents: [Agent] = UserDefaults.standard.data(forKey: "ownAgents").flatMap { try? JSONDecoder().decode([Agent].self, from: $0) }?
         // Written by hand, one could switch its questions off.
         .filter { Agent.problem(name: $0.name, command: $0.command, arguments: $0.arguments) == nil } ?? [] {

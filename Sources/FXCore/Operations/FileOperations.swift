@@ -158,7 +158,7 @@ public struct FileOperations: Sendable {
         case .setLocked(let paths, let isLocked): items(isLocked ? "Locking" : "Unlocking", paths)
         case .setPermissions(let paths, _): items("Permissions", paths)
         case .setOpener(let path, _): items("App", [path])
-        case .putBack(let kept): items("Restoring", kept.map(\.full))
+        case .putBack(let kept): kept.count == 1 ? "Discarded Change to “\(PathTools.name(of: kept[0].full))”" : "\(kept.count) Discarded Changes"
         }
     }
 

@@ -36,7 +36,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
-| Since You Looked | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last marked as seen, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be put back. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
+| Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
@@ -121,10 +121,10 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
 | What Changed | ⌘G. Without git, files from the last hour or day |
 | Difference | Space or ⇧⌘P in What Changed |
-| Since You Looked | ⌥⌘G. What is new, changed or deleted since you last looked, whoever did it. With or without git |
-| Keep Track of This Folder | Starts it, once for each project. **Stop Keeping Track of This Folder** deletes FXer’s copies |
-| Mark as Seen | ⇧⌘M. **Mark All as Seen** takes the whole list, and **Take Back Mark as Seen** undoes the last one |
-| Put Back as Last Seen | Project menu or right-click, in Since You Looked. ⌘Z undoes it |
+| Review Changes | ⌥⌘G. What is new, changed or deleted since you last looked, whoever did it. With or without git |
+| Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
+| Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
+| Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
 | Run | ⌥⌘R. The project’s own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |
@@ -140,13 +140,14 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Add Your Own… | Settings: another agent, by name and command |
 | Let an agent see your selection | Say “look at what I selected in FXer”. The agent runs `fxer selection` |
 | Let an agent show you a file | It runs `fxer show report.md` |
-| Copy Note for Agents | Project menu or Settings. Tells your agent about both. You paste it into its instructions |
+| Connect AI Agents | Settings ▸ Connect. Adds the command and a skill, both outside your projects |
+| Copy Note for Agents | Project menu. The same as a text, for an agent without skills |
 | Copy Path of Latest Screenshot | Edit menu, or type “screenshot” in ⌘K |
 | Open In | File menu or right-click: every known editor and terminal on this Mac |
 | Copy the full path | ⇧⌘C |
 | Copy As | Path in Project, Path for the Shell, File Name, Markdown Link, GitHub Link |
 | Show in Finder | File menu or right-click |
-| The `fxer` command | Settings ▸ Set Up… |
+| The `fxer` command | Settings ▸ Connect |
 | “Show in Finder” in other apps | Settings. Off until you turn it on |
 | Dock icon | Drop a folder on it |
 
@@ -161,7 +162,8 @@ Open them with ⌘,
 | Editor and terminal | The first one found |
 | Scenery: Full, Soft or Off | Full |
 | “Show in Finder” in other apps opens FXer | Off |
-| Command `fxer` | Not set up |
+| AI agents and the terminal | Not connected |
+| Track changes in a project when an agent starts there | On |
 | AI agent | The first one found, then the one used last |
 | Recent folders | Remembered, on this Mac only. **Forget** clears them |
 

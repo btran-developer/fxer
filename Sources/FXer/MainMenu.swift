@@ -130,13 +130,13 @@ enum MainMenu {
         runMenu.delegate = runDelegate
         _ = add("Project", [
             item("What Changed", #selector(Browser.toggleChanges), "g"),
-            item("Since You Looked", #selector(Browser.toggleLooked), "g", [.command, .option]),
-            item("Mark as Seen", #selector(Browser.markSeen), "m", [.command, .shift]),
-            item("Mark All as Seen", #selector(Browser.markAllSeen)),
-            item("Take Back Mark as Seen", #selector(Browser.takeBackSeen)),
-            item("Put Back as Last Seen", #selector(Browser.putBack)),
-            item("Keep Track of This Folder", #selector(Browser.keepTrack)),
-            item("Stop Keeping Track of This Folder…", #selector(Browser.stopKeepingTrack)),
+            item("Review Changes", #selector(Browser.toggleLooked), "g", [.command, .option]),
+            item("Keep Change", #selector(Browser.markSeen), "m", [.command, .shift]),
+            item("Keep All Changes", #selector(Browser.markAllSeen)),
+            item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
+            item("Discard Change", #selector(Browser.putBack)),
+            item("Track Changes Here", #selector(Browser.keepTrack)),
+            item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
             .separator(),
             item("Go to Project Root", #selector(Browser.goToProject), up, [.command, .shift]),
             item("Go to Another Worktree…", #selector(Browser.showWorktrees)),
@@ -146,6 +146,7 @@ enum MainMenu {
             .separator(),
             item("Move Generated Folders to Trash…", #selector(Browser.trashGenerated)),
             .separator(),
+            item("Connect AI Agents…", #selector(AppDelegate.showSettings)),
             item("Copy Note for Agents", #selector(Browser.copyAgentNote)),
         ])
 
@@ -346,14 +347,19 @@ enum MainMenu {
     }
 
     /// Leaves out what makes no sense for the files at hand, so that the menu stays short.
-    private final class ContextDelegate: NSObject, NSMenuDelegate {
+    /// It belongs to one window and asks that one: while another app is in front, as a terminal is, AppKit finds no window to ask.
+    private final class ContextMenu: NSMenu, NSMenuDelegate {
+        weak var browser: Browser?
+
         func menuNeedsUpdate(_ menu: NSMenu) {
-            guard let browser = NSApp.target(forAction: #selector(Browser.openSelection)) as? Browser else { return }
-            for item in menu.items where item.tag == isOptional { item.isHidden = browser.obstacle(to: item.action) != nil }
+            guard let browser else { return }
+            for item in items where item.tag == isOptional {
+                item.target = browser
+                item.isHidden = browser.obstacle(to: item.action) != nil
+            }
         }
     }
 
-    private static let contextDelegate = ContextDelegate()
     private static let isOptional = 8
 
     private static func onlyWhenPossible(_ item: NSMenuItem) -> NSMenuItem {
@@ -361,9 +367,10 @@ enum MainMenu {
         return item
     }
 
-    static func context() -> NSMenu {
-        let menu = NSMenu()
-        menu.delegate = contextDelegate
+    static func context(for browser: BrowserWindowController) -> NSMenu {
+        let menu = ContextMenu(title: "")
+        menu.browser = browser
+        menu.delegate = menu
         menu.items = [
             item("Open", #selector(Browser.openSelection)),
             item("Preview", #selector(Browser.togglePreview)),
@@ -373,8 +380,8 @@ enum MainMenu {
             openInAgent(),
             item("Show in Finder", #selector(Browser.showInFinder)),
             item("Get Info", #selector(Browser.getInfo)),
-            onlyWhenPossible(item("Mark as Seen", #selector(Browser.markSeen))),
-            onlyWhenPossible(item("Put Back as Last Seen", #selector(Browser.putBack))),
+            onlyWhenPossible(item("Keep Change", #selector(Browser.markSeen))),
+            onlyWhenPossible(item("Discard Change", #selector(Browser.putBack))),
             .separator(),
             item("Rename", #selector(Browser.renameSelection)),
             item("Duplicate", #selector(Browser.duplicateSelection)),

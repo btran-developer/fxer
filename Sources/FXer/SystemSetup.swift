@@ -2,7 +2,7 @@ import AppKit
 import FXCore
 import SwiftUI
 
-/// The two things FXer can set up outside itself. Both only when asked, and both can be taken back.
+/// What FXer can set up outside itself. Only when asked, and all of it can be taken back.
 enum SystemSetup {
     /// A copy to try beside the FXer in daily use, whose choices outside itself it leaves alone. See scripts/identity.sh.
     static let isTrial = Bundle.main.object(forInfoDictionaryKey: "FXerIsTrial") as? Bool == true
@@ -25,6 +25,9 @@ enum SystemSetup {
     }()
 
     static let command = ShellCommand(script: (Bundle.main.resourcePath ?? "") + "/" + ShellCommand.name)
+
+    /// Test runs have a home of their own for it.
+    static let skill = AgentSkill(home: Settings.isEphemeral ? NSTemporaryDirectory() + "fxer-home-" + UUID().uuidString : NSHomeDirectory())
 
     static let usualFolders = [".local/bin", "bin", ".bin"].map { NSHomeDirectory() + "/" + $0 } + ["/usr/local/bin", "/opt/homebrew/bin"]
 
@@ -101,63 +104,94 @@ struct ViewerToggle: View {
     }
 }
 
-/// The `fxer` command: says where it would go, and only then puts it there.
-struct CommandInstaller: View {
-    private enum Step: Equatable { case unknown, looking, known(ShellCommand.State), noAnswer, problem(String) }
-    @State private var step = Step.unknown
-    @State private var hasCopied = false
+/// `fxer` for the terminal and for AI agents: one link where the shell looks, and a skill where agents look. Never in a project.
+nonisolated enum AgentConnection {
+    struct State: Equatable, Sendable {
+        var command: ShellCommand.State
+        var skill: AgentSkill.State
+        var problem: String?
+
+        var isComplete: Bool { if case .installed = command, case .installed = skill { true } else { false } }
+        var hasAny: Bool {
+            if case .installed = command { return true }
+            return switch skill { case .installed, .incomplete: true; case .missing, .taken: false }
+        }
+    }
+
+    /// Blocking. Without asking the shell: only whether they are there.
+    static func look(_ command: ShellCommand, _ skill: AgentSkill, _ agents: [Agent], usual: [String]) -> State {
+        State(command: command.state(path: usual), skill: skill.state(for: agents))
+    }
+
+    /// Blocking. Whatever can't be done is said, and keeps nothing else from being done.
+    /// - Parameter path: where the shell looks for commands, or nil when it didn't say.
+    static func connect(_ command: ShellCommand, _ skill: AgentSkill, _ agents: [Agent], path: [String]?, usual: [String]) -> State {
+        var problems: [String] = []
+        switch path.map(command.state(path:)) {
+        case .ready(let link)?: if let problem = command.install(at: link) { problems.append("The command could not be added: \(problem)") }
+        case .taken(let other)?: problems.append("Another fxer is at \(PathFormats.tilde(other)), and was left alone.")
+        case .noFolder?: problems.append("The command could not be added, because no folder of yours is on the shell’s PATH. Agents that you start with ⌃⌘A find it anyway.")
+        case .installed?: break
+        case nil: problems.append("The command could not be added, because your shell did not say where it looks for commands. Agents that you start with ⌃⌘A find it anyway.")
+        }
+        if let problem = skill.install(for: agents) { problems.append(problem) }
+        return State(command: command.state(path: path ?? usual), skill: skill.state(for: agents), problem: problems.isEmpty ? nil : problems.joined(separator: " "))
+    }
+
+    /// Blocking.
+    static func disconnect(_ command: ShellCommand, _ skill: AgentSkill, _ agents: [Agent], usual: [String]) -> State {
+        var problems: [String] = []
+        if case .installed(let link) = command.state(path: usual), let problem = command.uninstall(link) { problems.append(problem) }
+        if let problem = skill.uninstall() { problems.append(problem) }
+        var state = look(command, skill, agents, usual: usual)
+        state.problem = problems.isEmpty ? nil : problems.joined(separator: " ")
+        return state
+    }
+}
+
+/// One click for both, and one to take both away.
+struct AgentConnector: View {
+    @State private var state: AgentConnection.State?
+    @State private var isWorking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Text("Command **fxer** for the terminal")
+                Text("Connect AI agents and the terminal")
                 Spacer(minLength: 16)
-                switch step {
-                case .looking: ProgressView().controlSize(.small)
-                case .known(.ready(let link)):
-                    Button("Cancel") { step = .unknown }.tint(Color(nsColor: Theme.accentLine))
-                    Button("Add Link") { finish(SystemSetup.command.install(at: link)) }.buttonStyle(.borderedProminent)
-                case .known(.installed(let link)):
-                    // Whoever has the command can tell agents about it.
-                    Button(hasCopied ? "Copied" : "Copy Note for Agents") { FileClipboard.shared.put(text: AgentNote.text); hasCopied = true }.tint(Color(nsColor: Theme.accentLine))
-                    Button("Remove") { finish(SystemSetup.command.uninstall(link)) }.tint(Color(nsColor: Theme.accentLine))
-                default: Button("Set Up…") { look() }.disabled(SystemSetup.isTrial).tint(Color(nsColor: Theme.accentLine))
-                }
+                if isWorking { ProgressView().controlSize(.small) }
+                if state?.hasAny == true { Button("Remove") { change(connects: false) }.tint(Color(nsColor: Theme.accentLine)) }
+                if state?.isComplete != true { Button("Connect") { change(connects: true) }.buttonStyle(.borderedProminent) }
             }
+            .disabled(SystemSetup.isTrial || isWorking || state == nil)
             Text(text).font(.callout).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            if let problem = state?.problem { Text(problem).font(.callout).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
         }
-        .onAppear {
-            if SystemSetup.isTrial { return }
-            // Without asking the shell: only whether it is there.
-            if case .installed(let link) = SystemSetup.command.state(path: SystemSetup.usualFolders) { step = .known(.installed(link)) }
-        }
+        .task { if !SystemSetup.isTrial { await look() } }
+        .onReceive(NotificationCenter.default.publisher(for: Agents.didChange)) { _ in if !SystemSetup.isTrial, !isWorking, state?.problem == nil { Task { await look() } } }
     }
 
     private var text: String {
-        switch step {
-        case .unknown where SystemSetup.isTrial: SystemSetup.trialNote
-        case .unknown: "fxer opens the current folder here, and fxer some/file shows that file."
-        case .looking: "Asking your shell where it looks for commands…"
-        case .known(.ready(let link)): "This adds one link, at \(tilde(link)), and changes nothing else."
-        case .known(.installed(let link)): "It is at \(tilde(link)). Open a new terminal window if it isn’t found yet. The note tells AI agents how to use it: paste it into AGENTS.md or CLAUDE.md."
-        case .known(.taken(let other)): "There already is another fxer, at \(tilde(other)). It was left alone."
-        case .known(.noFolder): "No folder of yours is on the shell’s PATH. Make ~/.local/bin, add it to PATH in your shell’s settings, and try again."
-        case .noAnswer: "Your shell did not say where it looks for commands. Nothing was changed."
-        case .problem(let text): text
-        }
+        if SystemSetup.isTrial { return SystemSetup.trialNote }
+        let offer = "Agents can then see what you selected in FXer and show you files. This adds the command fxer, and a skill for your agents in your home folder. Nothing goes into your projects."
+        guard let state, state.isComplete, case .installed(let link) = state.command, case .installed(let skills) = state.skill else { return offer }
+        return "Connected. Start your agents anew, and say “look at what I selected in FXer”. The command is at \(PathFormats.tilde(link)), the skill in \(skills.map { PathFormats.tilde($0) }.joined(separator: " and "))."
     }
 
-    private func tilde(_ path: String) -> String { (path as NSString).abbreviatingWithTildeInPath }
+    private func look() async {
+        let (command, skill, usual, agents) = (SystemSetup.command, SystemSetup.skill, SystemSetup.usualFolders, Agents.shared.found.map(\.agent))
+        state = await Task.detached { AgentConnection.look(command, skill, agents, usual: usual) }.value
+    }
 
-    private func look() {
-        step = .looking
+    private func change(connects: Bool) {
+        let (command, skill, usual, agents) = (SystemSetup.command, SystemSetup.skill, SystemSetup.usualFolders, Agents.shared.found.map(\.agent))
+        isWorking = true
         Task {
-            guard let path = await SystemSetup.searchPath() else { return step = .noAnswer }
-            step = .known(SystemSetup.command.state(path: path))
+            let path = connects ? await SystemSetup.searchPath() : nil
+            state = await Task.detached {
+                connects ? AgentConnection.connect(command, skill, agents, path: path, usual: usual) : AgentConnection.disconnect(command, skill, agents, usual: usual)
+            }.value
+            isWorking = false
         }
-    }
-
-    private func finish(_ problem: String?) {
-        if let problem { step = .problem(problem) } else { look() }
     }
 }

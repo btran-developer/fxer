@@ -364,7 +364,7 @@ final class BrowserModel {
 
     // MARK: What changed
 
-    /// What Since You Looked is about here, kept or not yet: the project, or else the folder.
+    /// What Review Changes is about here, kept or not yet: the project, or else the folder.
     var lookedRoot: String { kept?.root ?? project?.root ?? path }
 
     func showChanges(_ scope: ChangeScope) {

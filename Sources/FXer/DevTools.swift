@@ -109,7 +109,7 @@ enum DevTools {
     }
 
     private static func snapshot(_ folder: String, to output: String, select: String?) async {
-        // For Since You Looked: keeps track of the folder from now on, and leaves that many seconds to change something in it.
+        // For Review Changes: keeps track of the folder from now on, and leaves that many seconds to change something in it.
         if let seconds = CommandLine.arguments.firstIndex(of: "--keep").flatMap({ $0 + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[$0 + 1]) : nil }) {
             await Looking.shared.open(KeptFolders(in: NSTemporaryDirectory() + "fxer-look-" + UUID().uuidString))
             print(await Looking.shared.keep(folder) ?? "keeping")

@@ -62,40 +62,48 @@ FXer works with any agent, because it watches the files and not the tool.
 
 1. Go to the project and press ⌃⌘A to start your agent there.
 2. Keep FXer open next to it. New and changed files appear by themselves. If the project has git, a letter says what happened to them.
-3. When the agent is done, press ⌘G, turn on the preview with ⇧⌘P, and go through the changes with ↓.
+3. When the agent is done, press ⌥⌘G to [review what it changed](#review-what-an-agent-changed).
 
 To tell an agent about a file, [let it see your selection](#let-an-agent-see-what-you-selected), or press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
 
-⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use [Since You Looked](#see-what-changed-since-you-looked), the agent or git.
+⌘Z in FXer undoes only what you did in FXer. To take back what an agent did, use [Review Changes](#review-what-an-agent-changed), the agent or git.
 
-## See what changed since you looked
-<!-- find: since you looked, seen, unseen, mark as seen, review, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, keep track -->
+## Review what an agent changed
+<!-- find: review, review changes, keep, discard, reject, accept, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, track, keep track, since you looked, seen, mark as seen -->
 
-An agent worked on your files, and you want to know what it did since you last checked. FXer can show just that, and put any of it back. It works with every agent, and with everything else that changes files. It doesn’t need git, and it also covers files that git leaves out, such as `.env`.
+You ask an agent for one thing, and it changes twelve files. Were they all meant? Git shows them mixed with your own unfinished work, and leaves out files such as `.env`. **Review Changes** lists only what changed since you last looked, whoever did it. You keep or discard each file. It works with every agent, and without git, too.
 
-1. Go to the project **before** the agent starts, and press ⌥⌘G. Click **Keep Track of This Folder**. From now on, everything in it counts as seen.
-2. Let the agent work. FXer can be closed meanwhile.
-3. Press ⌥⌘G again. You see each file that is new, changed or deleted. Press Space to see the lines that differ, or turn on the preview with ⇧⌘P and go through them with ↓.
-4. Fine as it is? Press ⇧⌘M, **Mark as Seen**. The file leaves the list, and returns only when it changes again. **Mark All as Seen** takes the whole list at once.
-5. Not what you wanted? Right-click it and choose **Put Back as Last Seen**. A changed or deleted file returns as it was, and a new one goes to the Trash. So does a folder that now stands where the file was, with everything in it. ⌘Z undoes that.
+1. Press ⌃⌘A in a project to start your agent. FXer tracks the project from then on. That is all there is to set up.
+2. When the agent is done, press ⌥⌘G. You see each file that is new, changed or deleted.
+3. Turn on the preview with ⇧⌘P, and go through them with ↓. You see the lines that differ.
+4. Fine as it is? Press ⇧⌘M, **Keep Change**. The file leaves the list, and returns only when it changes again. **Keep All** takes the whole list at once.
+5. Not what you wanted? Right-click it and choose **Discard Change**. That file is again as it was before the agent, and all others stay. A deleted file returns, and a new one goes to the Trash. So does a folder that now stands where the file was, with everything in it. ⌘Z takes that back.
 
-If you marked something too early, choose **Project ▸ Take Back Mark as Seen**. It takes back the last mark.
+For an agent that you start elsewhere, or a folder that is no project, go there **before** it starts and type “track” in ⌘K. **Track Changes Here** does the same by hand. FXer can’t know what was there earlier.
 
-FXer remembers the state you last marked as seen, and not the steps in between. If an agent changes a file five times before you look, you can go back to the start, but not to the third version. So mark what is good before you ask for the next thing.
+If you kept something too early, choose **Project ▸ Review Kept Changes Again**. It lists again what you kept last.
 
-Your files are copied inside your Mac only, where no other user can read them. The copies take almost no space at first, because they share it with your files until those change. This includes files with secrets, such as `.env`. **Project ▸ Stop Keeping Track of This Folder…** deletes the copies and leaves your files alone. Settings (⌘,) lists all folders that FXer keeps track of.
+FXer remembers the state you last kept, and not the steps in between. If an agent changes a file five times before you look, you can go back to the start, but not to the third version. So keep what is good before you ask for the next thing.
+
+Your files are copied inside your Mac only, where no other user can read them. The copies take almost no space at first, because they share it with your files until those change. This includes files with secrets, such as `.env`. **Project ▸ Stop Tracking Changes…** deletes the copies and leaves your files alone. Settings (⌘,) lists all tracked folders, and there you can also turn off that tracking starts with an agent.
 
 This doesn’t replace a backup: the copies are on the same disk as your files.
 
 ## Let an agent see what you selected
-<!-- find: fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
+<!-- find: connect, skill, skills, SKILL.md, fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
 
-Select files in FXer, go to your agent and say “look at what I selected in FXer”. It works with any agent that can run commands on your Mac. Set it up once:
+Select files in FXer, go to your agent and say “look at what I selected in FXer”. It works with any agent that can run commands on your Mac.
 
-1. Add the [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal) in Settings (⌘,).
-2. Choose **Project ▸ Copy Note for Agents**, and paste the note into the file where your agent keeps your instructions. That is `~/.claude/CLAUDE.md` for Claude Code and `~/.codex/AGENTS.md` for Codex. Most others read an `AGENTS.md` in the project. FXer never changes these files itself.
+To set it up, open Settings (⌘,) and click **Connect**. Then start your agent anew. FXer adds two things, both outside your projects:
+
+- The [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal), which tells the agent what is selected.
+- A skill called `fxer` in your home folder, which tells the agent about the command. For Claude Code it is in `~/.claude/skills`, and for Codex, Cursor, Amp, OpenCode, Gemini and others in `~/.agents/skills`.
+
+**Remove** in Settings takes both away. If you changed the skill yourself, FXer leaves it alone.
 
 The agent then runs `fxer selection` and gets the full path of each selected file. With `fxer show report.md` it can bring a file up in FXer for you. Some agents ask you before they run a command for the first time.
+
+An agent that doesn’t know skills can have the same as a text. Choose **Project ▸ Copy Note for Agents**, and paste it into the agent’s own instructions.
 
 For a chat that can’t run commands, select the files, press ⇧⌘C and paste. For a picture of your screen, choose **Edit ▸ Copy Path of Latest Screenshot**, or type “screenshot” in ⌘K.
 

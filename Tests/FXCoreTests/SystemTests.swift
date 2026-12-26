@@ -72,6 +72,68 @@ import Testing
     }
 }
 
+@Suite struct AgentSkillTests {
+    private let claude = Agent.known.first { $0.command == "claude" }!, codex = Agent.known.first { $0.command == "codex" }!
+
+    @Test func itGoesWhereTheAgentsLook() throws {
+        let temp = try TempFolder(), skill = AgentSkill(home: temp.path)
+        let first = temp.path + "/.claude/skills/fxer", second = temp.path + "/.agents/skills/fxer"
+        #expect(skill.state(for: [claude]) == .missing)
+        #expect(skill.install(for: [claude]) == nil && skill.state(for: [claude]) == .installed([first]) && !Disk.exists(temp.path + "/.agents"))
+        // Another agent came later.
+        #expect(skill.state(for: [claude, codex]) == .incomplete)
+        #expect(skill.install(for: [claude, codex]) == nil && skill.state(for: [claude, codex]) == .installed([first, second]))
+        #expect(skill.uninstall() == nil && skill.state(for: [claude, codex]) == .missing && !Disk.exists(first) && !Disk.exists(second))
+        // The folders may be somebody else's, too.
+        #expect(PathTools.isFolder(temp.path + "/.claude/skills"))
+    }
+
+    /// Without any agent it is ready for those that come.
+    @Test func withoutAgents() throws {
+        let temp = try TempFolder(), skill = AgentSkill(home: temp.path)
+        #expect(skill.install(for: []) == nil && skill.state(for: []) == .installed([temp.path + "/.agents/skills/fxer"]))
+    }
+
+    @Test func leavesOthersAlone() throws {
+        let temp = try TempFolder(), skill = AgentSkill(home: temp.path), folder = temp.path + "/.agents/skills/fxer", file = folder + "/SKILL.md"
+        func isLeftAlone(_ text: String) -> Bool {
+            let isTaken = skill.state(for: [codex]) == .taken(folder), refuses = skill.install(for: [codex]) != nil && skill.uninstall() != nil
+            return isTaken && refuses && (try? String(contentsOfFile: file, encoding: .utf8)) == text
+        }
+        try temp.folder(".agents/skills/fxer")
+        try Data("mine".utf8).write(to: URL(filePath: file))
+        #expect(isLeftAlone("mine"))
+        // Ours, and then changed by a person.
+        let changed = AgentSkill.text.replacing("one on each line", with: "one by one")
+        try Data(changed.utf8).write(to: URL(filePath: file))
+        #expect(isLeftAlone(changed))
+        // A link could lead anywhere.
+        try FileManager.default.removeItem(atPath: folder)
+        try temp.folder("elsewhere")
+        try temp.link(".agents/skills/fxer", to: temp.path + "/elsewhere")
+        #expect(skill.install(for: [codex]) != nil && skill.uninstall() != nil && (try Disk.children(of: temp.path + "/elsewhere")).isEmpty)
+    }
+
+    @Test func anEarlierFXersIsBroughtUpToDate() throws {
+        let temp = try TempFolder(), skill = AgentSkill(home: temp.path), file = temp.path + "/.agents/skills/fxer/SKILL.md"
+        try temp.folder(".agents/skills/fxer")
+        try Data(AgentSkill.signed("what 0.8 said\n").utf8).write(to: URL(filePath: file))
+        try temp.file(".agents/skills/fxer/notes.txt")
+        #expect(skill.state(for: [codex]) == .incomplete && skill.install(for: [codex]) == nil)
+        #expect(try String(contentsOfFile: file, encoding: .utf8) == AgentSkill.text)
+        // What somebody put beside it stays, and so does its folder.
+        #expect(skill.uninstall() == nil && !Disk.exists(file) && Disk.exists(temp.path + "/.agents/skills/fxer/notes.txt"))
+    }
+
+    /// What every agent's documentation asks for: the name of the folder, and a description on one line.
+    @Test func itsHeadIsValid() throws {
+        let lines = AgentSkill.text.split(separator: "\n", omittingEmptySubsequences: false)
+        #expect(lines[0] == "---" && lines[1] == "name: \(AgentSkill.name)" && lines[3] == "---")
+        let description = try #require(lines[2].wholeMatch(of: /description: (.+)/)?.1)
+        #expect(description.count < 1024 && !description.contains(": ") && !description.contains(" #") && !description.contains("<"))
+    }
+}
+
 @Suite struct ShellCommandTests {
     private func place() throws -> (TempFolder, ShellCommand, [String]) {
         let temp = try TempFolder()

@@ -57,7 +57,7 @@ import Testing
     @Test func onlyAFewPlacesCanDelete() throws {
         #expect(try Self.breaches(#"\b(removeItem|replaceItem|replaceItemAt|moveItem|removefile|unlinkat|renameat)\("#, in: shipped) == [])
         #expect(try Self.breaches(#"(^|[^.\w])(unlink|rmdir)\(|Darwin\.remove\("#, in: shipped,
-                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "ShellCommand"]) == [])
+                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "ShellCommand", "AgentSkill"]) == [])
         #expect(try Self.breaches(#"Darwin\.rename\(|\brename(x_np)?\([^)]*RENAME"#, in: shipped, allowed: ["Disk"]) == [])
         #expect(try Self.breaches(#"\btrashItem\("#, in: shipped, allowed: ["Trash"]) == [])
     }
@@ -91,7 +91,7 @@ import Testing
     @Test func fewKnowTheWindowAndTheApp() throws {
         #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController", "OperationCenter", "TrashPlace"]) == [])
         #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped,
-                                  allowed: ["BrowserWindowController", "AppDelegate", "FileListViewController", "InfoPanel", "MainMenu", "MenuCommands", "SelectionSharing"]) == [])
+                                  allowed: ["BrowserWindowController", "AppDelegate", "FileListViewController", "InfoPanel", "MainMenu", "MenuCommands", "Reviewing", "SelectionSharing"]) == [])
         #expect(try Self.breaches(#"\bFileListViewController\b"#, in: shipped, allowed: ["FileListViewController", "BrowserWindowController"]) == [])
         // The state of a tab works without any view.
         #expect(try Self.breaches(#"\bimport (AppKit|SwiftUI)\b"#, in: shipped.filter { $0.name == "BrowserModel" }) == [])

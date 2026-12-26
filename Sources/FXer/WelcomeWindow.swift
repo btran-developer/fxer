@@ -37,7 +37,7 @@ private struct WelcomeView: View {
             Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1)
             CodeFolderOffer()
             ViewerToggle()
-            CommandInstaller()
+            AgentConnector()
             HStack {
                 Text("All of this is in Settings, too. ⌥⌘/ opens the manual.").font(.callout).foregroundStyle(Theme.quiet)
                 Spacer()
