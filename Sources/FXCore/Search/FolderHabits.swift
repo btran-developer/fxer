@@ -19,6 +19,17 @@ public struct FolderHabits: Codable, Sendable, Equatable {
 
     public mutating func forget(_ path: String) { habits[path] = nil }
 
+    /// When something in each of these folders was last on show. Of folders in one another, only the inner one counts.
+    public func lastVisits(in folders: [String]) -> [String: Date] {
+        let known = Set(folders)
+        var found: [String: Date] = [:]
+        for (path, habit) in habits {
+            guard let folder = sequence(first: path, next: { PathTools.parent(of: $0) }).first(where: known.contains) else { continue }
+            found[folder] = max(found[folder] ?? .distantPast, habit.last)
+        }
+        return found
+    }
+
     /// Each visit counts half as much after a week.
     private func weight(_ path: String, _ now: Date) -> Double {
         guard let habit = habits[path] else { return 0 }

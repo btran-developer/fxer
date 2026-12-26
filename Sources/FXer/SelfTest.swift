@@ -682,7 +682,7 @@ enum SelfTest {
         await check("no header in an ordinary folder, nor folding") { model.path == base + "/plain" && model.phase == .ready && bar.isHidden && names() == ["build"] && quietRow() == nil }
         model.open(app)
         await check("a header in a project") {
-            !bar.isHidden && bar.name.title == "app" && bar.stack.stringValue == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
+            !bar.isHidden && bar.name.title == "app" && model.project?.madeWith == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
         }
         model.open(app + "/src")
         await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && bar.name.title == "app" }
@@ -827,7 +827,7 @@ enum SelfTest {
 
         // Without git.
         model.open(base + "/loose")
-        await check("a project without git") { model.path == base + "/loose" && model.phase == .ready && bar.stack.stringValue == "Rust" && bar.branch.isHidden && bar.changes.title == "Recent files" }
+        await check("a project without git") { model.path == base + "/loose" && model.phase == .ready && model.project?.madeWith == "Rust" && bar.branch.isHidden && bar.changes.title == "Recent files" }
         await press("g", .command)
         await check("lists recently modified files") { model.changes?.scope == .lastHour && Set(names()) == ["Cargo.toml", "main.rs"] && !list.changesBar.scopes.isHidden }
         await press("\u{1b}")
@@ -1166,13 +1166,13 @@ enum SelfTest {
         await check("the badge knows both languages") { StackMarks.shared.languages(base + "/both") == ["Rs", "JS"] }
         model.open(base + "/side/web")
         let bar = list.projectBar
-        await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && !bar.tree.isHidden && bar.tree.title == "Worktree" && model.repository?.worktrees.map(\.name) == ["both", "side"] }
-        let menu = bar.worktreeMenu()
+        await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && bar.name.toolTip?.contains("This folder is a worktree") == true && model.repository?.worktrees.map(\.name) == ["both", "side"] }
+        let menu = browser.projectMenu(), trees = menu.items.filter { $0.representedObject is Worktree }
         await check("its menu shows all of them, with branch and changes") {
-            menu.items.map(\.title) == ["Worktrees", "both", "side"] && menu.items[2].subtitle?.hasPrefix("side  ·  ") == true && menu.items[2].state == .on && menu.items[1].badge?.stringValue == "clean" && menu.items[2].badge?.stringValue == "1 change"
+            trees.count == 2 && menu.items.contains { $0.title == "Worktrees" } && trees[1].title == "side" && trees[1].state == .on && trees[0].badge?.stringValue == "clean" && trees[1].badge?.stringValue == "1 change"
         }
-        menu.performActionForItem(at: 1)
-        await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.tree.title == "2 worktrees" }
+        if let first = trees.first { menu.performActionForItem(at: menu.index(of: first)) }
+        await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.name.toolTip?.contains("2 worktrees") == true }
 
         // Once only: it takes over the screen.
         window.setFrame(before, display: true)

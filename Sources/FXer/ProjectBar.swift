@@ -1,80 +1,44 @@
 import AppKit
 import FXCore
 
-/// Above the list anywhere inside a project: what it is, where git stands, and a way to run it.
+/// Above the list anywhere inside a project: its name, where git stands, and a way to run it. What is needed less often is in the menu on the name.
 final class ProjectBar: NSView {
-    var onRoot: (() -> Void)?
-    var onPackage: (() -> Void)?
     var onChanges: (() -> Void)?
-    var onWorktree: ((Worktree) -> Void)?
-    private var worktrees: [Worktree] = []
-    private var counting: Task<Void, Never>?
-    /// Fills the menu when it opens.
+    /// Each is made when it opens.
+    var nameMenu: (() -> NSMenu)?
     var runMenu: (() -> NSMenu)?
 
-    let name = BarButton(), package = BarButton(), tree = BarButton(), changes = BarButton(), run = BarButton()
-    let stack = NSTextField(labelWithString: "")
+    let name = BarButton(), changes = BarButton(), run = BarButton()
     let branch = NSTextField(labelWithString: "")
-    private let branchIcon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.branch, accessibilityDescription: nil)!)
-    private let sync = NSTextField(labelWithString: "")
-    private let row = NSStackView()
+    let sync = NSTextField(labelWithString: "")
     private var shown: (root: String, count: Int)?
+    /// The words for the changes, and those for a narrow window.
+    private var words = (long: "", short: "")
+    private var picture: NSImage?, tint: NSColor?, ink = Theme.text
+    private var wishes = ProjectBarLayout.Wishes(name: 0, branch: 0, sync: 0, changes: 0, shortChanges: 0, run: 0)
 
     init() {
         super.init(frame: .zero)
         name.font = Theme.font(13, .semibold)
-        name.onClick = { [weak self] in self?.onRoot?() }
-        // The size of the name, so that both stand on one line.
-        package.font = Theme.font(13)
-        package.onClick = { [weak self] in self?.onPackage?() }
+        name.onClick = { [weak self] in self.map { $0.open($0.nameMenu, below: $0.name) } }
         changes.onClick = { [weak self] in self?.onChanges?() }
-        run.onClick = { [weak self] in
-            guard let self, let menu = runMenu?() else { return }
-            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: run.isFlipped ? run.bounds.maxY + 5 : -5), in: run)
-        }
+        run.onClick = { [weak self] in self.map { $0.open($0.runMenu, below: $0.run) } }
         run.set("Run", image: Pictures.symbol(Theme.Icon.run, size: 9.5, [Theme.warm]))
         run.surface = .filled
+        run.toolTip = "Run one of the project’s commands (⌥⌘R)"
         changes.surface = .outlined
-        tree.onClick = { [weak self] in
-            guard let self else { return }
-            let menu = worktreeMenu()
-            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: tree.isFlipped ? tree.bounds.maxY + 5 : -5), in: tree)
-        }
-        for label in [stack, branch, sync] {
-            label.font = Theme.font(11.5)
+        for label in [branch, sync] {
+            label.font = Theme.font(12)
             label.textColor = Theme.secondary
             label.lineBreakMode = .byTruncatingMiddle
         }
-        stack.lineBreakMode = .byTruncatingTail
-        sync.font = Theme.digits(11.5, .medium)
-        branchIcon.symbolConfiguration = .init(pointSize: 10.5, weight: .medium)
-        branchIcon.contentTintColor = Theme.secondary
-
-        let gap = NSView()
-        gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        row.setViews([name, package, stack, branchIcon, branch, tree, sync, changes, gap, run], in: .leading)
-        row.spacing = 6
-        row.setCustomSpacing(12, after: stack)
-        row.setCustomSpacing(4, after: branchIcon)
-        row.setCustomSpacing(8, after: branch)
-        // In a narrow window the least needed goes first.
-        for (view, priority) in [(name, 700), (package, 350), (stack, 300), (branch, 400), (tree, 645), (sync, 650), (changes, 740), (run, 745)] as [(NSView, Float)] {
-            view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
-            view.setContentHuggingPriority(.init(600), for: .horizontal)
-        }
+        sync.font = Theme.digits(12, .medium)
         let line = LineView()
-        for view in [row, line] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        let trailing = row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10)
-        trailing.priority = .init(999)
+        line.translatesAutoresizingMaskIntoConstraints = false
+        for view in [name, branch, sync, changes, run, line] { addSubview(view) }
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 38),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10), trailing,
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
-            line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            line.bottomAnchor.constraint(equalTo: bottomAnchor),
+            heightAnchor.constraint(equalToConstant: 38), line.leadingAnchor.constraint(equalTo: leadingAnchor),
+            line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -84,115 +48,103 @@ final class ProjectBar: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked unseen: Int?, shows scope: BrowserModel.ChangeScope?) {
+    private func open(_ make: (() -> NSMenu)?, below button: BarButton) {
+        guard let menu = make?() else { return }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? button.bounds.maxY + 5 : -5), in: button)
+    }
+
+    // MARK: Layout
+
+    override func layout() {
+        super.layout()
+        let made = ProjectBarLayout(wishes, in: bounds.width - 20)
+        write(isShort: made.isShort)
+        var x: CGFloat = 10
+        for (view, width) in [(name, made.name), (branch, made.branch), (sync, made.sync), (changes, made.changes)] as [(NSView, CGFloat)] {
+            view.isHidden = width <= 0
+            guard width > 0 else { continue }
+            let height = view is BarButton ? Theme.buttonHeight : view.intrinsicContentSize.height
+            // A label is wider than its words say: AppKit leaves two points on each side out of what it asks for.
+            view.frame = view.frame(forAlignmentRect: NSRect(x: x, y: ((bounds.height - height) / 2).rounded(), width: width, height: height))
+            x += width + ProjectBarLayout.gap
+        }
+        run.isHidden = made.run <= 0
+        run.frame = NSRect(x: bounds.width - 10 - made.run, y: (bounds.height - Theme.buttonHeight) / 2, width: made.run, height: Theme.buttonHeight)
+    }
+
+    private func write(isShort: Bool) {
+        let text = isShort ? words.short : words.long
+        guard changes.title != text else { return }
+        changes.set(text, image: picture, text: ink)
+        changes.contentTintColor = tint
+        changes.setAccessibilityLabel(words.long)
+    }
+
+    private func describe(_ long: String, _ short: String, image: NSImage?, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
+        (words, picture, self.tint, ink) = ((long, short), image, tint, colour)
+        changes.title = ""
+        write(isShort: true)
+        wishes.shortChanges = changes.intrinsicContentSize.width.rounded(.up)
+        write(isShort: false)
+        wishes.changes = changes.intrinsicContentSize.width.rounded(.up)
+    }
+
+    // MARK: Content
+
+    /// - Parameter worktrees: how many there are, with the main one.
+    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: Int, looked unseen: Int?, shows scope: BrowserModel.ChangeScope?) {
         // One button for both, because they are one place. Nil before anything was compared, or when FXer doesn't keep track here.
-        let review = unseen.flatMap { $0 == 0 ? nil : "\($0.formatted()) to review" }, more = review.map { " · " + $0 } ?? ""
-        name.set(SmallFile.displayable(project.name))
-        name.toolTip = "Go to \(project.root)"
-        package.isHidden = project.packagePath == nil
-        // Both buttons have room at their sides, which would tear the path apart.
-        row.setCustomSpacing(package.isHidden ? 2 : -5, after: name)
-        package.set("› " + SmallFile.displayable(project.packagePath ?? ""), colour: Theme.secondary)
-        package.toolTip = "Go to \(project.package)"
-        stack.stringValue = project.stacks.prefix(2).map(\.title).joined(separator: "  +  ")
-        stack.toolTip = project.stacks.map(\.title).joined(separator: ", ")
-        stack.isHidden = project.stacks.isEmpty
+        let review = unseen.flatMap { $0 == 0 ? nil : "\($0.formatted()) to review" }
+        let title = SmallFile.displayable(project.name)
+        name.setMenu(title)
+        let made = project.madeWith.map { "Made with \($0)" }
+        // What has no place in the bar is still said to whoever points at it, or can't see it.
+        let more = [project.packagePath.map { "In \(SmallFile.displayable($0))" }, project.checkout == .worktree ? "This folder is a worktree" : nil, worktrees > 1 ? "\(worktrees.formatted()) worktrees" : nil, made].compactMap(\.self)
+        name.toolTip = ([project.root] + more).joined(separator: "\n")
+        name.setAccessibilityLabel(([title] + more).joined(separator: ", "))
+        name.setAccessibilityHelp("Opens a menu: the project’s folder, and its worktrees")
 
         let hasGit = status != nil
-        for view in [branchIcon, branch] { view.isHidden = !hasGit }
-        sync.isHidden = true
-        self.worktrees = worktrees
-        tree.isHidden = worktrees.count < 2 && project.checkout != .worktree
-        tree.set(project.checkout == .worktree ? "Worktree" : "\(worktrees.count) worktrees", symbol: Theme.Icon.worktree, colour: Theme.secondary)
-        tree.toolTip = project.checkout == .worktree ? "A worktree of \(worktrees.first { $0.isMain }?.name ?? "another repository"). Click to go to another one" : "Go to another worktree of this repository"
-        tree.setAccessibilityLabel(project.checkout == .worktree ? "This folder is a worktree. Go to another one" : "Go to one of \(worktrees.count) worktrees")
-        changes.isHidden = !hasGit && project.isRepository
         if let status {
-            let checkout = switch project.checkout {
-            case .ordinary, .worktree: ""
-            case .submodule: "  (submodule)"
-            }
-            branch.stringValue = SmallFile.displayable(status.branch ?? "detached at \(status.commit?.prefix(7) ?? "?")") + checkout
+            branch.stringValue = SmallFile.displayable(status.branch ?? "detached at \(status.commit?.prefix(7) ?? "?")") + (project.checkout == .submodule ? "  (submodule)" : "")
             branch.toolTip = status.branch.map { "On branch \($0)" } ?? "A commit is checked out, not a branch"
+            branch.setAccessibilityLabel(branch.toolTip)
             sync.stringValue = [status.ahead > 0 ? "↑\(status.ahead)" : "", status.behind > 0 ? "↓\(status.behind)" : ""].filter { !$0.isEmpty }.joined(separator: " ")
-            sync.isHidden = sync.stringValue.isEmpty
             sync.toolTip = "\(status.ahead) to push, \(status.behind) to pull, as of the last fetch"
             sync.setAccessibilityLabel(sync.toolTip)
             let count = status.changeCount
             // A commit well done.
             if count == 0, shown?.root == project.root, (shown?.count ?? 0) > 0 { Motion.pop(changes) }
             shown = (project.root, count)
+            func say(_ text: String, _ image: NSImage?, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
+                describe(text + (review.map { " · " + $0 } ?? ""), text, image: image, tint: tint, text: colour)
+            }
             if count == 0, status.unsureCount > 0 {
-                changes.set("\(status.unsureCount.formatted()) unclear" + more, symbol: Theme.Icon.unclear, colour: Theme.secondary)
+                say("\(status.unsureCount.formatted()) unclear", BarButton.small(Theme.Icon.unclear), tint: Theme.secondary, text: Theme.secondary)
             } else if count == 0 {
-                changes.set("All clean" + more, image: Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
+                say("All clean", Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
             } else if status.conflictCount > 0 {
-                changes.set((status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts") + more, image: Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
+                say(status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts", Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
             } else {
-                changes.set((count == 1 ? "1 change" : "\(count.formatted()) changes") + more, image: Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
+                say(count == 1 ? "1 change" : "\(count.formatted()) changes", Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
             }
         } else {
-            changes.set(review ?? "Recent files", symbol: review == nil ? Theme.Icon.recent : Theme.Icon.looked, colour: Theme.secondary)
+            (branch.stringValue, sync.stringValue) = ("", "")
+            let text = review ?? "Recent files"
+            describe(text, text, image: BarButton.small(review == nil ? Theme.Icon.recent : Theme.Icon.looked), tint: Theme.secondary, text: Theme.secondary)
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
         changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict. Show changes (⌘G)" : hasGit ? "\(all) not committed\(review.map { ", " + $0 } ?? ""). Show changes (⌘G)" : "Show changes (⌘G)"
         changes.isOn = scope != nil
-        run.isHidden = project.commands.isEmpty
-        run.toolTip = "Run one of the project’s commands (⌥⌘R)"
-    }
 
-    /// Every checkout with its branch. The number of changes follows a moment later, while the menu is open.
-    func worktreeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.addItem(.sectionHeader(title: "Worktrees"))
-        for tree in worktrees {
-            let item = NSMenuItem(title: SmallFile.displayable(tree.name), action: #selector(pickWorktree), keyEquivalent: "")
-            item.target = self
-            item.representedObject = tree
-            item.subtitle = SmallFile.displayable(tree.checkedOut + (tree.isMain ? "  ·  main folder" : "") + "  ·  " + tree.shortLocation)
-            item.state = tree.isCurrent ? .on : .off
-            item.toolTip = tree.path
-            menu.addItem(item)
-        }
-        if worktrees.isEmpty { menu.addItem(withTitle: "Still looking…", action: nil, keyEquivalent: "").isEnabled = false }
-        let paths = worktrees.map(\.path)
-        counting?.cancel()
-        counting = Task {
-            // Three at a time: each one is a run of git over a whole checkout.
-            await withTaskGroup(of: (Int, GitStatus?).self) { group in
-                var next = 0
-                func startOne() {
-                    guard next < paths.count, !Task.isCancelled else { return }
-                    let index = next, path = paths[index]
-                    next += 1
-                    group.addTask { (index, await Self.status(of: path)) }
-                }
-                for _ in 0..<3 { startOne() }
-                for await (index, status) in group {
-                    startOne()
-                    guard !Task.isCancelled else { continue }
-                    menu.items[index + 1].badge = NSMenuItemBadge(string: Self.summary(of: status))
-                }
-            }
-        }
-        return menu
-    }
-
-    nonisolated private static func status(of path: String) async -> GitStatus? {
-        await withCheckedContinuation { continuation in DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitStatus.load(path)) } }
-    }
-
-    nonisolated static func summary(of status: GitStatus?) -> String {
-        guard let status else { return "no answer" }
-        let conflicts = Set(status.changes.lazy.filter { $0.kind == .conflicted }.map(\.path)).count
-        if conflicts > 0 { return conflicts == 1 ? "1 conflict" : "\(conflicts) conflicts" }
-        if status.changeCount == 0 { return status.unsureCount > 0 ? "\(status.unsureCount) unclear" : "clean" }
-        return status.changeCount == 1 ? "1 change" : "\(status.changeCount.formatted()) changes"
-    }
-
-    @objc private func pickWorktree(_ sender: NSMenuItem) {
-        if let tree = sender.representedObject as? Worktree, !tree.isCurrent { onWorktree?(tree) }
+        func width(_ view: NSView, _ isThere: Bool) -> CGFloat { isThere ? view.intrinsicContentSize.width.rounded(.up) : 0 }
+        // Until git has answered in a repository, there is nothing to say about changes.
+        if !hasGit, project.isRepository { (wishes.changes, wishes.shortChanges) = (0, 0) }
+        wishes.name = width(name, true)
+        wishes.branch = width(branch, !branch.stringValue.isEmpty)
+        wishes.sync = width(sync, !sync.stringValue.isEmpty)
+        wishes.run = width(run, !project.commands.isEmpty)
+        needsLayout = true
     }
 }
 
@@ -225,8 +177,18 @@ final class BarButton: NSButton {
     func set(_ text: String, symbol: String? = nil, colour: NSColor = Theme.text) {
         write(text, colour == Theme.secondary ? Theme.secondary : Theme.text)
         guard let symbol else { return }
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9.5, weight: .bold))
+        image = Self.small(symbol)
         contentTintColor = colour
+    }
+
+    static func small(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9.5, weight: .bold)) }
+
+    /// With the sign that it opens a menu.
+    func setMenu(_ text: String) {
+        write(text, Theme.text)
+        image = NSImage(systemSymbolName: Theme.Icon.menu, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 8, weight: .bold))
+        imagePosition = .imageTrailing
+        contentTintColor = Theme.secondary
     }
 
     /// With a picture that has colours of its own.
@@ -239,7 +201,10 @@ final class BarButton: NSButton {
     private func write(_ text: String, _ colour: NSColor) {
         title = text
         setAccessibilityLabel(text)
-        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour])
+        // AppKit goes by this one, and not by the button's own, as soon as the title has attributes.
+        let style = NSMutableParagraphStyle()
+        (style.lineBreakMode, style.alignment) = (lineBreakMode, alignment)
+        attributedTitle = NSAttributedString(string: text, attributes: [.font: font!, .foregroundColor: colour, .paragraphStyle: style])
     }
 
     override var intrinsicContentSize: NSSize {

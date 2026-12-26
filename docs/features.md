@@ -43,7 +43,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | `fxer review` | Only while FXer is open, and in the folder of the project or below. An agent whose sandbox keeps it from writing to temporary folders is told to ask you to click **Copy Comments** |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
-| Worktrees | FXer lists them and takes you there. It doesn’t make or remove them |
+| Worktrees | FXer lists them, up to 2,000, and takes you there. It doesn’t make or remove them |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
@@ -117,11 +117,11 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 
 | Feature | How |
 | --- | --- |
-| Project bar | Name, what it is made with, branch, commits ahead or behind, number of changes |
-| Go to Project Root | ⇧⌘↑, or click the name |
+| Project bar | Name, branch, commits ahead or behind, number of changes. Click the name for the project’s folder, its worktrees and what it is made with |
+| Go to Project Root | ⇧⌘↑, or in the menu on the name |
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
-| Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
+| Go to Another Worktree | In the menu on the project’s name: up to five, the ones used last. All of them, to search by typing, from there or from the Project menu. Shows each one’s branch, place, changes and when it was last used |
 | Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens one of the first two, whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
 | Difference | Space or ⇧⌘P in any list of changes |

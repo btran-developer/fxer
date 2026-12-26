@@ -482,7 +482,7 @@ nonisolated final class Flag: Sendable {
     func set() { value.store(true, ordering: .relaxed) }
 }
 
-private final class PaletteBackground: NSView {
+final class PaletteBackground: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -515,7 +515,7 @@ private final class PaletteHeaderCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
-private final class PaletteCell: NSTableCellView {
+final class PaletteCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("entry")
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
@@ -568,6 +568,19 @@ private final class PaletteCell: NSTableCellView {
         title.textColor = isChosen ? Theme.onAccent : isEnabled ? Theme.text : Theme.tertiary
         for label in [detail, trailing] { label.textColor = isChosen ? Theme.onAccentSecondary : isEnabled ? Theme.secondary : Theme.tertiary }
         icon.contentTintColor = isChosen ? Theme.onAccent : Theme.secondary
+    }
+
+    /// For another list than ⌘K's: a tick, or nothing, at the front.
+    func show(_ title: String, detail: String, trailing: String, isTicked: Bool, help: String) {
+        shown = ""
+        self.title.stringValue = title
+        self.detail.stringValue = detail
+        self.trailing.stringValue = trailing
+        isEnabled = true
+        showColours()
+        icon.image = isTicked ? NSImage(systemSymbolName: Theme.Icon.tick, accessibilityDescription: nil) : nil
+        toolTip = help
+        self.title.setAccessibilityLabel([title, isTicked ? "this one" : "", detail, trailing].filter { !$0.isEmpty }.joined(separator: ", "))
     }
 
     func show(_ entry: Palette.Entry) {

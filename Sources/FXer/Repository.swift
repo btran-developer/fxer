@@ -22,6 +22,8 @@ final class Repository {
     private(set) var status: GitStatus?
     /// Its checkouts, when there is more than one.
     private(set) var worktrees: [Worktree] = []
+    /// When git last noted something in each, by path.
+    private(set) var noted: [String: Date] = [:]
     private var users = 0
     /// For the self-test: it must stop growing when nothing happens.
     private(set) static var readings = 0
@@ -76,15 +78,20 @@ final class Repository {
     private var mustLookAgain = false
 
     /// On its own, as one of them may be on a disk that does not answer, and git's answer should not wait for that.
-    private func findWorktrees() {
+    func findWorktrees() {
         guard !isFindingWorktrees else { mustLookAgain = true; return }
         isFindingWorktrees = true
         let project = project
         Task {
-            let found = await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .utility).async { continuation.resume(returning: Worktree.all(of: project)) }
+            let (found, dates) = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .utility).async {
+                    let all = Worktree.all(of: project)
+                    continuation.resume(returning: (all, WorktreeChoice.noted(all)))
+                }
             }
             isFindingWorktrees = false
+            // Nothing on show depends on these alone.
+            noted = dates
             if mustLookAgain { mustLookAgain = false; findWorktrees() }
             guard found != worktrees else { return }
             worktrees = found

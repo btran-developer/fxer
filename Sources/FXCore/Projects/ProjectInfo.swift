@@ -14,6 +14,8 @@ public struct ProjectInfo: Sendable, Equatable {
     public let commands: [RunCommand]
 
     public var name: String { PathTools.name(of: root) }
+    /// `Node · npm + Make`, or nil when nothing says what it is.
+    public var madeWith: String? { stacks.isEmpty ? nil : stacks.map(\.title).joined(separator: " + ") }
     /// `packages/web`, or nil in the main package.
     public var packagePath: String? { package == root ? nil : PathFormats.relative(package, to: root) }
 

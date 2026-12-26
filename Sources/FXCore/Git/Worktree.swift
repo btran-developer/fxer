@@ -14,12 +14,16 @@ public struct Worktree: Sendable, Hashable {
     public let isMain: Bool
     /// The one that was asked about.
     public let isCurrent: Bool
+    /// Where git keeps what it knows about this one. The main one has the shared folder instead.
+    var note: String?
 
     public var name: String { PathTools.name(of: path) }
     /// `side`, or `at 1a2b3c4`.
     public var checkedOut: String { branch ?? commit.map { "at " + $0.prefix(7) } ?? "No branch" }
-    /// Without the middle when it is long, because both ends say the most.
-    public var shortLocation: String { location.count <= 52 ? location : location.prefix(22) + "…" + location.suffix(29) }
+    public var shortLocation: String { PathFormats.shortened(location, to: 52) }
+
+    /// More than this are not looked at, and then nobody is told a number.
+    public static let most = 2_000
 
     private static func location(_ path: String, main: String?, home: String) -> String {
         if let main, let inside = PathFormats.relative(path, to: main), inside != "." { return inside }
@@ -30,7 +34,7 @@ public struct Worktree: Sendable, Hashable {
     public static func all(of project: ProjectInfo, home: String = NSHomeDirectory()) -> [Worktree] {
         // The last folder is the one all worktrees share.
         guard project.isRepository, project.checkout != .submodule, let shared = project.gitFolders.last else { return [] }
-        let notes = TreeWalker.entries(of: Disk.join(shared, "worktrees")).filter(\.isFolder).prefix(200)
+        let notes = TreeWalker.entries(of: Disk.join(shared, "worktrees")).filter(\.isFolder).prefix(most)
         // A bare repository has no checkout of its own.
         let main = PathTools.name(of: shared) == ".git" ? PathTools.parent(of: shared).map { PathTools.realPath($0) ?? $0 } : nil
         let home = PathTools.realPath(home) ?? home
@@ -43,7 +47,7 @@ public struct Worktree: Sendable, Hashable {
             // Deleted without telling git, on a disk that isn't there, or never a worktree of this repository.
             guard PathTools.name(of: file) == ".git", leadsBack(file, to: folder), let path = PathTools.parent(of: file).map({ PathTools.realPath($0) ?? $0 }) else { continue }
             let head = head(in: folder)
-            found.append(Worktree(path: path, branch: head.branch, commit: head.commit, location: location(path, main: main, home: home), isMain: false, isCurrent: path == current))
+            found.append(Worktree(path: path, branch: head.branch, commit: head.commit, location: location(path, main: main, home: home), isMain: false, isCurrent: path == current, note: folder))
         }
         guard !found.isEmpty else { return [] }
         found.sort {
@@ -52,7 +56,7 @@ public struct Worktree: Sendable, Hashable {
         }
         guard let main else { return found }
         let head = head(in: shared)
-        return [Worktree(path: main, branch: head.branch, commit: head.commit, location: location(main, main: nil, home: home), isMain: true, isCurrent: main == current)] + found
+        return [Worktree(path: main, branch: head.branch, commit: head.commit, location: location(main, main: nil, home: home), isMain: true, isCurrent: main == current, note: shared)] + found
     }
 
     /// Whether a checkout's `.git` file names this note, as this note names it. Anybody can write a path into a note.

@@ -30,8 +30,15 @@ public enum SmallFile {
     }
 
     /// For showing text from files: no characters that hide or reorder others.
-    public static func displayable(_ text: String, limit: Int = 160) -> String {
+    ///
+    /// Names keep their end, where the ending of the file is. With a limit of one's own, as for a line of output, the beginning is what stays.
+    public static func displayable(_ text: String, limit: Int? = nil) -> String {
         var result = String.UnicodeScalarView()
+        guard let limit else {
+            let all = text.unicodeScalars
+            guard all.count > 160 else { return displayable(text, limit: 160) }
+            return displayable(String(all.prefix(90)), limit: 90) + "…" + displayable(String(all.suffix(69)), limit: 69)
+        }
         for scalar in text.unicodeScalars.prefix(limit) { result.append(isTricky(scalar) ? (scalar == "\n" || scalar == "\t" ? " " : "\u{FFFD}") : scalar) }
         return String(result) + (text.unicodeScalars.count > limit ? "…" : "")
     }

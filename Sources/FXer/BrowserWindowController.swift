@@ -10,6 +10,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     let list: FileListViewController
     let sidebar = SidebarViewController()
     let palette = Palette()
+    let worktreeList = WorktreeList(), menuCounts = MenuCounts()
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
     let sidePreview = PreviewView()
@@ -99,15 +100,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             self?.window?.makeKey()
             NSApp.sendAction(action, to: item.target, from: item)
         }
-        list.projectBar.onRoot = { [weak self] in self?.goToProject(nil) }
-        list.projectBar.onPackage = { [weak self] in if let package = self?.model.project?.package { self?.go(to: package) } }
+        list.projectBar.nameMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
         list.projectBar.runMenu = { [weak self] in
             let menu = NSMenu()
             menu.items = MainMenu.runItems(for: self)
             return menu
         }
-        list.projectBar.onWorktree = { [weak self] in self?.go(toWorktree: $0) }
         list.onSettled = { [weak self] in
             guard let self else { return }
             switch model.phase {
@@ -146,7 +145,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window?.toolbar?.validateVisibleItems()
     }
 
-    private func go(to path: String) {
+    func go(to path: String) {
         model.open(path)
         window?.makeFirstResponder(list.keyboardView)
     }
@@ -305,17 +304,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func showRunMenu(_ sender: Any?) { list.projectBar.run.performClick(nil) }
-
-    @objc func showWorktrees(_ sender: Any?) { list.projectBar.tree.performClick(nil) }
-
-    /// To the same folder over there, or the nearest one it has.
-    private func go(toWorktree tree: Worktree) {
-        let inside = model.project.flatMap { PathFormats.relative(model.path, to: $0.root) } ?? "."
-        Task {
-            let path = await Task.detached { inside == "." ? tree.path : PathTools.nearestExistingFolder(to: tree.path + "/" + inside) }.value
-            go(to: path == tree.path || path.hasPrefix(tree.path + "/") ? path : tree.path)
-        }
-    }
 
     // MARK: Sidebar
 
@@ -611,7 +599,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
-        case #selector(showWorktrees): return model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
+        case #selector(showWorktrees): return worktreeObstacle
         case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil
         case #selector(trashGenerated): return model.quiet.isEmpty ? "No generated folders here" : nil
         case #selector(undoLast): return center.isReverting ? "Busy undoing" : center.ledger.undo.isEmpty && Places.undoTitle == nil ? "Nothing to undo" : nil
@@ -660,6 +648,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowWillClose(_ notification: Notification) {
         palette.close()
+        worktreeList.close()
         previewPanel.close()
         sidePreview.stop()
         list.stop()

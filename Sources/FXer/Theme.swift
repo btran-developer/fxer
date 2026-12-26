@@ -306,6 +306,7 @@ enum Theme {
         static let search = "magnifyingglass"
         static let special = "gearshape"
         static let stop = "xmark.circle.fill"
+        static let tick = "checkmark"
         static let trash = "trash"
         static let unclear = "questionmark"
         static let unknown = "questionmark.circle"

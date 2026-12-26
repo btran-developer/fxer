@@ -98,7 +98,7 @@ import Testing
     @Test func fewKnowTheWindowAndTheApp() throws {
         #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController"]) == [])
         // Pieces of the window itself: extensions of it, one for each topic.
-        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere"]
+        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere", "GoingToWorktrees"]
         #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped, allowed: pieces.union(["AppDelegate", "FileListViewController", "MainMenu", "MenuCommands"])) == [])
         #expect(try Self.breaches(#"\bFileListViewController\b"#, in: shipped, allowed: ["FileListViewController", "BrowserWindowController"]) == [])
         // The state of a tab works without any view.

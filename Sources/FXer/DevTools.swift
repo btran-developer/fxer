@@ -8,6 +8,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --palette text
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
+///     FXer --snapshot out.png --folder /some/project --project-menu | --worktrees     what the menu on the name says, or the list of all worktrees
 ///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
 ///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers
@@ -210,6 +211,16 @@ enum DevTools {
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
             try? await Task.sleep(for: .seconds(1.5))
         }
+        if arguments.contains("--worktrees") {
+            browser.showWorktrees(nil)
+            try? await Task.sleep(for: .seconds(2))
+        }
+        if arguments.contains("--project-menu") {
+            // Only the window server draws menus, so this is the same words in the same order, not the same look.
+            let menu = browser.projectMenu()
+            try? await Task.sleep(for: .seconds(3))
+            frame = MenuSketch(menu)
+        }
         if arguments.contains("--real") {
             guard let window = arguments.contains("--panel") ? browser.previewPanel : arguments.contains("--info") ? InfoPanel.shared : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
             // Takes the keyboard for a moment, so only when nobody is using the Mac.
@@ -230,15 +241,15 @@ enum DevTools {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
+            if arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 draw(frame).draw(in: frame.bounds)
             } else {
                 drawGlass(in: frame)
             }
-            if browser.palette.isVisible, let panel = browser.palette.contentView.window, let window = browser.window {
-                let view = browser.palette.contentView
+            for view in [browser.palette.isVisible ? browser.palette.contentView : nil, browser.worktreeList.isVisible ? browser.worktreeList.contentView : nil] {
+                guard let view, let panel = view.window, let window = browser.window else { continue }
                 draw(view).draw(in: NSRect(x: panel.frame.minX - window.frame.minX, y: panel.frame.minY - window.frame.minY,
                                            width: view.bounds.width, height: view.bounds.height),
                                 from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -501,6 +512,44 @@ enum DevTools {
     private static func fail(_ message: String) -> Never {
         FileHandle.standardError.write(Data("FXer: \(message)\n".utf8))
         exit(1)
+    }
+}
+
+/// The words of a menu, for pictures.
+private final class MenuSketch: NSView {
+    private let shown: NSMenu
+
+    init(_ menu: NSMenu) {
+        shown = menu
+        super.init(frame: NSRect(x: 0, y: 0, width: max(320, menu.size.width), height: menu.items.map(Self.height).reduce(12, +)))
+        appearance = NSApp.appearance
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    private static func height(_ item: NSMenuItem) -> CGFloat { item.isSeparatorItem ? 11 : 24 }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.palette.setFill()
+        bounds.fill()
+        var y: CGFloat = 6
+        for item in shown.items {
+            let height = Self.height(item)
+            defer { y += height }
+            if item.isSeparatorItem {
+                Theme.line.setFill()
+                NSRect(x: 14, y: y + 5, width: bounds.width - 28, height: 1).fill()
+                continue
+            }
+            let words: [NSAttributedString.Key: Any] = [.font: item.isSectionHeader ? Theme.font(11, .semibold) : Theme.font(13), .foregroundColor: item.isEnabled && !item.isSectionHeader ? Theme.text : Theme.secondary]
+            if item.state == .on { ("✓" as NSString).draw(at: NSPoint(x: 10, y: y + 4), withAttributes: words) }
+            (item.title as NSString).draw(at: NSPoint(x: item.isSectionHeader ? 14 : 26, y: y + 4), withAttributes: words)
+            let right = (item.badge?.stringValue ?? (item.keyEquivalent.isEmpty ? "" : "⇧⌘↑")) as NSString
+            let quiet: [NSAttributedString.Key: Any] = [.font: Theme.font(11), .foregroundColor: Theme.secondary]
+            right.draw(at: NSPoint(x: bounds.width - 14 - right.size(withAttributes: quiet).width, y: y + 5), withAttributes: quiet)
+        }
     }
 }
 #endif

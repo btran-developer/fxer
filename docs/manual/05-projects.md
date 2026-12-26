@@ -5,9 +5,9 @@ FXer notices when a folder belongs to a project: when it has git, or a file such
 ## The project bar
 <!-- find: header, branch, git, language, ahead, behind, root -->
 
-In a project, a slim bar above the files shows its name, what it is made with, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
+In a project, a slim bar above the files shows its name, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
 
-- Click the name, or press ⇧⌘↑, to go to the top folder of the project.
+- Click the name for a menu that takes you to the top folder of the project (⇧⌘↑) and to its [other worktrees](#go-to-another-worktree). At its bottom you see what the project is made with, such as “Made with Node · npm”.
 - Click the number of changes to see them. Without git, it says **Recent files** instead.
 - Once FXer [tracks the project](#review-what-an-agent-changed), the same button also says how many changed files are still to review, such as “5 changes · 3 to review”.
 
@@ -30,9 +30,15 @@ In dark mode it is the same weather at night, with the moon out instead of the s
 If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
 
 ## Go to another worktree
-<!-- find: worktrees, checkout, switch branch, change branch, parallel -->
+<!-- find: worktrees, checkout, switch branch, change branch, parallel, recent worktrees, all worktrees, agents -->
 
-If a repository has several worktrees, the project bar says so. Click **Worktree** or the number of worktrees, or choose **Project ▸ Go to Another Worktree…** You see each one with its branch, where it is and its number of changes. One without a branch shows its commit. Worktrees that a tool or an AI agent makes appear by themselves. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
+Click the project’s name above the files. If the repository has other worktrees, the menu lists each with its branch and its number of changes, and ticks the one you are in. One without a branch shows its folder. Point at one to see where it is. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
+
+With more than five, you see the ones used last. For the rest, choose **All 38 Worktrees…** (with your own number), or **Project ▸ Go to Another Worktree…** Type a part of a branch or a folder, move with ↑ and ↓, and press Return. Escape closes the list.
+
+Used last means when you last opened a folder of it in FXer, or when git last wrote something down about it, such as a commit or a checkout, whichever is later. Editing a file alone doesn’t count.
+
+Worktrees that a tool or an AI agent makes appear by themselves.
 
 Nothing is checked out and no file changes, so this is safe while an agent works in one of them.
 

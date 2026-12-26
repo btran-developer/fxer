@@ -1,0 +1,164 @@
+import AppKit
+import FXCore
+
+/// The menu on the project's name, and the way to its other checkouts. The window's part of it; see `WorktreeList` for the long list.
+extension BrowserWindowController {
+    var worktreeObstacle: String? {
+        model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
+    }
+
+    /// Those there are, and when each was last used.
+    private var worktrees: (all: [Worktree], used: [String: Date]) {
+        guard let repository = model.repository else { return ([], [:]) }
+        return (repository.worktrees, WorktreeChoice.used(repository.worktrees, noted: repository.noted, habits: Settings.habits))
+    }
+
+    /// Short however many worktrees there are: with more than five, the ones used last, and a list to search for the rest.
+    func projectMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        guard let project = model.project else { return menu }
+        let root = NSMenuItem(title: "Go to Project Root", action: #selector(goToProject), keyEquivalent: String(UnicodeScalar(NSUpArrowFunctionKey)!))
+        root.keyEquivalentModifierMask = [.command, .shift]
+        root.target = self
+        root.toolTip = project.root
+        root.isEnabled = model.path != project.root || model.changes != nil
+        menu.addItem(root)
+        if let package = project.packagePath {
+            let item = NSMenuItem(title: "Go to " + PathFormats.shortened(SmallFile.displayable(package), to: 40), action: #selector(goToPlace), keyEquivalent: "")
+            item.target = self
+            item.representedObject = project.package
+            item.toolTip = project.package
+            item.isEnabled = model.path != project.package || model.changes != nil
+            menu.addItem(item)
+        }
+
+        let (all, used) = worktrees
+        if all.count > 1 {
+            let shown = WorktreeChoice.forMenu(all, used: used), labels = WorktreeChoice.labels(shown, most: 40)
+            menu.addItem(.separator())
+            menu.addItem(.sectionHeader(title: shown.count < all.count ? "Recent Worktrees" : "Worktrees"))
+            var items: [String: NSMenuItem] = [:]
+            for tree in shown {
+                let item = NSMenuItem(title: labels[tree.path] ?? tree.name, action: #selector(pickWorktree), keyEquivalent: "")
+                item.target = self
+                item.representedObject = tree
+                item.state = tree.isCurrent ? .on : .off
+                item.toolTip = tree.explained(used[tree.path])
+                item.badge = NSMenuItemBadge(string: "…")
+                items[tree.path] = item
+                menu.addItem(item)
+            }
+            if shown.count < all.count {
+                let more = NSMenuItem(title: all.count > Worktree.most ? "All Worktrees…" : "All \(all.count.formatted()) Worktrees…", action: #selector(showWorktrees), keyEquivalent: "")
+                more.target = self
+                menu.addItem(more)
+            }
+            menuCounts.count(items, of: shown.map(\.path), in: menu)
+            model.repository?.findWorktrees()
+        }
+        if let made = project.madeWith {
+            menu.addItem(.separator())
+            let item = NSMenuItem(title: "Made with " + PathFormats.shortened(made, to: 60), action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc func pickWorktree(_ sender: NSMenuItem) {
+        if let tree = sender.representedObject as? Worktree, !tree.isCurrent { go(toWorktree: tree) }
+    }
+
+    @objc func showWorktrees(_ sender: Any?) {
+        if worktreeList.isVisible { return worktreeList.close() }
+        guard let window, worktreeObstacle == nil else { return }
+        worktreeList.onPick = { [weak self] tree in if !tree.isCurrent { self?.go(toWorktree: tree) } }
+        let (all, used) = worktrees
+        worktreeList.show(all, used: used, over: window)
+        model.repository?.findWorktrees()
+    }
+
+    /// To the same folder over there, or the nearest one it has.
+    private func go(toWorktree tree: Worktree) {
+        let inside = model.project.flatMap { PathFormats.relative(model.path, to: $0.root) } ?? "."
+        Task {
+            let path = await Task.detached { () -> String? in
+                guard PathTools.isFolder(tree.path) else { return nil }
+                return inside == "." ? tree.path : PathTools.nearestExistingFolder(to: tree.path + "/" + inside)
+            }.value
+            guard let path else { return report("This worktree is no longer there.", detail: tree.path) }
+            go(to: path == tree.path || path.hasPrefix(tree.path + "/") ? path : tree.path)
+        }
+    }
+}
+
+extension Worktree {
+    /// All there is to say about it, for whoever points at it.
+    func explained(_ used: Date?) -> String {
+        [SmallFile.displayable(branch.map { "Branch " + $0 } ?? checkedOut) + (isMain ? ", the main folder" : ""), path, used.map { "Used " + $0.formatted(.relative(presentation: .named)) }].compactMap(\.self).joined(separator: "\n")
+    }
+}
+
+/// Fills in the changes while the menu is open, and stops when it closes.
+final class MenuCounts: NSObject, NSMenuDelegate {
+    private var counts = WorktreeCounts()
+
+    func count(_ items: [String: NSMenuItem], of paths: [String], in menu: NSMenu) {
+        counts.stop()
+        counts = WorktreeCounts()
+        counts.onCount = { path, text in items[path]?.badge = NSMenuItemBadge(string: text) }
+        menu.delegate = self
+        counts.want(paths)
+    }
+
+    func menuDidClose(_ menu: NSMenu) { counts.stop() }
+}
+
+/// How many changes there are in each worktree that is on show. Each count is a run of git over a whole checkout, so only a few run at a time.
+final class WorktreeCounts {
+    /// Another one in tests, as a slow disk would answer.
+    static var load: @Sendable (String) -> GitStatus? = { GitStatus.load($0) }
+    static let atOnce = 3
+
+    var onCount: ((String, String) -> Void)?
+    private(set) var known: [String: String] = [:]
+    private var waiting: [String] = [], running: Set<String> = []
+    private var isStopped = false
+
+    /// These next, before what was asked for earlier and is out of sight by now.
+    func want(_ paths: [String]) {
+        guard !isStopped else { return }
+        waiting = paths.filter { known[$0] == nil && !running.contains($0) }
+        startNext()
+    }
+
+    func stop() {
+        isStopped = true
+        waiting = []
+    }
+
+    private func startNext() {
+        while !isStopped, running.count < Self.atOnce, !waiting.isEmpty {
+            let path = waiting.removeFirst(), load = Self.load
+            running.insert(path)
+            Task {
+                let status = await withCheckedContinuation { continuation in DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: load(path)) } }
+                running.remove(path)
+                guard !isStopped else { return }
+                let text = Self.summary(of: status)
+                known[path] = text
+                onCount?(path, text)
+                startNext()
+            }
+        }
+    }
+
+    static func summary(of status: GitStatus?) -> String {
+        guard let status else { return "no answer" }
+        let conflicts = Set(status.changes.lazy.filter { $0.kind == .conflicted }.map(\.path)).count
+        if conflicts > 0 { return conflicts == 1 ? "1 conflict" : "\(conflicts.formatted()) conflicts" }
+        if status.changeCount == 0 { return status.unsureCount > 0 ? "\(status.unsureCount.formatted()) unclear" : "clean" }
+        return status.changeCount == 1 ? "1 change" : "\(status.changeCount.formatted()) changes"
+    }
+}

@@ -2,6 +2,13 @@ import Foundation
 
 /// The ways a path is written elsewhere.
 public enum PathFormats {
+    /// Without the middle when it is long, because both ends say the most.
+    public static func shortened(_ text: String, to most: Int) -> String {
+        guard text.count > most, most > 2 else { return text }
+        let start = (most - 1) * 3 / 7
+        return text.prefix(start) + "…" + text.suffix(most - 1 - start)
+    }
+
     /// Safe to paste into zsh or bash, whatever the name contains.
     public static func shell(_ path: String) -> String {
         // A leading dash would read as an option.
