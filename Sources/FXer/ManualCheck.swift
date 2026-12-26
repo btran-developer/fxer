@@ -55,7 +55,9 @@ enum ManualCheck {
                 return ["\(keys.isEmpty ? "-" : keys) | \(here)"]
             }
         }
-        return (NSApp.mainMenu?.items ?? []).flatMap { top in top.submenu.map { lines($0, $0.title) } ?? [] }
+        let all = (NSApp.mainMenu?.items ?? []).flatMap { top in top.submenu.map { lines($0, $0.title) } ?? [] }
+        // macOS adds a copy of our Full Screen, with our identifier. Nothing else may be there twice: `theListIsThere` would say so.
+        return all.enumerated().filter { !$0.element.hasPrefix("⌃⌘F | ") || all.firstIndex(of: $0.element) == $0.offset }.map(\.element)
     }
 
     /// Compares the menus with the list that `ManualSyncTests` holds against the manual.

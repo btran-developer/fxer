@@ -71,8 +71,8 @@ F2 | File ▸ Rename
 ⇧⌘D | Go ▸ Desktop
 ⇧⌘O | Go ▸ Documents
 ⇧⌘L | Go ▸ Downloads
-⌥⌘L | Go ▸ Downloads
 ⇧⌘A | Go ▸ Applications
+⌥⌘L | Go ▸ Downloads
 ⌘K | Go ▸ Go to Anything… | *
 ⇧⌘G | Go ▸ Go to Folder… | Go to anything
 ⌘G | Project ▸ What Changed
@@ -103,5 +103,5 @@ F2 | File ▸ Rename
 ⌥⌘/ | Help ▸ FXer Manual | opens it;the manual
 - | Help ▸ Welcome to FXer
 ⌘/ | Help ▸ Keyboard Shortcuts | every shortcut
-gone | Since You Looked
 gone | Mark as Seen
+gone | Since You Looked

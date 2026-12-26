@@ -83,6 +83,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   what it had hidden the last time, so a person beside a busy terminal never saw "Put Back". → **Do:** give a menu its window, and never ask the app who
   is in front. That this was the cause is a guess: it wasn't seen happening. (`menuNeedsUpdate`)
 
+- macOS adds a copy of our Full Screen item to the View menu, with our identifier. The menus compared as sets were equal, and `check-manual.sh --accept` still wrote the command twice.
+  → **Do:** after a tool wrote a file, run what reads it, and run the tool once more: nothing may change. (`ManualCheck.listed`)
+
 ## Keyboard and timing
 
 - Keys arrive faster than the disk answers. A key that acts on "what is selected" may then act one folder higher, and ⌘⌫ trashes the wrong thing.
