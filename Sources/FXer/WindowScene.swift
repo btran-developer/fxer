@@ -210,9 +210,12 @@ final class PlacesSplit: GripSplitViewController {
         super.splitViewDidResizeSubviews(notification)
         sheet.isAlone = side.isCollapsed
         if side.isCollapsed != wasHidden { wasHidden = side.isCollapsed; onHide?() }
+        onResize?()
     }
 
     private var wasHidden = false
+    /// For what stands above the divider, in the toolbar.
+    var onResize: (() -> Void)?
     /// It went, or came back: by the button, a key or the divider.
     var onHide: (() -> Void)?
 }

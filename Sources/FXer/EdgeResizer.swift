@@ -110,7 +110,7 @@ final class EdgeResizer: NSResponder {
         return isDivider(at: point) ? .divider : nil
     }
 
-    /// AppKit's own piece of the sidebar's divider, in the toolbar. It takes clicks there, too.
+    /// AppKit's own piece of the sidebar's divider in a toolbar, which the manual still has. It takes clicks there, too. Other windows have a `PlacesGap`.
     private static let toolbarSeparator: AnyClass? = NSClassFromString("NSSeparatorToolbarItemView")
 
     /// Whether a click at a point in the window would reach a divider.

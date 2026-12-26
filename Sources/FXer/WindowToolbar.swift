@@ -54,7 +54,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", actions.forward)
         case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", actions.up)
         case Tool.views: viewTool()
-        case Tool.places: NSTrackingSeparatorToolbarItem(identifier: id, splitView: scene.splitView, dividerIndex: 0)
+        case Tool.places: placesTool()
         case Tool.title: titleTool()
         default: nil
         }
@@ -66,6 +66,20 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         scene.places.onHide = { [weak self, weak item] in
             guard let self, let item else { return }
             label(item, scene.places.isSidebarHidden ? "Show Sidebar" : "Hide Sidebar", Theme.Icon.sidebar, "⌥⌘S")
+        }
+        return item
+    }
+
+    private func placesTool() -> NSToolbarItem {
+        let item = NSToolbarItem(itemIdentifier: Tool.places), gap = PlacesGap(scene.splitView)
+        item.view = gap
+        item.isBordered = false
+        item.visibilityPriority = .high
+        // AppKit makes no item narrower than a button, which is too much beside a hidden sidebar.
+        scene.places.onResize = { [weak self, weak gap, weak item] in
+            guard let self, let item else { return }
+            gap?.follow()
+            if item.isHidden != scene.places.isSidebarHidden { item.isHidden = scene.places.isSidebarHidden }
         }
         return item
     }

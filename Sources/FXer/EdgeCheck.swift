@@ -375,7 +375,7 @@ enum EdgeCheck {
                     move(x, y)
                     let onLine = shows()
                     move(x + offset, y)
-                    let view = hit(x + offset, y), takes = view === line.view || isInToolbar && view.map { "\(type(of: $0))".contains("Separator") } ?? false
+                    let view = hit(x + offset, y), takes = view === line.view || isInToolbar && (view is PlacesGap || view.map { "\(type(of: $0))".contains("Separator") } ?? false)
                     if takes { reach.append(offset) }
                     // A scroll bar beside the divider keeps its clicks, so the grip ends there.
                     if view is NSScroller, (-4.5...4).contains(offset) { bars += 1 }
@@ -412,7 +412,7 @@ enum EdgeCheck {
                 let far = [200, 170, 230].map { line.x() + $0 * (line.x() > 500 ? -1 : 1) }.first { !(hit($0, y) is any Dividing) }
                 if let far { move(far, y) }
                 check("\(name), height \(Int(y)): no arrows far away", far != nil && !shows())
-                for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar {
+                for offset in [reach.first, 0, reach.last].compactMap({ $0 }) where !isInToolbar || kind != "manual" {
                     let before = line.width(), x = line.x()
                     move(x + offset, y)
                     await drag(x + offset, y, by: line.by)

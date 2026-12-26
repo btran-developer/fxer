@@ -32,6 +32,7 @@ extension SelfTest {
 
     static func sidebarButtonInFullScreen(_ browser: BrowserWindowController) async {
         guard let window = browser.window else { return }
+        await besideTheSidebar(browser, browser.model.path)
         for isHidden in [true, false] {
             window.toolbar?.validateVisibleItems()
             let button = controls(window)["sidebar"] as? NSButton
@@ -40,6 +41,52 @@ extension SelfTest {
             await check("toolbar: a click \(isHidden ? "hides the sidebar" : "brings it back") there") { browser.scene.places.isSidebarHidden == isHidden }
             try? await Task.sleep(for: .milliseconds(500))
         }
+    }
+
+    /// Back and Forward begin with the sheet, wherever the sidebar's divider goes, and nothing is drawn between them and the sidebar's button.
+    static func besideTheSidebar(_ browser: BrowserWindowController, _ folder: String) async {
+        guard let window = browser.window else { return }
+        let places = browser.scene.places
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        /// In full screen they are in a window of its own.
+        func items() -> [(id: String, view: NSView)] {
+            NSApp.windows.compactMap { $0.contentView?.superview }.flatMap(all).filter { "\(Swift.type(of: $0))".contains("ToolbarItemViewer") }.compactMap { view in
+                guard view.responds(to: NSSelectorFromString("item")), let item = view.value(forKey: "item") as? NSToolbarItem, item.toolbar === window.toolbar else { return nil }
+                return (item.itemIdentifier.rawValue, view)
+            }
+        }
+        func edge(_ name: String, _ side: KeyPath<NSRect, CGFloat>) -> CGFloat? { controls(window)[name].map { $0.convert($0.bounds, to: nil)[keyPath: side] } }
+        func distance() -> CGFloat? {
+            window.layoutIfNeeded()
+            let sheet = places.isSidebarHidden ? edge("sidebar", \.maxX) : places.splitView.arrangedSubviews[0].frame.maxX
+            return edge("back", \.minX).flatMap { back in sheet.map { back - $0 } }
+        }
+        func isPlain() -> Bool {
+            let between = items().filter { $0.id != "sidebar" && ($0.view.convert($0.view.bounds, to: nil).minX) < (edge("back", \.minX) ?? 0) - 7 }
+            return !items().isEmpty && between.allSatisfy { $0.id == "places" && !all($0.view).contains { "\(Swift.type(of: $0))".contains("Separator") } }
+        }
+        func look(_ how: String) async {
+            await check("toolbar: Back begins where the sheet does, \(how)") { distance().map { $0 > 6 && $0 < 14 } == true }
+            await check("toolbar: and no line stands beside the sidebar's button, \(how)") { isPlain() }
+        }
+        let before = places.splitView.arrangedSubviews[0].frame.width
+        await look("with one tab")
+        for width in [184, 250, 320] as [CGFloat] {
+            places.splitView.setPosition(width, ofDividerAt: 0)
+            await look("with the sidebar \(Int(width)) wide")
+        }
+        places.splitView.setPosition(before, ofDividerAt: 0)
+        for isHidden in [true, false] {
+            browser.toggleSidebar(nil)
+            await check("toolbar: the sidebar is \(isHidden ? "hidden" : "back")", quiet: true) { places.isSidebarHidden == isHidden }
+            await look(isHidden ? "with the sidebar hidden" : "with the sidebar back")
+        }
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        AppDelegate.shared.openTab(at: folder, beside: window)
+        await check("toolbar: another tab", quiet: true) { window.tabbedWindows?.count == 2 }
+        window.tabGroup?.selectedWindow = window
+        await look("with two tabs")
+        window.tabbedWindows?.filter { $0 !== window }.forEach { $0.close() }
     }
 
     static func toolbars(_ browser: BrowserWindowController, _ work: String) async {
@@ -83,6 +130,8 @@ extension SelfTest {
         list.setStyle(.list)
         await check("toolbar: grey only when it can’t run, in \(combinations) situations\(wrong.isEmpty ? "" : ": \(wrong.count) wrong, such as \(wrong[0])")") { combinations == 15 && wrong.isEmpty }
         await check("toolbar: no button is always grey") { Set(names).subtracting(everOn).subtracting(["forward"]).isEmpty }
+
+        await besideTheSidebar(browser, folder)
 
         // On what AppKit made, as a hand does.
         func click(_ name: String, _ segment: Int? = nil) {

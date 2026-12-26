@@ -76,6 +76,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - AppKit's Tab order runs through its own passing views; when one goes, the rest can't be reached. → **Do:** see `recalculateKeyViewLoop` in
   `BrowserWindow`. (de9d01d)
 - A collection view can't be its own delegate: AppKit hands the question back to it for ever. (`IconGrid.swift`)
+- `NSTrackingSeparatorToolbarItem` draws a line on the sky as soon as there are tabs, and in full screen; `titlebarSeparatorStyle` doesn't reach it. It stood in our own pictures of tabs and of
+  full screen since 0.5, and a person had to say so. → **Do:** use `PlacesGap`. (0.10.0, `ToolbarCheck.besideTheSidebar`)
+- A toolbar measures a view of ours only when it hears of a new size outside of layout, and never makes an item narrower than a button. → **Do:** invalidate from the run loop, and hide the item where
+  it should be gone. (`PlacesGap`)
 - In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
