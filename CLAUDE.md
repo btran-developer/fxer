@@ -65,7 +65,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `SelfTestLooks.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -131,6 +131,9 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - Colours, fonts, sizes, icons and timing live in `Theme.swift`, and nowhere else. `SkyCheck` measures contrast: add a new pair of text and background there.
 - The weather follows git, only changes when that does, and always agrees with the words in the project bar. Nothing in the sky moves by itself. Clouds get their colours once and then are only moved, never stretched.
   `design/after-the-rain/clouds/paint.py` paints them, in grey; to change one, change the script, run it, and copy the places it prints to `Artwork`.
+- Three themes (`WindowTheme` in FXCore): each has colours of its own in `Theme` and says the same `Weather` with its own pictures. Those of `dusk` and `door` are `Resources/Scenes`, drawn by `design/more-themes/paint.py`; `rain` is painted from clouds.
+  A colour of the theme is one object that answers differently after a change, so `Repainting` draws everything again. A view that keeps something made from such a colour, such as a `cgColor` or a picture, is `Repaintable`;
+  one that tables or tabs keep and show again goes through `Repainting.returning`. In SwiftUI ask `Theme.paint(…)`, never `Color(nsColor:)`. No film is named anywhere.
 - In a storm by day the window's appearance is dark and the sheet's is light. Ask `SkyView.isNight` for the Mac's own.
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.

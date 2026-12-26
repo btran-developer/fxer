@@ -54,9 +54,41 @@ extension SelfTest {
     private static func pause() async { try? await Task.sleep(for: .milliseconds(200)) }
 
     static func settings(_ browser: BrowserWindowController) async {
+        await themes()
         await scenery()
         await choices(browser)
         await recentFolders()
+    }
+
+    /// By a click on each picture, and from the menu while Settings is open.
+    private static func themes() async {
+        let before = (Settings.theme, Settings.scenery)
+        (Settings.theme, Settings.scenery) = (.rain, .full)
+        let page = Page(VStack { ThemePicker(); SceneryPicker() })
+        await pause()
+        let buttons = page.controls(ThemeButton.self)
+        await check("theme: there is a picture for each, in one group of radio buttons") {
+            buttons.map(\.theme) == WindowTheme.allCases && buttons.allSatisfy { $0.superview === buttons[0].superview && $0.accessibilityRole() == .radioButton && $0.accessibilityLabel() == $0.theme.title }
+        }
+        for theme in [WindowTheme.dusk, .door, .rain, .door] {
+            buttons.first { $0.theme == theme }?.performClick(nil)
+            await pause()
+            let words = page.said()
+            await check("theme: a click chooses \(theme), and the line below Scenery is about it: \(words)") {
+                Settings.theme == theme && Look.shared.theme == theme && buttons.filter { $0.state == .on }.map(\.theme) == [theme] && words.contains(Scenery.full.words(in: theme).dropLast())
+            }
+        }
+        let item = NSMenuItem()
+        item.representedObject = WindowTheme.dusk.rawValue
+        AppDelegate.shared.chooseTheme(item)
+        await pause()
+        await check("theme: chosen in the menu, it is chosen in Settings, too") { Settings.theme == .dusk && buttons.filter { $0.state == .on }.map(\.theme) == [.dusk] }
+        await check("theme: each picture is painted") { buttons.allSatisfy { $0.painted != nil } }
+        Settings.scenery = .off
+        await pause()
+        let words = page.said()
+        await check("theme: and Off says that the colours stay: \(words)") { words.contains(Scenery.off.words(in: .dusk).dropLast()) }
+        (Settings.theme, Settings.scenery) = before
     }
 
     private static func scenery() async {
@@ -70,7 +102,7 @@ extension SelfTest {
             control.sendAction(control.action, to: control.target)
             await pause()
             let words = page.said()
-            await check("scenery: \(scenery) is chosen, and it says: \(words)") { Settings.scenery == scenery && words.contains(scenery.words.dropLast()) && !words.contains("Not showing") && !words.contains("for now") }
+            await check("scenery: \(scenery) is chosen, and it says: \(words)") { Settings.scenery == scenery && words.contains(scenery.words(in: Settings.theme).dropLast()) && !words.contains("Not showing") && !words.contains("for now") }
         }
         // The Mac's settings change while the window is open.
         for mac in [MacDisplay(reducesTransparency: true), .init(reducesTransparency: true, increasesContrast: true), .init(increasesContrast: true), .init()] {
@@ -79,7 +111,7 @@ extension SelfTest {
             await pause()
             let words = page.said()
             await check("scenery: the Mac's own settings are named as soon as they change: \(words)") {
-                Settings.shownScenery == (mac.hidesSky ? .off : .full) && words.contains(Scenery.full.words) && words.contains("Not showing") == mac.hidesSky
+                Settings.shownScenery == (mac.hidesSky ? .off : .full) && words.contains(Scenery.full.words(in: Settings.theme)) && words.contains("Not showing") == mac.hidesSky
                     && words.contains("Reduce transparency") == mac.reducesTransparency && words.contains("Increase contrast") == mac.increasesContrast
             }
         }

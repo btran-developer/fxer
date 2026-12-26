@@ -15,7 +15,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
-///     FXer --snapshot out.png --folder /some/folder [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
+///     FXer --snapshot out.png --folder /some/folder [--theme dusk | door] [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
@@ -67,6 +67,7 @@ enum DevTools {
         Settings.style = arguments.contains("--columns") ? .columns : arguments.contains("--icons") ? .icons : .list
         Settings.iconSize = value("--icon-size").flatMap { Double($0) } ?? IconLayout.usual
         Settings.scenery = value("--scenery").flatMap(Scenery.init) ?? .full
+        Settings.theme = WindowTheme(saved: value("--theme"))
         CloudPictures.atLaunch()
         Settings.wrapsCode = !arguments.contains("--no-wrap")
         Settings.previewWidth = nil

@@ -36,6 +36,21 @@ SAMPLE="$DIR/projects/lighthouse"
 # Dates and ages are on show. A day long past reads the same whenever the pictures are taken.
 find "$DIR/projects" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +
 mkdir "$DIR/empty"
+# One project with nothing to commit, and one with a conflict, for the pictures behind the window.
+plain_git() { git -C "$1" -c user.name=Sample -c user.email=sample@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "${@:2}"; }
+for name in clean conflict; do
+  mkdir "$DIR/$name"
+  plain_git "$DIR/$name" init -q -b main
+  for file in notes.md plan.md; do echo one > "$DIR/$name/$file"; done
+  plain_git "$DIR/$name" add -A
+  plain_git "$DIR/$name" commit -qm one
+done
+plain_git "$DIR/conflict" checkout -qb other
+echo two > "$DIR/conflict/notes.md"; plain_git "$DIR/conflict" commit -qam two
+plain_git "$DIR/conflict" checkout -q main
+echo three > "$DIR/conflict/notes.md"; plain_git "$DIR/conflict" commit -qam three
+plain_git "$DIR/conflict" merge -q other > /dev/null 2>&1 || true
+find "$DIR/clean" "$DIR/conflict" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +
 GIT_AUTHOR_DATE="2025-01-02T10:30:00" GIT_COMMITTER_DATE="2025-01-02T10:30:00" scripts/long-names.sh "$DIR/long" > "$DIR/long.path"
 LONG="$(cat "$DIR/long.path")"
 LONG_SRC="$LONG/packages/authentication-and-authorisation-service-with-single-sign-on-and-audit-log/src"
@@ -85,6 +100,20 @@ scenes() { # app, where to
   # The list of worktrees says how long ago each was used, so a few pixels there always differ.
   shoot "$1" "$2" project-menu --folder "$LONG" --project-menu
   shoot "$1" "$2" worktrees --folder "$LONG" --worktrees
+  # New after 0.10.0: the other themes.
+  local theme
+  for theme in dusk door; do
+    shoot "$1" "$2" "$theme" --folder "$s" --theme $theme
+    shoot "$1" "$2" "$theme-dark" --folder "$s" --theme $theme --dark
+    shoot "$1" "$2" "$theme-clear-tabs" --folder "$DIR/clean" --theme $theme --tabs
+    shoot "$1" "$2" "$theme-no-sidebar" --folder "$DIR/clean" --theme $theme --no-sidebar
+    shoot "$1" "$2" "$theme-narrow" --folder "$s" --theme $theme --width 580 --height 320
+    shoot "$1" "$2" "$theme-storm" --folder "$DIR/conflict" --theme $theme
+    shoot "$1" "$2" "$theme-off" --folder "$s" --theme $theme --scenery off
+    shoot "$1" "$2" "$theme-full-screen-sky" --folder "$DIR/clean" --theme $theme --as-full-screen --width 1440 --height 780
+    shoot "$1" "$2" "$theme-settings-dark" --folder "$s" --theme $theme --settings --dark
+    shoot "$1" "$2" "$theme-welcome" --folder "$s" --theme $theme --welcome
+  done
   shoot "$1" "$2" full-screen-sky --folder "$s" --as-full-screen --width 1440 --height 780
 }
 

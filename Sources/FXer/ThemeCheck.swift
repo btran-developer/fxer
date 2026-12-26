@@ -1,0 +1,122 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+
+/// Another theme shows at once and everywhere. Judged by what is in the layers after the change: drawing the views again for a picture would hide what was forgotten.
+extension SkyCheck {
+    static func themes(_ browser: BrowserWindowController, in root: String) async {
+        pictures()
+        let appearance = NSApp.appearance, scenery = Settings.scenery
+        // By day the sheets of all themes are nearly the same white.
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        (Settings.theme, Settings.scenery) = (.dusk, .full)
+        browser.showAsList(nil)
+        browser.model.open(root)
+        await check("theme: the folder is there") { browser.model.phase == .ready && browser.list.table.numberOfRows > 40 }
+        browser.list.table.selectRowIndexes([2], byExtendingSelection: false)
+        AppDelegate.shared.openTab(at: root, beside: browser.window)
+        let other = browser.window?.tabbedWindows?.first { $0 !== browser.window }
+        browser.window?.makeKeyAndOrderFront(nil)
+        SettingsWindow.show()
+        _ = await ManualLibrary.loading.value
+        ManualWindowController.show()
+        ShortcutsWindow.toggle()
+        browser.getInfo(nil)
+        // Rows that are kept for later have been drawn in the first theme.
+        for row in [browser.list.table.numberOfRows - 1, 0] {
+            browser.list.table.scrollRowToVisible(row)
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        try? await Task.sleep(for: .seconds(1))
+        let places: [(String, () -> NSWindow?)] = [("the window", { browser.window }), ("Settings", { SettingsWindow.window }), ("the manual", { ManualWindowController.shared?.window }),
+                                                    ("the shortcuts", { ShortcutsWindow.window }), ("Get Info", { InfoPanel.current })]
+        for (what, window) in places { report("theme: \(what) has the colours of dusk to begin with", amount(of: .dusk, not: .door, in: window()) > 500) }
+
+        for (old, new) in [(WindowTheme.dusk, WindowTheme.door), (.door, .dusk)] {
+            Settings.theme = new
+            for (what, window) in places { await isChanged(what, window(), old, new) }
+            browser.list.table.scrollRowToVisible(browser.list.table.numberOfRows - 1)
+            await isChanged("the window, further down", browser.window, old, new)
+            browser.list.table.scrollRowToVisible(0)
+            other?.makeKeyAndOrderFront(nil)
+            await isChanged("a tab that was behind", other, old, new)
+            browser.window?.makeKeyAndOrderFront(nil)
+        }
+        for (style, show) in [("icons", { browser.showAsIcons(nil) }), ("columns", { browser.showAsColumns(nil) })] as [(String, () -> Void)] {
+            show()
+            try? await Task.sleep(for: .milliseconds(500))
+            Settings.theme = .door
+            await isChanged("the window as \(style)", browser.window, .dusk, .door)
+            Settings.theme = .dusk
+        }
+        browser.showAsList(nil)
+
+        Settings.scenery = .off
+        for theme in WindowTheme.allCases {
+            Settings.theme = theme
+            let wanted = parts(Theme.colour(Theme.plainSky, in: theme)), sky = browser.scene.sky.picture()?.colorAt(x: 8, y: 8).map(parts) ?? []
+            report("theme: with the scenery off, the background has the colour of \(theme)", !sky.isEmpty && isNear(sky, wanted), "\(sky), not \(wanted)")
+        }
+        other?.close()
+        SettingsWindow.window?.close()
+        ManualWindowController.shared?.window?.close()
+        ShortcutsWindow.window?.close()
+        InfoPanel.current?.close()
+        (NSApp.appearance, Settings.scenery) = (appearance, scenery)
+    }
+
+    /// All 48 files, each in the size it is placed with.
+    private static func pictures() {
+        var wrong: [String] = []
+        for theme in WindowTheme.allCases where theme != .rain {
+            for weather in Weather.allCases {
+                for night in [false, true] {
+                    for cloud in Artwork.clouds(in: weather, theme) {
+                        let file = CloudPictures.sceneFile(theme, weather, night: night, cloud), picture = CloudPictures.scene(file)
+                        if picture.map({ CGFloat($0.width) != cloud.bounds.width * 2 || CGFloat($0.height) != cloud.bounds.height * 2 }) ?? true { wrong.append(file) }
+                    }
+                }
+            }
+        }
+        report("theme: every picture is there, in the size it is given", wrong.isEmpty, wrong.joined(separator: ", "))
+    }
+
+    private static func isChanged(_ what: String, _ window: NSWindow?, _ old: WindowTheme, _ new: WindowTheme) async {
+        // A few dots can be mixed from other colours.
+        await check("theme: \(what) changes from \(old) to \(new), and nothing stays behind", { "\(amount(of: old, not: new, in: window)) dots of \(old), \(amount(of: new, not: old, in: window)) of \(new)" }) {
+            amount(of: new, not: old, in: window) > 500 && amount(of: old, not: new, in: window) < 20
+        }
+    }
+
+    private static func parts(_ colour: NSColor) -> [Int] {
+        guard let made = colour.usingColorSpace(.sRGB) else { return [] }
+        return [made.redComponent, made.greenComponent, made.blueComponent].map { Int(($0 * 255).rounded()) }
+    }
+
+    private static func isNear(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 2 } }
+
+    /// How many dots of a window have a colour that only one of the two themes has.
+    private static func amount(of theme: WindowTheme, not other: WindowTheme, in window: NSWindow?) -> Int {
+        guard let window, let view = window.contentView, view.bounds.width > 0 else { return 0 }
+        window.displayIfNeeded()
+        let width = Int(view.bounds.width), height = Int(view.bounds.height)
+        guard let layer = view.layer, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return 0 }
+        var wanted: [[Int]] = [], others: [[Int]] = []
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let all = [Theme.page, Theme.panel, Theme.wash, Theme.code, Theme.chosen, Theme.accent, Theme.line, Theme.folder.front, Theme.folder.back]
+            others = all.map { parts(Theme.colour($0, in: other)) }
+            wanted = all.map { parts(Theme.colour($0, in: theme)) }.filter { colour in !others.contains { isNear($0, colour) } }
+        }
+        layer.render(in: context)
+        var found = 0
+        for place in 0..<(width * height) {
+            let dot = data + place * 4
+            guard dot[3] == 255 else { continue }
+            let colour = [Int(dot[0]), Int(dot[1]), Int(dot[2])]
+            if wanted.contains(where: { isNear($0, colour) }) { found += 1 }
+        }
+        return found
+    }
+}
+#endif

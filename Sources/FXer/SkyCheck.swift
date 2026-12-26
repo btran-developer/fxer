@@ -33,20 +33,34 @@ enum SkyCheck {
         Settings.favourites = Places.standard.map(\.path)
         browser.sidebar.reload()
         await check("the standard places are there", { "\(browser.sidebar.rows.count) rows" }) { browser.sidebar.rows.count == Places.standard.count + 4 }
-        let sizes = [Weather.still, .clear, .rain, .storm].flatMap { weather in Artwork.clouds(in: weather).map { ($0, CloudPictures.picture(of: $0, weather, night: false)) } }
+        let usual = Settings.theme
+        Settings.theme = .rain
+        let sizes = [Weather.still, .clear, .rain, .storm].flatMap { weather in Artwork.clouds(in: weather, .rain).map { ($0, CloudPictures.picture(of: $0, weather, night: false, .rain)) } }
         let wrong = sizes.filter { cloud, picture in picture.map { CGFloat($0.width) != cloud.bounds.width * 2 || CGFloat($0.height) != cloud.bounds.height * 2 } ?? true }
         report("every painted cloud is there, in the size it is given", wrong.isEmpty, wrong.map(\.0.name).joined(separator: ", "))
         await weather(browser, root + "/sky")
-        await setting(browser)
-        await contrast(browser)
-        await inTwoPieces(browser)
+        for theme in WindowTheme.allCases {
+            Settings.theme = theme
+            await setting(browser)
+            await contrast(browser)
+            await inTwoPieces(browser)
+        }
+        await themes(browser, in: root)
+        Settings.theme = usual
         report("lists and files fade into the sheet, the palette into its own colour, and the places into the sky",
                scrolls(in: browser.scene.sheet.view).allSatisfy { !$0.fadesByMask && $0.fadeColour == Theme.page } && scrolls(in: browser.palette.contentView).allSatisfy { $0.fadeColour == Theme.palette }
                    && scrolls(in: browser.sidebar.view).allSatisfy(\.fadesByMask))
         NSApp.appearance = appearance
         Settings.scenery = before
-        colours()
+        for theme in WindowTheme.allCases {
+            Settings.theme = theme
+            colours()
+        }
+        Settings.theme = usual
     }
+
+    /// After the rain is what all of this was first written for.
+    private static var themeName: String { Settings.theme == .rain ? "" : "\(Settings.theme.title): " }
 
     private static func leads(from start: NSView, to end: NSView) -> Bool {
         var view = start.nextValidKeyView, seen = 0
@@ -58,13 +72,13 @@ enum SkyCheck {
         return false
     }
 
-    private static func report(_ what: String, _ isRight: Bool, _ detail: String = "") {
+    static func report(_ what: String, _ isRight: Bool, _ detail: String = "") {
         checks += 1
         if !isRight { failures += 1 }
         print((isRight ? "ok    " : "FAIL  ") + what + (isRight || detail.isEmpty ? "" : ": " + detail))
     }
 
-    private static func check(_ what: String, _ detail: () -> String = { "" }, _ condition: () -> Bool) async {
+    static func check(_ what: String, _ detail: () -> String = { "" }, _ condition: () -> Bool) async {
         for _ in 0..<80 where !condition() { try? await Task.sleep(for: .milliseconds(50)) }
         report(what, condition(), detail())
     }
@@ -111,7 +125,7 @@ enum SkyCheck {
                     let whole = SkyView(weather: weather)
                     let height = window.frame.height + (isAbove ? 90 : 0)
                     whole.frame = NSRect(x: 0, y: 0, width: window.frame.width, height: height)
-                    await check("full screen, toolbar \(place), \(weather) by \(name): one sky without a step", { "\(sky.state)" }) {
+                    await check("\(themeName)full screen, toolbar \(place), \(weather) by \(name): one sky without a step", { "\(sky.state)" }) {
                         scene.fullScreen.update()
                         whole.sidebarTextEnd = sky.sidebarTextEnd + (isAbove ? 90 : 0)
                         whole.titleEnd = sky.titleEnd
@@ -202,7 +216,7 @@ enum SkyCheck {
         let soft = painted()
         Settings.scenery = .off
         let off = painted()
-        report("Scenery: Soft shows less than Full, and Off nothing", full > 0.1 && soft < full * 0.8 && soft > 0.01 && off >= 0 && off < 0.005, "\(full), \(soft), \(off)")
+        report("\(themeName)Scenery: Soft shows less than Full, and Off nothing", full > 0.1 && soft < full * 0.8 && soft > 0.01 && off >= 0 && off < 0.005, "\(full), \(soft), \(off)")
         scene.show(.storm)
         report("with it off, a storm does not darken the window", browser.window?.appearance == nil)
         report("nor does anything move", !sky.isMoving)
@@ -246,7 +260,7 @@ enum SkyCheck {
                             }
                         }
                     }
-                    report("text on the sky: \(weather), \(name == .aqua ? "day" : "night"), \(scenery): \(String(format: "%.1f", worst.ratio)) to 1", worst.ratio >= 4.5 && seen > 20, "\(worst.what), \(seen) texts")
+                    report("\(themeName)text on the sky: \(weather), \(name == .aqua ? "day" : "night"), \(scenery): \(String(format: "%.1f", worst.ratio)) to 1", worst.ratio >= 4.5 && seen > 20, "\(worst.what), \(seen) texts")
                 }
             }
         }
@@ -305,7 +319,7 @@ enum SkyCheck {
                 }
             }
         }
-        report("every colour of text can be read where it is used", weak.isEmpty, weak.joined(separator: "; "))
+        report("\(themeName)every colour of text can be read where it is used", weak.isEmpty, weak.joined(separator: "; "))
     }
 }
 #endif
