@@ -119,6 +119,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Merging two green branches can give code that doesn't build, or lose half of a change in the window's code. → **Do:** build and run every check on
   the merge itself. (1b7393e, f13a391)
 - `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
+- `#require(x.mutating())` doesn't compile, because the macro holds `x` in a constant. It cost two runs on GitHub. → **Do:** call it on a line of its own and give `#require` the result.
   its own. (`AgentSkillTests`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
