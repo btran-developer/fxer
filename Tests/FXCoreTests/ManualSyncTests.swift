@@ -197,7 +197,7 @@ import Testing
                 let code = Self.code(line)
                 // Buttons of the bars, whose words depend on what there is.
                 let bars = code.contains(/\w\.set\(/) ? Self.strings(in: line) : []
-                let found = bars + code.matches(of: titles).compactMap { $0.output[1].substring.map(String.init) } + code.matches(of: labels).flatMap { Self.strings(in: String($0.output.1)) }
+                let found = Set(bars + code.matches(of: titles).compactMap { $0.output[1].substring.map(String.init) } + code.matches(of: labels).flatMap { Self.strings(in: String($0.output.1)) }).sorted()
                 // “Editor  ⇧⌘E” is called Editor.
                 return found.map { Self.plain($0.components(separatedBy: "  ")[0]).replacing("'", with: "’") }.filter { name in
                     guard name.contains(/\w/) else { return false }
@@ -232,7 +232,8 @@ import Testing
     @Test func everySettingIsInTheManual() throws {
         let source = try #require(RuleTests.sources.first { $0.name == "Settings" }).lines
         let found = source.compactMap { $0.firstMatch(of: /^    static var (\w+)/).map { String($0.output.1) } }
-        #expect(Set(found) == Set(Self.settings.keys), "say here where the manual tells of it")
+        #expect(Set(found).subtracting(Self.settings.keys).sorted() == [], "new: say in this test where the manual tells of it")
+        #expect(Set(Self.settings.keys).subtracting(found).sorted() == [], "gone: take it out of this test and out of the manual")
         for (name, words) in Self.settings { if let words { #expect(Self.features.contains { $0.text.contains(words) }, "nothing about \(name)") } }
         // What it is before anybody chose, in the code and in the table.
         for (name, first, row) in [("returnRenames", #".bool(forKey: "returnRenames")"#, "as in Finder | Opens |"), ("scenery", "?? .full", "Soft or Off | Full |"), ("tracksAgents", "?? true", "starts there | On |")] {
