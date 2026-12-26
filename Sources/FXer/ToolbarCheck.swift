@@ -35,6 +35,12 @@ extension SelfTest {
         await besideTheSidebar(browser, browser.model.path)
         await skyInFullScreen(browser, "without tabs")
         AppDelegate.shared.openTab(at: browser.model.path, beside: window)
+        // The new one first: that is what a person sees, and it had a plain top while the first tab was right.
+        if let new = window.tabbedWindows?.first(where: { $0 !== window })?.windowController as? BrowserWindowController {
+            await check("toolbar: the new tab is on show", quiet: true) { new.window?.tabGroup?.selectedWindow === new.window }
+            await skyInFullScreen(new, "in a tab opened there")
+            await besideTheSidebar(new, browser.model.path)
+        } else { _ = await check("toolbar: a tab opened in full screen", { false }) }
         window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(for: .seconds(1))
         await skyInFullScreen(browser, "with tabs")

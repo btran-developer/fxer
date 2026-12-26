@@ -85,6 +85,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d) We knew that and left it plain, and a person asked where
   the sky had gone. → **Do:** find that window by a view of ours in it (`FullScreenSky`), and never by its class.
   Its content grows when a tab is opened there, and doesn't resize what is in it: the row of tabs was black, but only for tabs that came later. → **Do:** follow its frame yourself, and let a stand-in be as unhelpful as the real one.
+  In 0.10.0 the title bar was made plain on the way there and see-through again on arrival. That was a blink, and a tab opened there kept AppKit's plain layer above our sky, although the window said it was see-through. Our check
+  opened a tab and then looked at the first one. → **Do:** leave `titlebarAppearsTransparent` alone, put the sky in as soon as the toolbar moves (`TitleLabel.onMove`), and look at the window that a person would see. (0.11.0)
   A tab that isn't chosen has a window that calls itself visible. → **Do:** ask the window server which are on the screen. (0.10.0, `DevTools.wholePicture`)
 - A view in the toolbar that could be shorter isn't: AppKit takes the whole item away, and buttons with it, as soon as the wish doesn't fit. A long folder name emptied the toolbar of a narrow window.
   → **Do:** give it a largest width that follows the window. (0.10.0, `TitleLabel.follow`)

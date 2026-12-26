@@ -636,9 +636,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // MARK: Window
 
-    // In full screen the toolbar is a window of its own, with black behind it until `FullScreenSky` has found it.
-    func windowWillEnterFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = false }
-    func windowDidEnterFullScreen(_ notification: Notification) { scene.followToolbar() }
+    // In full screen the toolbar is a window of its own, which `FullScreenSky` finds as soon as it is made, before anybody sees it.
+    // So the title bar stays see-through all the time. Switching that back and forth was a blink, and in a new tab AppKit kept the plain one.
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        scene.followToolbar()
+        // Should it ever not be found, plain is better than black.
+        if scene.fullScreen.strip == nil { window?.titlebarAppearsTransparent = false }
+    }
     func windowWillExitFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = true }
     func windowDidExitFullScreen(_ notification: Notification) { scene.followToolbar() }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { scene.followToolbar() }
