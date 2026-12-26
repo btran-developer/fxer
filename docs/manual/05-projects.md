@@ -47,7 +47,7 @@ Press ⌘G, or click the number of changes above the files. A switch at the top 
 | **To Review** | What changed since you last chose Keep, whoever did it. [More on this](#review-what-an-agent-changed) |
 | **Answers** | What became of the comments your agent got. It is there once you have [commented](#comment-on-lines-for-your-agent) |
 
-So a commit empties the first list, and only **Keep Change** empties the second. ⌘G opens the one of these two that you used last.
+So a commit empties the first list, and only **Keep Change** empties the second. ⌘G opens the one of these two that you used last, or the other when that one is empty.
 
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. A new file is shown whole. ⌘G or Escape takes you back.
 

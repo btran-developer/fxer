@@ -693,6 +693,23 @@ extension SelfTest {
         await check("(back)", quiet: true) { model.items.map(\.name) == ["made.ts"] && model.changes?.scope == .sinceLooked }
         browser.openAgent(nil)
         await check("a second start leaves that as it is") { started == 4 && looking.folders.count == 1 && model.items.map(\.name) == ["made.ts"] }
+        browser.markAllSeen(nil)
+        await check("(all kept)", quiet: true) { model.items.isEmpty && model.kept?.look?.changes.isEmpty == true }
+        await press("g", .command)
+        await press("g", .command)
+        await check("with everything kept, Cmd-G opens the other list and not an empty one") { model.changes?.scope == .lastHour }
+        await press("g", .command)
+        files.createFile(atPath: project + "/src/more.ts", contents: Data("let b = 2\n".utf8))
+        await check("(something new)", quiet: true) { model.changes == nil && model.kept?.look?.changes.count == 1 }
+        await press("g", .command)
+        await check("and To Review again once there is something, because that was somebody's choice") { model.changes?.scope == .sinceLooked && model.items.map(\.name) == ["more.ts"] }
+        func opens(_ uncommitted: Int?, _ toReview: Int?, _ reviewsFirst: Bool) -> BrowserModel.ChangeScope {
+            BrowserModel.usualChanges(first: .sinceCommit, uncommitted: uncommitted, toReview: toReview, reviewsFirst: reviewsFirst)
+        }
+        await check("in a repository, too, whichever of the two is empty") {
+            opens(5, 0, true) == .sinceCommit && opens(5, 2, true) == .sinceLooked && opens(5, 2, false) == .sinceCommit
+                && opens(0, 2, false) == .sinceLooked && opens(0, 0, true) == .sinceLooked && opens(nil, nil, false) == .sinceCommit
+        }
         browser.toggleLooked(nil)
         looking.scriptedAnswer = { true }
         browser.stopKeepingTrack(nil)

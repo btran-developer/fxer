@@ -378,7 +378,20 @@ final class BrowserModel {
         let hasAnswers = changes?.scope == .answers || !Comments.shared.of(lookedRoot).asked.isEmpty
         return recent + [.sinceLooked] + (hasAnswers ? [.answers] : [])
     }
-    var usualChanges: ChangeScope { Settings.reviewsFirst && kept != nil ? .sinceLooked : changeScopes[0] }
+
+    /// The one used last, unless it is empty and the other isn't.
+    static func usualChanges(first: ChangeScope, uncommitted: Int?, toReview: Int?, reviewsFirst: Bool) -> ChangeScope {
+        if uncommitted == 0 { return .sinceLooked }
+        return toReview == 0 || !reviewsFirst ? first : .sinceLooked
+    }
+
+    /// Opening the other one, because this is empty, is nobody's choice, so it isn't remembered as one.
+    func showUsualChanges() {
+        let first = changeScopes[0], chosen = Settings.reviewsFirst
+        let uncommitted = first == .sinceCommit ? status.map { $0.changeCount + $0.unsureCount } : nil
+        showChanges(kept == nil ? first : Self.usualChanges(first: first, uncommitted: uncommitted, toReview: kept?.look?.changes.count, reviewsFirst: chosen))
+        Settings.reviewsFirst = chosen
+    }
 
     func showChanges(_ scope: ChangeScope) {
         guard project != nil || scope.isKept else { return }

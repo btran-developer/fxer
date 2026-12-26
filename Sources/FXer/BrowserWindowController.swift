@@ -285,7 +285,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func toggleChanges(_ sender: Any?) {
-        if model.changes != nil { model.endChanges() } else { model.showChanges(model.usualChanges) }
+        if model.changes != nil { model.endChanges() } else { model.showUsualChanges() }
         window?.makeFirstResponder(list.keyboardView)
     }
 
