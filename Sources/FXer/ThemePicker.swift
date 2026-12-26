@@ -137,14 +137,15 @@ struct ThemePicture: Hashable {
         if let known = Self.made[self] { return known }
         // After the rain is best known by its clouds. The others show themselves when there is nothing to commit.
         let weather = theme == .rain ? Weather.rain : .clear, sky = Theme.sky(weather, night: night, in: theme)
+        let own = { (colour: NSColor) in Theme.colour(colour, in: theme) }
+        let behind = scenery == .off ? [own(Theme.plainSky)] : sky.stops, (sheet, accent, words, streak) = (own(Theme.page), own(Theme.accent), own(Theme.secondary), sky.streak)
         var colours = Colours()
         (NSAppearance(named: night ? .darkAqua : .aqua) ?? NSAppearance.currentDrawing()).performAsCurrentDrawingAppearance {
             func parts(_ colour: NSColor) -> [CGFloat] {
-                guard let made = Theme.colour(colour, in: theme).usingColorSpace(.sRGB) else { return [0, 0, 0, 0] }
+                guard let made = colour.usingColorSpace(.sRGB) else { return [0, 0, 0, 0] }
                 return [made.redComponent, made.greenComponent, made.blueComponent, made.alphaComponent]
             }
-            colours = Colours(sky: scenery == .off ? [parts(Theme.plainSky)] : sky.stops.map(parts), sheet: parts(Theme.page), accent: parts(Theme.accent),
-                              words: parts(Theme.secondary), streak: parts(sky.streak))
+            colours = Colours(sky: behind.map(parts), sheet: parts(sheet), accent: parts(accent), words: parts(words), streak: parts(streak))
         }
         let art = scenery == .off ? [] : CloudPictures.makers(weather, night: night, theme)
         let image = await Self.paint(colours, art, opacity: scenery == .soft ? CGFloat(Theme.soft) : 1, rains: theme == .rain && scenery != .off)

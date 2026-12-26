@@ -50,7 +50,7 @@ enum Repainting {
             view[keyPath: path] = nil
             view[keyPath: path] = colour
         }
-        func again<T: NSView>(_ view: T, _ path: ReferenceWritableKeyPath<T, NSColor>) {
+        func fill<T: NSView>(_ view: T, _ path: ReferenceWritableKeyPath<T, NSColor>) {
             let colour = view[keyPath: path]
             guard Theme.isThemed(colour) else { return }
             view[keyPath: path] = .black
@@ -65,13 +65,13 @@ enum Repainting {
             again(view, \.bezelColor)
         case let view as NSSegmentedControl: again(view, \.selectedSegmentBezelColor)
         case let view as NSSlider: again(view, \.trackFillColor)
-        case let view as NSTableView: again(view, \.backgroundColor)
+        case let view as NSTableView: fill(view, \.backgroundColor)
         case let view as NSCollectionView:
             let colours: [NSColor] = view.backgroundColors
             if colours.contains(where: Theme.isThemed) { view.backgroundColors = [.black]; view.backgroundColors = colours }
-        case let view as NSScrollView: again(view, \.backgroundColor)
+        case let view as NSScrollView: fill(view, \.backgroundColor)
         case let view as NSTextView:
-            again(view, \.backgroundColor)
+            fill(view, \.backgroundColor)
             if let layout = view.textLayoutManager { layout.invalidateRenderingAttributes(for: layout.documentRange) }
             else if let layout = view.layoutManager { layout.invalidateDisplay(forCharacterRange: NSRange(location: 0, length: layout.textStorage?.length ?? 0)) }
         default: break
