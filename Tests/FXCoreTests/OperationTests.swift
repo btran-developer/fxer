@@ -679,15 +679,22 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(Disk.exists(desk.path + "/x"))
     }
 
-    @Test func cancellingMidwayLeavesNothing() async throws {
+    @Test func cancellingMidwayLeavesNothing() throws {
         let disk = try TempDisk(megabytes: 400), desk = try TempFolder(), ops = try ops(disk, desk)
         try shell(["/bin/dd", "if=/dev/urandom", "of=" + desk.path + "/big", "bs=1m", "count=300"])
         let control = OperationControl(), source = desk.path + "/big", target = disk.path
-        let work = Task.detached { ops.perform(.move([source], to: target), control: control) }
-        while control.progress.done == 0 { try await Task.sleep(for: .milliseconds(1)) }
-        #expect(!Disk.exists(target + "/big"))
-        control.cancel()
-        let outcome = await work.value
+        // A thread of its own: a task can wait for its turn behind other tests until the move is over.
+        let isEarly = Mutex(false)
+        let canceller = Thread {
+            while control.progress.done == 0 { usleep(500) }
+            let isThere = Disk.exists(target + "/big")
+            isEarly.withLock { $0 = !isThere }
+            control.cancel()
+        }
+        canceller.qualityOfService = .userInteractive
+        canceller.start()
+        let outcome = ops.perform(.move([source], to: target), control: control)
+        #expect(isEarly.withLock { $0 })
         #expect(outcome.wasCancelled)
         #expect(Disk.exists(source) && !Disk.exists(target + "/big"))
         #expect(leftovers(target).isEmpty)
