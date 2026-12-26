@@ -284,7 +284,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     @objc func toggleChanges(_ sender: Any?) {
         guard let project = model.project else { return }
-        if model.changes != nil, model.changes?.scope != .sinceLooked { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
+        if model.changes?.scope.isKept == false { model.endChanges() } else { model.showChanges(project.isRepository ? .sinceCommit : .lastHour) }
         window?.makeFirstResponder(list.keyboardView)
     }
 
@@ -669,8 +669,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(compressSelection):
             let selected = list.selectedItems
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
-        case #selector(toggleChanges): item.title = model.changes != nil && model.changes?.scope != .sinceLooked ? "Back to the Folder" : "What Changed"
+        case #selector(toggleChanges): item.title = model.changes?.scope.isKept == false ? "Back to the Folder" : "What Changed"
         case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Review Changes"
+        case #selector(toggleAnswers): item.title = model.changes?.scope == .answers ? "Back to the Folder" : "Check the Answers"
         case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
@@ -701,7 +702,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
-        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(commentOnLines), #selector(copyComments), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
+        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(askAgain), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(copyScreenshotPath), #selector(copyAgentNote), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
@@ -745,11 +746,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             guard list.showsIcons else { return "Only in the icon view (⌘1)" }
             let isLarger = action == #selector(enlargeIcons)
             return IconLayout.size(after: Settings.iconSize, larger: isLarger) == nil ? "They can’t be any \(isLarger ? "larger" : "smaller")" : nil
-        case #selector(toggleLooked): return TrashPlace.contains(model.path) ? "Not in the Trash" : unreadable
+        case #selector(toggleLooked), #selector(toggleAnswers): return TrashPlace.contains(model.path) ? "Not in the Trash" : unreadable
         case #selector(keepTrack): return TrashPlace.contains(model.path) ? "Not in the Trash" : model.kept != nil ? "FXer tracks it already" : unreadable
         case #selector(stopKeepingTrack): return model.kept == nil ? "FXer doesn’t track this folder" : nil
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
             return reviewObstacle(to: action)
+        case #selector(commentOnFile), #selector(settleComments), #selector(askAgain): return answerObstacle(to: action)
         case #selector(commentOnLines): return commentingPreview == nil ? "Preview a text file first (⇧⌘P)" : nil
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
@@ -776,6 +778,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             return list.hasKeyboard ? nil : "Click the file list first"
         case #selector(renameSelection):
             guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
+            if selected[0].change?.answer != nil { return "Not from a comment" }
             return list.hasKeyboard ? nil : "Click the file list first"
         case #selector(paste(_:)), #selector(pasteMoving):
             return unreadable ?? (FileClipboard.shared.hasFiles ? nil : "No files on the clipboard")

@@ -147,6 +147,8 @@ final class NameCell: NSTableCellView, Renaming {
     private var hasDrop = false
     /// The letter git gives it, such as `M`.
     private let mark = NSTextField(labelWithString: "")
+    private var markWidth: NSLayoutConstraint!
+    private static let letterWidth: CGFloat = 14
     private var shownPath = ""
     private var editor: NameEditor?
 
@@ -179,6 +181,7 @@ final class NameCell: NSTableCellView, Renaming {
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
         markEnd = mark.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2)
+        markWidth = mark.widthAnchor.constraint(equalToConstant: Self.letterWidth)
         NSLayoutConstraint.activate([
             icon.widthAnchor.constraint(equalToConstant: Theme.rowIcon),
             icon.heightAnchor.constraint(equalToConstant: Theme.rowIcon),
@@ -186,7 +189,7 @@ final class NameCell: NSTableCellView, Renaming {
             line.trailingAnchor.constraint(lessThanOrEqualTo: mark.leadingAnchor, constant: -4),
             line.centerYAnchor.constraint(equalTo: centerYAnchor),
             markEnd,
-            mark.widthAnchor.constraint(equalToConstant: 14),
+            markWidth,
             mark.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }
@@ -196,11 +199,14 @@ final class NameCell: NSTableCellView, Renaming {
 
     func show(_ item: FileItem, _ decoration: Decoration) {
         shownPath = item.path
-        title.stringValue = item.name
+        let answer = item.change?.answer
+        title.stringValue = item.name + (answer.map { ", " + $0.comment.placeName } ?? "")
         titleColour = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? Theme.secondary : Theme.text
         isStruck = item.isDeleted
-        mark.stringValue = decoration.change?.letter ?? ""
-        markColour = decoration.change.map(Theme.colour) ?? Theme.mark
+        mark.stringValue = answer?.word ?? decoration.change?.letter ?? ""
+        markColour = answer?.colour ?? decoration.change.map(Theme.colour) ?? Theme.mark
+        mark.font = answer == nil ? Theme.code(11, .bold) : Theme.font(11, .semibold)
+        markWidth.constant = answer == nil ? Self.letterWidth : ceil(mark.intrinsicContentSize.width)
         let showsDrop = decoration.change == nil && decoration.hasChangesInside
         if showsDrop || hasDrop {
             drop.isHidden = !showsDrop
@@ -208,7 +214,7 @@ final class NameCell: NSTableCellView, Renaming {
         }
         if decoration.leadsOn || hasArrow { arrow.isHidden = !decoration.leadsOn }
         markEnd.constant = decoration.leadsOn ? -12 : -2
-        mark.toolTip = decoration.change?.word
+        mark.toolTip = answer?.story ?? decoration.change?.word
         mark.setAccessibilityElement(false)
         showStack([])
         if decoration.mayHaveStack {
@@ -221,12 +227,12 @@ final class NameCell: NSTableCellView, Renaming {
             "was " + (PathTools.parent(of: "/" + old) == PathTools.parent(of: "/" + (item.change?.path ?? "")) ? PathTools.name(of: old) : old)
         }
         let link = item.linkTarget.map { (item.isBrokenLink ? "⚠︎ missing " : "→ ") + $0 }
-        target.stringValue = [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
-        target.lineBreakMode = original == nil ? .byTruncatingMiddle : .byTruncatingTail
+        target.stringValue = answer.map { "“\($0.comment.text.replacing("\n", with: " "))”" } ?? [original, item.location.map { "in " + $0 }, link].compactMap(\.self).joined(separator: "  ")
+        target.lineBreakMode = original == nil && answer == nil ? .byTruncatingMiddle : .byTruncatingTail
         targetColour = item.location == nil ? Theme.tertiary : Theme.secondary
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
-        toolTip = item.key
+        toolTip = answer?.comment.text ?? (item.change == nil ? item.key : item.change?.path)
         let isCut = FileClipboard.shared.isCut(item.path)
         alphaValue = isCut ? 0.45 : 1
         icon.alphaValue = item.isBrokenLink || item.isDeleted ? 0.4 : decoration.isIgnored || (item.isHidden && !QuietFolders.isUsefulHidden(item.name)) ? 0.55 : 1
@@ -237,7 +243,7 @@ final class NameCell: NSTableCellView, Renaming {
         if let location = item.location { spoken += ", in \(location)" }
         if item.isHidden { spoken += ", hidden" }
         if isCut { spoken += ", cut" }
-        if let change = decoration.change { spoken += ", " + change.word }
+        if let answer { spoken += ", \(answer.comment.placeName), \(answer.comment.text), \(answer.word)" } else if let change = decoration.change { spoken += ", " + change.word }
         if decoration.hasChangesInside { spoken += ", something inside has changed" }
         if decoration.isIgnored { spoken += ", ignored by git" }
         title.setAccessibilityLabel(spoken)

@@ -95,6 +95,20 @@ final class KeptFolder {
         return count
     }
 
+    /// Notes how everything is now, because an agent is about to answer these comments.
+    func beginRound(_ comments: [ReviewComment]) async -> Bool {
+        guard let copies else { return false }
+        let files = Dictionary(comments.map { ($0.id, $0.path) }) { $1 }
+        let (done, new) = await Looking.inBackground { (copies.beginRound(files), copies.look()) }
+        take(new)
+        return done
+    }
+
+    func forget(asked ids: Set<UUID>, ends: Bool = false) {
+        guard let copies, !ids.isEmpty || ends else { return }
+        Task { take(await Looking.inBackground { copies.forget(asked: ids, ends: ends); return copies.look() }) }
+    }
+
     func takeBackMark() async -> Bool {
         guard let copies else { return false }
         let (done, new) = await Looking.inBackground { (copies.takeBackMark(), copies.look()) }

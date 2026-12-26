@@ -16,31 +16,50 @@ final class Comments {
     func of(_ root: String) -> ReviewComments { byRoot[root] ?? ReviewComments() }
 
     func change(_ root: String, _ work: (inout ReviewComments) -> Void) {
-        var comments = of(root)
+        let before = of(root)
+        var comments = before
         work(&comments)
+        guard comments != before else { return }
         byRoot[root] = comments.isEmpty ? nil : comments
+        // The copies that belonged to those that are gone.
+        Looking.shared.folder(around: root)?.forget(asked: Set(before.asked.map(\.id)).subtracting(comments.all.map(\.id)))
     }
 
     /// Everything to say about the files in there, as one message.
-    func handOver(_ root: String) -> (count: Int, prompt: String)? {
-        var given: [ReviewComment]?
+    /// - Returns: whether they are given to an agent for the first time, too.
+    func handOver(_ root: String) -> (comments: [ReviewComment], prompt: String, isNew: Bool)? {
+        var given: (comments: [ReviewComment], isNew: Bool)?
         change(root) { given = $0.handOver() }
-        return given.map { ($0.count, ReviewComment.prompt($0, in: root)) }
+        return given.map { ($0.comments, ReviewComment.prompt($0.comments, in: root), $0.isNew) }
+    }
+
+    /// The bubble for what somebody says about a whole file.
+    func edit(file path: String, in root: String, at place: NSRect, of view: NSView) {
+        let there = of(root).all.first { $0.path == path && $0.isAboutFile }
+        CommentEditor.show(there, about: "The whole file", at: place, of: view) { text, isQuestion in
+            Self.shared.change(root) { comments in
+                if let there { comments.change(there.id, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: path, text: text, isQuestion: isQuestion) { comments.add(new) }
+            }
+        }
     }
 }
 
 /// A few words about some lines, in a bubble beside them. Clicking elsewhere keeps what was typed; only Escape and Delete don't.
 final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDelegate {
     private let field = NSTextField(wrappingLabelWithString: "")
+    private let question = NSButton(checkboxWithTitle: "Just asking, change nothing", target: nil, action: nil)
     private let isNew: Bool
     /// Nil when nothing should change.
     private var answer: String?
-    private var onEnd: ((String?) -> Void)?
+    private var onEnd: ((String, Bool) -> Void)?
     private weak var popover: NSPopover?
 
-    static func show(_ text: String, about lines: String, isNew: Bool, at rect: NSRect, of view: NSView, onEnd: @escaping (String?) -> Void) {
+    /// - Parameters:
+    ///   - comment: the one to change, if there is one already.
+    ///   - onEnd: gets the words and whether they are only a question. Without words, the comment goes. Not called when nothing should change.
+    static func show(_ comment: ReviewComment?, about lines: String, at rect: NSRect, of view: NSView, onEnd: @escaping (String, Bool) -> Void) {
         guard let window = view.window, window.isVisible else { return }
-        let editor = CommentEditor(text, about: lines, isNew: isNew, onEnd: onEnd), popover = NSPopover()
+        let editor = CommentEditor(comment, about: lines, onEnd: onEnd), popover = NSPopover()
         popover.contentViewController = editor
         popover.behavior = .transient
         popover.delegate = editor
@@ -50,8 +69,8 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         editor.field.currentEditor()?.moveToEndOfDocument(nil)
     }
 
-    private init(_ text: String, about lines: String, isNew: Bool, onEnd: @escaping (String?) -> Void) {
-        self.isNew = isNew
+    private init(_ comment: ReviewComment?, about lines: String, onEnd: @escaping (String, Bool) -> Void) {
+        isNew = comment == nil
         self.onEnd = onEnd
         super.init(nibName: nil, bundle: nil)
         field.isEditable = true
@@ -59,7 +78,9 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         field.isBezeled = true
         field.bezelStyle = .roundedBezel
         field.font = Theme.font(12.5)
-        field.stringValue = text
+        field.stringValue = comment?.text ?? ""
+        question.state = comment?.isQuestion == true ? .on : .off
+        question.font = Theme.font(12)
         field.placeholderString = "What should your agent change here?"
         field.setAccessibilityLabel("Comment on \(lines)")
         field.delegate = self
@@ -81,7 +102,7 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let foot = NSStackView(views: [hint, gap, leaving, saving])
-        let all = NSStackView(views: [heading, field, foot])
+        let all = NSStackView(views: [heading, field, question, foot])
         all.orientation = .vertical
         all.alignment = .leading
         all.spacing = 8
@@ -113,7 +134,7 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
     }
 
     func popoverDidClose(_ notification: Notification) {
-        onEnd?(isAnswered ? answer : field.stringValue)
+        if let text = isAnswered ? answer : field.stringValue { onEnd?(text, question.state == .on) }
         onEnd = nil
     }
 }

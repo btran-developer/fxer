@@ -32,6 +32,11 @@ extension BrowserWindowController {
     /// Empty when only some of them do.
     private var selectedForReview: [ChangedFile] {
         let selected = list.selectedItems
+        // What changed besides can go back to how it was when the comments were copied.
+        if model.changes?.scope == .answers {
+            let changes = selected.compactMap(\.change)
+            return changes.contains { $0.answer != nil } ? [] : changes
+        }
         if model.changes?.scope == .sinceLooked { return selected.compactMap(\.change) }
         guard !selected.isEmpty, let kept = model.kept, let look = kept.look else { return [] }
         let paths = Set(selected.map { PathFormats.relative($0.path, to: kept.root) ?? "" })
@@ -45,6 +50,9 @@ extension BrowserWindowController {
         }
         guard !list.selectedItems.isEmpty else { return "Nothing selected" }
         guard let root = model.kept?.root else { return "FXer doesn’t track this folder" }
+        let isAnswers = model.changes?.scope == .answers
+        if isAnswers, action != #selector(putBack) { return "Only in Review Changes (⌥⌘G)" }
+        if isAnswers, list.selectedItems.contains(where: { $0.change?.answer != nil }) { return "Not from a comment: find the file in Review Changes (⌥⌘G)" }
         let changes = selectedForReview
         if changes.isEmpty { return "Nothing to review here" }
         return action == #selector(putBack) && changes.contains { KeptItem($0, in: root) == nil } ? "FXer has no earlier copy of this" : nil
@@ -79,7 +87,7 @@ extension BrowserWindowController {
         guard let kept = model.kept else { return }
         let items = selectedForReview.compactMap { KeptItem($0, in: kept.root) }
         guard !items.isEmpty else { return }
-        if model.changes?.scope == .sinceLooked { model.selectNext(after: Set(list.selectedItems.map(\.key))) }
+        if model.changes?.scope.isKept == true { model.selectNext(after: Set(list.selectedItems.map(\.key))) }
         run(.putBack(items)) { [weak self] outcome in
             kept.refresh()
             if !outcome.failures.isEmpty || outcome.wasCancelled { self?.model.selectNext(after: []) }
@@ -93,10 +101,15 @@ extension BrowserWindowController {
 
     /// One message for any agent. It isn't sent anywhere: a person pastes it where they want it.
     @objc func copyComments(_ sender: Any?) {
-        guard let (count, prompt) = Comments.shared.handOver(model.lookedRoot) else { return }
+        let root = model.lookedRoot
+        guard let (comments, prompt, isNew) = Comments.shared.handOver(root) else { return }
         FileClipboard.shared.put(text: prompt)
-        list.pathBar.flash("\(count == 1 ? "1 comment" : "\(count) comments") copied. Paste into your agent", isGood: true)
+        list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌥⇧⌘G", isGood: true)
+        if isNew { Task { await beginRound(comments, in: root) } }
     }
 
-    @objc func commentsDidChange() { list.updateBars() }
+    @objc func commentsDidChange() {
+        model.commentsDidChange()
+        list.updateBars()
+    }
 }

@@ -32,12 +32,14 @@ import Testing
         var comments = ReviewComments()
         let nothing = comments.handOver()
         #expect(nothing == nil)
+        // In the order of the files, whichever was written first.
         for (path, lines, text) in [("src/b.ts", 2...2, "Keep this."), ("src/a.ts", 3...4, "Don’t print.\n\nUse the log.")] {
             comments.add(try #require(ReviewComment(path: path, lines: Array(diff[lines]), text: text)))
         }
         let first = comments.handOver(), again = comments.handOver()
-        let given = try #require(first)
-        #expect(comments.open.isEmpty && again == given)
+        let given = try #require(first).comments
+        #expect(first?.isNew == true && again?.isNew == false && again?.comments.map(\.id) == given.map(\.id))
+        #expect(comments.open.isEmpty && comments.asked.count == 2)
         #expect(ReviewComment.prompt(given, in: "/work/harbor") == """
             I reviewed the files in /work/harbor. Please address these 2 comments:
 
@@ -80,5 +82,76 @@ import Testing
         #expect(try JSONDecoder().decode(ReviewComments.self, from: JSONEncoder().encode(comments)) == comments)
         comments.change(one.id, to: " ")
         #expect(comments.isEmpty)
+    }
+
+    /// Numbers stay while others are settled, so that "comment 2" means the same one until the end of the round.
+    @Test func rounds() throws {
+        var comments = ReviewComments()
+        let one = try #require(ReviewComment(path: "a", lines: [diff[3]], text: "One")), two = try #require(ReviewComment(path: "b", text: "Two?", isQuestion: true))
+        comments.add(two)
+        comments.add(one)
+        _ = comments.handOver()
+        #expect(comments.asked.map { $0.given?.number } == [2, 1] && Set(comments.asked.map { $0.given?.round }).count == 1)
+        comments.settle([one.id])
+        let again = try #require(comments.handOver())
+        #expect(!again.isNew && ReviewComment.prompt(again.comments, in: "/w").hasSuffix("""
+            2. b, whole file
+
+               Two?
+
+               (This is only a question. Please answer it, and change nothing for it.)
+
+            """))
+        // Looked at and left as it was, it is not asked again.
+        comments.change(two.id, to: "Two?", isQuestion: true)
+        #expect(comments.open.isEmpty)
+        comments.change(two.id, to: "Remove it.")
+        let third = try #require(comments.handOver())
+        #expect(third.isNew && third.comments.map(\.isRepeated) == [true] && third.comments[0].given?.round != again.comments[0].given?.round)
+        #expect(ReviewComment.prompt(third.comments, in: "/w").contains("(I asked about this before, and it isn’t right yet.)"))
+        // What nobody copied yet can't be settled.
+        comments.askAgain(two.id)
+        comments.settle([two.id])
+        #expect(comments.open.count == 1)
+    }
+
+    // MARK: Answers
+
+    private func answer(_ before: String, _ diff: String, _ lines: ClosedRange<Int>, removed: Bool = false) throws -> Answer.Place {
+        let all = ReviewComment.Line.all(in: before)
+        let about = removed ? lines.map { ReviewComment.Line(old: $0, new: nil, text: "let gone = \($0)") } : Array(all[(lines.lowerBound - 1)...(lines.upperBound - 1)])
+        return Answer.place(of: try #require(ReviewComment(path: "a", lines: about, text: "x")), in: Diff.parse(diff), before: all)
+    }
+
+    private let ten = (1...10).map { "line \($0)" }.joined(separator: "\n")
+
+    @Test func whatBecameOfALine() throws {
+        // Line 5 says something else, and there is a new line above it all.
+        let diff = "@@ -0,0 +1 @@\n+new\n@@ -4,3 +5,4 @@\n line 4\n-line 5\n+LINE 5\n+more\n line 6\n"
+        #expect(try answer(ten, diff, 5...5) == .init(state: .changed, rows: 4...6))
+        #expect(try answer(ten, diff, 3...6) == .init(state: .changed, rows: 4...6))
+        #expect(try answer(ten, diff, 7...7) == .init(state: .nearby, rows: 4...6, line: 9))
+        #expect(try answer(ten, diff, 10...10) == .init(state: .same, line: 12))
+    }
+
+    @Test func aLineBetweenTwoOfThem() throws {
+        let diff = "@@ -5,2 +5,3 @@\n line 5\n+new\n line 6\n"
+        #expect(try answer(ten, diff, 5...6).state == .changed)
+        let above = try answer(ten, diff, 5...5), below = try answer(ten, diff, 6...6)
+        #expect(above.state == .nearby && above.line == 5)
+        #expect(below.state == .nearby && below.line == 7)
+    }
+
+    /// Word for word elsewhere is not an answer.
+    @Test func whatOnlyMoved() throws {
+        let diff = "@@ -1,3 +1,2 @@\n line 1\n-line 2\n line 3\n@@ -9,2 +8,3 @@\n line 9\n+line 2\n line 10\n"
+        #expect(try answer(ten, diff, 2...2) == .init(state: .same, line: 9))
+        // A bracket is no sign of anything.
+        #expect(try answer("a {\n}\nb", "@@ -1,3 +1,3 @@\n+}\n a {\n-}\n b\n", 2...2).state == .changed)
+    }
+
+    @Test func removedLines() throws {
+        #expect(try answer(ten, "@@ -3,1 +3,2 @@\n line 3\n+let gone = 4\n", 4...4, removed: true) == .init(state: .back, rows: 2...2, line: 4))
+        #expect(try answer(ten, "@@ -3,1 +3,2 @@\n line 3\n+other\n", 4...4, removed: true) == .init(state: .same))
     }
 }

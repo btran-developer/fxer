@@ -32,7 +32,7 @@ public struct FileItem: Sendable, Hashable, Identifiable {
     /// Tells the rows of one list apart.
     public var key: String {
         let path = location.map { $0 + "/" + name } ?? name
-        return change.map { "\($0.section.rawValue):" + path } ?? path
+        return change.map { "\($0.section.rawValue):" + path + ($0.answer.map { "#" + $0.comment.id.uuidString } ?? "") } ?? path
     }
     public var id: String { path }
     public var url: URL { URL(filePath: path, directoryHint: isFolder || isPackage ? .isDirectory : .notDirectory) }

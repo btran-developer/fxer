@@ -66,6 +66,15 @@ public final class KeptCopies: @unchecked Sendable {
         public var isCut = false
         /// How many files the last mark was about, while it can be taken back.
         public var lastMarked = 0
+        /// What changed since `beginRound`. Nil when none was begun.
+        public var round: [ChangedFile]?
+        /// The files that were asked about, compared with how each was then.
+        public var asked: [UUID: Asked] = [:]
+    }
+
+    public enum Asked: Sendable, Equatable {
+        case same
+        case changed(ChangedFile)
     }
 
     private struct File: Codable, Equatable {
@@ -77,15 +86,30 @@ public final class KeptCopies: @unchecked Sendable {
     }
 
     /// One file as it was before it was marked. Nil when it was not there.
-    private struct Earlier: Codable { let file: File? }
+    private struct Earlier: Codable { var file: File? }
+    private struct AskedFile: Codable { var path: String; var file: File? }
 
     private struct List: Codable {
         var version = 1
         var next = 0
         var seen: [String: File] = [:]
         var earlier: [String: Earlier] = [:]
+        /// The moment comments were last given to an agent: files that were not as in `seen` then, or have been marked since. Nil when there is none.
+        var round: [String: Earlier]?
+        /// Files that a comment is about, by its id, as they were when it was given to an agent. These stay through later rounds.
+        var asked: [String: AskedFile]?
         /// Folders that weren't looked into at the start. What turns up in them later may have been there all along.
         var leftOut: Set<String> = []
+
+        var copies: Set<Int> {
+            Set(seen.values.compactMap(\.copy)).union(earlier.values.compactMap { $0.file?.copy })
+                .union((round ?? [:]).values.compactMap { $0.file?.copy }).union((asked ?? [:]).values.compactMap { $0.file?.copy })
+        }
+
+        /// Before `seen` changes for a file, so that the round still knows how it was.
+        mutating func holdRound(_ path: String) {
+            if round != nil, round?[path] == nil { round?[path] = Earlier(file: seen[path]) }
+        }
 
         func wasLeftOut(_ path: String) -> Bool {
             guard !leftOut.isEmpty else { return false }
@@ -142,13 +166,7 @@ public final class KeptCopies: @unchecked Sendable {
             new.leftOut = found.leftOut
             for (path, mark) in found.files {
                 if isCancelled() { throw Problem.cancelled }
-                // One that changes at this moment gets another chance. After that it is known without a copy:
-                // it was here, so it must never show as new.
-                for mark in [mark, nil, nil] {
-                    guard let mark = mark ?? FileMark(at: Disk.join(root, path)) else { new.seen[path] = nil; break }
-                    if let file = try keep(path, mark, &new.next) { new.seen[path] = file; break }
-                    new.seen[path] = File(mark: mark, copy: nil)
-                }
+                new.seen[path] = try keepNow(path, mark, &new.next)
                 done += 1
                 if done % 200 == 0 { progress(done, found.files.count) }
             }
@@ -202,13 +220,41 @@ public final class KeptCopies: @unchecked Sendable {
                 if new != list.leftOut { list.leftOut = new; isTidier = true }
             }
             look.changes.sort { ($0.section, $0.path) < ($1.section, $1.path) }
+            if lookAtRound(&list, found, &look) { isTidier = true }
             if isTidier { try? save(list) }
             return look
         }
     }
 
-    private func change(_ path: String, _ kind: ChangeKind, _ copy: Int?, _ now: FileMark?) -> ChangedFile {
-        let section: ChangeSection = kind == .added ? .newSince : kind == .deleted ? .goneSince : .changedSince
+    /// Only files that differ from `seen` in some way need another look here. Returns whether the list learned something.
+    private func lookAtRound(_ list: inout List, _ found: Scan, _ look: inout Look) -> Bool {
+        var isTidier = false
+        func compare(_ path: String, _ file: inout File?) -> ChangedFile? {
+            guard let mark = found.files[path] else {
+                guard let file, isFileGone(path) else { return nil }
+                return change(path, .deleted, file.copy, nil, .sinceRound)
+            }
+            guard let known = file else { return change(path, .added, nil, mark, .sinceRound) }
+            if known.mark == mark || (mark.hasSameDate(as: known.mark) && (known.copy == nil || Stamp(Disk.join(root, path))?.isElsewhere == true)) { return nil }
+            if isSame(path, mark, known) { file?.mark = mark; isTidier = true; return nil }
+            return change(path, .modified, known.copy, mark, .sinceRound)
+        }
+        if var round = list.round {
+            var changes = look.changes.filter { round[$0.path] == nil }.map { ChangedFile(path: $0.path, original: nil, kind: $0.kind, section: .sinceRound, kept: $0.kept) }
+            for path in round.keys { if let change = compare(path, &round[path]!.file) { changes.append(change) } }
+            list.round = round
+            look.round = changes.sorted { $0.path < $1.path }
+        }
+        for id in (list.asked ?? [:]).keys {
+            guard var asked = list.asked?[id], let known = UUID(uuidString: id) else { continue }
+            look.asked[known] = compare(asked.path, &asked.file).map(Asked.changed) ?? .same
+            list.asked?[id] = asked
+        }
+        return isTidier
+    }
+
+    private func change(_ path: String, _ kind: ChangeKind, _ copy: Int?, _ now: FileMark?, _ section: ChangeSection? = nil) -> ChangedFile {
+        let section: ChangeSection = section ?? (kind == .added ? .newSince : kind == .deleted ? .goneSince : .changedSince)
         return ChangedFile(path: path, original: nil, kind: kind, section: section, kept: KeptState(copy: copy.map(place), now: now))
     }
 
@@ -228,14 +274,17 @@ public final class KeptCopies: @unchecked Sendable {
     /// and goes on under its new name. Otherwise it would show as new, and putting that back would take away the only file.
     private func followCase(_ list: inout List, _ found: Scan) -> Bool {
         var candidates: [UInt64: [String]]?, isChanged = false
-        for old in list.seen.keys where found.files[old] == nil {
+        let known = Set(list.seen.keys).union((list.round ?? [:]).filter { $0.value.file != nil }.keys).union((list.asked ?? [:]).values.map(\.path))
+        for old in known where found.files[old] == nil {
             guard let mark = FileMark(at: Disk.join(root, old)) else { continue }
             if candidates == nil {
                 candidates = [:]
-                for (path, mark) in found.files where list.seen[path] == nil { candidates![mark.inode, default: []].append(path) }
+                for (path, mark) in found.files where !known.contains(path) { candidates![mark.inode, default: []].append(path) }
             }
             guard let new = candidates?[mark.inode]?.first(where: { $0.compare(old, options: .caseInsensitive) == .orderedSame }) else { continue }
-            list.seen[new] = list.seen.removeValue(forKey: old)
+            if let file = list.seen.removeValue(forKey: old) { list.seen[new] = file }
+            if let earlier = list.round?.removeValue(forKey: old) { list.round?[new] = earlier }
+            for (id, asked) in list.asked ?? [:] where asked.path == old { list.asked?[id]?.path = new }
             if list.earlier[new] == nil, let earlier = list.earlier.removeValue(forKey: old) { list.earlier[new] = earlier }
             isChanged = true
         }
@@ -282,9 +331,11 @@ public final class KeptCopies: @unchecked Sendable {
                 guard let kept = change.kept, new.earlier[change.path] == nil else { continue }
                 if let mark = kept.now {
                     guard let file = try? keep(change.path, mark, &new.next) else { continue }
+                    new.holdRound(change.path)
                     new.seen[change.path] = file
                 } else {
                     guard isFileGone(change.path) else { continue }
+                    new.holdRound(change.path)
                     new.seen[change.path] = nil
                 }
                 new.earlier[change.path] = Earlier(file: old.seen[change.path])
@@ -292,11 +343,11 @@ public final class KeptCopies: @unchecked Sendable {
             guard !new.earlier.isEmpty else { return 0 }
             do { try save(new) } catch {
                 // The list still says what it said, so these copies are nobody's.
-                for path in new.earlier.keys { if let copy = new.seen[path]?.copy { remove(copy) } }
+                clear(new, for: old)
                 return nil
             }
             // The copies from before this mark stay until the next one, to take it back.
-            for earlier in old.earlier.values { if let copy = earlier.file?.copy { remove(copy) } }
+            clear(old, for: new)
             return new.earlier.count
         }
     }
@@ -307,11 +358,75 @@ public final class KeptCopies: @unchecked Sendable {
             guard let old = loaded(), !old.earlier.isEmpty else { return false }
             var new = old
             new.earlier = [:]
-            for (path, earlier) in old.earlier { new.seen[path] = earlier.file }
+            for (path, earlier) in old.earlier { new.holdRound(path); new.seen[path] = earlier.file }
             guard (try? save(new)) != nil else { return false }
-            for path in old.earlier.keys { if let copy = old.seen[path]?.copy { remove(copy) } }
+            clear(old, for: new)
             return true
         }
+    }
+
+    // MARK: Rounds
+
+    /// Notes how everything is at this moment, beside what was seen, which stays as it is. Only what differs from that is copied.
+    /// - Parameter asked: the files that comments are about, by the id of each comment.
+    public func beginRound(_ asked: [UUID: String]) -> Bool {
+        reading {
+            guard let old = loaded(), let found = scan({ false }) else { return false }
+            var new = old, round: [String: Earlier] = [:]
+            _ = followCase(&new, found)
+            do {
+                for (path, mark) in found.files {
+                    if let file = new.seen[path] {
+                        if file.mark == mark { continue }
+                        if isSame(path, mark, file) { new.seen[path]?.mark = mark; continue }
+                    } else if new.wasLeftOut(path) { continue } // The next look takes it into `seen`.
+                    // Unchanged since the round before, whose copy will do.
+                    if let before = new.round?[path]?.file, before.mark == mark { round[path] = Earlier(file: before); continue }
+                    round[path] = Earlier(file: try keepNow(path, mark, &new.next))
+                }
+                for path in new.seen.keys where found.files[path] == nil && isFileGone(path) { round[path] = Earlier(file: nil) }
+                new.round = round
+                var files = new.asked ?? [:]
+                for (id, path) in asked {
+                    let file = (round[path] ?? Earlier(file: new.seen[path])).file
+                    // One that is there, but among those that FXer leaves out. Better to know nothing about it than to say it never changes.
+                    files[id.uuidString] = file == nil && !isFileGone(path) ? nil : AskedFile(path: path, file: file)
+                }
+                new.asked = files
+                try save(new)
+            } catch {
+                new.round = round
+                clear(new, for: old)
+                return false
+            }
+            clear(old, for: new)
+            return true
+        }
+    }
+
+    /// These comments are settled or gone.
+    /// - Parameter ends: whether the round is over, too.
+    public func forget(asked ids: Set<UUID>, ends: Bool) {
+        reading {
+            guard let old = loaded() else { return }
+            var new = old
+            for id in ids { new.asked?[id.uuidString] = nil }
+            if ends { new.round = nil }
+            guard (try? save(new)) != nil else { return }
+            clear(old, for: new)
+        }
+    }
+
+    /// One that changes at this moment gets another chance. After that it is known without a copy:
+    /// it was here, so it must never show as new. Nil when it is gone.
+    private func keepNow(_ path: String, _ mark: FileMark, _ next: inout Int) throws -> File? {
+        var last: File?
+        for mark in [mark, nil, nil] {
+            guard let mark = mark ?? FileMark(at: Disk.join(root, path)) else { return nil }
+            if let file = try keep(path, mark, &next) { return file }
+            last = File(mark: mark, copy: nil)
+        }
+        return last
     }
 
     // MARK: Files
@@ -386,6 +501,11 @@ public final class KeptCopies: @unchecked Sendable {
 
     private func remove(_ copy: Int) { Disk.removeKept(place(copy)) }
 
+    /// Deletes the copies that only `one` knows. Several places of a list can share a copy.
+    private func clear(_ one: List, for other: List) {
+        for copy in one.copies.subtracting(other.copies) { remove(copy) }
+    }
+
     // MARK: The list
 
     private func save(_ new: List) throws {
@@ -398,7 +518,7 @@ public final class KeptCopies: @unchecked Sendable {
     private func loaded() -> List? {
         if let list { return list }
         guard let data = FileManager.default.contents(atPath: folder + "/list.json"), let found = try? JSONDecoder().decode(List.self, from: data), found.version == 1 else { return nil }
-        let known = Set(found.seen.values.compactMap(\.copy) + found.earlier.values.compactMap { $0.file?.copy })
+        let known = found.copies
         for group in (try? Disk.children(of: folder + "/files")) ?? [] {
             for name in (try? Disk.children(of: folder + "/files/" + group)) ?? [] {
                 if let copy = Int(name), !known.contains(copy) { remove(copy) }

@@ -51,7 +51,11 @@ final class BrowserModel {
 
     // MARK: Project state
 
-    nonisolated enum ChangeScope { case sinceCommit, lastHour, lastDay, sinceLooked }
+    nonisolated enum ChangeScope {
+        case sinceCommit, lastHour, lastDay, sinceLooked, answers
+        /// Compared with the copies that FXer keeps, and not by git or by date.
+        var isKept: Bool { self == .sinceLooked || self == .answers }
+    }
 
     private(set) var project: ProjectInfo?
     private(set) var repository: Repository?
@@ -324,7 +328,7 @@ final class BrowserModel {
     }
 
     private func keptChanged() {
-        if changes?.scope == .sinceLooked { loadChanges() } else { delegate?.projectDidChange() }
+        if changes?.scope.isKept == true { loadChanges() } else { delegate?.projectDidChange() }
     }
 
     /// `src/` for a folder in the repository, empty at its top.
@@ -342,7 +346,7 @@ final class BrowserModel {
 
     @objc private func repositoryDidChange(_ notification: Notification) {
         guard notification.object as AnyObject? === repository, phase == .ready else { return }
-        if changes?.scope == .sinceLooked { delegate?.projectDidChange(); return }
+        if changes?.scope.isKept == true { delegate?.projectDidChange(); return }
         if changes != nil { return loadChanges() }
         let before = quiet.map(\.name)
         applyFilter()
@@ -368,7 +372,8 @@ final class BrowserModel {
     var lookedRoot: String { kept?.root ?? project?.root ?? path }
 
     func showChanges(_ scope: ChangeScope) {
-        guard project != nil || scope == .sinceLooked else { return }
+        guard project != nil || scope.isKept else { return }
+        if scope != .answers { leaveAnswers() }
         filterText = ""
         includesSubfolders = false
         stopSearch()
@@ -378,8 +383,15 @@ final class BrowserModel {
         loadChanges()
     }
 
+    /// With the last comment settled, the round is over once somebody leaves it.
+    private func leaveAnswers() {
+        guard changes?.scope == .answers, let kept, kept.look?.round != nil, Comments.shared.of(kept.root).asked.isEmpty else { return }
+        kept.forget(asked: [], ends: true)
+    }
+
     func endChanges() {
         guard changes != nil else { return }
+        leaveAnswers()
         stopChanges()
         filterText = ""
         applyFilter()
@@ -401,19 +413,27 @@ final class BrowserModel {
         selectionAfterwards = next.map { (leaving, $0.key) }
     }
 
+    func commentsDidChange() { if changes?.scope == .answers { loadChanges() } }
+
     private func loadChanges() {
-        guard let scope = changes?.scope, let root = scope == .sinceLooked ? kept?.root ?? path : project?.root else { return }
+        guard let scope = changes?.scope, let root = scope.isKept ? kept?.root ?? path : project?.root else { return }
         if scope == .sinceCommit, status == nil { return } // Git is still reading, and tells when it is done.
         changeTask?.cancel()
         // Still copying, or its first look isn't over. It tells when it is.
-        if scope == .sinceLooked, let kept, kept.look == nil, kept.phase == .ready { return }
+        if scope.isKept, let kept, kept.look == nil, kept.phase == .ready { return }
         let order = order
+        let look = kept?.look, asked = kept == nil ? [] : Comments.shared.of(root).asked
         let listed = (scope == .sinceLooked ? kept?.look?.changes ?? [] : status?.changes ?? []).prefix(5_000)
         changeTask = Task {
             let stop = Flag()
             let items = await withTaskCancellationHandler {
                 await withCheckedContinuation { continuation in
                     DispatchQueue.global(qos: .userInitiated).async {
+                        if scope == .answers {
+                            let rows = Answer.rows(asked, look, in: root)
+                            let others = order.sorted(Answer.others(look, besides: rows).prefix(5_000).map { $0.item(in: root) })
+                            return continuation.resume(returning: rows.map { $0.item(in: root) } + others)
+                        }
                         guard scope == .sinceCommit || scope == .sinceLooked else {
                             let since = Date.now - (scope == .lastHour ? 3_600 : 86_400)
                             let found = RecentFiles.find(in: root, since: since, isCancelled: { stop.isSet })

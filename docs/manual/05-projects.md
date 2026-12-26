@@ -98,10 +98,32 @@ Tell your agent what to change right where you see it, instead of describing the
 2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line.
 3. Write what should change, and press Return. A bubble marks the line. Click it to change or delete the comment.
 4. When you are through, click **Copy Comments** above the list, or press ⌃⇧⌘C. Go to your agent and paste.
+5. When the agent is done, [check the answers](#check-the-answers).
 
-The message names each file and line, quotes the line, and says what you wrote. So it works with every agent, and FXer sends nothing by itself. Copied comments leave the list. If you lost the message, press ⌃⇧⌘C again.
+The message names each file and line, quotes the line, and says what you wrote. So it works with every agent, and FXer sends nothing by itself. If you lost the message, press ⌃⇧⌘C again.
+
+Do you only want to know why something is there? Turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
+
+To say something about a whole file, such as “Remove this”, right-click it and choose **Comment on File…**, or press ⌃⌥⌘C. This also works for pictures and for deleted files.
 
 You can comment on any text file in the preview, not only on changed ones. For Markdown, choose **Source** above the text first.
+
+## Check the answers
+<!-- find: answer, answers, comment, comments, round, follow up, settled, settle, resolve, resolved, ask again, done, code review, review, second look, agent, ai, claude code, codex, cursor, amp -->
+
+Your agent says it is done. Did it do what you asked, and did it change anything else? You don’t have to read everything again to find out.
+
+1. Press ⌥⇧⌘G, or click **Check Answers** above the changes.
+2. **Your Comments** lists each comment that you copied, and what became of its lines: *Changed*, *Changed nearby*, *Not changed*, *Deleted*, or *Back* when something removed is there again. A question says *Question*.
+3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
+4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⇧⌘A, **Ask Again**, change your words if you like, and copy your comments once more.
+5. **Also Changed, Without a Comment** lists everything else that changed since you copied. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was when you copied.
+
+FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment.
+
+Copy your comments when the agent has stopped. Whatever it still changes after that counts as changed since then. Copying comments keeps nothing: [Review Changes](#review-what-an-agent-changed) lists the same files as before.
+
+This needs a tracked folder. If a project isn’t tracked yet, tracking starts when you copy your first comments there, unless you turned that off in Settings.
 
 ## Let an agent see what you selected
 <!-- find: connect, skill, skills, SKILL.md, fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->

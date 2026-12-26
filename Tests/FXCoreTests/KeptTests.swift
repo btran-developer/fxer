@@ -296,6 +296,66 @@ private final class Shelf {
         #expect(!Disk.exists(orphan) && Disk.exists(kept + "/" + one.id) && folders.all() == [one])
     }
 
+    /// Copying comments must not change what there is to review.
+    @Test func aRound() throws {
+        let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1", "d.txt": "1"])
+        func round() -> [String] { shelf.copies.look()?.round?.map { $0.kind.letter + " " + $0.path } ?? ["none"] }
+        #expect(round() == ["none"])
+        try shelf.write("a.txt", "2")
+        try shelf.write("new.txt", "new")
+        try shelf.delete("d.txt")
+        let before = shelf.look(), a = UUID(), b = UUID()
+        #expect(shelf.copies.beginRound([a: "a.txt", b: "b.txt"]))
+        #expect(shelf.look() == before && round() == [])
+        #expect(shelf.copies.look()?.asked == [a: .same, b: .same])
+
+        // Saved again with nothing new in it, changed, and new since.
+        try shelf.delete("new.txt")
+        try shelf.write("new.txt", "new")
+        try shelf.write("a.txt", "3")
+        try shelf.write("c.txt", "2")
+        try shelf.write("late.txt", "late")
+        #expect(round() == ["M a.txt", "M c.txt", "A late.txt"])
+        shelf.startOver()
+        #expect(round() == ["M a.txt", "M c.txt", "A late.txt"])
+        var then: String?
+        if case .changed(let change)? = shelf.copies.look()?.asked[a], let copy = change.kept?.copy { then = try String(contentsOfFile: copy, encoding: .utf8) }
+        #expect(then == "2")
+
+        // Keeping a change, and taking that back, leaves the round as it is.
+        #expect(shelf.copies.markSeen(shelf.copies.look()!.changes) == 5)
+        #expect(shelf.look() == [] && round() == ["M a.txt", "M c.txt", "A late.txt"])
+        #expect(shelf.copies.takeBackMark() && round() == ["M a.txt", "M c.txt", "A late.txt"])
+        // Discarding what changed since then leads to that moment.
+        let changes = shelf.copies.look()!.round!, outcome = shelf.ops.perform(.putBack(changes.compactMap { KeptItem($0, in: shelf.root) }))
+        #expect(outcome.failures.isEmpty && round() == [] && shelf.tree() == ["a.txt=2", "b.txt=1", "c.txt=1", "new.txt=new"] && shelf.look() == before)
+    }
+
+    /// A comment that waits longer is still compared with the moment it was copied.
+    @Test func laterRounds() throws {
+        let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "package.json": "{}", "node_modules/x.js": "x"]), a = UUID(), b = UUID(), out = UUID()
+        #expect(shelf.copies.beginRound([a: "a.txt", out: "node_modules/x.js"]))
+        // FXer doesn't look in there, so it can't say that nothing changed.
+        #expect(shelf.copies.look()?.asked == [a: .same])
+        try shelf.write("a.txt", "2")
+        #expect(shelf.copies.beginRound([b: "b.txt"]))
+        let look = try #require(shelf.copies.look())
+        #expect(look.round == [] && look.asked[b] == .same && look.asked[a] != .same && look.asked.count == 2)
+        // Everything as at the start, once nobody waits for anything.
+        shelf.copies.forget(asked: [a, b], ends: true)
+        #expect(shelf.copies.look()?.round == nil && shelf.copies.look()?.asked.isEmpty == true && shelf.look() == ["M a.txt"])
+        #expect(shelf.kept() == 3)
+    }
+
+    @Test func aRoundFollowsANewCase() throws {
+        let shelf = try Shelf(["b.txt": "b"]), id = UUID()
+        try shelf.write("new.txt", "1")
+        #expect(shelf.copies.beginRound([id: "new.txt"]))
+        #expect(rename(shelf.root + "/new.txt", shelf.root + "/New.txt") == 0)
+        let look = try #require(shelf.copies.look())
+        #expect(look.round == [] && look.asked[id] == .same)
+    }
+
     @Test func differences() throws {
         let shelf = try Shelf(["a.txt": "one\ntwo\n"])
         try shelf.write("a.txt", "one\n2\n")

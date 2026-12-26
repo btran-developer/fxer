@@ -35,6 +35,8 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
     case conflicted, staged, notStaged, untracked, unsure, recent
     /// Compared with what was last seen. New ones come first, because they can be anywhere.
     case newSince, changedSince, goneSince
+    /// In Check the Answers: comments given to an agent, and what changed since then besides.
+    case asked, sinceRound
 
     public var title: String {
         switch self {
@@ -47,6 +49,8 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
         case .newSince: "New"
         case .changedSince: "Changed"
         case .goneSince: "Deleted"
+        case .asked: "Your Comments"
+        case .sinceRound: "Also Changed, Without a Comment"
         }
     }
 
@@ -60,8 +64,10 @@ public struct ChangedFile: Sendable, Hashable {
     public let original: String?
     public let kind: ChangeKind
     public let section: ChangeSection
-    /// Only in Review Changes.
+    /// Only in Review Changes and Check the Answers.
     public var kept: KeptState?
+    /// The row is about this comment, and not about the whole file.
+    public var answer: Answer?
 }
 
 /// What git knows about a working folder, from one reading.

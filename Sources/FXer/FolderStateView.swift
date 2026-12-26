@@ -11,7 +11,7 @@ enum FolderState: Equatable {
     /// macOS shows what is in there only to apps that may read everything.
     case privateTrash, emptyTrash
     /// Review Changes: before it was turned on here, and after.
-    case notKept(String), copying(String, Int, Int), allSeen, keptUnreadable
+    case notKept(String), copying(String, Int, Int), allSeen, keptUnreadable, noAnswers
 }
 
 /// A picture, a title and a line, and what can be done about it.
@@ -92,6 +92,8 @@ struct FolderStateView: View {
                 }
             case .allSeen:
                 Message("Nothing to review", icon: Theme.Icon.clear, colour: Theme.warm, text: "FXer tracks this folder. Whatever changes from now on is listed here, also while FXer is closed.")
+            case .noAnswers:
+                Message("No comments to check", icon: Theme.Icon.askedComment, text: "Comment on what your agent did, and copy the comments for it (⌃⇧⌘C).\nThen this list shows what became of each one, and what else changed.")
             case .keptUnreadable:
                 Message("FXer can’t compare this folder", icon: Theme.Icon.problem, text: "The folder or FXer’s copies can’t be read. If it stays like this, stop and start again.") {
                     Button("Stop Tracking…", action: stopKeeping)

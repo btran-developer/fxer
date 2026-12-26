@@ -1,0 +1,130 @@
+import Foundation
+
+/// What became of a comment, as far as the files on the disk can tell. Never whether it is right.
+public struct Answer: Sendable, Hashable {
+    public enum State: Sendable, Hashable {
+        case same, changed
+        /// The lines are the same, but something right beside them is not.
+        case nearby
+        case deleted
+        /// What was gone is there again.
+        case back
+        /// There is no copy to compare with, or git gave no answer.
+        case unknown
+
+        /// Whether the row of the comment shows a difference.
+        public var isChange: Bool { self != .same && self != .unknown }
+    }
+
+    public let comment: ReviewComment
+    public let state: State
+
+    /// Where to look: rows in the difference, or else the line in the file now.
+    public struct Place: Sendable, Equatable {
+        public var state: State
+        public var rows: ClosedRange<Int>?
+        public var line: Int?
+    }
+
+    /// How far from its lines a change still counts as beside them.
+    static let near = 3
+    /// Larger files are not read for this.
+    static let sizeLimit = 20_000_000
+
+    /// Blocking. Rows for all comments that wait for an answer, in the order of the message.
+    public static func rows(_ comments: [ReviewComment], _ look: KeptCopies.Look?, in root: String) -> [ChangedFile] {
+        comments.sorted { ($0.path, $0.first, $0.text) < ($1.path, $1.first, $1.text) }.map { comment in
+            let asked = look?.asked[comment.id]
+            var kept: KeptState?, isGone = Stamp(Disk.join(root, comment.path)) == nil
+            if case .changed(let change) = asked { kept = change.kept; isGone = change.kind == .deleted }
+            let state = place(of: comment, asked, in: root).state
+            return ChangedFile(path: comment.path, original: nil, kind: isGone ? .deleted : .modified, section: .asked, kept: kept, answer: Answer(comment: comment, state: state))
+        }
+    }
+
+    /// What changed besides. A file is left out only when a comment's own row already shows how it changed.
+    public static func others(_ look: KeptCopies.Look?, besides rows: [ChangedFile]) -> [ChangedFile] {
+        let shown = Set(rows.filter { $0.answer?.state.isChange == true }.map(\.path))
+        return (look?.round ?? []).filter { !shown.contains($0.path) }
+    }
+
+    /// Blocking.
+    public static func place(of comment: ReviewComment, _ asked: KeptCopies.Asked?, in root: String) -> Place {
+        guard case .changed(let change) = asked else { return Place(state: asked == nil ? .unknown : .same) }
+        switch change.kind {
+        case .deleted: return Place(state: .deleted)
+        case .added: return Place(state: .back)
+        default: break
+        }
+        if comment.isAboutFile { return Place(state: .changed) }
+        guard let copy = change.kept?.copy, let diff = Diff.load(from: copy, to: Disk.join(root, change.path)), let before = lines(of: copy) else { return Place(state: .unknown) }
+        return place(of: comment, in: diff, before: before)
+    }
+
+    /// Nil for anything but a file of text that isn't too large.
+    static func lines(of path: String) -> [ReviewComment.Line]? {
+        guard let stamp = Stamp(path), stamp.type == S_IFREG, let data = try? Data(contentsOf: URL(filePath: path), options: .mappedIfSafe), data.count <= sizeLimit else { return nil }
+        return ReviewComment.Line.all(in: String(decoding: data, as: UTF8.self))
+    }
+
+    /// - Parameter before: the whole file as it was when the comment was given to the agent.
+    public static func place(of comment: ReviewComment, in diff: Diff, before: [ReviewComment.Line]) -> Place {
+        if comment.isAboutFile || diff.isBinary { return Place(state: .changed) }
+        let lines = diff.lines
+        if comment.isAboutRemoved {
+            return run(comment.quote, in: lines).map { Place(state: .back, rows: $0, line: lines[$0.lowerBound].new) } ?? Place(state: .same)
+        }
+        // It was changed already between writing the comment and copying it.
+        guard let start = comment.place(in: before) else { return Place(state: .changed) }
+        let first = start + 1, last = first + comment.last - comment.first
+        var old = 0, shift = 0, touched: [Int] = [], beside: [Int] = []
+        for (index, line) in lines.enumerated() {
+            if let number = line.old { old = number }
+            switch line.kind {
+            case .removed:
+                if first <= old, old <= last { touched.append(index) } else if first - near <= old, old <= last + near { beside.append(index) }
+                if old < first { shift -= 1 }
+            case .added:
+                // It stands after line `old` of the file before.
+                if first <= old, old < last { touched.append(index) } else if first - near - 1 <= old, old <= last + near { beside.append(index) }
+                if old < first { shift += 1 }
+            default: break
+            }
+        }
+        // What was removed here and is added elsewhere, word for word, only moved.
+        if !touched.isEmpty, comment.last - comment.first < comment.quote.count, let there = run(comment.quote, in: lines) {
+            return Place(state: .same, line: lines[there.lowerBound].new)
+        }
+        if let from = touched.first, let to = touched.last { return Place(state: .changed, rows: whole(from...to, in: lines)) }
+        // What git left out may be about these lines.
+        if diff.isTruncated, old <= last + near { return Place(state: .unknown) }
+        if let from = beside.first, let to = beside.last { return Place(state: .nearby, rows: whole(from...to, in: lines), line: first + shift) }
+        return Place(state: .same, line: first + shift)
+    }
+
+    /// Lines that were added one below the other and say exactly this. Not for a lone bracket, which is everywhere.
+    private static func run(_ quote: [String], in lines: [Diff.Line]) -> ClosedRange<Int>? {
+        guard !quote.isEmpty, quote.joined().unicodeScalars.count(where: CharacterSet.alphanumerics.contains) >= 3, lines.count >= quote.count else { return nil }
+        for start in 0...(lines.count - quote.count) where quote.indices.allSatisfy({ lines[start + $0].kind == .added && lines[start + $0].text == quote[$0] }) {
+            return start...(start + quote.count - 1)
+        }
+        return nil
+    }
+
+    /// With what was changed together with it: a new line stands below those that it replaces.
+    private static func whole(_ rows: ClosedRange<Int>, in lines: [Diff.Line]) -> ClosedRange<Int> {
+        func isChange(_ index: Int) -> Bool { lines.indices.contains(index) && (lines[index].kind == .added || lines[index].kind == .removed) }
+        var from = rows.lowerBound, to = rows.upperBound
+        while isChange(from - 1) { from -= 1 }
+        while isChange(to + 1) { to += 1 }
+        return from...to
+    }
+
+    /// Blocking. The lines as they are now, for asking once more. Empty when there are none to point at.
+    public static func linesNow(_ comment: ReviewComment, _ asked: KeptCopies.Asked?, in root: String) -> [ReviewComment.Line] {
+        guard case .changed(let change) = asked, change.kind == .modified, let copy = change.kept?.copy else { return [] }
+        let place = place(of: comment, asked, in: root)
+        guard let rows = place.rows, let diff = Diff.load(from: copy, to: Disk.join(root, change.path)), rows.upperBound < diff.lines.count else { return [] }
+        return diff.lines[rows].map { .init(old: $0.old, new: $0.new, text: $0.text) }
+    }
+}

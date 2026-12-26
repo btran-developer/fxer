@@ -116,6 +116,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         changesBar.onClose = { [weak self] in _ = self?.endFilter() }
         changesBar.onSeen = { NSApp.sendAction(#selector(BrowserWindowController.markAllSeen), to: nil, from: nil) }
         changesBar.onUnsee = { NSApp.sendAction(#selector(BrowserWindowController.takeBackSeen), to: nil, from: nil) }
+        changesBar.onAnswers = { [weak self] in self?.model.showChanges($0) }
         changesBar.onComments = { NSApp.sendAction(#selector(BrowserWindowController.copyComments), to: nil, from: nil) }
         changesBar.onScope = { [weak self] in self?.model.showChanges($0) }
         NotificationCenter.default.addObserver(self, selector: #selector(sizesDidChange), name: QuietSizes.didChange, object: nil)
@@ -281,10 +282,10 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
-            let look = changes.scope == .sinceLooked ? model.kept?.look : nil
+            let look = changes.scope.isKept ? model.kept?.look : nil, comments = Comments.shared.of(model.lookedRoot)
             let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
             let text = changes.isRunning ? "Looking…" : count == 0 ? "" : isCut ? "Too many to list all" : count == 1 ? "1 file" : "\(count.formatted()) files"
-            changesBar.show(changes.scope, status: text, count: count, marked: look?.lastMarked ?? 0, comments: Comments.shared.of(model.lookedRoot).open.count)
+            changesBar.show(changes.scope, status: changes.scope == .answers ? "" : text, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, asked: comments.asked.count)
         }
         layoutBars()
         updateWeather()
@@ -619,13 +620,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         case .ready where rows.isEmpty && model.path == TrashPlace.path && !model.isFiltering: show(.emptyTrash)
         case .failed(let error): show(.failed(error))
         case .ready where rows.isEmpty && (model.search?.isRunning == true || model.changes?.isRunning == true): show(nil)
-        case .ready where rows.isEmpty && model.changes?.scope == .sinceLooked && !model.isFiltering:
+        case .ready where rows.isEmpty && model.changes?.scope.isKept == true && !model.isFiltering:
             let name = PathTools.name(of: model.lookedRoot)
             let state: FolderState = switch model.kept?.phase {
             case nil: .notKept(name)
             case .copying(let done, let total): .copying(name, done, total)
             case .unreadable: .keptUnreadable
-            case .ready: .allSeen
+            case .ready: model.changes?.scope == .answers ? .noAnswers : .allSeen
             }
             show(state)
         case .ready where rows.isEmpty && model.changes != nil && !model.isFiltering:

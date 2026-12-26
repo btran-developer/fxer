@@ -88,11 +88,11 @@ final class ProjectBar: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     func show(_ project: ProjectInfo, status: GitStatus?, worktrees: [Worktree], looked count: Int?, shows scope: BrowserModel.ChangeScope?) {
-        looked.isHidden = (count ?? 0) == 0 && scope != .sinceLooked
+        looked.isHidden = (count ?? 0) == 0 && scope?.isKept != true
         // Nil before anything was compared, or when FXer doesn't keep track here.
         looked.set(count.map { $0 == 0 ? "All reviewed" : "\($0.formatted()) to review" } ?? "Review changes", symbol: Theme.Icon.looked, colour: Theme.secondary)
         looked.toolTip = "Files that changed since you last kept them (⌥⌘G)"
-        looked.isOn = scope == .sinceLooked
+        looked.isOn = scope?.isKept == true
         name.set(SmallFile.displayable(project.name))
         name.toolTip = "Go to \(project.root)"
         package.isHidden = project.packagePath == nil
@@ -142,7 +142,7 @@ final class ProjectBar: NSView {
         }
         let conflicts = status?.conflictCount ?? 0, all = status?.changeCount ?? 0
         changes.toolTip = conflicts > 0 ? "\(conflicts) of \(all) changed files are in conflict (⌘G)" : "What changed (⌘G)"
-        changes.isOn = scope != nil && scope != .sinceLooked
+        changes.isOn = scope.map { !$0.isKept } ?? false
         run.isHidden = project.commands.isEmpty
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
     }
@@ -278,7 +278,10 @@ final class ChangesBar: NSView {
     var onSeen: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
-    let seen = BarButton(), unsee = BarButton(), comments = BarButton()
+    /// Goes to the comments that an agent was given, or from there back to all changes.
+    var onAnswers: ((BrowserModel.ChangeScope) -> Void)?
+    private var other = BrowserModel.ChangeScope.answers
+    let seen = BarButton(), unsee = BarButton(), comments = BarButton(), answers = BarButton()
     let scopes = {
         let made = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
         made.selectedSegmentBezelColor = Theme.accent
@@ -303,8 +306,10 @@ final class ChangesBar: NSView {
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
         comments.toolTip = "Copy all comments as one message, to paste into your agent (⌃⇧⌘C)"
+        answers.surface = .outlined
+        answers.onClick = { [weak self] in if let self { onAnswers?(other) } }
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310), (answers, 305)] as [(NSView, Float)] {
             view.isHidden = true
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -315,7 +320,7 @@ final class ChangesBar: NSView {
         done.toolTip = "Back to the folder (esc)"
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [title, scopes, status, gap, unsee, comments, seen, done])
+        let row = NSStackView(views: [title, scopes, status, gap, unsee, comments, answers, seen, done])
         row.spacing = 10
         let line = LineView()
         for view in [row, line] {
@@ -336,10 +341,16 @@ final class ChangesBar: NSView {
     /// - Parameters:
     ///   - marked: how many files the last mark was about, if it can be taken back.
     ///   - open: how many comments wait to be copied.
-    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int, comments open: Int) {
+    ///   - asked: how many an agent was given, which nobody settled yet.
+    func show(_ scope: BrowserModel.ChangeScope, status text: String, count: Int, marked: Int, comments open: Int, asked: Int) {
+        let isAnswers = scope == .answers
+        other = isAnswers ? .sinceLooked : .answers
+        answers.isHidden = asked == 0 && !isAnswers
+        answers.set(isAnswers ? "All Changes" : asked == 1 ? "Check 1 Answer" : "Check \(asked.formatted()) Answers")
+        answers.toolTip = isAnswers ? "Everything that is new since you last looked (⌥⌘G)" : "What became of the comments you copied, and what else changed (⌥⇧⌘G)"
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
-        title.stringValue = scope == .sinceLooked ? "Review Changes" : "What Changed"
+        title.stringValue = isAnswers ? "Check the Answers" : scope == .sinceLooked ? "Review Changes" : "What Changed"
         seen.isHidden = scope != .sinceLooked || count == 0
         unsee.isHidden = scope != .sinceLooked || marked == 0
         unsee.set(marked == 1 ? "1 kept. Review again" : "\(marked.formatted()) kept. Review again", colour: Theme.secondary)

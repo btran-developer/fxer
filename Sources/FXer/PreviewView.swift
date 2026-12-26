@@ -22,6 +22,8 @@ final class PreviewView: NSView {
         return made
     }()
     let wrap = NSButton()
+    let fileComment = NSButton()
+    let answerCard = AnswerCard()
     let notice = CutNotice()
     private var noticeHeight: NSLayoutConstraint!
     /// The file on show, for the notice's button.
@@ -42,6 +44,9 @@ final class PreviewView: NSView {
     /// For comments: the lines on show, the folder they count from, and the file in it.
     private var lines: [ReviewComment.Line] = []
     private var subject: (root: String, path: String)?
+    /// In Check the Answers: the comment that this is about, and the rows to look at.
+    private var answer: Answer?
+    private var answerRows: ClosedRange<Int>?
     /// Beside the columns, where the next column already shows what is in a folder.
     private let isColumn: Bool
 
@@ -69,13 +74,22 @@ final class PreviewView: NSView {
         wrap.setAccessibilityLabel("Wrap long lines")
         wrap.target = self
         wrap.action = #selector(wrapChanged)
+        fileComment.setButtonType(.momentaryPushIn)
+        fileComment.bezelStyle = .accessoryBarAction
+        fileComment.controlSize = .small
+        fileComment.imagePosition = .imageOnly
+        fileComment.toolTip = "Comment on the whole file for your agent (⌃⌥⌘C)"
+        fileComment.setAccessibilityLabel("Comment on the whole file")
+        fileComment.target = self
+        fileComment.action = #selector(commentOnFile)
+        fileComment.isHidden = true
         notice.onOpen = { [weak self] in
             guard let path = self?.shownPath, let editor = Launcher.shared.preferred(.editor) else { return }
             Task { if await Launcher.shared.open([FileLocation(path: path)], in: editor) != nil { NSSound.beep() } }
         }
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let bar = NSStackView(views: [title, detail, gap, wrap, mode])
+        let bar = NSStackView(views: [title, detail, gap, fileComment, wrap, mode])
         bar.spacing = 8
         let line = LineView()
 
@@ -98,7 +112,7 @@ final class PreviewView: NSView {
         messageBox.spacing = 10
         messageBox.setViews([symbol, message], in: .center)
 
-        for view in [bar, line, notice, body] {
+        for view in [bar, line, notice, answerCard, body] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -113,7 +127,8 @@ final class PreviewView: NSView {
             bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
-            body.topAnchor.constraint(equalTo: notice.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
+            answerCard.topAnchor.constraint(equalTo: notice.bottomAnchor), answerCard.leadingAnchor.constraint(equalTo: leadingAnchor), answerCard.trailingAnchor.constraint(equalTo: trailingAnchor),
+            body.topAnchor.constraint(equalTo: answerCard.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
             body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
         ])
@@ -152,6 +167,8 @@ final class PreviewView: NSView {
         guard let item, count == 1 else {
             shownKey = nil
             title.stringValue = ""
+            fileComment.isHidden = true
+            show(nil, nil)
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
         let isSame = shownKey == item.key + item.path
@@ -160,19 +177,33 @@ final class PreviewView: NSView {
         if isColumn, item.isFolder {
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
+            fileComment.isHidden = true
+            show(nil, nil)
             let when = item.modified.formatted(.relative(presentation: .named))
             return display(.message(item.kind, detail: "Changed \(when)", symbol: Theme.Icon.folder), keepsPlace: false)
         }
-        if !isSame { showsSource = false; mode.selectedSegment = 0 }
+        let answer = item.change?.answer
+        if !isSame {
+            // A line can only be shown in the source.
+            showsSource = answer.map { !$0.comment.isAboutFile } ?? false
+            mode.selectedSegment = showsSource ? 1 : 0
+        }
         work = Task {
-            let content = await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: Self.load(item, root: root)) }
+            let (content, rows) = await withCheckedContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let content = Self.load(item, root: root)
+                    continuation.resume(returning: (content, Self.rows(of: item, in: content, reviewed)))
+                }
             }
             guard !Task.isCancelled else { return }
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
             self.subject = subject
+            fileComment.isHidden = subject == nil || item.isFolder
+            show(answer, rows)
             display(content, keepsPlace: isSame)
+            // With a little of what is around them.
+            if !isSame, let rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
         }
     }
 
@@ -184,7 +215,13 @@ final class PreviewView: NSView {
         quickLook = nil
         shownKey = nil
         subject = nil
+        show(nil, nil)
         code.onLines = nil
+    }
+
+    private func show(_ answer: Answer?, _ rows: ClosedRange<Int>?) {
+        (self.answer, answerRows) = (answer, rows)
+        answerCard.show(answer)
     }
 
     @objc private func modeChanged() {
@@ -282,9 +319,27 @@ final class PreviewView: NSView {
 
     // MARK: Comments
 
-    private var comments: [ReviewComment] { subject.map { subject in Comments.shared.of(subject.root).open.filter { $0.path == subject.path } } ?? [] }
+    private var comments: [ReviewComment] { subject.map { subject in Comments.shared.of(subject.root).all.filter { $0.path == subject.path } } ?? [] }
 
-    @objc private func markComments() { code.marked = Set(comments.compactMap { $0.place(in: lines) }) }
+    @objc private func markComments() {
+        let all = comments
+        code.marked = Set(all.filter { $0.given == nil }.compactMap(place))
+        code.asked = Set(all.filter { $0.given != nil }.compactMap(place))
+        let there = all.first(where: \.isAboutFile)
+        fileComment.image = NSImage(systemSymbolName: there == nil ? Theme.Icon.addComment : there?.given == nil ? Theme.Icon.comment : Theme.Icon.askedComment, accessibilityDescription: "Comment on the whole file")
+        fileComment.contentTintColor = Theme.accentLine
+    }
+
+    /// The row on show that a comment belongs to. The lines of the one in question may say something else by now.
+    private func place(of comment: ReviewComment) -> Int? {
+        if comment.id == answer?.comment.id, let first = answerRows?.lowerBound, first < lines.count { return first }
+        return comment.place(in: lines)
+    }
+
+    @objc func commentOnFile() {
+        guard let subject else { return }
+        Comments.shared.edit(file: subject.path, in: subject.root, at: fileComment.bounds, of: fileComment)
+    }
 
     var canComment: Bool { code.onLines != nil && lines.contains { $0.new != nil || $0.old != nil } }
 
@@ -299,32 +354,48 @@ final class PreviewView: NSView {
 
     private func comment(on chosen: ClosedRange<Int>, at place: NSRect) {
         guard let subject, chosen.upperBound < lines.count else { return }
-        let about = Array(lines[chosen]), there = comments.first { $0.place(in: lines).map(chosen.contains) == true }
+        let about = Array(lines[chosen]), there = comments.first { place(of: $0).map(chosen.contains) == true }
         guard let sample = there ?? ReviewComment(path: subject.path, lines: about, text: "x") else { return NSSound.beep() }
         let words = (sample.isAboutRemoved ? "Removed line" : "Line") + (sample.first == sample.last ? " \(sample.first)" : "s \(sample.first)–\(sample.last)")
-        CommentEditor.show(there?.text ?? "", about: words, isNew: there == nil, at: place, of: code.numbers) { text in
-            guard let text else { return }
-            Self.save(text, about, subject, instead: there?.id)
-        }
+        CommentEditor.show(there, about: words, at: place, of: code.numbers) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
     }
 
-    private static func save(_ text: String, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
+    private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
         Comments.shared.change(subject.root) { comments in
-            if let instead { comments.change(instead, to: text) } else if let new = ReviewComment(path: subject.path, lines: about, text: text) { comments.add(new) }
+            if let instead { comments.change(instead, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: subject.path, lines: about, text: text, isQuestion: isQuestion) { comments.add(new) }
         }
     }
 
     #if DEBUG || FXER_TOOLS
     /// As if typed into the bubble, which a hidden window can't show.
-    func commentForTest(_ text: String, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, Array(lines[chosen]), subject, instead: nil) } }
+    func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), subject, instead: nil) } }
     #endif
 
     // MARK: Loading
 
+    /// Where a comment is in what is on show.
+    private nonisolated static func rows(of item: FileItem, in content: Content, _ root: String?) -> ClosedRange<Int>? {
+        guard let change = item.change, let comment = change.answer?.comment, let root, !comment.isAboutFile else { return nil }
+        let place = Answer.place(of: comment, change.kept == nil ? .same : .changed(change), in: root)
+        switch content {
+        case .diff: return place.rows
+        case .text(let text, _), .markdown(_, let text):
+            let line = place.line.map { $0 - 1 } ?? comment.place(in: ReviewComment.Line.all(in: text.text))
+            return line.flatMap { $0 < text.lineCount ? $0...min($0 + comment.last - comment.first, text.lineCount - 1) : nil }
+        default: return nil
+        }
+    }
+
     private nonisolated static func load(_ item: FileItem, root: String?) -> Content {
         let path = item.path
         let isGit = item.change?.section == .staged || item.change?.section == .notStaged
-        let isSinceLooked = item.change?.section == .changedSince || item.change?.section == .goneSince
+        // A comment whose lines are the same is shown in the file itself.
+        let isSinceLooked = switch item.change?.section {
+        case .changedSince, .goneSince: true
+        case .sinceRound: item.change?.kind != .added
+        case .asked: item.change?.kept?.copy != nil && item.change?.answer?.state.isChange == true
+        default: false
+        }
         if isSinceLooked, item.change?.kept?.copy == nil { return .message("No difference to show", detail: "FXer has no earlier copy of this file.", symbol: Theme.Icon.unknown) }
         if let change = item.change, isSinceLooked || (isGit && root != nil) {
             guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }

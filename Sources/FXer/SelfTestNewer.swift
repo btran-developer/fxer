@@ -498,9 +498,45 @@ extension SelfTest {
         browser.copyComments(nil)
         await check("copied, it is one message with the file, the line and the words") {
             let text = FileClipboard.shared.pasteboard.string(forType: .string) ?? ""
-            return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && view.code.marked.isEmpty && bar.comments.isHidden
+            return text.contains(root) && text.contains("1. plan.md, line 2\n   > 2\n\n   Say it in words.") && bar.comments.isHidden
+        }
+        await check("and stays visible, as one that an agent has") { view.code.marked.isEmpty && view.code.asked == [added] && bar.answers.title == "Check 1 Answer" && !bar.answers.isHidden }
+        view.stop()
+        await answers(browser, root)
+    }
+
+    /// What became of the comment, and what else changed. Leaves the files as they were.
+    private static func answers(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, model = browser.model, list = browser.list
+        func write(_ path: String, _ text: String) { files.createFile(atPath: root + "/" + path, contents: Data(text.utf8)) }
+        func rows() -> [String] { model.items.map { "\($0.name) \($0.change?.answer?.word ?? $0.change?.kind.letter ?? "?")" } }
+        await check("(the moment is noted)", quiet: true) { model.kept?.look?.round == [] && model.kept?.look?.asked.count == 1 }
+        await press("g", [.command, .option, .shift])
+        await check("Shift-Opt-Cmd-G lists the comment, and nothing that changed before it was copied") { model.changes?.scope == .answers && rows() == ["plan.md Not changed"] }
+        write("plan.md", "one\nzwei\n")
+        write("same.txt", "other")
+        await check("then what became of it, and what changed without a comment") { rows() == ["plan.md Changed", "same.txt M"] }
+        list.selectForTest(model.items.first?.key ?? "")
+        let view = PreviewView()
+        view.show(list.selectedItems.first, in: nil, reviewed: root)
+        await check("with the words above the difference") {
+            guard case .diff(let diff, _, _) = view.content else { return false }
+            return !view.answerCard.isHidden && view.answerCard.words.stringValue == "“Say it in words.”" && diff.lines.contains { $0.kind == .added && $0.text == "zwei" }
         }
         view.stop()
+        await check("the commands fit the row") {
+            browser.obstacle(to: #selector(BrowserWindowController.settleComments)) == nil && browser.obstacle(to: #selector(BrowserWindowController.askAgain)) == nil
+                && browser.obstacle(to: #selector(BrowserWindowController.putBack)) != nil && browser.obstacle(to: #selector(BrowserWindowController.markSeen)) != nil
+        }
+        await press("m", [.command, .control])
+        await check("settled, it leaves the list, and the rest stays") { rows() == ["same.txt M"] && list.selectedItems.map(\.name) == ["same.txt"] && Comments.shared.of(root).isEmpty }
+        browser.putBack(nil)
+        await check("what nobody asked for goes back to that moment") { files.contents(atPath: root + "/same.txt") == Data("same".utf8) && model.items.isEmpty && list.shownState == .noAnswers }
+        write("plan.md", "one\n2\n")
+        list.changesBar.onAnswers?(.sinceLooked)
+        await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 }
+        list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
+        await check("(as before)", quiet: true) { list.selectedItems.map(\.name) == ["plan.md"] }
     }
 
     /// Starting an agent is enough to be able to review what it did.

@@ -22,6 +22,8 @@ final class CodeView: NSView {
     var onLines: ((ClosedRange<Int>, NSRect) -> Void)? { didSet { gutter.updateHint() } }
     /// Lines somebody commented on.
     var marked: Set<Int> = [] { didSet { gutter.needsDisplay = true } }
+    /// Those whose comment an agent has already.
+    var asked: Set<Int> = [] { didSet { gutter.needsDisplay = true } }
     var numbers: NSView { gutter }
     /// Where each line begins in the text.
     private var starts: [Int] = []
@@ -167,6 +169,7 @@ final class CodeView: NSView {
 
     private final class Gutter: NSView {
         private static let comment = Pictures.symbol(Theme.Icon.comment, size: 11, [Theme.accentLine]), add = Pictures.symbol(Theme.Icon.addComment, size: 11, [Theme.accentLine])
+        private static let asked = Pictures.symbol(Theme.Icon.askedComment, size: 11, [Theme.secondary])
         weak var code: CodeView?
         var lines: [Line] = [], hasOld = false, column: CGFloat = 20
         override var isFlipped: Bool { true }
@@ -235,8 +238,8 @@ final class CodeView: NSView {
                 put(line.number, endingAt: hasOld ? column * 2 : column, attributes)
                 if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }
                 // A bubble where there is a comment, and where a click would make one.
-                let isMarked = code.marked.contains(row.line)
-                if isMarked || row.line == hovered, let bubble = isMarked ? Self.comment : Self.add {
+                let isMarked = code.marked.contains(row.line), isAsked = code.asked.contains(row.line)
+                if isMarked || isAsked || row.line == hovered, let bubble = isMarked ? Self.comment : isAsked ? Self.asked : Self.add {
                     let place = NSRect(x: 3, y: y + (CodeView.lineHeight - bubble.size.height) / 2, width: bubble.size.width, height: bubble.size.height)
                     Theme.page.setFill()
                     place.insetBy(dx: -2, dy: 0).fill()

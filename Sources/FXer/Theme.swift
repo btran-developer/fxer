@@ -266,6 +266,7 @@ enum Theme {
         static let drop = "drop.fill"
         static let comment = "text.bubble.fill"
         static let addComment = "plus.bubble.fill"
+        static let askedComment = "text.bubble"
         static let columns = "rectangle.split.3x1"
         static let command = "command"
         static let desktop = "menubar.dock.rectangle"
