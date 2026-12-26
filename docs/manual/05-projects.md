@@ -2,12 +2,13 @@
 
 FXer notices when a folder belongs to a project: when it has git, or a file such as `package.json`, `Package.swift`, `Cargo.toml`, `go.mod` or `pyproject.toml`. It reads these files and never changes them.
 
-## The project bar
-<!-- find: header, branch, git, language, ahead, behind, root -->
+## The project’s name and the project bar
+<!-- find: header, title, branch, git, language, ahead, behind, root, project bar, chevron -->
 
-In a project, a slim bar above the files shows its name, the branch, and how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
+In a project, the name beside the toolbar’s arrows says which one: “harbor” at its top, “harbor / src” in a folder of it, and “harbor / … / components” further down. Point at it to read the whole path. Click it for a menu that takes you to the top folder of the project (⇧⌘↑) and to its [other worktrees](#go-to-another-worktree). At the bottom of the menu you see what the project is made with, such as “Made with Node · npm”.
 
-- Click the name for a menu that takes you to the top folder of the project (⇧⌘↑) and to its [other worktrees](#go-to-another-worktree). At its bottom you see what the project is made with, such as “Made with Node · npm”.
+The slim bar above the files begins with the branch, and says how many files changed. The small arrows count commits: up for those you haven’t pushed, down for those you haven’t pulled, as of the last time git fetched.
+
 - Click the number of changes to see them. Without git, it says **Recent files** instead.
 - Once FXer [tracks the project](#review-what-an-agent-changed), the same button also says how many changed files are still to review, such as “5 changes · 3 to review”.
 
@@ -32,7 +33,7 @@ If you want it calmer, choose **Soft** or **Off** under **View ▸ Scenery**.
 ## Go to another worktree
 <!-- find: worktrees, checkout, switch branch, change branch, parallel, recent worktrees, all worktrees, agents -->
 
-Click the project’s name above the files. If the repository has other worktrees, the menu lists each with its branch and its number of changes, and ticks the one you are in. One without a branch shows its folder. Point at one to see where it is. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
+Click the project’s name beside the toolbar’s arrows. If the repository has other worktrees, the menu lists each with its branch and its number of changes, and ticks the one you are in. One without a branch shows its folder. Point at one to see where it is. Pick one, and FXer goes to the same folder there, or to the closest one that exists.
 
 With more than five, you see the ones used last. For the rest, choose **All 38 Worktrees…** (with your own number), or **Project ▸ Go to Another Worktree…** Type a part of a branch or a folder, move with ↑ and ↓, and press Return. Escape closes the list.
 

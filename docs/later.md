@@ -46,3 +46,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** for everybody who works with VoiceOver.
 - **How likely:** certain for them.
 - **Why it waits:** it needs somebody at the Mac, with the sound on.
+
+## Labels under the toolbar's buttons
+
+- **What happens:** the toolbar shows icons only. macOS's own “Icon and Text” is switched off, because it looked like an afterthought. Shelved on the owner's word.
+- **When:** for people who would rather read what a button does than point at it.
+- **How likely:** some.
+- **Why it waits:** it comes back only with a design of its own.

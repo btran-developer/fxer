@@ -68,7 +68,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
-| Tabs and windows | ⌘T, ⌘N, ⌘W. They come back after you quit |
+| Tabs and windows | ⌘T, ⌘N, ⌘W. They come back after you quit. Two tabs with the same name also say their branch or folder |
 | Switch tabs | ⌃⇥ and ⌃⇧⇥, or ⇧⌘] and ⇧⌘[. ⌘K lists the open tabs too |
 | Live updates | Changes from other apps appear by themselves. ⌘R reads the folder again |
 
@@ -119,7 +119,8 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 
 | Feature | How |
 | --- | --- |
-| Project bar | Name, branch, commits ahead or behind, number of changes. Click the name for the project’s folder, its worktrees and what it is made with |
+| Project’s name | Beside the toolbar’s arrows, with the folder you are in, such as “harbor / src”. Click it for the project’s folder, its worktrees and what it is made with |
+| Project bar | Branch, commits ahead or behind, number of changes, and Run |
 | Go to Project Root | ⇧⌘↑, or in the menu on the name |
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |

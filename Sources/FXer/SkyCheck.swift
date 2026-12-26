@@ -217,6 +217,10 @@ enum SkyCheck {
     /// Every text on the sky against the lightest and the darkest point of the picture around it, in every weather, by day and by night.
     private static func contrast(_ browser: BrowserWindowController) async {
         let scene = browser.scene, sky = scene.sky, frame = browser.window!.frame
+        // Deep in a project, where all of the header is on show.
+        browser.naming?.cancel()
+        scene.name.show(HeaderSteps("/a/harbor/src/components", title: "components", root: "/a/harbor"), path: "/a/harbor/src/components", facts: [])
+        defer { browser.nameFolder() }
         for name in [NSAppearance.Name.aqua, .darkAqua] {
             NSApp.appearance = NSAppearance(named: name)
             try? await Task.sleep(for: .milliseconds(200))
@@ -224,31 +228,33 @@ enum SkyCheck {
                 Settings.scenery = scenery
                 for weather in Weather.allCases {
                     scene.show(weather)
-                    var worst = (ratio: 99.0, what: "nothing"), seen = 0
+                    var worst = (ratio: 99.0, what: "nothing"), seen = 0, inHeader = 0
                     for size in [NSSize(width: 980, height: 600), NSSize(width: 620, height: 400), NSSize(width: 1500, height: 900)] {
                         browser.window?.setFrame(NSRect(origin: frame.origin, size: size), display: true)
                         browser.window?.contentView?.layoutSubtreeIfNeeded()
                         guard let picture = sky.picture() else { continue }
-                        for label in labels(in: browser.sidebar.view) + [scene.name] where label.window != nil {
+                        let places = labels(in: browser.sidebar.view).map { (view: $0 as NSView, place: NSRect(x: 0, y: 0, width: min($0.bounds.width, $0.intrinsicContentSize.width), height: $0.bounds.height), colour: $0.textColor!, words: $0.stringValue) }
+                        let header = scene.name.words.parts.map { (view: scene.name.words as NSView, place: $0.place, colour: $0.colour, words: $0.text) }
+                        inHeader = max(inHeader, header.count)
+                        for (label, place, colour, words) in places + header where label.window != nil {
                             // Only as much as the words take, and only what shows.
-                            var area = label.convert(label.bounds, to: nil)
-                            area.size.width = min(area.width, label.intrinsicContentSize.width)
-                            if label !== scene.name, let clip = browser.sidebar.table.enclosingScrollView { area = area.intersection(clip.convert(clip.bounds, to: nil)) }
+                            var area = label.convert(place, to: nil)
+                            if !label.isDescendant(of: scene.name), let clip = browser.sidebar.table.enclosingScrollView { area = area.intersection(clip.convert(clip.bounds, to: nil)) }
                             area = sky.convert(area, from: nil).intersection(sky.bounds)
                             guard area.width > 4, area.height > 4 else { continue }
                             seen += 1
                             var ink = 0.0
-                            label.effectiveAppearance.performAsCurrentDrawingAppearance { ink = light(label.textColor!) }
+                            label.effectiveAppearance.performAsCurrentDrawingAppearance { ink = light(colour) }
                             for y in stride(from: Int(area.minY * 2), to: Int(area.maxY * 2), by: 3) {
                                 for x in stride(from: Int(area.minX * 2), to: Int(area.maxX * 2), by: 3) {
                                     guard let back = light(picture, x, y) else { continue }
                                     let ratio = ratio(ink, back)
-                                    if ratio < worst.ratio { worst = (ratio, "“\(label.stringValue)” at \(Int(size.width)) × \(Int(size.height))") }
+                                    if ratio < worst.ratio { worst = (ratio, "“\(words)” at \(Int(size.width)) × \(Int(size.height))") }
                                 }
                             }
                         }
                     }
-                    report("text on the sky: \(weather), \(name == .aqua ? "day" : "night"), \(scenery): \(String(format: "%.1f", worst.ratio)) to 1", worst.ratio >= 4.5 && seen > 20, "\(worst.what), \(seen) texts")
+                    report("text on the sky: \(weather), \(name == .aqua ? "day" : "night"), \(scenery): \(String(format: "%.1f", worst.ratio)) to 1", worst.ratio >= 4.5 && seen > 20 && inHeader == 3, "\(worst.what), \(seen) texts, \(inHeader) in the header")
                 }
             }
         }

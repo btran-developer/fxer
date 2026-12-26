@@ -55,7 +55,7 @@ extension SelfTest {
     }
 
     private static func projectMenu(_ browser: BrowserWindowController, _ work: String) async {
-        let model = browser.model, bar = browser.list.projectBar, git = SlowGit(), usual = WorktreeCounts.load
+        let model = browser.model, header = browser.scene.name, git = SlowGit(), usual = WorktreeCounts.load
         WorktreeCounts.load = git.load
         Settings.habits = FolderHabits()
         defer { WorktreeCounts.load = usual }
@@ -89,7 +89,7 @@ extension SelfTest {
             await check("with \(count): it opens as wide as it needs to be when the counts are there") { opens > 200 && menu.size.width == opens }
         }
         await check("git is asked for those on show only, a few at a time, and never on the main thread") { git.asked == 2 + 5 * 4 && git.most <= WorktreeCounts.atOnce && !git.onMain }
-        await check("the name says to VoiceOver what the menu holds") { bar.name.accessibilityLabel() == "shop200, 200 worktrees, Made with Node · npm" }
+        await check("the name says to VoiceOver what the menu holds") { header.button.accessibilityLabel() == "src, in shop200, 200 worktrees, Made with Node · npm" }
 
         // On a slow disk: the menu is there, and closing it asks for nothing more.
         git.hold(true)
@@ -142,7 +142,7 @@ extension SelfTest {
             item.representedObject = other
             browser.pickWorktree(item)
             await check("picking one goes there, to the nearest folder it has") { model.path == other.path && model.phase == .ready && model.project?.checkout == .worktree }
-            await check("whose bar says that it is a worktree") { bar.name.toolTip?.contains("This folder is a worktree") == true }
+            await check("whose name says that it is a worktree") { header.button.toolTip?.contains("This folder is a worktree") == true }
         }
     }
 
@@ -175,7 +175,8 @@ extension SelfTest {
             let frames = views.filter { !$0.isHidden && $0.alphaValue > 0 }.map { place.convert($0.bounds, from: $0) }.sorted { $0.minX < $1.minX }
             return !frames.isEmpty && frames[0].minX >= -2 && frames.last!.maxX <= place.bounds.width + 2 && zip(frames, frames.dropFirst()).allSatisfy { $0.maxX <= $1.minX + 4 }
         }
-        let bar = list.projectBar
+        try? files.createDirectory(atPath: root + "/" + String(repeating: "single-sign-on-", count: 10), withIntermediateDirectories: true)
+        let bar = list.projectBar, header = browser.scene.name
         for isPreviewed in [false, true] {
             if isPreviewed { browser.toggleSidePreview(nil) }
             for width in [580, 980, 1800] as [CGFloat] {
@@ -187,8 +188,18 @@ extension SelfTest {
                     let shown = toolbar.visibleItems?.map(\.itemIdentifier.rawValue) ?? []
                     return ["sidebar", "back", "forward", "up", "title", "views"].allSatisfy(shown.contains)
                 }
+                for (path, isDeep) in [(root + "/" + String(repeating: "single-sign-on-", count: 10), true), (root, false)] {
+                    model.open(path)
+                    await check("\(name): the header has its names in its room, and the views stay three buttons\(isDeep ? ", also in a folder with a long name" : "")") {
+                        guard model.phase == .ready, model.path == path, let parts = Optional(header.words.parts), let last = parts.last, let views = controls(window)["views"] as? NSSegmentedControl else { return false }
+                        let end = header.convert(NSPoint(x: last.place.maxX, y: 0), to: nil).x
+                        return views.segmentCount == 3 && views.frame.width > 90 && end < views.convert(NSPoint.zero, to: nil).x && last.place.width >= 30 && parts.count <= (isDeep ? 2 : 1) && !header.button.isHidden
+                    }
+                }
+                model.open(root, selecting: [long + ".txt"])
+                await check("(the long file is selected again)", quiet: true) { list.selectedItems.first?.name == long + ".txt" }
                 await check("\(name): nothing in the project bar overlaps, and its buttons have all their words") {
-                    fit([bar.name, bar.branch, bar.sync, bar.changes, bar.run], in: bar) && [bar.changes, bar.run].allSatisfy { !$0.isHidden && $0.frame.width >= $0.intrinsicContentSize.width - 1 } && bar.name.frame.width >= 70 && bar.branch.frame.width >= 70
+                    fit([bar.branch, bar.sync, bar.changes, bar.run], in: bar) && [bar.changes, bar.run].allSatisfy { !$0.isHidden && $0.frame.width >= $0.intrinsicContentSize.width - 1 } && bar.branch.frame.width >= 100
                 }
                 await check("\(name): the columns end where the list does") {
                     guard let clip = list.table.enclosingScrollView?.contentSize.width, let end = list.table.tableColumns.indices.last(where: { !list.table.tableColumns[$0].isHidden }) else { return false }

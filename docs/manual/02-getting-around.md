@@ -78,6 +78,7 @@ The Go menu has shortcuts for most of them, such as ⇧⌘H for Home and ⇧⌘D
 - ⌘N opens a new window in your home folder.
 - ⌃⇥ (Control and Tab) goes to the next tab, and ⌃⇧⇥ (Control, Shift and Tab) to the one before. ⇧⌘] and ⇧⌘[ do the same.
 - ⌘W closes the tab, or the window if it has only one.
+- Two tabs with the same name also say what differs: the branch, such as “harbor · main” and “harbor · fog-horn”, or else the folder they are in. Point at a tab to read its whole path.
 - To resize a window, drag a side or a corner. Double-click one to reach the edge of the screen.
 
 When you quit, FXer remembers your windows, tabs, views and selection, and brings them back next time.

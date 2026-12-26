@@ -87,7 +87,14 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   Its content grows when a tab is opened there, and doesn't resize what is in it: the row of tabs was black, but only for tabs that came later. → **Do:** follow its frame yourself, and let a stand-in be as unhelpful as the real one.
   A tab that isn't chosen has a window that calls itself visible. → **Do:** ask the window server which are on the screen. (0.10.0, `DevTools.wholePicture`)
 - A view in the toolbar that could be shorter isn't: AppKit takes the whole item away, and buttons with it, as soon as the wish doesn't fit. A long folder name emptied the toolbar of a narrow window.
-  → **Do:** give it a largest width that follows the window. (0.10.0, `TitleLabel.follow`)
+  → **Do:** give it a largest width that follows the window. (0.10.0, `FolderHeader.follow`)
+- Labels are moved to whole points where the display is a simple one, and count the empty space beside a letter: a slash stood a point nearer to one name than to the other. → **Do:** draw what has to be exact by where the letters
+  really begin and end, and measure it in the picture. (`HeaderWords`)
+- On the blue of the day's sky, `onSkySecondary` is the palest that can be read (4.6 to 1). A quieter name there was 3.1. → **Do:** make it quieter by its weight, not by its colour. (`Theme.besideTitle`)
+- Room that a view in the toolbar is told only when something changes its size is missing in a window that opens and stays as it is: a long name folded the three views into a menu. → **Do:** tell it when it is made as well. (`WindowToolbar.makeRoom`)
+- `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
+- macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
+- Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
 - One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with

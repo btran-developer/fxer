@@ -6,7 +6,7 @@ import FXCore
 extension SelfTest {
     /// The controls that AppKit made for the items, by identifier.
     /// In full screen the toolbar is in a window of its own.
-    private static func controls(_ window: NSWindow) -> [String: NSControl] {
+    static func controls(_ window: NSWindow) -> [String: NSControl] {
         func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
         var found: [String: NSControl] = [:]
         for view in NSApp.windows.compactMap({ $0.contentView?.superview }).flatMap(all) where "\(Swift.type(of: view))".contains("ToolbarItemViewer") {
@@ -110,6 +110,26 @@ extension SelfTest {
         window.tabbedWindows?.filter { $0 !== window }.forEach { $0.close() }
     }
 
+    /// No words below the pictures, nothing that offers them, and a tooltip that says the same.
+    private static func iconsOnly(_ browser: BrowserWindowController) async {
+        guard let window = browser.window, let toolbar = window.toolbar else { return }
+        ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        for (what, window) in [("window", window), ("manual", ManualWindowController.shared?.window)] {
+            await check("toolbar: pictures only in the \(what), and nothing to change that") { window?.toolbar.map { $0.displayMode == .iconOnly && !$0.allowsDisplayModeCustomization && !$0.allowsUserCustomization && !$0.autosavesConfiguration } == true }
+            guard let window, let frame = window.contentView?.superview,
+                  let click = NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: frame.bounds.midX, y: frame.bounds.maxY - 20), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+            let views = all(frame).filter { "\(Swift.type(of: $0))".contains("Toolbar") || "\(Swift.type(of: $0))".contains("Titlebar") }
+            let offered = views.compactMap { $0.menu(for: click) }.map { $0.items.filter { !$0.isHidden }.map(\.title) }
+            await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
+        }
+        let pickers = toolbar.items.compactMap { ($0 as? NSToolbarItemGroup)?.subitems }.flatMap(\.self), buttons = toolbar.items.filter { $0.action != nil && !($0 is NSToolbarItemGroup) }
+        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 3 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
+        let picker = controls(window)["views"] as? NSSegmentedControl
+        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && (0..<3).map { picker?.toolTip(forSegment: $0) } == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)"] }
+        await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
+    }
+
     static func toolbars(_ browser: BrowserWindowController, _ work: String) async {
         guard let window = browser.window, let toolbar = window.toolbar else { _ = await check("toolbar: there is one") { false }; return }
         let list = browser.list, model = browser.model, places = browser.scene.children.compactMap { $0 as? PlacesSplit }.first!
@@ -124,6 +144,7 @@ extension SelfTest {
 
         let names = toolbar.items.filter { $0.action != nil || $0 is NSToolbarItemGroup }.map(\.itemIdentifier.rawValue)
         await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 5 && names.allSatisfy { controls(window)[$0] != nil } }
+        await iconsOnly(browser)
         var wrong: [String] = [], combinations = 0, everOn = Set<String>()
         for style in FolderStyle.allCases {
             list.setStyle(style)

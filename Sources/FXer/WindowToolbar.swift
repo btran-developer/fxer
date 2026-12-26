@@ -21,7 +21,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         self.actions = actions
         super.init()
         toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
+        toolbar.showsIconsOnly()
     }
 
     func show(_ style: FolderStyle) {
@@ -79,18 +79,23 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         scene.places.onResize = { [weak self, weak gap, weak item] in
             guard let self, let item else { return }
             gap?.follow()
-            // The buttons on both sides of it are always as wide.
-            let places = scene.places, start = places.isSidebarHidden ? 136 : places.splitView.arrangedSubviews[0].frame.maxX
-            scene.name.follow(places.splitView.bounds.width - start - 278)
+            makeRoom()
             if item.isHidden != scene.places.isSidebarHidden { item.isHidden = scene.places.isSidebarHidden }
         }
         return item
+    }
+
+    /// For the name, beside the buttons, which always are as wide. With less than this left over, AppKit folds the three views into a menu.
+    private func makeRoom() {
+        let places = scene.places, start = places.isSidebarHidden ? 136 : places.splitView.arrangedSubviews[0].frame.maxX
+        scene.name.follow(places.splitView.bounds.width - start - 278)
     }
 
     private func titleTool() -> NSToolbarItem {
         let item = NSToolbarItem(itemIdentifier: Tool.title)
         item.view = scene.name
         item.label = "Folder"
+        makeRoom()
         item.isBordered = false
         item.visibilityPriority = .low
         return item
@@ -100,7 +105,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
         let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns"], target: target, action: actions.pickView)
         group.label = "View"
-        group.toolTip = "Icons (⌘1), list (⌘2) or columns (⌘3)"
+        for (item, tip) in zip(group.subitems, ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)"]) { item.toolTip = tip }
         group.selectedIndex = FolderStyle.allCases.firstIndex(of: style)!
         viewPicker = group
         return group
@@ -119,5 +124,14 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         item.label = label
         item.toolTip = "\(label) (\(keys))"
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
+    }
+}
+
+extension NSToolbar {
+    /// Without words below them, and without macOS's menu that offers those: tooltips say what each does.
+    func showsIconsOnly() {
+        displayMode = .iconOnly
+        allowsDisplayModeCustomization = false
+        allowsUserCustomization = false
     }
 }

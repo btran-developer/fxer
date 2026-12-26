@@ -19,6 +19,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     let previewPanel = PreviewPanel()
     let scene: WindowScene
     private var tools: WindowToolbar?
+    /// Until it is known whether a new folder is in a project.
+    var naming: Task<Void, Never>?
     /// For Copy As.
     var gitHub = GitHubAnswer()
 
@@ -102,7 +104,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             NSApp.sendAction(action, to: item.target, from: item)
         }
         _ = previewWidth
-        list.projectBar.nameMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
+        list.onProject = { [weak self] in self?.nameFolder() }
+        scene.name.makeMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
         list.projectBar.runMenu = { [weak self] in
             let menu = NSMenu()
@@ -136,10 +139,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     required init?(coder: NSCoder) { fatalError() }
 
     private func locationDidChange() {
-        let title = model.path == "/" ? "Top of the Disk" : model.path == TrashPlace.path ? "Trash" : PathTools.name(of: model.path)
-        window?.title = title
-        scene.name.stringValue = title
-        scene.name.toolTip = model.path
+        nameFolder()
         sidebar.highlight(model.path)
         AppDelegate.shared.sessionDidChange()
         SelectionSharing.shared.change(in: self)
@@ -658,6 +658,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         list.stop()
         model.stop()
         AppDelegate.shared.forget(self)
+        TabNaming.lookAgain()
     }
 
     /// Finder users swipe or use the extra mouse buttons to go back.
@@ -702,6 +703,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
     func windowDidBecomeMain(_ notification: Notification) {
         SelectionSharing.shared.follow(self)
+        TabNaming.lookAgain()
         guard InfoPanel.isOpen else { return }
         InfoPanel.shared.follows = self
         updateInfo()

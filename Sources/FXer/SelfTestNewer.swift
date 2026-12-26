@@ -325,6 +325,8 @@ extension SelfTest {
             await toolbars(browser, work)
             await settings(browser)
         }
+        // Last, because closing its tab brings a hidden window up, as far as AppKit knows.
+        await header(browser, work + "/header")
     }
 
     /// What `fxer selection` reads, and what goes to agents over the clipboard.
