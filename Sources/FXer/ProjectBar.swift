@@ -263,6 +263,14 @@ final class BarButton: NSButton {
     @objc private func clicked() { onClick?() }
 }
 
+/// Shows nothing where there is only room for half a letter.
+final class YieldingLabel: NSTextField {
+    override func setFrameSize(_ size: NSSize) {
+        super.setFrameSize(size)
+        alphaValue = size.width < min(60, intrinsicContentSize.width) ? 0 : 1
+    }
+}
+
 /// Above the list while it shows changes: which ones, in a switch, and below that what they are.
 final class ChangesBar: NSView {
     var onClose: (() -> Void)?
@@ -270,7 +278,7 @@ final class ChangesBar: NSView {
     var onSeen: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
-    let note = NSTextField(labelWithString: "")
+    let note = YieldingLabel(labelWithString: "")
     let seen = BarButton(), unsee = BarButton(), comments = BarButton()
     let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
     private(set) var choices: [BrowserModel.ChangeScope] = []
@@ -278,6 +286,7 @@ final class ChangesBar: NSView {
     init() {
         super.init(frame: .zero)
         choice.trackingMode = .selectOne
+        choice.font = Theme.font(12)
         choice.setAccessibilityLabel("Which changes")
         choice.action = #selector(choose)
         scopes.controlSize = .small
@@ -310,7 +319,8 @@ final class ChangesBar: NSView {
         done.toolTip = "Back to the folder (esc)"
         let gap = NSView(), gapBelow = NSView()
         for view in [gap, gapBelow] { view.setContentHuggingPriority(.init(1), for: .horizontal) }
-        let row = NSStackView(views: [choice, gap, unsee, comments, seen, done]), below = NSStackView(views: [note, gapBelow, scopes])
+        // What can be done with the list is beside its explanation, which gives way to it: in a narrow window there is no room for both beside the switch.
+        let row = NSStackView(views: [choice, gap, done]), below = NSStackView(views: [note, gapBelow, scopes, unsee, comments, seen])
         for stack in [row, below] { stack.spacing = 10 }
         let line = LineView()
         for view in [row, below, line] {
@@ -318,11 +328,11 @@ final class ChangesBar: NSView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 62),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13), row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            heightAnchor.constraint(equalToConstant: 68),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18), row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             row.centerYAnchor.constraint(equalTo: topAnchor, constant: 20),
-            below.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 15), below.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            below.centerYAnchor.constraint(equalTo: topAnchor, constant: 47),
+            below.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18), below.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            below.centerYAnchor.constraint(equalTo: topAnchor, constant: 50),
             line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
@@ -377,14 +387,14 @@ extension BrowserModel.ChangeScope {
         }
     }
 
-    /// Below it.
+    /// Below it. Short, because a narrow window has little room beside the buttons.
     var note: String {
         switch self {
         case .sinceCommit: "Everything since your last commit: your own work and your agent’s."
         case .lastHour: "Files modified in the last hour."
         case .lastDay: "Files modified in the last day."
-        case .sinceLooked: "What changed since you last chose Keep, whoever did it, also in files that git ignores."
-        case .answers: "What became of the comments your agent got, and what else changed since then."
+        case .sinceLooked: "What changed since you last chose Keep, whoever did it."
+        case .answers: "What became of your comments, and what else changed since then."
         }
     }
 

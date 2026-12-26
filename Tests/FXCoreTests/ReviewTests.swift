@@ -162,7 +162,6 @@ import Testing
         #expect(Answer.place(of: comment, in: Diff.parse("@@ -1 +1 @@\n-\(long)\n+\(long)y\n"), before: all).state == .changed)
     }
 
-    /// "Changed" is only said of lines that were compared.
     /// Asked again, a comment names its own lines as they are now, and never those that changed beside them.
     @Test func whatAskingAgainNames() throws {
         let temp = try TempFolder(), before = (1...9).map { "line \($0)" }
@@ -194,6 +193,7 @@ import Testing
         }
     }
 
+    /// "Changed" is only said of lines that were compared.
     @Test func whatCannotBeCompared() throws {
         let lost = try #require(ReviewComment(path: "a", lines: [.init(old: nil, new: 5, text: "not in the copy")], text: "x"))
         #expect(Answer.place(of: lost, in: Diff.parse("@@ -5 +5 @@\n-line 5\n+LINE 5\n"), before: ReviewComment.Line.all(in: ten)) == .init(state: .unclear))

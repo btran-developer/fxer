@@ -137,6 +137,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Ask Again named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
 - Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)
 - A text with a higher compression resistance than the split view's holding priority (260) pushes the divider: a JSON file's long facts made the preview wider. → **Do:** keep names and facts below it. (`PreviewView`)
+- The bar of changes looked right in every picture, and turned its buttons into empty pills once there were comments and kept changes as well. `--edges` had shown that very bar, but measured only the window.
+  → **Do:** look at a bar with all there can be, in the narrowest window, and measure its buttons. (`SelfTestNewer.trackedAgent`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)

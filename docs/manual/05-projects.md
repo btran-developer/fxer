@@ -9,7 +9,7 @@ In a project, a slim bar above the files shows its name, what it is made with, t
 
 - Click the name, or press ⇧⌘↑, to go to the top folder of the project.
 - Click the number of changes to see them. Without git, it says **Recent files** instead.
-- Once FXer [tracks the project](#review-what-an-agent-changed), a second number says how many changed files are still to review, or **All reviewed**.
+- Once FXer [tracks the project](#review-what-an-agent-changed), the same button also says how many changed files are still to review, such as “5 changes · 3 to review”.
 
 FXer only reads git. To commit, pull or switch branches, use your terminal or editor.
 
@@ -47,7 +47,7 @@ Press ⌘G, or click the number of changes above the files. A switch at the top 
 | **To Review** | What changed since you last chose Keep, whoever did it. [More on this](#review-what-an-agent-changed) |
 | **Answers** | What became of the comments your agent got. It is there once you have [commented](#comment-on-lines-for-your-agent) |
 
-So a commit empties the first list, and only **Keep Change** empties the second. ⌘G opens the one you used last.
+So a commit empties the first list, and only **Keep Change** empties the second. ⌘G opens the one of these two that you used last.
 
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked. Press Space on a file to see the lines that were added and removed. A new file is shown whole. ⌘G or Escape takes you back.
 
@@ -131,7 +131,7 @@ Your agent says it is done. Did it do what you asked, and did it change anything
 4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
 5. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
 
-FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment. **All Changes** above the list goes to Review Changes.
+FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment. For everything that is still to review, choose **To Review** in the switch above the list.
 
 Hand over your comments when the agent has stopped. Whatever it still changes after that counts as changed since then. Handing them over keeps nothing: [Review Changes](#review-what-an-agent-changed) lists the same files as before.
 

@@ -666,6 +666,20 @@ extension SelfTest {
             bar.choices == [.lastHour, .sinceLooked] && bar.choice.selectedSegment == 1 && bar.choice.label(forSegment: 1) == "To Review  1" && bar.note.stringValue.contains("since you last chose Keep")
         }
         await check("one button in the project bar says how many") { button.title == "1 to review" && button.isOn }
+        // With all there can be, in the narrowest window: no button without its words, no number cut off.
+        let full = ChangesBar(), room = NSView(frame: NSRect(x: 0, y: 0, width: 417, height: 68))
+        let width = full.widthAnchor.constraint(equalToConstant: 417)
+        full.translatesAutoresizingMaskIntoConstraints = false
+        room.addSubview(full)
+        NSLayoutConstraint.activate([width, full.leadingAnchor.constraint(equalTo: room.leadingAnchor), full.topAnchor.constraint(equalTo: room.topAnchor)])
+        full.show(.sinceLooked, of: [(.sinceCommit, 12), (.sinceLooked, 34), (.answers, 5)], note: BrowserModel.ChangeScope.sinceLooked.note, count: 34, marked: 7, comments: 3)
+        room.layoutSubtreeIfNeeded()
+        await check("it all fits beside each other in the narrowest window") {
+            [full.choice, full.seen, full.comments].allSatisfy { !$0.isHidden && $0.frame.width >= $0.intrinsicContentSize.width - 1 } && full.note.alphaValue == 0
+        }
+        width.constant = 781
+        room.layoutSubtreeIfNeeded()
+        await check("and in a wide one with what the list is about") { full.note.alphaValue == 1 && full.note.frame.width >= full.note.intrinsicContentSize.width - 1 }
         await press("g", .command)
         await check("Cmd-G leaves either list") { model.changes == nil && !button.isOn }
         await press("g", .command)
