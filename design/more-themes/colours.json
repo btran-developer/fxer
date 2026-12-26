@@ -1,0 +1,278 @@
+{
+ "dusk": {
+  "colours": {
+   "text": {
+    "light": "2A2140",
+    "dark": "F0EAF8"
+   },
+   "secondary": {
+    "light": "655A7C",
+    "dark": "B3A6C8"
+   },
+   "tertiary": {
+    "light": "70668A",
+    "dark": "A093B6"
+   },
+   "accent": {
+    "light": "6A4FB0",
+    "dark": "7257B8"
+   },
+   "onAccentSecondary": {
+    "light": "EEE8FA",
+    "dark": "F1ECFC"
+   },
+   "chosen": {
+    "light": "E3DAF0",
+    "dark": "33284C"
+   },
+   "page": {
+    "light": "FDFBFE",
+    "dark": "171226"
+   },
+   "panel": {
+    "light": "FAF7FD",
+    "dark": "1C162E"
+   },
+   "line": {
+    "light": "E6DEF0",
+    "dark": "35294C"
+   },
+   "wash": {
+    "light": "F2ECFA",
+    "dark": "231B38"
+   },
+   "code": {
+    "light": "F4EFFA",
+    "dark": "251D3A"
+   },
+   "accentLine": {
+    "light": "6A4FB0",
+    "dark": "C3B2F5"
+   },
+   "mark": {
+    "light": "C0385C",
+    "dark": "FF8FA8"
+   },
+   "onSky": {
+    "light": "2B2350",
+    "dark": "F6F0FC"
+   },
+   "onSkySecondary": {
+    "light": "3A3162",
+    "dark": "E2D8EE"
+   },
+   "plainSky": {
+    "light": "ECE5F5",
+    "dark": "2A2140"
+   },
+   "folderBack": {
+    "light": "7A66BC",
+    "dark": "5E4A9C"
+   },
+   "folderFront": {
+    "light": "9A86D8",
+    "dark": "8570C8"
+   },
+   "folderLight": {
+    "light": "D8CCF6",
+    "dark": "C3B2F5"
+   },
+   "chosenFolderBack": {
+    "light": "C9B8F2",
+    "dark": "C9B8F2"
+   },
+   "chosenFolderFront": {
+    "light": "EDE6FC",
+    "dark": "EDE6FC"
+   },
+   "messageRay": {
+    "light": "FFE6C4",
+    "dark": "3A2A4E"
+   },
+   "shadowDay": {
+    "light": "2B2350",
+    "dark": "000000"
+   }
+  },
+  "sky stops (top, 55 %, bottom)": {
+   "clear-light": [
+    "93ABE6",
+    "E3C4E4",
+    "FFDDBB"
+   ],
+   "rain-light": [
+    "A9B2E2",
+    "E8CADD",
+    "FBDCC6"
+   ],
+   "storm-light": [
+    "46324F",
+    "63405A",
+    "834C55"
+   ],
+   "still-light": [
+    "B4C0E8",
+    "EAD6E8",
+    "FBE8D8"
+   ],
+   "clear-dark": [
+    "17123A",
+    "3A2560",
+    "74406A"
+   ],
+   "rain-dark": [
+    "1C1638",
+    "3E2A5C",
+    "6C4168"
+   ],
+   "storm-dark": [
+    "150C20",
+    "301A33",
+    "562A3C"
+   ],
+   "still-dark": [
+    "1B173A",
+    "372A5A",
+    "5E4270"
+   ]
+  }
+ },
+ "door": {
+  "colours": {
+   "text": {
+    "light": "14302F",
+    "dark": "E8F3F3"
+   },
+   "secondary": {
+    "light": "4B6763",
+    "dark": "9FB8BE"
+   },
+   "tertiary": {
+    "light": "587570",
+    "dark": "8CA6AD"
+   },
+   "accent": {
+    "light": "15726F",
+    "dark": "1F7480"
+   },
+   "onAccentSecondary": {
+    "light": "E2F4F0",
+    "dark": "E6F6F6"
+   },
+   "chosen": {
+    "light": "D3E6DF",
+    "dark": "1F3B47"
+   },
+   "page": {
+    "light": "FBFDFB",
+    "dark": "0F1A26"
+   },
+   "panel": {
+    "light": "F7FBF8",
+    "dark": "13212E"
+   },
+   "line": {
+    "light": "D8E8E1",
+    "dark": "21384A"
+   },
+   "wash": {
+    "light": "E9F5F0",
+    "dark": "172A36"
+   },
+   "code": {
+    "light": "EBF5F1",
+    "dark": "192C39"
+   },
+   "accentLine": {
+    "light": "15726F",
+    "dark": "9ADFDC"
+   },
+   "mark": {
+    "light": "8A6100",
+    "dark": "F2C46A"
+   },
+   "onSky": {
+    "light": "0F3A40",
+    "dark": "ECF3FB"
+   },
+   "onSkySecondary": {
+    "light": "1C474C",
+    "dark": "D3E0EA"
+   },
+   "plainSky": {
+    "light": "E0F0EA",
+    "dark": "172E38"
+   },
+   "folderBack": {
+    "light": "2F8F8B",
+    "dark": "2B7C88"
+   },
+   "folderFront": {
+    "light": "57B5AC",
+    "dark": "45A3AB"
+   },
+   "folderLight": {
+    "light": "B2E6DA",
+    "dark": "9ADFDC"
+   },
+   "chosenFolderBack": {
+    "light": "9FDCD2",
+    "dark": "9FDCD2"
+   },
+   "chosenFolderFront": {
+    "light": "DDF5EF",
+    "dark": "DDF5EF"
+   },
+   "messageRay": {
+    "light": "FFF0BF",
+    "dark": "24394A"
+   },
+   "shadowDay": {
+    "light": "0F3A40",
+    "dark": "000000"
+   }
+  },
+  "sky stops (top, 55 %, bottom)": {
+   "clear-light": [
+    "76C3DA",
+    "C4E8E2",
+    "FFF1C6"
+   ],
+   "rain-light": [
+    "8CC7D8",
+    "CBE8E0",
+    "FBEECB"
+   ],
+   "storm-light": [
+    "34484F",
+    "465A5C",
+    "5C625C"
+   ],
+   "still-light": [
+    "A6D6E2",
+    "D6EEE8",
+    "F8F4DC"
+   ],
+   "clear-dark": [
+    "11143C",
+    "26357A",
+    "3B6C8C"
+   ],
+   "rain-dark": [
+    "13173C",
+    "283872",
+    "3C6684"
+   ],
+   "storm-dark": [
+    "0D1420",
+    "1E2836",
+    "43303A"
+   ],
+   "still-dark": [
+    "141A3C",
+    "29396C",
+    "3A6078"
+   ]
+  }
+ }
+}
