@@ -516,6 +516,7 @@ extension SelfTest {
         write("plan.md", "one\nzwei\n")
         write("same.txt", "other")
         await check("then what became of it, and what changed without a comment") { rows() == ["plan.md Changed", "same.txt M"] }
+        await check("with all the room for the words") { list.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name"] }
         list.selectForTest(model.items.first?.key ?? "")
         let view = PreviewView()
         view.show(list.selectedItems.first, in: nil, reviewed: root)
@@ -534,7 +535,7 @@ extension SelfTest {
         await check("what nobody asked for goes back to that moment") { files.contents(atPath: root + "/same.txt") == Data("same".utf8) && model.items.isEmpty && list.shownState == .noAnswers }
         write("plan.md", "one\n2\n")
         list.changesBar.onAnswers?(.sinceLooked)
-        await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 }
+        await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 && list.table.tableColumns.count { !$0.isHidden } == 3 }
         list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
         await check("(as before)", quiet: true) { list.selectedItems.map(\.name) == ["plan.md"] }
     }

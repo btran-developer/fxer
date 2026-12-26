@@ -260,15 +260,15 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
         view.window?.recalculateKeyViewLoop()
     }
 
-    private func showKind(_ shows: Bool) {
+    private func hideColumns(_ hidden: Set<ItemOrder.Column>) {
         let table = whole.table
-        guard let kind = table.tableColumn(withIdentifier: .init(ItemOrder.Column.kind.rawValue)), kind.isHidden == shows,
-              let name = table.tableColumn(withIdentifier: .init(ItemOrder.Column.name.rawValue)) else { return }
+        let changing = [ItemOrder.Column.kind, .size, .modified].compactMap { column in table.tableColumn(withIdentifier: .init(column.rawValue)).map { ($0, hidden.contains(column)) } }.filter { $0.isHidden != $1 }
+        guard !changing.isEmpty, let name = table.tableColumn(withIdentifier: .init(ItemOrder.Column.name.rawValue)) else { return }
         // The table fits the names again when the column returns. When it goes, that isn't enough if
         // the columns were wider than the list, as they are beside the preview.
         let before = name.width
-        kind.isHidden = !shows
-        guard !shows else { return }
+        for (column, isHidden) in changing { column.isHidden = isHidden }
+        guard changing.contains(where: \.1) else { return }
         let columns = table.tableColumns.filter { !$0.isHidden }
         let others = columns.map { $0.width + table.intercellSpacing.width }.reduce(0, +) - name.width
         name.width = max(before, (table.enclosingScrollView?.contentSize.width ?? 0) - others - 20)
@@ -277,8 +277,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     func updateBars() {
         projectBar.isHidden = model.project == nil
         changesBar.isHidden = model.changes == nil
-        // Where each file is says more there, and needs the room.
-        showKind(model.changes == nil)
+        // Where each file is says more there, and needs the room. So do the words of a comment and what became of it.
+        hideColumns(model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind])
         if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees ?? [], looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
@@ -688,7 +688,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     private func updateCounts() {
         guard model.phase == .ready else { return pathBar.show(counts: "") }
         let selected = selectedItems.count
-        let total = model.changes == nil ? model.items.count + model.quiet.count : Set(model.items.map(\.path)).count
+        // Rows, when some are selected: a file can have several, and each can be selected.
+        let total = model.changes == nil ? model.items.count + model.quiet.count : selected > 0 ? model.items.count : Set(model.items.map(\.path)).count
         if selected > 0 {
             let size = selectedItems.compactMap(\.size).reduce(0, +)
             let suffix = size > 0 ? " · " + size.formatted(.byteCount(style: .file)) : ""
