@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ManualLibrary.load()
+        // Before the self-test, which needs it as well.
+        OperationCenter.shared.onFilesChanged = { [weak self] in self?.refreshAll() }
         #if DEBUG || FXER_TOOLS
         if DevTools.runIfAsked() { return }
         #endif

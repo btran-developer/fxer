@@ -5,7 +5,7 @@ import Quartz
 /// One tab: sidebar, list and toolbar, plus every action that works on them.
 ///
 /// Actions live here, and not in the list, so that the menus keep working when the sidebar has the focus.
-final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation {
+final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, NSToolbarItemValidation, SelectionSource {
     let model: BrowserModel
     let list: FileListViewController
     let sidebar = SidebarViewController()
