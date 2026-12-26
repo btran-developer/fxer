@@ -142,6 +142,12 @@ public struct ReviewComments: Codable, Sendable, Equatable {
 
     public mutating func settle(_ ids: Set<UUID>) { all.removeAll { ids.contains($0.id) && $0.given != nil } }
 
+    /// What `handOver` would say, without doing it.
+    public func message(in root: String) -> (text: String, isNew: Bool)? {
+        var copy = self
+        return copy.handOver().map { (ReviewComment.prompt($0.comments, in: root), $0.isNew) }
+    }
+
     /// The open ones, which then count as given, or else the last ones again. Nil when there are neither.
     public mutating func handOver() -> (comments: [ReviewComment], isNew: Bool)? {
         let new = open.sorted(by: ReviewComment.isBefore)

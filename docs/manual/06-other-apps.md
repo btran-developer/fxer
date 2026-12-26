@@ -32,9 +32,10 @@ Open Settings (⌘,) and click **Connect**. FXer adds one link to the command wh
 | `fxer src` | Open a folder |
 | `fxer main.ts` | Show a file, selected in its folder |
 | `fxer selection` | Print the full path of each item selected in FXer |
+| `fxer review` | Print your [comments](05-projects.md#comment-on-lines-for-your-agent) on the project here, for your agent. They count as handed over then |
 | `fxer show main.ts` | The same as `fxer main.ts`, spelled out for scripts and [AI agents](05-projects.md#let-an-agent-see-what-you-selected) |
 
-A folder or file that is itself called `selection` or `show` opens with `fxer ./selection` and `fxer ./show`.
+A folder or file that is itself called `selection`, `review` or `show` opens with `fxer ./selection`, `fxer ./review` and `fxer ./show`.
 
 **Remove** in Settings takes both away again. If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
 

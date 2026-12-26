@@ -8,16 +8,6 @@ extension BrowserWindowController {
         window?.makeFirstResponder(list.keyboardView)
     }
 
-    /// How everything is at this moment, so that what comes after can be told apart.
-    func beginRound(_ comments: [ReviewComment], in root: String) async {
-        // As when an agent starts from here: a project is tracked from the first time that it matters.
-        if model.kept == nil, Settings.tracksAgents, model.project?.root == root { _ = await Looking.shared.keep(root) }
-        guard let kept = Looking.shared.folder(around: root), kept.root == root else { return }
-        // It leaves the list when copying fails or is stopped.
-        while case .copying = kept.phase, Looking.shared.folders.contains(where: { $0 === kept }) { try? await Task.sleep(for: .milliseconds(100)) }
-        if !(await kept.beginRound(comments)) { list.pathBar.flash("Copied, but FXer could not note how the files are now") }
-    }
-
     private var selectedAnswers: [Answer] { list.selectedItems.compactMap { $0.change?.answer } }
 
     func answerObstacle(to action: Selector) -> String? {
@@ -95,8 +85,8 @@ extension Answer {
 
     /// In a sentence.
     var story: String {
-        if state == .unknown { return "FXer has no copy from when you copied this comment, so it can’t compare." }
-        if state == .unclear { return "The file changed since you copied your comments, but FXer can’t tell whether \(comment.first == comment.last ? "this line" : "these lines") did." }
+        if state == .unknown { return "FXer has no copy from when your agent got this comment, so it can’t compare." }
+        if state == .unclear { return "The file changed since your agent got your comments, but FXer can’t tell whether \(comment.first == comment.last ? "this line" : "these lines") did." }
         let what = comment.isAboutFile ? "This file" : comment.first == comment.last ? "This line" : "These lines"
         let fact = switch state {
         case .same: comment.isAboutRemoved ? "\(what) did not come back" : "\(what) did not change"
@@ -106,7 +96,7 @@ extension Answer {
         case .back: comment.isAboutRemoved ? "\(what) came back" : "The file is there again"
         case .unknown, .unclear: ""
         }
-        return fact + " since you copied your comments." + (comment.isQuestion ? state == .same ? " Your agent’s answer is where you asked it." : " You only asked a question." : "")
+        return fact + " since your agent got your comments." + (comment.isQuestion ? state == .same ? " Your agent’s answer is where you asked it." : " You only asked a question." : "")
     }
 }
 
@@ -136,7 +126,7 @@ final class AnswerCard: NSView {
         settled.onClick = { NSApp.sendAction(#selector(BrowserWindowController.settleComments), to: nil, from: nil) }
         again.surface = .outlined
         again.set("Ask Again…")
-        again.toolTip = "Not right yet. The comment waits to be copied once more (⌃⇧⌘A)"
+        again.toolTip = "Not right yet. The comment waits for your agent once more (⌃⇧⌘A)"
         again.onClick = { NSApp.sendAction(#selector(BrowserWindowController.askAgain), to: nil, from: nil) }
         for button in [settled, again] { button.setContentCompressionResistancePriority(.init(250), for: .horizontal) }
         let buttons = NSStackView(views: [settled, again]), all = NSStackView(views: [words, story, buttons]), line = LineView()

@@ -305,7 +305,7 @@ final class ChangesBar: NSView {
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
-        comments.toolTip = "Copy all comments as one message, to paste into your agent (⌃⇧⌘C)"
+        comments.toolTip = "Copy all comments as one message, to paste into your agent (⌃⇧⌘C). A connected agent gets them by itself: say “go through my FXer comments”"
         answers.surface = .outlined
         answers.onClick = { [weak self] in if let self { onAnswers?(other) } }
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
@@ -347,7 +347,7 @@ final class ChangesBar: NSView {
         other = isAnswers ? .sinceLooked : .answers
         answers.isHidden = asked == 0 && !isAnswers
         answers.set(isAnswers ? "All Changes" : asked == 1 ? "Check 1 Answer" : "Check \(asked.formatted()) Answers")
-        answers.toolTip = isAnswers ? "Everything that is new since you last looked (⌥⌘G)" : "What became of the comments you copied, and what else changed (⌥⇧⌘G)"
+        answers.toolTip = isAnswers ? "Everything that is new since you last looked (⌥⌘G)" : "What became of the comments your agent got, and what else changed (⌥⇧⌘G)"
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
         title.stringValue = isAnswers ? "Check the Answers" : scope == .sinceLooked ? "Review Changes" : "What Changed"

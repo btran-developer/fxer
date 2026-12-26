@@ -46,7 +46,9 @@ final class PreviewView: NSView {
     private var subject: (root: String, path: String)?
     /// In Check the Answers: the comment that this is about, and the rows to look at.
     private var answer: Answer?
-    private var answerRows: ClosedRange<Int>?
+    private var answerRows: AnswerRows?
+    /// The rows to look at, and the one that the comment is about. They differ when only something beside it changed.
+    private typealias AnswerRows = (rows: ClosedRange<Int>, own: Int)
     /// Beside the columns, where the next column already shows what is in a folder.
     private let isColumn: Bool
 
@@ -57,11 +59,12 @@ final class PreviewView: NSView {
         super.init(frame: .zero)
         title.font = Theme.font(12.5, .semibold)
         title.lineBreakMode = .byTruncatingMiddle
-        title.setContentCompressionResistancePriority(.init(400), for: .horizontal)
+        // Below what holds the preview's width, or a long name would push the divider.
+        title.setContentCompressionResistancePriority(.init(240), for: .horizontal)
         detail.font = Theme.font(11.5)
         detail.textColor = Theme.secondary
         detail.lineBreakMode = .byTruncatingTail
-        detail.setContentCompressionResistancePriority(.init(300), for: .horizontal)
+        detail.setContentCompressionResistancePriority(.init(230), for: .horizontal)
         mode.controlSize = .small
         mode.selectedSegment = 0
         mode.target = self
@@ -203,7 +206,7 @@ final class PreviewView: NSView {
             show(answer, rows)
             display(content, keepsPlace: isSame)
             // With a little of what is around them.
-            if !isSame, let rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
+            if !isSame, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
         }
     }
 
@@ -220,7 +223,7 @@ final class PreviewView: NSView {
         code.whyNotOnLines = nil
     }
 
-    private func show(_ answer: Answer?, _ rows: ClosedRange<Int>?) {
+    private func show(_ answer: Answer?, _ rows: AnswerRows?) {
         (self.answer, answerRows) = (answer, rows)
         answerCard.show(answer)
     }
@@ -336,7 +339,7 @@ final class PreviewView: NSView {
 
     /// The row on show that a comment belongs to. The lines of the one in question may say something else by now.
     private func place(of comment: ReviewComment) -> Int? {
-        if comment.id == answer?.comment.id, let first = answerRows?.lowerBound, first < lines.count { return first }
+        if comment.id == answer?.comment.id, let own = answerRows?.own, own < lines.count { return own }
         return comment.place(in: lines)
     }
 
@@ -381,15 +384,18 @@ final class PreviewView: NSView {
     // MARK: Loading
 
     /// Where a comment is in what is on show.
-    private nonisolated static func rows(of item: FileItem, in content: Content, _ root: String?) -> ClosedRange<Int>? {
+    private nonisolated static func rows(of item: FileItem, in content: Content, _ root: String?) -> AnswerRows? {
         guard let change = item.change, let comment = change.answer?.comment, let root, !comment.isAboutFile else { return nil }
         let place = Answer.place(of: comment, change.kept == nil ? .same : .changed(change), in: root)
         switch content {
-        case .diff: return place.rows
+        case .diff(let diff, _, _):
+            guard let rows = place.rows else { return nil }
+            let own = place.state == .nearby ? diff.lines.firstIndex { $0.new != nil && $0.new == place.line } : nil
+            return (rows, own ?? rows.lowerBound)
         case .text(let text, _), .markdown(_, let text):
             guard text.hasOwnLines else { return nil }
             let line = place.line.map { $0 - 1 } ?? comment.place(in: ReviewComment.Line.all(in: text.text))
-            return line.flatMap { $0 < text.lineCount ? $0...min($0 + comment.last - comment.first, text.lineCount - 1) : nil }
+            return line.flatMap { $0 < text.lineCount ? ($0...min($0 + comment.last - comment.first, text.lineCount - 1), $0) : nil }
         default: return nil
         }
     }

@@ -517,8 +517,23 @@ extension SelfTest {
             await check("clicking beside the bubble says nothing when nothing was typed") { CommentEditor.forTest(old, saves: false) == nil && CommentEditor.forTest(old, typing: "Other", saves: false) == "Other" }
             await check("Return does, with the same words too") { CommentEditor.forTest(old, saves: true) == "As before" }
         }
+        // A long name with much to say about it must not push the divider, which holds its place with 260.
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 300)), narrow = PreviewView()
+        narrow.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(narrow)
+        let width = narrow.widthAnchor.constraint(equalToConstant: 200)
+        width.priority = .init(255)
+        NSLayoutConstraint.activate([width, narrow.leadingAnchor.constraint(equalTo: box.leadingAnchor), narrow.topAnchor.constraint(equalTo: box.topAnchor), narrow.bottomAnchor.constraint(equalTo: box.bottomAnchor)])
+        narrow.show(FolderReader.item(at: laidOut), in: nil, reviewed: PathTools.parent(of: root))
+        await check("a file never makes its preview wider") {
+            guard case .text = narrow.content else { return false }
+            box.layoutSubtreeIfNeeded()
+            return abs(narrow.frame.width - 200) < 1
+        }
+        narrow.stop()
         view.stop()
         await answers(browser, root)
+        await reading(browser, root)
     }
 
     /// What became of the comment, and what else changed. Leaves the files as they were.
@@ -554,6 +569,50 @@ extension SelfTest {
         await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 && list.table.tableColumns.count { !$0.isHidden } == 3 }
         list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
         await check("(as before)", quiet: true) { list.selectedItems.map(\.name) == ["plan.md"] }
+    }
+
+    /// An agent gets the comments by itself, as `scripts/fxer review` asks for them.
+    private static func reading(_ browser: BrowserWindowController, _ root: String) async {
+        let files = FileManager.default, model = browser.model, sharing = CommentSharing.shared, near = root + "/near.txt"
+        guard let work = PathTools.parent(of: root), let real = PathTools.realPath(root) else { return }
+        func write(_ text: String) { files.createFile(atPath: near, contents: Data(text.utf8)) }
+        await check("a test run shares no comments by itself") { sharing.store == nil }
+        let store = SharedComments(in: work + "/support", requests: work + "/requests")
+        func shared() -> String { files.contents(atPath: store.path).map { String(decoding: $0, as: UTF8.self) } ?? "" }
+        sharing.store = store
+        sharing.begin()
+        write("first line\nsecond line\nthird line\n")
+        await check("(a new file)", quiet: true) { model.kept?.look?.changes.contains { $0.path == "near.txt" } == true && files.fileExists(atPath: store.requests) }
+        guard let comment = ReviewComment(path: "near.txt", lines: [.init(old: nil, new: 1, text: "first line")], text: "Say more.") else { return }
+        Comments.shared.change(root) { $0.add(comment) }
+        await check("a comment is there for agents, and still new") { shared().contains("=\(real)\nnew\n") && shared().contains("Say more.") }
+        try? await Task.sleep(for: .milliseconds(200))
+        files.createFile(atPath: store.requests + "/1", contents: Data("/elsewhere\n".utf8))
+        await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/1") }
+        await check("who asks for another folder changes nothing") { Comments.shared.of(root).open.count == 1 && shared().contains("\nnew\n") }
+        files.createFile(atPath: store.requests + "/2", contents: Data("\(real)\n".utf8))
+        await check("once an agent asks, it is given, with the moment noted") {
+            shared().contains("=\(real)\ngiven\n") && Comments.shared.of(root).open.isEmpty && model.kept?.look?.asked[comment.id] != nil
+        }
+        write("first line\nsecond line\nTHIRD\n")
+        browser.toggleAnswers(nil)
+        await check("and its answer can be checked") { model.items.first?.change?.answer?.state == .nearby }
+        let view = PreviewView()
+        view.show(model.items.first, in: nil, reviewed: root)
+        await check("where only something beside it changed, the bubble stays at its own line") {
+            guard case .diff(let diff, _, _) = view.content else { return false }
+            return view.code.asked == Set([diff.lines.firstIndex { $0.new == 1 }].compactMap(\.self))
+        }
+        view.stop()
+        Comments.shared.change(root) { $0.settle([comment.id]) }
+        await check("settled, it is gone there, too") { !shared().contains("Say more.") }
+        sharing.end()
+        await check("and all of it after quitting") { !files.fileExists(atPath: store.path) }
+        try? files.removeItem(atPath: near)
+        model.showChanges(.sinceLooked)
+        await check("(as before)", quiet: true) { model.changes?.scope == .sinceLooked && model.items.count == 3 }
+        browser.list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
+        await check("(plan.md again)", quiet: true) { browser.list.selectedItems.map(\.name) == ["plan.md"] }
     }
 
     /// Starting an agent is enough to be able to review what it did.

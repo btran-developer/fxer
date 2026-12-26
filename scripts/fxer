@@ -1,6 +1,7 @@
 #!/bin/sh
 # Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer show src/main.ts
 # Prints what is selected there:                     fxer selection
+# Prints what somebody commented on the code there:  fxer review
 wants=open
 case "${1:-}" in
   -h|--help)
@@ -8,14 +9,16 @@ case "${1:-}" in
 usage: fxer [folder or file ...]       opens in FXer, the current folder by default
        fxer show <folder or file ...>  the same, for scripts and agents
        fxer selection                  prints the full path of each selected item, one on each line
+       fxer review [folder]            prints the comments on the files of the project here
 
-An item called "selection" opens with: fxer ./selection
+An item called "selection" or "review" opens with: fxer ./selection
 EOF
     exit 0 ;;
   --) shift ;;
   # Alone it can only be a name.
   show) [ $# -eq 1 ] || { shift; [ "$1" != -- ] || shift; } ;;
   selection) [ $# -gt 1 ] || wants=selection ;;
+  review) [ $# -gt 2 ] || { wants=review; shift; } ;;
 esac
 
 # This script is inside the app, and usually reached through a link.
@@ -28,29 +31,77 @@ app=$(cd "$(dirname "$self")/../.." && pwd -P) || exit 1
 
 fail() { echo "fxer: $1" >&2; exit 1; }
 
-# FXer keeps its selection in a file, which also an agent can read that may not talk to apps. See SharedSelection.swift.
-if [ "$wants" = selection ]; then
+# FXer keeps its selection and the comments in files, which also an agent can read that may not talk to apps. See SharedSelection.swift and
+# SharedComments.swift. Opens one as number 3, given its name and its first line, and leaves its fourth line in "fourth".
+own() {
   about() { /usr/bin/plutil -extract "$1" raw -o - "$app/Contents/Info.plist" 2>/dev/null; }
   name=$(about CFBundleName) || name=FXer
   case "$(about CFBundleIdentifier)" in *.debug) name="$name Debug" ;; esac
-  file="$HOME/Library/Application Support/$name/selection"
+  file="$HOME/Library/Application Support/$name/$1"
   [ -e "$file" ] || fail "FXer is not open"
   # Without "command", a shell ends right there when it can't.
   { command exec 3< "$file"; } 2>/dev/null || fail "may not read $file"
   IFS= read -r format <&3
   IFS= read -r process <&3
   IFS= read -r start <&3
-  IFS= read -r folder <&3
-  [ "$format" = "fxer selection 1" ] || fail "FXer was updated. Quit it and open it again"
+  IFS= read -r fourth <&3
+  [ "$format" = "$2" ] || fail "FXer was updated. Quit it and open it again"
   # It can't tidy up after a crash, and after a restart of the Mac its number may be another program's.
   # Not being allowed to ask is no answer.
   now=$(/usr/sbin/sysctl -n kern.bootsessionuuid 2>/dev/null) || now=
   [ -z "$now" ] || [ "$now" = "$start" ] || fail "FXer is not open"
   case "$(LC_ALL=C kill -0 "$process" 2>&1)" in *"No such process"*) fail "FXer is not open" ;; esac
-  [ -n "$folder" ] || fail "no window is open in FXer"
-  IFS= read -r first <&3 || fail "nothing is selected in FXer. It shows $folder"
+}
+
+if [ "$wants" = selection ]; then
+  own selection "fxer selection 1"
+  [ -n "$fourth" ] || fail "no window is open in FXer"
+  IFS= read -r first <&3 || fail "nothing is selected in FXer. It shows $fourth"
   printf '%s\n' "$first"
   exec cat <&3
+fi
+
+if [ "$wants" = review ]; then
+  here=$(CDPATH='' cd -- "${1:-.}" 2>/dev/null && pwd -P) || fail "no folder at $1"
+  own comments "fxer comments 1"
+  requests=$fourth
+  line='
+'
+  # Of the closest project around: whether its comments are new, its folder, and then the message.
+  look() {
+    found=$(HERE="${here%/}/" LC_ALL=C /usr/bin/awk '
+      NR <= 4 { next }
+      /^=/ {
+        root = substr($0, 2)
+        is = index(ENVIRON["HERE"], root "/") == 1 && length(root) > length(best)
+        if (is) { best = root; state = ""; text = "" }
+        next
+      }
+      !is { next }
+      state == "" { state = $0; next }
+      { text = text substr($0, 2) "\n" }
+      END { if (best != "") printf "%s\n%s\n%s", state, best, text }' "$file" 2>/dev/null)
+    [ -n "$found" ] || return 1
+    state=${found%%"$line"*} found=${found#*"$line"}
+    root=${found%%"$line"*} text=${found#*"$line"}
+  }
+  look || fail "there are no comments in FXer about the files in $here"
+  if [ "$state" = new ]; then
+    # FXer notes how the files are now, before the agent goes on, so that it can show what came of each comment. It takes the request away, and says when it is done.
+    if { printf '%s\n' "$root" > "$requests/.$$" && mv "$requests/.$$" "$requests/$$"; } 2>/dev/null; then
+      tries=0
+      while [ "$state" = new ] && [ "$tries" -lt 150 ]; do
+        # Nobody has taken it for three seconds.
+        if [ "$tries" -ge 30 ] && [ -e "$requests/$$" ]; then break; fi
+        sleep 0.1
+        tries=$((tries + 1))
+        look || break
+      done
+    fi
+    [ "$state" = given ] || echo "fxer: FXer could not note that you read these comments. Before you change anything, ask the user to press Control-Shift-Command-C in FXer, so that it can show what you change." >&2
+  fi
+  printf '%s\n' "$text"
+  exit 0
 fi
 
 [ $# -gt 0 ] || set -- .

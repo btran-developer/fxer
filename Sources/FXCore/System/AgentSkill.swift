@@ -106,7 +106,7 @@ public struct AgentSkill: Sendable {
     static let text = signed("""
         ---
         name: fxer
-        description: Works with FXer, the file manager on this Mac. Use it when the user mentions files they selected ("the selected files", "what I selected", "this picture in FXer"), or wants a file or folder shown or opened in FXer.
+        description: Works with FXer, the file manager on this Mac. Use it when the user mentions files they selected ("the selected files", "what I selected", "this picture in FXer"), says that they commented on changes ("go through my comments", "my FXer comments"), or wants a file or folder shown or opened in FXer.
         ---
 
         # FXer
@@ -115,8 +115,9 @@ public struct AgentSkill: Sendable {
 
         - `fxer selection` prints the full path of each file or folder that is selected in FXer, one on each line. Run it when the user refers to a selection, and then work with those files. Don't ask for paths first.
         - `fxer show <path>` brings a file or folder up in FXer, in front of the user's other windows. Use it when the user asks to see something, or to hand over a finished report or picture. Not for every file you change.
+- `fxer review` prints the comments that the user wrote on your changes, for the project of the current folder. Run it when the user mentions their comments, unless they pasted them already, and before you change anything. Work through them by number. Where one is only a question, answer it and change nothing for it. At the end, say in a sentence for each number what you did. Whether it is settled is up to the user. If you lose track of them, run it again.
 
-        If `fxer selection` says that nothing is selected or that FXer is not open, tell the user so. If the command is not found, ask the user to click Connect in FXer's settings.
+        If the command says that nothing is selected, that there are no comments or that FXer is not open, tell the user so. If the command is not found, ask the user to click Connect in FXer's settings.
 
         """)
 

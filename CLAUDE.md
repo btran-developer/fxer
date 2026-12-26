@@ -41,6 +41,8 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `AgentSkill` (what tells agents about it), `RevealPlan`,
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
+  `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
+  An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.

@@ -37,10 +37,11 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Filter with subfolders | Up to 5,000 results |
 | What Changed | Up to 5,000 files |
 | Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
-| Comments | On lines only in text, on a whole file always. Not on lines where FXer shows other lines than the file has, as in JSON formatted for reading; its differences take them. Copying the last ones once more works until you copy new ones |
-| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, for text over 20 MB, and for lines that had changed already when you copied |
+| Comments | On lines only in text, on a whole file always. Not on lines where FXer shows other lines than the file has, as in JSON formatted for reading; its differences take them. The last ones can be handed over once more until there are new ones |
+| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, for text over 20 MB, and for lines that had changed already when your agent got the comments |
 | Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
+| `fxer review` | Only while FXer is open, and in the folder of the project or below. An agent whose sandbox keeps it from writing to temporary folders is told to ask you for ⌃⇧⌘C |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
 | Worktrees | FXer lists them and takes you there. It doesn’t make or remove them |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
@@ -130,8 +131,9 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Comment on Lines | ⌃⌘C, or click a line number in the preview |
 | Comment on File | ⌃⌥⌘C, or right-click. For “Remove this”, also for pictures and deleted files |
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
-| Copy Comments for Agent | ⌃⇧⌘C. All comments as one message, with files and lines. Paste it into any agent |
-| Check the Answers | ⌥⇧⌘G. What became of each comment you copied, with its lines before and after, and what else changed |
+| Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
+| Copy Comments for Agent | ⌃⇧⌘C. All comments as one message, with files and lines. For agents that aren’t connected |
+| Check the Answers | ⌥⇧⌘G. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Settle Comment, Ask Again | ⌃⌘M when it is fine, ⌃⇧⌘A when it isn’t |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |

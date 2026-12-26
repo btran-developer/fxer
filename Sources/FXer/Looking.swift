@@ -185,6 +185,16 @@ final class Looking {
         }
     }
 
+    /// How everything is at this moment, so that what comes after can be told apart. False when that could not be noted, and nil for a folder that isn't tracked.
+    /// - Parameter mayTrack: a project is tracked from the first time that it matters, as when an agent starts from here.
+    func beginRound(_ comments: [ReviewComment], in root: String, mayTrack: Bool) async -> Bool? {
+        if folder(around: root) == nil, mayTrack, Settings.tracksAgents { _ = await keep(root) }
+        guard let kept = folder(around: root), kept.root == root else { return nil }
+        // It leaves the list when copying fails or is stopped.
+        while case .copying = kept.phase, folders.contains(where: { $0 === kept }) { try? await Task.sleep(for: .milliseconds(100)) }
+        return await kept.beginRound(comments)
+    }
+
     /// For an agent that is about to start. Most projects are copied in less than a second, so it waits for that, but never for long.
     /// Returns whether the folder is kept, or about to be.
     func keepSoon(_ root: String) async -> Bool {

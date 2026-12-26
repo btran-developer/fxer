@@ -97,10 +97,11 @@ Tell your agent what to change right where you see it, instead of describing the
 1. In **Review Changes** (⌥⌘G) or **What Changed** (⌘G), turn on the preview with ⇧⌘P.
 2. Click a line number, or drag over several. From the keyboard, ⌃⌘C comments on the text you selected, or on the first changed line.
 3. Write what should change, and press Return. A bubble marks the line. Click it to change or delete the comment.
-4. When you are through, click **Copy Comments** above the list, or press ⌃⇧⌘C. Go to your agent and paste.
+4. When you are through, go to your agent and say “go through my FXer comments”. It fetches them by itself, if you [connected it](#let-an-agent-see-what-you-selected).
+   For any other agent, click **Copy Comments** above the list, or press ⌃⇧⌘C, and paste.
 5. When the agent is done, [check the answers](#check-the-answers).
 
-The message names each file and line, quotes the line, and says what you wrote. So it works with every agent, and FXer sends nothing by itself. If you lost the message, press ⌃⇧⌘C again.
+Your agent gets the file and line, the line itself, and what you wrote. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them. If they got lost, let it ask again, or press ⌃⇧⌘C again.
 
 Do you only want to know why something is there? Turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
 
@@ -114,16 +115,16 @@ You can comment on any text file in the preview, not only on changed ones. For M
 Your agent says it is done. Did it do what you asked, and did it change anything else? You don’t have to read everything again to find out.
 
 1. Press ⌥⇧⌘G, or click **Check Answers** above the changes.
-2. **Your Comments** lists each comment that you copied, and what became of its lines: *Changed*, *Changed nearby*, *Not changed*, *Deleted*, or *Back* when something removed is there again. A question says *Question*.
+2. **Your Comments** lists each comment that your agent got, and what became of its lines: *Changed*, *Changed nearby*, *Not changed*, *Deleted*, or *Back* when something removed is there again. A question says *Question*.
 3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
-4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⇧⌘A, **Ask Again**, change your words if you like, and copy your comments once more.
-5. **Also Changed, Without a Comment** lists everything else that changed since you copied. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was when you copied.
+4. Fine now? Press ⌃⌘M, **Settle Comment**. Not right yet? Press ⌃⇧⌘A, **Ask Again**, change your words if you like, and give your agent the comments once more.
+5. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
 
 FXer compares the files on your disk, and doesn’t ask the agent. So it can tell that lines changed, but not that they are right. That is for you to say, and only you can settle a comment.
 
-Copy your comments when the agent has stopped. Whatever it still changes after that counts as changed since then. Copying comments keeps nothing: [Review Changes](#review-what-an-agent-changed) lists the same files as before.
+Hand over your comments when the agent has stopped. Whatever it still changes after that counts as changed since then. Handing them over keeps nothing: [Review Changes](#review-what-an-agent-changed) lists the same files as before.
 
-This needs a tracked folder. If a project isn’t tracked yet, tracking starts when you copy your first comments there, unless you turned that off in Settings.
+This needs a tracked folder. If a project isn’t tracked yet, tracking starts when you hand over your first comments there, unless you turned that off in Settings.
 
 ## Let an agent see what you selected
 <!-- find: connect, skill, skills, SKILL.md, fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
@@ -132,12 +133,12 @@ Select files in FXer, go to your agent and say “look at what I selected in FXe
 
 To set it up, open Settings (⌘,) and click **Connect**. Then start your agent anew. FXer adds two things, both outside your projects:
 
-- The [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal), which tells the agent what is selected.
+- The [`fxer` command](06-other-apps.md#open-fxer-from-the-terminal), which tells the agent what is selected and what you commented.
 - A skill called `fxer` in your home folder, which tells the agent about the command. For Claude Code it is in `~/.claude/skills`, and for Codex, Cursor, Amp, OpenCode, Gemini and others in `~/.agents/skills`.
 
-**Remove** in Settings takes both away. If you changed the skill yourself, FXer leaves it alone.
+If Settings shows **Connect** again after an update, click it once more, so that your agents learn what is new. **Remove** takes both away. If you changed the skill yourself, FXer leaves it alone.
 
-The agent then runs `fxer selection` and gets the full path of each selected file. With `fxer show report.md` it can bring a file up in FXer for you. Some agents ask you before they run a command for the first time.
+The agent then runs `fxer selection` and gets the full path of each selected file. With `fxer review` it reads [your comments](#comment-on-lines-for-your-agent), and with `fxer show report.md` it can bring a file up in FXer for you. Some agents ask you before they run a command for the first time.
 
 An agent that doesn’t know skills can have the same as a text. Choose **Project ▸ Copy Note for Agents**, and paste it into the agent’s own instructions.
 

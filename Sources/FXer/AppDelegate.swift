@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         OperationCenter.shared.restore(from: UndoStore(path: SystemSetup.support + "/undo.json"))
         Task {
             await Looking.shared.open(KeptFolders(in: SystemSetup.support))
+            CommentSharing.shared.begin()
             await reopenSession()
             isReady = true
             let asked = [start].compactMap(\.self) + waiting
@@ -144,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillTerminate(_ notification: Notification) {
         saveSession()
         SelectionSharing.shared.end()
+        CommentSharing.shared.end()
         OperationCenter.shared.finishSaving()
     }
 

@@ -280,6 +280,50 @@ import Testing
         #expect(Stamp(debug.path) == nil)
     }
 
+    /// `fxer review`, with a stand-in for FXer that hands the comments over.
+    @Test func theComments() throws {
+        let (temp, command, _) = try place(), link = temp.path + "/bin/fxer", contents = temp.path + "/app/FXer.app/Contents"
+        let work = try #require(PathTools.realPath(temp.path)) + "/work"
+        _ = command.install(at: link)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleName": "FXer", "CFBundleIdentifier": "dev.btran.fxer"], format: .xml, options: 0).write(to: URL(filePath: contents + "/Info.plist"))
+        for folder in ["work/app/src", "work/app/inner", "work/apple"] { try temp.folder(folder) }
+        func run(_ folder: String, _ arguments: String...) throws -> (status: Int32, output: String) {
+            try shell(["/bin/sh", "-c", #"cd "$1" && HOME="$2" && export HOME && shift 2 && exec "$@" 2>&1"#, "sh", work + "/" + folder, temp.path, link, "review"] + arguments)
+        }
+        #expect(try run("app") == (1, "fxer: FXer is not open\n"))
+        let shared = SharedComments(in: temp.path + "/Library/Application Support/FXer", requests: temp.path + "/requests"), root = work + "/app"
+        let isMade = shared.makeFolder(), isMadeTwice = shared.makeFolder()
+        #expect(isMade && !isMadeTwice)
+        let message = "1. a.ts, line 3\n   > =x\\n|\n\n   Größer.\n"
+        shared.write([.init(root: root, isNew: false, message: message), .init(root: root + "/inner", isNew: false, message: "inner\n")])
+        #expect(Stamp.mode(shared.path) == 0o600)
+        #expect(try run("app/src") == (0, message))
+        #expect(try run("app/inner") == (0, "inner\n"))
+        #expect(try run("apple", "../app") == (0, message))
+        // Its name only begins the same.
+        #expect(try run("apple") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
+        #expect(try run("app", "nowhere") == (1, "fxer: no folder at nowhere\n"))
+
+        // New ones: the script waits until FXer has noted how the files are.
+        shared.write([.init(root: root, isNew: true, message: "Before\n")])
+        let bell = FolderBell(shared.requests) {
+            if shared.takeRequests() == [root] { shared.write([.init(root: root, isNew: false, message: "After\n")]) }
+        }
+        #expect(bell != nil)
+        #expect(try run("app") == (0, "After\n"))
+        #expect(try Disk.children(of: shared.requests).isEmpty)
+
+        // An agent that may not write there gets them all the same, and hears what is missing.
+        shared.write([.init(root: root, isNew: true, message: "Before\n")])
+        chmod(shared.requests, 0o500)
+        let answer = try run("app").output
+        chmod(shared.requests, 0o700)
+        #expect(answer.hasPrefix("fxer: FXer could not note") && answer.hasSuffix("\nBefore\n"))
+        shared.remove()
+        #expect(Stamp(shared.path) == nil)
+        withExtendedLifetime(bell) {}
+    }
+
     @Test func screenshots() throws {
         let temp = try TempFolder()
         #expect(Screenshots.folder(setting: nil, home: temp.path) == temp.path + "/Desktop")

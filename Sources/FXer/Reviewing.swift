@@ -105,10 +105,16 @@ extension BrowserWindowController {
         guard let (comments, prompt, isNew) = Comments.shared.handOver(root) else { return }
         FileClipboard.shared.put(text: prompt)
         list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌥⇧⌘G", isGood: true)
-        if isNew { Task { await beginRound(comments, in: root) } }
+        guard isNew else { return }
+        Task {
+            if await Looking.shared.beginRound(comments, in: root, mayTrack: model.project?.root == root) == false { list.pathBar.flash("Copied, but FXer could not note how the files are now") }
+        }
     }
 
-    @objc func commentsDidChange() {
+    @objc func commentsDidChange(_ note: Notification) {
+        if note.userInfo?["root"] as? String == model.lookedRoot, let count = note.userInfo?["read"] as? Int {
+            list.pathBar.flash("Your agent got \(count == 1 ? "your comment" : "your \(count) comments"). When it is done, check the answers with ⌥⇧⌘G", isGood: true)
+        }
         model.commentsDidChange()
         list.updateBars()
     }

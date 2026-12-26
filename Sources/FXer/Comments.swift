@@ -1,7 +1,7 @@
 import AppKit
 import FXCore
 
-/// Comments on lines, kept until they are copied for an agent, also when FXer is closed meanwhile.
+/// Comments on lines, kept until an agent gets them, also when FXer is closed meanwhile.
 final class Comments {
     static let shared = Comments()
     static let didChange = Notification.Name("Comments.didChange")
@@ -12,6 +12,9 @@ final class Comments {
             NotificationCenter.default.post(name: Self.didChange, object: nil)
         }
     }
+
+    /// The folders with comments on what is in them.
+    var roots: [String] { Array(byRoot.keys) }
 
     func of(_ root: String) -> ReviewComments { byRoot[root] ?? ReviewComments() }
 

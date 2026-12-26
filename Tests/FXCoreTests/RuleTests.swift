@@ -57,7 +57,7 @@ import Testing
     @Test func onlyAFewPlacesCanDelete() throws {
         #expect(try Self.breaches(#"\b(removeItem|replaceItem|replaceItemAt|moveItem|removefile|unlinkat|renameat)\("#, in: shipped) == [])
         #expect(try Self.breaches(#"(^|[^.\w])(unlink|rmdir)\(|Darwin\.remove\("#, in: shipped,
-                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "ShellCommand", "AgentSkill"]) == [])
+                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "SharedComments", "ShellCommand", "AgentSkill"]) == [])
         #expect(try Self.breaches(#"Darwin\.rename\(|\brename(x_np)?\([^)]*RENAME"#, in: shipped, allowed: ["Disk"]) == [])
         #expect(try Self.breaches(#"\btrashItem\("#, in: shipped, allowed: ["Trash"]) == [])
     }
