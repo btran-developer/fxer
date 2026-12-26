@@ -226,7 +226,7 @@ import Testing
         "returnRenames": "| Return key", "editor": "| Editor and terminal", "terminal": "| Editor and terminal", "scenery": "| Scenery: ", "tracksAgents": "| Track changes in a project",
         "agent": "| AI agent |", "ownAgents": "| Add Your Own…", "habits": "| Recent folders", "showsHidden": "| Hidden files", "quietFolders": "Quiet Folders in Projects", "showsPreview": "| Preview beside the list",
         "style": "| List |", "iconSize": "Larger Icons", "wrapsCode": "| Long lines", "previewWidth": "| Column widths", "favourites": "| Your own places", "order": "| Sort |", "session": "| Tabs and windows",
-        "comments": "| Comment |", "reviewsFirst": "Opens the one you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
+        "comments": "| Comment |", "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
     ]
 
     @Test func everySettingIsInTheManual() throws {

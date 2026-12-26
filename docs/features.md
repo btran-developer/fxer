@@ -122,7 +122,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | Click Worktree above the files, or use the Project menu. Shows each one’s branch or commit, place and changes |
-| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens the one you used last |
+| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens one of the first two, whichever you used last |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
