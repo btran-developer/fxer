@@ -32,8 +32,15 @@ enum Pictures {
         return image
     }
 
-    /// A cloud with soft light falling through, where there is nothing to list.
-    static let clearSkies: NSImage = NSImage(size: NSSize(width: 148, height: 88), flipped: false) { area in
+    private static var skies: [WindowTheme: NSImage] = [:]
+    /// A cloud with soft light falling through, where there is nothing to list. Another picture in each theme, so that SwiftUI sees the change.
+    static var clearSkies: NSImage {
+        let theme = Look.shared.theme, made = skies[theme] ?? makeSkies()
+        skies[theme] = made
+        return made
+    }
+
+    private static func makeSkies() -> NSImage { NSImage(size: NSSize(width: 148, height: 88), flipped: false) { area in
         guard let context = NSGraphicsContext.current?.cgContext else { return false }
         let space = CGColorSpace(name: CGColorSpace.sRGB)!, options: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         let ray = Theme.messageRay.usingColorSpace(.sRGB)!
@@ -53,7 +60,7 @@ enum Pictures {
             context.draw(picture, in: CGRect(x: area.midX - size.width * share / 2, y: area.midY - size.height * share / 2, width: size.width * share, height: size.height * share))
         }
         return true
-    }
+    } }
 
     /// With a little air on its right, for a button whose words follow.
     static func beforeWords(_ image: NSImage?) -> NSImage? {

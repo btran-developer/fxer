@@ -2,7 +2,7 @@ import AppKit
 import FXCore
 
 /// Above the list anywhere inside a project: its name, where git stands, and a way to run it. What is needed less often is in the menu on the name.
-final class ProjectBar: NSView {
+final class ProjectBar: NSView, Repaintable {
     var onChanges: (() -> Void)?
     /// Each is made when it opens.
     var nameMenu: (() -> NSMenu)?
@@ -14,6 +14,8 @@ final class ProjectBar: NSView {
     private var shown: (root: String, count: Int)?
     /// The words for the changes, and those for a narrow window.
     private var words = (long: "", short: "")
+    /// What the picture in the button says, if it comes from the theme.
+    private var sign: Weather?
     private var picture: NSImage?, tint: NSColor?, ink = Theme.text
     private var wishes = ProjectBarLayout.Wishes(name: 0, branch: 0, sync: 0, changes: 0, shortChanges: 0, run: 0)
 
@@ -80,13 +82,19 @@ final class ProjectBar: NSView {
         changes.setAccessibilityLabel(words.long)
     }
 
-    private func describe(_ long: String, _ short: String, image: NSImage?, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
-        (words, picture, self.tint, ink) = ((long, short), image, tint, colour)
+    private func describe(_ long: String, _ short: String, image: NSImage?, sign: Weather? = nil, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
+        (words, picture, self.sign, self.tint, ink) = ((long, short), image, sign, tint, colour)
         changes.title = ""
         write(isShort: true)
         wishes.shortChanges = changes.intrinsicContentSize.width.rounded(.up)
         write(isShort: false)
         wishes.changes = changes.intrinsicContentSize.width.rounded(.up)
+    }
+
+    func repaint() {
+        guard let sign else { return }
+        describe(words.long, words.short, image: Pictures.sign(sign), sign: sign, text: ink)
+        needsLayout = true
     }
 
     // MARK: Content
@@ -116,17 +124,17 @@ final class ProjectBar: NSView {
             // A commit well done.
             if count == 0, shown?.root == project.root, (shown?.count ?? 0) > 0 { Motion.pop(changes) }
             shown = (project.root, count)
-            func say(_ text: String, _ image: NSImage?, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
-                describe(text + (review.map { " · " + $0 } ?? ""), text, image: image, tint: tint, text: colour)
+            func say(_ text: String, _ image: NSImage?, _ sign: Weather? = nil, tint: NSColor? = nil, text colour: NSColor = Theme.text) {
+                describe(text + (review.map { " · " + $0 } ?? ""), text, image: sign.flatMap(Pictures.sign) ?? image, sign: sign, tint: tint, text: colour)
             }
             if count == 0, status.unsureCount > 0 {
                 say("\(status.unsureCount.formatted()) unclear", BarButton.small(Theme.Icon.unclear), tint: Theme.secondary, text: Theme.secondary)
             } else if count == 0 {
-                say("All clean", Pictures.symbol(Theme.Icon.clear, size: 11, [Theme.warm]))
+                say("All clean", nil, .clear)
             } else if status.conflictCount > 0 {
-                say(status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts", Pictures.symbol(Theme.Icon.storm, size: 11, [Theme.secondary, Theme.warm]), text: Theme.red)
+                say(status.conflictCount == 1 ? "1 conflict" : "\(status.conflictCount.formatted()) conflicts", nil, .storm, text: Theme.red)
             } else {
-                say(count == 1 ? "1 change" : "\(count.formatted()) changes", Pictures.symbol(Theme.Icon.rain, size: 11, [Theme.folder.front, Theme.mark]))
+                say(count == 1 ? "1 change" : "\(count.formatted()) changes", nil, .rain)
             }
         } else {
             (branch.stringValue, sync.stringValue) = ("", "")
@@ -149,7 +157,9 @@ final class ProjectBar: NSView {
 }
 
 /// Plain text until the pointer is over it, then clearly a button.
-final class BarButton: NSButton {
+final class BarButton: NSButton, Repaintable {
+    func repaint() { updateLayer() }
+
     var onClick: (() -> Void)?
     enum Surface { case none, outlined, filled }
     /// What it lies on while the pointer is elsewhere.

@@ -170,8 +170,17 @@ final class CodeView: NSView {
     }
 
     private final class Gutter: NSView {
-        private static let comment = Pictures.symbol(Theme.Icon.comment, size: 11, [Theme.accentLine]), add = Pictures.symbol(Theme.Icon.addComment, size: 11, [Theme.accentLine])
-        private static let asked = Pictures.symbol(Theme.Icon.askedComment, size: 11, [Theme.secondary])
+        private typealias Bubbles = (comment: NSImage?, add: NSImage?, asked: NSImage?)
+        /// Made once for each theme, because nothing says that a symbol asks for its colours again.
+        private static var made: [WindowTheme: Bubbles] = [:]
+        private static var bubbles: Bubbles {
+            let theme = Look.shared.theme
+            if let known = made[theme] { return known }
+            func symbol(_ name: String, _ colour: NSColor) -> NSImage? { Pictures.symbol(name, size: 11, [colour]) }
+            let new = (symbol(Theme.Icon.comment, Theme.accentLine), symbol(Theme.Icon.addComment, Theme.accentLine), symbol(Theme.Icon.askedComment, Theme.secondary))
+            made[theme] = new
+            return new
+        }
         weak var code: CodeView?
         var lines: [Line] = [], hasOld = false, column: CGFloat = 20
         override var isFlipped: Bool { true }
@@ -238,7 +247,7 @@ final class CodeView: NSView {
                 }
                 // A bubble where there is a comment, and where a click would make one. It takes the place of the first number, which would stick out beside it.
                 let isMarked = code.marked.contains(row.line), isAsked = code.asked.contains(row.line)
-                let bubble = isMarked ? Self.comment : isAsked ? Self.asked : row.line == hovered ? Self.add : nil
+                let bubble = isMarked ? Self.bubbles.comment : isAsked ? Self.bubbles.asked : row.line == hovered ? Self.bubbles.add : nil
                 if hasOld, bubble == nil { put(line.old, endingAt: column, attributes) }
                 if hasOld || bubble == nil { put(line.number, endingAt: hasOld ? column * 2 : column, attributes) }
                 if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }

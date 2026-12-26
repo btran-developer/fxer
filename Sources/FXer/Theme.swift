@@ -1,6 +1,13 @@
 import AppKit
 import FXCore
 import SwiftUI
+import Synchronization
+
+/// Tells SwiftUI that another theme was chosen: whatever asks for its colour here is drawn again.
+@Observable final class Look {
+    static let shared = Look()
+    fileprivate(set) var theme = WindowTheme.rain
+}
 
 /// Everything that decides how FXer looks and moves: colours, type, sizes, icons and timing.
 /// A new look replaces what is in here, and the shapes in `Artwork`. Names say what a thing is for, not what it looks like.
@@ -8,48 +15,98 @@ enum Theme {
     // MARK: Colours
 
     /// One for light and one for dark mode. Text colours need 4.5 to 1 on what is behind them; the self-test measures it.
+    /// Those that belong to the chosen theme have a pair for each, below.
     static func colour(_ light: UInt32, _ dark: UInt32) -> NSColor {
-        func make(_ hex: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-        }
         // Asked for with every text that is drawn, so both are made once and the usual names are known without a search.
-        let light = make(light), dark = make(dark)
-        return NSColor(name: nil) { appearance in
-            switch appearance.name {
-            case .aqua: light
-            case .darkAqua: dark
-            default: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            }
+        adapting(plain(light), plain(dark))
+    }
+
+    private static func plain(_ hex: UInt32, _ alpha: CGFloat = 1) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: alpha)
+    }
+
+    private static func adapting(_ light: NSColor, _ dark: NSColor) -> NSColor { NSColor(name: nil) { isDark($0) ? dark : light } }
+
+    private nonisolated static func isDark(_ appearance: NSAppearance) -> Bool {
+        switch appearance.name {
+        case .aqua: false
+        case .darkAqua: true
+        default: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         }
     }
 
-    static let text = colour(0x16293A, 0xE8F1F7)
-    static let secondary = colour(0x50677A, 0x9DB3C3)
+    // MARK: The chosen theme
+
+    /// Read as colours are drawn, on whatever thread AppKit does that.
+    private nonisolated final class Chosen: Sendable {
+        private let value = Atomic(0)
+        var index: Int { value.load(ordering: .relaxed) }
+        func set(_ index: Int) { value.store(index, ordering: .relaxed) }
+    }
+
+    private nonisolated static let chosenTheme = Chosen()
+    /// Each theme's own version of a colour, by the one that follows the choice. That one is kept with them, so that its address is never used again.
+    private static var versions: [ObjectIdentifier: (following: NSColor, each: [NSColor])] = [:]
+
+    /// One pair for each theme. It is the same colour object all the time and asks for the theme as it is drawn, like light and dark:
+    /// whoever holds it only has to draw again, which `Repainting` sees to.
+    static func colour(_ light: UInt32, _ dark: UInt32, dusk: (UInt32, UInt32), door: (UInt32, UInt32)) -> NSColor {
+        themed([(plain(light), plain(dark)), (plain(dusk.0), plain(dusk.1)), (plain(door.0), plain(door.1))])
+    }
+
+    /// - Parameter pairs: in the order of `WindowTheme.allCases`.
+    private static func themed(_ pairs: [(light: NSColor, dark: NSColor)]) -> NSColor {
+        let light = pairs.map(\.light), dark = pairs.map(\.dark), chosen = chosenTheme
+        let made = NSColor(name: nil) { (isDark($0) ? dark : light)[chosen.index] }
+        versions[ObjectIdentifier(made)] = (made, pairs.map { adapting($0.light, $0.dark) })
+        return made
+    }
+
+    static func isThemed(_ colour: NSColor) -> Bool { versions[ObjectIdentifier(colour)] != nil }
+
+    /// As it is in one theme, whichever is chosen: for the small pictures in Settings.
+    static func colour(_ colour: NSColor, in theme: WindowTheme) -> NSColor { versions[ObjectIdentifier(colour)]?.each[index(of: theme)] ?? colour }
+
+    /// For SwiftUI, which draws again only what is no longer equal. So this is another colour in each theme, and a view that asks for one follows the choice by itself.
+    static func paint(_ colour: NSColor) -> Color { Color(nsColor: Self.colour(colour, in: Look.shared.theme)) }
+
+    private static func index(of theme: WindowTheme) -> Int { WindowTheme.allCases.firstIndex(of: theme) ?? 0 }
+
+    /// Before there is a window. Afterwards `Repainting` changes it.
+    static func use(_ theme: WindowTheme) {
+        chosenTheme.set(index(of: theme))
+        if Look.shared.theme != theme { Look.shared.theme = theme }
+    }
+
+    // MARK: Colours by what they are for
+
+    static let text = colour(0x16293A, 0xE8F1F7, dusk: (0x2A2140, 0xF0EAF8), door: (0x14302F, 0xE8F3F3))
+    static let secondary = colour(0x50677A, 0x9DB3C3, dusk: (0x655A7C, 0xB3A6C8), door: (0x4B6763, 0x9FB8BE))
     /// For what matters least, still easy to read.
-    static let tertiary = colour(0x5E7586, 0x8AA1B2)
+    static let tertiary = colour(0x5E7586, 0x8AA1B2, dusk: (0x70668A, 0xA093B6), door: (0x587570, 0x8CA6AD))
     /// Buttons, and whatever is chosen.
-    static let accent = colour(0x1F6DB2, 0x236CA7)
+    static let accent = colour(0x1F6DB2, 0x236CA7, dusk: (0x6A4FB0, 0x7257B8), door: (0x15726F, 0x1F7480))
     /// On a selected row, and what stands back on it.
     static let onAccent = NSColor.white
-    static let onAccentSecondary = colour(0xE3F0FB, 0xEBF5FD)
+    static let onAccentSecondary = colour(0xE3F0FB, 0xEBF5FD, dusk: (0xEEE8FA, 0xF1ECFC), door: (0xE2F4F0, 0xE6F6F6))
     /// A selected row while the keyboard is elsewhere.
-    static let chosen = colour(0xD6E3ED, 0x22394C)
+    static let chosen = colour(0xD6E3ED, 0x22394C, dusk: (0xE3DAF0, 0x33284C), door: (0xD3E6DF, 0x1F3B47))
     /// Behind lists and text: the sheet in front of the sky.
-    static let page = colour(0xFBFDFE, 0x0F1B27)
+    static let page = colour(0xFBFDFE, 0x0F1B27, dusk: (0xFDFBFE, 0x171226), door: (0xFBFDFB, 0x0F1A26))
     /// Behind what floats above them.
-    static let panel = colour(0xF7FBFD, 0x13222F)
+    static let panel = colour(0xF7FBFD, 0x13222F, dusk: (0xFAF7FD, 0x1C162E), door: (0xF7FBF8, 0x13212E))
     static let palette = panel
-    static let line = colour(0xDBE7EF, 0x22384A)
-    static let shadow = NSColor(name: nil) { ($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor.black : colour(0x12304A, 0)).withAlphaComponent($0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0.45 : 0.22) }
-    static let wash = colour(0xEAF3FA, 0x172838)
+    static let line = colour(0xDBE7EF, 0x22384A, dusk: (0xE6DEF0, 0x35294C), door: (0xD8E8E1, 0x21384A))
+    static let shadow = themed(([0x12304A, 0x2B2350, 0x0F3A40] as [UInt32]).map { (plain($0, 0.22), plain(0x000000, 0.45)) })
+    static let wash = colour(0xEAF3FA, 0x172838, dusk: (0xF2ECFA, 0x231B38), door: (0xE9F5F0, 0x172A36))
     /// Behind code in a text.
-    static let code = colour(0xEDF4F9, 0x1A2C3C)
+    static let code = colour(0xEDF4F9, 0x1A2C3C, dusk: (0xF4EFFA, 0x251D3A), door: (0xEBF5F1, 0x192C39))
     /// Arrows, borders and other lines that mean something.
-    static let accentLine = colour(0x1F6DB2, 0x8ECBEE)
+    static let accentLine = colour(0x1F6DB2, 0x8ECBEE, dusk: (0x6A4FB0, 0xC3B2F5), door: (0x15726F, 0x9ADFDC))
     /// The warm one, for Run and the sun.
     static let warm = colour(0xA65C00, 0xFFC766)
-    /// Drops of rain.
-    static let mark = colour(0x2F7CBA, 0x8ECBEE)
+    /// Drops of rain, and what is in their place in another theme.
+    static let mark = colour(0x2F7CBA, 0x8ECBEE, dusk: (0xC0385C, 0xFF8FA8), door: (0x8A6100, 0xF2C46A))
     static let added = colour(0xE2F3E8, 0x143229)
     static let removed = colour(0xFBE6E6, 0x3A1F28)
     /// How much of its own colour is behind a badge's text.
@@ -59,24 +116,32 @@ enum Theme {
     static let notice = colour(0xFCF0DE, 0x33291E)
 
     /// `secondary`, for SwiftUI.
-    static let quiet = Color(nsColor: secondary)
+    static var quiet: Color { paint(secondary) }
 
     // On the sky.
-    static let onSky = colour(0x12304A, 0xEAF4FB)
-    static let onSkySecondary = colour(0x1D3C56, 0xD6E4ED)
+    static let onSky = colour(0x12304A, 0xEAF4FB, dusk: (0x2B2350, 0xF6F0FC), door: (0x0F3A40, 0xECF3FB))
+    static let onSkySecondary = colour(0x1D3C56, 0xD6E4ED, dusk: (0x3A3162, 0xE2D8EE), door: (0x1C474C, 0xD3E0EA))
     /// Behind a chosen place.
     static let onSkyPill = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white.withAlphaComponent(0.1) : .white.withAlphaComponent(0.5) }
     /// In place of the sky, with the scenery off.
-    static let plainSky = colour(0xE3EEF6, 0x1A2D3D)
+    static let plainSky = colour(0xE3EEF6, 0x1A2D3D, dusk: (0xECE5F5, 0x2A2140), door: (0xE0F0EA, 0x172E38))
 
     /// A folder: its back, its front and the light on it.
-    static let folder = (back: colour(0x3D86C2, 0x2F6F9F), front: colour(0x5BA3DC, 0x4A93C9), light: colour(0xA6D5F5, 0x8ECBEE))
+    static let folder = (
+        back: colour(0x3D86C2, 0x2F6F9F, dusk: (0x7A66BC, 0x5E4A9C), door: (0x2F8F8B, 0x2B7C88)),
+        front: colour(0x5BA3DC, 0x4A93C9, dusk: (0x9A86D8, 0x8570C8), door: (0x57B5AC, 0x45A3AB)),
+        light: colour(0xA6D5F5, 0x8ECBEE, dusk: (0xD8CCF6, 0xC3B2F5), door: (0xB2E6DA, 0x9ADFDC))
+    )
     /// The same in a chosen row, where blue on blue would be lost.
-    static let chosenFolder = (back: colour(0x9CD0F2, 0x9CD0F2), front: colour(0xD5ECFB, 0xD5ECFB), light: colour(0xFFFFFF, 0xFFFFFF))
+    static let chosenFolder = (
+        back: colour(0x9CD0F2, 0x9CD0F2, dusk: (0xC9B8F2, 0xC9B8F2), door: (0x9FDCD2, 0x9FDCD2)),
+        front: colour(0xD5ECFB, 0xD5ECFB, dusk: (0xEDE6FC, 0xEDE6FC), door: (0xDDF5EF, 0xDDF5EF)),
+        light: colour(0xFFFFFF, 0xFFFFFF)
+    )
 
     /// The cloud in empty folders, on the sheet and not on the sky.
     static let messageCloud = [colour(0x6F9CC4, 0x2B4A60), colour(0xA3C2DC, 0x3F667D), colour(0xDCEAF5, 0x5B8BA3), colour(0xF3F8FC, 0x8DB9CC)]
-    static let messageRay = colour(0xFFF0BF, 0x24394A)
+    static let messageRay = colour(0xFFF0BF, 0x24394A, dusk: (0xFFE6C4, 0x3A2A4E), door: (0xFFF0BF, 0x24394A))
 
     /// One kind of weather, by day or by night.
     struct Sky {
@@ -91,7 +156,32 @@ enum Theme {
         var isDark = false
     }
 
-    static func sky(_ weather: Weather, night: Bool) -> Sky {
+    static func sky(_ weather: Weather, night: Bool, in theme: WindowTheme) -> Sky { theme == .rain ? sky(weather, night: night) : scene(theme, weather, night: night) }
+
+    /// The sky behind the pictures of `Resources/Scenes`, which have their colours already.
+    private static func scene(_ theme: WindowTheme, _ weather: Weather, night: Bool) -> Sky {
+        let stops: [UInt32] = switch (theme, weather, night) {
+        case (.dusk, .clear, false): [0x93ABE6, 0xE3C4E4, 0xFFDDBB]
+        case (.dusk, .rain, false): [0xA9B2E2, 0xE8CADD, 0xFBDCC6]
+        case (.dusk, .storm, false): [0x46324F, 0x63405A, 0x834C55]
+        case (.dusk, .still, false): [0xB4C0E8, 0xEAD6E8, 0xFBE8D8]
+        case (.dusk, .clear, true): [0x17123A, 0x3A2560, 0x74406A]
+        case (.dusk, .rain, true): [0x1C1638, 0x3E2A5C, 0x6C4168]
+        case (.dusk, .storm, true): [0x150C20, 0x301A33, 0x562A3C]
+        case (.dusk, .still, true): [0x1B173A, 0x372A5A, 0x5E4270]
+        case (_, .clear, false): [0x76C3DA, 0xC4E8E2, 0xFFF1C6]
+        case (_, .rain, false): [0x8CC7D8, 0xCBE8E0, 0xFBEECB]
+        case (_, .storm, false): [0x34484F, 0x465A5C, 0x5C625C]
+        case (_, .still, false): [0xA6D6E2, 0xD6EEE8, 0xF8F4DC]
+        case (_, .clear, true): [0x11143C, 0x26357A, 0x3B6C8C]
+        case (_, .rain, true): [0x13173C, 0x283872, 0x3C6684]
+        case (_, .storm, true): [0x0D1420, 0x1E2836, 0x43303A]
+        case (_, .still, true): [0x141A3C, 0x29396C, 0x3A6078]
+        }
+        return Sky(stops: stops.map { colour($0, $0) }, cloud: [], isDark: night || weather == .storm)
+    }
+
+    private static func sky(_ weather: Weather, night: Bool) -> Sky {
         func all(_ hexes: UInt32...) -> [NSColor] { hexes.map { colour($0, $0) } }
         switch (weather, night) {
         case (.clear, false):

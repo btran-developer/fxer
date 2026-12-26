@@ -40,20 +40,20 @@ private struct Message<Actions: View>: View {
             words(hasPicture: false, isWhole: false)
         }
         .multilineTextAlignment(.center)
-        .tint(Color(nsColor: Theme.accentLine))
+        .tint(Theme.paint(Theme.accentLine))
     }
 
     private func words(hasPicture: Bool, isWhole: Bool) -> some View {
         VStack(spacing: 0) {
             if hasPicture {
                 Group {
-                    if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(Font(Theme.font(34))).foregroundStyle(Color(nsColor: colour)) }
+                    if let picture { Image(nsImage: picture) } else { Image(systemName: icon).font(Font(Theme.font(34))).foregroundStyle(Theme.paint(colour)) }
                 }
                 .accessibilityHidden(true)
                 .padding(.bottom, 12)
             }
-            Text(title).font(Font(Theme.title(19))).foregroundStyle(Color(nsColor: Theme.text)).lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: isWhole).accessibilityAddTraits(.isHeader).help(title)
-            if !text.isEmpty { Text(text).foregroundStyle(Color(nsColor: Theme.secondary)).fixedSize(horizontal: false, vertical: isWhole).padding(.top, 3).help(text) }
+            Text(title).font(Font(Theme.title(19))).foregroundStyle(Theme.paint(Theme.text)).lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: isWhole).accessibilityAddTraits(.isHeader).help(title)
+            if !text.isEmpty { Text(text).foregroundStyle(Theme.paint(Theme.secondary)).fixedSize(horizontal: false, vertical: isWhole).padding(.top, 3).help(text) }
             VStack(spacing: 8) { actions }.padding(.top, 14)
         }
         .padding(hasPicture ? 24 : 12)
@@ -94,7 +94,7 @@ struct FolderStateView: View {
                 Message("Quiet in here", icon: Theme.Icon.quiet, text: "No file was modified in that time.")
             case .notKept(let name):
                 Message("Track changes in “\(name)”?", icon: Theme.Icon.looked, text: "From then on, this list shows every file that an agent or you changed, to keep or discard.\nFXer keeps copies of the files on this Mac, which take almost no space until the files change.") {
-                    Button("Track Changes Here", action: keep).buttonStyle(.borderedProminent).tint(Color(nsColor: Theme.accent))
+                    Button("Track Changes Here", action: keep).buttonStyle(.borderedProminent).tint(Theme.paint(Theme.accent))
                 }
             case .copying(let name, let done, let total):
                 VStack(spacing: 12) {

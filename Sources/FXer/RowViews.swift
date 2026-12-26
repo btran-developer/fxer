@@ -6,6 +6,10 @@ final class SelectedRowView: NSTableRowView {
     /// The palette's text has the keyboard while its list is in use.
     var isAlwaysEmphasized = false
 
+    // Tables keep rows and cells and show them again, maybe since another theme.
+    override func viewDidMoveToSuperview() { super.viewDidMoveToSuperview(); if superview != nil { Repainting.returning(self) } }
+    override func didAddSubview(_ subview: NSView) { super.didAddSubview(subview); Repainting.returning(subview) }
+
     override var isEmphasized: Bool {
         get { isAlwaysEmphasized || super.isEmphasized }
         set { super.isEmphasized = newValue }

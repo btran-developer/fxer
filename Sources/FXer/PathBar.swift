@@ -94,8 +94,8 @@ final class PathBar: NSView {
     }
 }
 
-/// The folders on the way here, with drops of rain between them.
-private final class PathSteps: NSView {
+/// The folders on the way here, with drops of rain between them, or what another theme has in their place.
+private final class PathSteps: NSView, Repaintable {
     var onPick: ((String) -> Void)?
     private var crumbs: [PathTools.Crumb] = []
     /// Kept and used again, so that going somewhere makes no new views.
@@ -174,13 +174,15 @@ private final class PathSteps: NSView {
     }
 
     private func makeDrop() -> NSImageView {
-        let drop = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.drop, accessibilityDescription: nil)!)
+        let drop = NSImageView(image: Pictures.inside)
         drop.symbolConfiguration = .init(pointSize: 7, weight: .regular)
         drop.contentTintColor = Theme.mark
         drop.setAccessibilityElement(false)
         addSubview(drop)
         return drop
     }
+
+    func repaint() { for drop in drops { drop.image = Pictures.inside } }
 
     @objc private func pick(_ sender: NSButton) {
         if let index = buttons.firstIndex(of: sender), index < paths.count { onPick?(paths[index]) }

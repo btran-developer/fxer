@@ -262,7 +262,7 @@ struct KeptList: View {
                 HStack {
                     Text((folder.root as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 16)
-                    Button("Stop…") { Task { await Looking.shared.stop(folder, in: SettingsWindow.window) } }.tint(Color(nsColor: Theme.accentLine))
+                    Button("Stop…") { Task { await Looking.shared.stop(folder, in: SettingsWindow.window) } }.tint(Theme.paint(Theme.accentLine))
                 }
             }
             Text(folders.isEmpty ? "None yet. To start with any folder, choose Track Changes Here in ⌘K." : "Copies of their files stay on this Mac, and only you can read them.")

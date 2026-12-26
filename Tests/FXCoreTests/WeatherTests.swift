@@ -31,8 +31,16 @@ import Testing
         #expect(now() == .clear)
     }
 
+    @Test func aThemeNobodyKnowsIsTheFirstOne() {
+        for theme in WindowTheme.allCases { #expect(WindowTheme(saved: theme.rawValue) == theme) }
+        for saved in [nil, "", "Dusk", "snow"] as [String?] { #expect(WindowTheme(saved: saved) == .rain) }
+        #expect(Set(WindowTheme.allCases.map(\.title)).count == WindowTheme.allCases.count)
+    }
+
     @Test func theWordsSayWhatIsChosenAndWhatOverridesIt() {
-        #expect(Set(Scenery.allCases.map(\.words)).count == 3)
+        for theme in WindowTheme.allCases { #expect(Set(Scenery.allCases.map { $0.words(in: theme) }).count == 3) }
+        // What the picture shows is another one in each theme.
+        #expect(Set(WindowTheme.allCases.map { Scenery.full.words(in: $0) }).count == 3)
         for scenery in Scenery.allCases {
             for (transparency, contrast) in [(false, false), (true, false), (false, true), (true, true)] {
                 let said = scenery.obstacle(MacDisplay(reducesTransparency: transparency, increasesContrast: contrast))

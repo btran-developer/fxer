@@ -160,7 +160,7 @@ struct AgentConnector: View {
                 Text("Connect AI agents and the terminal")
                 Spacer(minLength: 16)
                 if isWorking { ProgressView().controlSize(.small) }
-                if state?.hasAny == true { Button("Remove") { change(connects: false) }.tint(Color(nsColor: Theme.accentLine)) }
+                if state?.hasAny == true { Button("Remove") { change(connects: false) }.tint(Theme.paint(Theme.accentLine)) }
                 if state?.isComplete != true { Button("Connect") { change(connects: true) }.buttonStyle(.borderedProminent) }
             }
             .disabled(SystemSetup.isTrial || isWorking || state == nil)

@@ -48,7 +48,7 @@ struct ShortcutsView: View {
             table
         }
         .padding(28)
-        .background(Color(nsColor: Theme.page))
+        .background(Theme.paint(Theme.page))
     }
 
     private var table: some View {

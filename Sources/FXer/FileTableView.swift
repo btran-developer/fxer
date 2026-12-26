@@ -104,7 +104,7 @@ final class FileTableView: NSTableView {
 }
 
 /// Icon, name and, for links, where they point.
-final class NameCell: NSTableCellView, Renaming {
+final class NameCell: NSTableCellView, Renaming, Repaintable {
     static let id = NSUserInterfaceItemIdentifier("name")
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
@@ -135,7 +135,7 @@ final class NameCell: NSTableCellView, Renaming {
     private var titleColour = Theme.text, targetColour = Theme.tertiary
     /// Something inside has changed.
     private lazy var drop: NSImageView = {
-        let made = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.drop, accessibilityDescription: nil)!)
+        let made = NSImageView(image: Pictures.inside)
         made.symbolConfiguration = .init(pointSize: 8.5, weight: .regular)
         made.setAccessibilityElement(false)
         made.translatesAutoresizingMaskIntoConstraints = false
@@ -259,6 +259,11 @@ final class NameCell: NSTableCellView, Renaming {
 
     /// White on the blue of a selected row, where no other colour can be read.
     override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }
+
+    func repaint() {
+        if hasDrop { drop.image = Pictures.inside }
+        showColours()
+    }
 
     private var isStruck = false
 

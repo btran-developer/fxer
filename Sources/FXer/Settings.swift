@@ -34,6 +34,17 @@ enum Settings {
     }
     static let sceneryDidChange = Notification.Name("Settings.sceneryDidChange")
 
+    /// What the sky shows, and the colours of everything. A name from a later version stands for the first one, and is kept until somebody chooses.
+    static var theme = WindowTheme(saved: UserDefaults.standard.string(forKey: "theme")) {
+        didSet {
+            if !isEphemeral { UserDefaults.standard.set(theme.rawValue, forKey: "theme") }
+            guard theme != oldValue else { return }
+            Repainting.change(to: theme)
+            NotificationCenter.default.post(name: themeDidChange, object: nil)
+        }
+    }
+    static let themeDidChange = Notification.Name("Settings.themeDidChange")
+
     /// Contrast and transparency settings of the Mac come first.
     static var shownScenery: Scenery { macDisplay().hidesSky ? .off : scenery }
 

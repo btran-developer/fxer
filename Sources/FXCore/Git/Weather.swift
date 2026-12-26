@@ -15,16 +15,41 @@ public enum Weather: String, Sendable, CaseIterable {
     }
 }
 
-/// The painted sky behind the sidebar and the toolbar.
+/// What the window shows behind the sidebar and the toolbar, and the colours that go with it. Each tells the same `Weather` with a picture of its own.
+public enum WindowTheme: String, Sendable, CaseIterable {
+    /// Clouds, rain and sun. The one that FXer began with, and the first one for everybody.
+    case rain
+    /// An evening sky with a comet and a loose thread.
+    case dusk
+    /// A meadow with a door in it.
+    case door
+
+    /// From the settings, where another version of FXer may have left something that this one doesn't know.
+    public init(saved: String?) { self = saved.flatMap(Self.init) ?? .rain }
+
+    public var title: String {
+        switch self {
+        case .rain: "After the rain"
+        case .dusk: "Before nightfall"
+        case .door: "Beyond the door"
+        }
+    }
+}
+
+/// How much there is of the picture behind the sidebar and the toolbar.
 public enum Scenery: String, Sendable, CaseIterable {
     case full, soft, off
 
     /// What was chosen, for the line below the choice.
-    public var words: String {
-        switch self {
-        case .full: "A painted sky behind the window. It rains while a project has changes to commit, and clears up when it has none."
-        case .soft: "The same sky, with fainter clouds and rain."
-        case .off: "A plain background."
+    public func words(in theme: WindowTheme) -> String {
+        switch (self, theme) {
+        case (.full, .rain): "A painted sky behind the window. It rains while a project has changes to commit, and clears up when it has none."
+        case (.full, .dusk): "An evening sky behind the window. Clouds and a loose thread drift in while a project has changes to commit, and a comet crosses when it has none."
+        case (.full, .door): "A meadow with a door behind the window. The door stands ajar while a project has changes to commit, and is shut when it has none."
+        case (.soft, .rain): "The same sky, with fainter clouds and rain."
+        case (.soft, _): "The same picture, much fainter."
+        case (.off, .rain): "A plain background."
+        case (.off, _): "A plain background in the colours of the theme."
         }
     }
 

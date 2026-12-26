@@ -114,7 +114,7 @@ struct AgentSettings: View {
             VStack(alignment: .leading, spacing: 6) {
                 TextField("Name", text: $name, prompt: Text("Name"))
                 TextField("Command", text: $line, prompt: Text("Command, as in a terminal")).font(Font(Theme.code(12))).onSubmit(add)
-                if let problem { Text(problem).font(.callout).foregroundStyle(Color(nsColor: Theme.red)).fixedSize(horizontal: false, vertical: true) }
+                if let problem { Text(problem).font(.callout).foregroundStyle(Theme.paint(Theme.red)).fixedSize(horizontal: false, vertical: true) }
                 HStack {
                     Button("Add", action: add)
                     Button("Cancel") { isAdding = false; problem = nil }

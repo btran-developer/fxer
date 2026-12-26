@@ -124,6 +124,7 @@ final class IconGrid: NSCollectionView {
     }
 
     private func fill(_ item: IconTile, _ row: Int) {
+        Repainting.returning(item.tile)
         item.tile.side = Settings.iconSize
         item.tile.isInUse = window?.firstResponder === self && window?.isKeyWindow == true
         switch rows[row] {
@@ -345,7 +346,7 @@ final class IconTile: NSCollectionViewItem {
 }
 
 /// A picture, the name below it, and the marks the list has as well.
-final class TileView: NSView, Renaming {
+final class TileView: NSView, Renaming, Repaintable {
     static let padding: CGFloat = 6, nameGap: CGFloat = 5, nameHeight: CGFloat = 34
     private static let font = Theme.font(12)
 
@@ -491,6 +492,8 @@ final class TileView: NSView, Renaming {
 
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); showColours() }
 
+    func repaint() { showColours() }
+
     private func showColours() {
         let isOnBlue = isChosen && isInUse
         title.textColor = isOnBlue ? Theme.onAccent : isFaint ? Theme.secondary : Theme.text
@@ -587,7 +590,7 @@ final class TileView: NSView, Renaming {
     func endEditing(_ name: String?) { editor?.end(name) }
 }
 
-/// Git's letter, or a drop where something inside has changed, in the corner of a tile.
+/// Git's letter, or the theme’s sign where something inside has changed, in the corner of a tile.
 private final class MarkBadge: NSView {
     private var letter = "", colour = Theme.mark, isDrop = false
 
@@ -606,7 +609,7 @@ private final class MarkBadge: NSView {
         colour.withAlphaComponent(Theme.badge).setFill()
         shape.fill()
         if isDrop {
-            guard let image = Pictures.symbol(Theme.Icon.drop, size: 8.5, [colour]) else { return }
+            let image = Pictures.inside(colour)
             image.draw(at: NSPoint(x: (bounds.width - image.size.width) / 2, y: (bounds.height - image.size.height) / 2), from: .zero, operation: .sourceOver, fraction: 1)
         } else {
             let font = Theme.code(11, .bold), text = NSAttributedString(string: letter, attributes: [.font: font, .foregroundColor: colour])

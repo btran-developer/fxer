@@ -47,6 +47,7 @@ final class ArchiveView: NSView, NSTableViewDataSource, NSTableViewDelegate {
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let cell = tableView.makeView(withIdentifier: ArchiveCell.id, owner: nil) as? ArchiveCell ?? ArchiveCell()
+        Repainting.returning(cell)
         if rows.indices.contains(row) { cell.show(rows[row]) } else { cell.say(rows.isEmpty ? "Nothing in here" : "And more") }
         return cell
     }

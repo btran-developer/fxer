@@ -319,8 +319,9 @@ final class ColumnsView: NSView {
                 arrange()
             }
             addSubview(pane)
+            Repainting.returning(pane)
         }
-        if let preview, preview.superview !== self { addSubview(preview) }
+        if let preview, preview.superview !== self { addSubview(preview); Repainting.returning(preview) }
         arrange()
     }
 

@@ -261,14 +261,14 @@ struct InfoView: View {
             }
         }
         .font(Font(Theme.font(12)))
-        .foregroundStyle(Color(nsColor: Theme.text))
-        .tint(Color(nsColor: Theme.accent))
+        .foregroundStyle(Theme.paint(Theme.text))
+        .tint(Theme.paint(Theme.accent))
         .padding(.init(top: 34, leading: 18, bottom: 18, trailing: 18))
         .frame(width: Theme.infoWidth, alignment: .leading)
-        .background(Color(nsColor: Theme.panel))
+        .background(Theme.paint(Theme.panel))
     }
 
-    private var rule: some View { Rectangle().fill(Color(nsColor: Theme.line)).frame(height: 1) }
+    private var rule: some View { Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1) }
 
     private var header: some View {
         HStack(spacing: 11) {
@@ -421,7 +421,7 @@ struct InfoView: View {
             .controlSize(.small)
             switch model.sum {
             case .none: EmptyView()
-            case .running(let part): ProgressView(value: part).tint(Color(nsColor: Theme.accentLine)).accessibilityLabel("Reading the file")
+            case .running(let part): ProgressView(value: part).tint(Theme.paint(Theme.accentLine)).accessibilityLabel("Reading the file")
             case .done(let text): Text(text).font(Font(Theme.code(11))).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             case .failed(let why): Text(why).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
