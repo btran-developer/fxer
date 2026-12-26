@@ -1,7 +1,7 @@
 #!/bin/bash
 # Takes the same pictures with the last release and with this version, and says which ones differ.
 #
-#   scripts/pictures.sh            compares with the newest v… tag that isn't this version
+#   scripts/pictures.sh            compares with the last release: the newest v… tag, or the one before when this is exactly that release
 #   scripts/pictures.sh REF        compares with that commit
 #
 # It judges nothing: a change can be the very thing that was wanted. Look at every CHANGED one before a release. Left is before, right is now.
@@ -9,7 +9,13 @@
 source "$(dirname "$0")/env.sh"
 
 OUT=.build-pictures
-REF="${1:-$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$(plutil -extract CFBundleShortVersionString raw scripts/Info.plist)" 2>/dev/null || true)}"
+REF="${1:-}"
+if [[ -z "$REF" ]]; then
+  # The number in Info.plist can't decide this: right after a release it is still the released one, and that is what to compare with.
+  FROM=HEAD
+  if git describe --tags --exact-match --match 'v*' HEAD > /dev/null 2>&1 && git diff --quiet HEAD; then FROM='HEAD^'; fi
+  REF="$(git describe --tags --abbrev=0 --match 'v*' "$FROM" 2> /dev/null || true)"
+fi
 [[ -n "$REF" ]] || { echo "nothing to compare with: name a commit" >&2; exit 2; }
 COMMIT="$(git rev-parse --verify "$REF^{commit}")"
 echo "comparing with $REF ($(git rev-parse --short "$COMMIT"))"
