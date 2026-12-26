@@ -33,10 +33,14 @@ extension BrowserWindowController {
 
     /// Only a person says so. FXer can tell that something changed, but not that it is right.
     @objc func settleComments(_ sender: Any?) {
-        let ids = Set(selectedAnswers.map(\.comment.id))
+        let answers = selectedAnswers, ids = Set(answers.map(\.comment.id)), root = model.lookedRoot, kept = model.kept
         guard !ids.isEmpty else { return }
         model.selectNext(after: Set(list.selectedItems.map(\.key)))
-        Comments.shared.change(model.lookedRoot) { $0.settle(ids) }
+        Task {
+            // First, or for a moment the file would be among those that changed without a comment.
+            await kept?.settle(Set(answers.filter(\.state.isChange).map(\.comment.path)))
+            Comments.shared.change(root) { $0.settle(ids) }
+        }
     }
 
     /// With the lines as they are now, and the words to change.

@@ -404,6 +404,25 @@ public final class KeptCopies: @unchecked Sendable {
         }
     }
 
+    /// Somebody settled a comment that shows how these files changed, so the round goes on from how they are now. Otherwise they would show up as changed without a comment.
+    public func settle(_ paths: Set<String>) -> Bool {
+        reading {
+            guard let old = loaded(), old.round != nil else { return false }
+            var new = old
+            do {
+                for path in paths {
+                    if let mark = FileMark(at: Disk.join(root, path)) { new.round?[path] = Earlier(file: try keepNow(path, mark, &new.next)) } else if isFileGone(path) { new.round?[path] = Earlier(file: nil) }
+                }
+                try save(new)
+            } catch {
+                clear(new, for: old)
+                return false
+            }
+            clear(old, for: new)
+            return true
+        }
+    }
+
     /// These comments are settled or gone.
     /// - Parameter ends: whether the round is over, too.
     public func forget(asked ids: Set<UUID>, ends: Bool) {

@@ -104,6 +104,11 @@ final class KeptFolder {
         return done
     }
 
+    func settle(_ paths: Set<String>) async {
+        guard let copies, !paths.isEmpty else { return }
+        take(await Looking.inBackground { _ = copies.settle(paths); return copies.look() })
+    }
+
     func forget(asked ids: Set<UUID>, ends: Bool = false) {
         guard let copies, !ids.isEmpty || ends else { return }
         Task { take(await Looking.inBackground { copies.forget(asked: ids, ends: ends); return copies.look() }) }

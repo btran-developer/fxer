@@ -347,6 +347,21 @@ private final class Shelf {
         #expect(shelf.kept() == 3)
     }
 
+    /// What a settled comment has shown is accounted for, and only what comes later is news.
+    @Test func settledInARound() throws {
+        let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1"])
+        func round() -> [String] { shelf.copies.look()?.round?.map { $0.kind.letter + " " + $0.path } ?? ["none"] }
+        #expect(shelf.copies.beginRound([:]))
+        try shelf.write("a.txt", "2")
+        try shelf.write("c.txt", "2")
+        try shelf.delete("b.txt")
+        #expect(shelf.copies.settle(["a.txt", "b.txt"]))
+        #expect(round() == ["M c.txt"] && shelf.look() == ["M a.txt", "M c.txt", "D b.txt"])
+        try shelf.write("a.txt", "3")
+        try shelf.write("b.txt", "1")
+        #expect(round() == ["M a.txt", "A b.txt", "M c.txt"])
+    }
+
     @Test func aRoundFollowsANewCase() throws {
         let shelf = try Shelf(["b.txt": "b"]), id = UUID()
         try shelf.write("new.txt", "1")
