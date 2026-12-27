@@ -17,6 +17,7 @@ import FXCore
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
 ///     FXer --snapshot out.png --folder /some/folder [--theme dusk | door] [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real --active --full-screen [--tab-there [--stay]]     in real full screen, also with a tab opened there
+///     FXer --snapshot out.png --folder /some/folder [--tab /other/folder] [--point-at-name]     beside another tab; with the pointer on the name in the header
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
@@ -163,6 +164,12 @@ enum DevTools {
             AppDelegate.shared.openTab(at: PathTools.parent(of: folder) ?? "/", beside: browser.window)
             browser.window?.makeKeyAndOrderFront(nil)
         }
+        if let other = arguments.firstIndex(of: "--tab").map({ arguments[$0 + 1] }) {
+            AppDelegate.shared.openTab(at: other, beside: browser.window)
+            browser.window?.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if arguments.contains("--point-at-name") { browser.scene.name.button.mouseEntered(with: NSEvent()) }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
@@ -534,7 +541,9 @@ enum DevTools {
                 field.superview?.subviews.filter { $0 is NSTextField && !$0.isHidden }.forEach(place)
             }
         }
-        all(frame) { String(describing: type(of: $0)) == "NSToolbarItemViewer" }.forEach(place)
+        all(frame) { ["NSToolbarItemViewer", "NSTabButton"].contains(String(describing: type(of: $0))) }.forEach(place)
+        // The tab in front has its words in the glass.
+        for tab in all(frame, { String(describing: type(of: $0)) == "NSTabButton" }) { all(tab) { $0 is NSTextField }.forEach(place) }
         for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
             if let button = frame.window?.standardWindowButton(kind) { place(button) }
         }

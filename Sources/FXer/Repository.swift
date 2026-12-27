@@ -20,10 +20,13 @@ final class Repository {
     private let project: ProjectInfo
     /// The last answer. Nil until git has spoken, or when it can't.
     private(set) var status: GitStatus?
+    private(set) var hasAnswered = false
     /// Its checkouts, when there is more than one.
     private(set) var worktrees: [Worktree] = []
     /// When git last noted something in each, by path.
     private(set) var noted: [String: Date] = [:]
+    /// The same for all of its checkouts.
+    var shared: String { worktrees.map(\.path).min() ?? root }
     private var users = 0
     /// For the self-test: it must stop growing when nothing happens.
     private(set) static var readings = 0
@@ -116,8 +119,8 @@ final class Repository {
                 DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: GitStatus.load(root)) }
             }
             let took = ContinuousClock.now - begin
-            if new != status {
-                status = new
+            if new != status || !hasAnswered {
+                (status, hasAnswered) = (new, true)
                 NotificationCenter.default.post(name: Self.didChange, object: self)
             }
             try? await Task.sleep(for: max(.milliseconds(250), took * 2))

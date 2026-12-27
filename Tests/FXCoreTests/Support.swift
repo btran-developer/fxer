@@ -66,5 +66,5 @@ final class TempDisk {
 
 /// Plain git, for setting things up.
 @discardableResult func git(_ folder: String, _ arguments: String...) throws -> (status: Int32, output: String) {
-    try shell([Git.executable!, "-C", folder, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"] + arguments)
+    try shell([Git.executable!, "-C", folder, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main", "-c", "maintenance.auto=false"] + arguments)
 }

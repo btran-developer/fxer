@@ -51,6 +51,8 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     var onArrival: (() -> Void)?
     /// A folder was read, or could not be.
     var onSettled: (() -> Void)?
+    /// What is known about the project changed.
+    var onProject: (() -> Void)?
     var onTrashQuiet: (() -> Void)?
     var onEmptyTrash: (() -> Void)?
 
@@ -261,11 +263,13 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
     }
 
     func updateBars() {
-        projectBar.isHidden = model.project == nil
         changesBar.isHidden = model.changes == nil
         // Where each file is says more there, and needs the room. So do the words of a comment and what became of it.
         listColumns.unwanted = model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind]
-        if let project = model.project { projectBar.show(project, status: model.status, worktrees: model.repository?.worktrees.count ?? 0, looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
+        if let project = model.project { projectBar.show(project, status: model.status, looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
+        // While git is still looking, there is a bar for what it will say: otherwise everything below would jump.
+        projectBar.isHidden = model.project == nil || (projectBar.isEmpty && model.repository?.hasAnswered == true)
+        onProject?()
         if let changes = model.changes {
             let count = Set(changes.items.map(\.path)).count
             let look = changes.scope.isKept ? model.kept?.look : nil, comments = Comments.shared.of(model.lookedRoot)
@@ -1058,7 +1062,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     /// After a click or Tab in another column.
     private func enter(_ pane: Pane) {
-        guard pane !== active, pane.isColumn, columns.panes.contains(where: { $0 === pane }) else { return }
+        guard pane !== active, pane.isColumn, !columns.isArranging, columns.panes.contains(where: { $0 === pane }) else { return }
         renaming?.endEditing(nil)
         model.open(pane.path, selecting: pane.selectedKeys)
     }

@@ -123,6 +123,8 @@ enum Theme {
     // On the sky.
     static let onSky = colour(0x12304A, 0xEAF4FB, dusk: (0x2B2350, 0xF6F0FC), door: (0x0F3A40, 0xECF3FB))
     static let onSkySecondary = colour(0x1D3C56, 0xD6E4ED, dusk: (0x3A3162, 0xE2D8EE), door: (0x1C474C, 0xD3E0EA))
+    /// Between the steps in the header.
+    static let onSkyLine = colour(0x4F6D85, 0x8FA6B6, dusk: (0x5F5588, 0xAC9DC4), door: (0x43696E, 0x93A9B8))
     /// Behind a chosen place.
     static let onSkyPill = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white.withAlphaComponent(0.1) : .white.withAlphaComponent(0.5) }
     /// In place of the sky, with the scenery off.
@@ -276,6 +278,12 @@ enum Theme {
         return system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? system
     }
 
+    /// Beside a title and quieter, by its weight: by day a paler colour can't be read on the sky.
+    static func besideTitle(_ size: CGFloat) -> NSFont {
+        let system = NSFont.systemFont(ofSize: size, weight: .regular)
+        return system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? system
+    }
+
     private static let titleFont = "ZenMaruGothic-Bold"
     /// Known to this app only, and not installed on the Mac.
     static let hasTitleFont: Bool = {
@@ -313,6 +321,8 @@ enum Theme {
     static let dividerGrip: CGFloat = 4
     /// Between the longest name in a menu and the numbers at its right edge.
     static let menuGap: CGFloat = 28
+    /// In the header: at both ends of what the pointer lights up, on both sides of a slash, and before the sign for the menu.
+    static let headerEnd: CGFloat = 9, headerGap: CGFloat = 7, headerSign: CGFloat = 6
     static let dividerGripOverScroller: CGFloat = 2
     /// How far around the border of a column's title AppKit shows its arrows at most.
     static let titleBorderReach: CGFloat = 5

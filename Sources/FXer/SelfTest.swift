@@ -11,6 +11,12 @@ enum SelfTest {
     private(set) static var isHidden = false
 
     private static func runHidden(_ root: String) async -> Bool {
+        // Nothing slides while the Mac is locked or its display is off, and whoever waits for the end of a slide waits for ever.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+            Motion.isStill = true
+            print("      the Mac is locked or its display is off, so this run is without movement")
+        }
         isHidden = true
         NSApp.setActivationPolicy(.prohibited)
         FileClipboard.shared.pasteboard = NSPasteboard.withUniqueName()
@@ -637,7 +643,7 @@ enum SelfTest {
     // MARK: Projects
 
     private static func projects(_ browser: BrowserWindowController, _ root: String) async {
-        let files = FileManager.default, model = browser.model, list = browser.list, table = list.table, bar = list.projectBar
+        let files = FileManager.default, model = browser.model, list = browser.list, table = list.table, bar = list.projectBar, header = browser.scene.name
         let base = root + "/repos", app = base + "/app"
         func write(_ path: String, _ text: String) {
             try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
@@ -682,10 +688,10 @@ enum SelfTest {
         await check("no header in an ordinary folder, nor folding") { model.path == base + "/plain" && model.phase == .ready && bar.isHidden && names() == ["build"] && quietRow() == nil }
         model.open(app)
         await check("a header in a project") {
-            !bar.isHidden && bar.name.title == "app" && model.project?.madeWith == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
+            !bar.isHidden && header.words.said == "app ⌄" && model.project?.madeWith == "Node · yarn" && bar.branch.stringValue == "main" && bar.changes.title == "All clean" && !bar.run.isHidden
         }
         model.open(app + "/src")
-        await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && bar.name.title == "app" }
+        await check("deep inside too") { model.path == app + "/src" && model.phase == .ready && !bar.isHidden && header.words.said == "app / src ⌄" }
         await press(up, [.command, .shift])
         await check("Shift-Cmd-Up goes to its root") { model.path == app && model.phase == .ready }
 
@@ -872,7 +878,8 @@ enum SelfTest {
         try? files.createDirectory(atPath: base + "/void", withIntermediateDirectories: true)
 
         // Room for every column. What gives way in a small window is checked later.
-        let frame = browser.window?.frame
+        let frame = browser.window?.frame, room = browser.window?.screen?.visibleFrame.width ?? 1430
+        guard room >= 1430 else { return print("      columns: LEFT OUT, because this display is \(Int(room)) points wide and they need 1430. Nothing is wrong with FXer.") }
         if let window = browser.window { window.setFrame(NSRect(x: window.screen?.visibleFrame.minX ?? 0, y: window.frame.minY, width: min(1430, window.screen?.visibleFrame.width ?? 1430), height: window.frame.height), display: true) }
         defer { if let frame { browser.window?.setFrame(frame, display: true) } }
         model.open(base, selecting: ["a"])
@@ -1166,13 +1173,13 @@ enum SelfTest {
         await check("the badge knows both languages") { StackMarks.shared.languages(base + "/both") == ["Rs", "JS"] }
         model.open(base + "/side/web")
         let bar = list.projectBar
-        await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && bar.name.toolTip?.contains("This folder is a worktree") == true && model.repository?.worktrees.map(\.name) == ["both", "side"] }
+        await check("a worktree says so") { model.path == base + "/side/web" && !bar.isHidden && browser.scene.name.button.toolTip?.contains("This folder is a worktree") == true && model.repository?.worktrees.map(\.name) == ["both", "side"] }
         let menu = browser.projectMenu(), trees = menu.items.filter { $0.representedObject is Worktree }
         await check("its menu shows all of them, with branch and changes") {
             trees.count == 2 && menu.items.contains { $0.title == "Worktrees" } && trees[1].name == "side" && trees[1].state == .on && trees[0].count == "clean" && trees[1].count == "1 change"
         }
         if let first = trees.first { menu.performActionForItem(at: menu.index(of: first)) }
-        await check("and goes to the same folder in another") { model.path == base + "/both/web" && bar.name.toolTip?.contains("2 worktrees") == true }
+        await check("and goes to the same folder in another") { model.path == base + "/both/web" && browser.scene.name.button.toolTip?.contains("2 worktrees") == true }
 
         // Once only: it takes over the screen.
         window.setFrame(before, display: true)

@@ -19,6 +19,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     let previewPanel = PreviewPanel()
     let scene: WindowScene
     private var tools: WindowToolbar?
+    /// Until it is known whether a new folder is in a project.
+    var naming: Task<Void, Never>?
     /// For Copy As.
     var gitHub = GitHubAnswer()
 
@@ -102,7 +104,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             NSApp.sendAction(action, to: item.target, from: item)
         }
         _ = previewWidth
-        list.projectBar.nameMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
+        list.onProject = { [weak self] in self?.nameFolder() }
+        scene.name.makeMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
         list.projectBar.runMenu = { [weak self] in
             let menu = NSMenu()
@@ -136,15 +139,20 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     required init?(coder: NSCoder) { fatalError() }
 
     private func locationDidChange() {
-        let title = model.path == "/" ? "Top of the Disk" : model.path == TrashPlace.path ? "Trash" : PathTools.name(of: model.path)
-        window?.title = title
-        scene.name.stringValue = title
-        scene.name.toolTip = model.path
+        nameFolder()
         sidebar.highlight(model.path)
         AppDelegate.shared.sessionDidChange()
         SelectionSharing.shared.change(in: self)
         findProject()
         window?.toolbar?.validateVisibleItems()
+    }
+
+    /// All of it, for a window that nobody sees yet.
+    func layOut(in frame: NSRect) {
+        window?.setFrame(frame, display: false)
+        window?.layoutIfNeeded()
+        tools?.settle()
+        window?.layoutIfNeeded()
     }
 
     func go(to path: String) {
@@ -636,9 +644,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     // MARK: Window
 
-    // In full screen the toolbar is a window of its own, with black behind it until `FullScreenSky` has found it.
-    func windowWillEnterFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = false }
-    func windowDidEnterFullScreen(_ notification: Notification) { scene.followToolbar() }
+    // In full screen the toolbar is a window of its own, which `FullScreenSky` finds as soon as it is made, before anybody sees it.
+    // So the title bar stays see-through all the time. Switching that back and forth was a blink, and in a new tab AppKit kept the plain one.
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        scene.followToolbar()
+        // Should it ever not be found, plain is better than black.
+        if scene.fullScreen.strip == nil { window?.titlebarAppearsTransparent = false }
+    }
     func windowWillExitFullScreen(_ notification: Notification) { window?.titlebarAppearsTransparent = true }
     func windowDidExitFullScreen(_ notification: Notification) { scene.followToolbar() }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { scene.followToolbar() }
@@ -658,6 +670,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         list.stop()
         model.stop()
         AppDelegate.shared.forget(self)
+        TabNaming.lookAgain()
     }
 
     /// Finder users swipe or use the extra mouse buttons to go back.
@@ -702,6 +715,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowDidResignMain(_ notification: Notification) { previewPanel.close() }
     func windowDidBecomeMain(_ notification: Notification) {
         SelectionSharing.shared.follow(self)
+        TabNaming.lookAgain()
         guard InfoPanel.isOpen else { return }
         InfoPanel.shared.follows = self
         updateInfo()

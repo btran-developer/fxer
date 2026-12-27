@@ -1,14 +1,13 @@
 import AppKit
 import FXCore
 
-/// Above the list anywhere inside a project: its name, where git stands, and a way to run it. What is needed less often is in the menu on the name.
+/// Above the list anywhere inside a project: where git stands, and a way to run it. The project’s name is in `FolderHeader`, with a menu for what is needed less often.
 final class ProjectBar: NSView, Repaintable {
     var onChanges: (() -> Void)?
-    /// Each is made when it opens.
-    var nameMenu: (() -> NSMenu)?
+    /// Made when it opens.
     var runMenu: (() -> NSMenu)?
 
-    let name = BarButton(), changes = BarButton(), run = BarButton()
+    let changes = BarButton(), run = BarButton()
     let branch = NSTextField(labelWithString: "")
     let sync = NSTextField(labelWithString: "")
     private var shown: (root: String, count: Int)?
@@ -17,14 +16,12 @@ final class ProjectBar: NSView, Repaintable {
     /// What the picture in the button says, if it comes from the theme.
     private var sign: Weather?
     private var picture: NSImage?, tint: NSColor?, ink = Theme.text
-    private var wishes = ProjectBarLayout.Wishes(name: 0, branch: 0, sync: 0, changes: 0, shortChanges: 0, run: 0)
+    private var wishes = ProjectBarLayout.Wishes(branch: 0, sync: 0, changes: 0, shortChanges: 0, run: 0)
 
     init() {
         super.init(frame: .zero)
-        name.font = Theme.font(13, .semibold)
-        name.onClick = { [weak self] in self.map { $0.open($0.nameMenu, below: $0.name) } }
         changes.onClick = { [weak self] in self?.onChanges?() }
-        run.onClick = { [weak self] in self.map { $0.open($0.runMenu, below: $0.run) } }
+        run.onClick = { [weak self] in self.map { $0.run.open($0.runMenu?()) } }
         run.set("Run", image: Pictures.symbol(Theme.Icon.run, size: 9.5, [Theme.warm]))
         run.surface = .filled
         run.toolTip = "Run one of the project’s commands (⌥⌘R)"
@@ -37,7 +34,7 @@ final class ProjectBar: NSView, Repaintable {
         sync.font = Theme.digits(12, .medium)
         let line = LineView()
         line.translatesAutoresizingMaskIntoConstraints = false
-        for view in [name, branch, sync, changes, run, line] { addSubview(view) }
+        for view in [branch, sync, changes, run, line] { addSubview(view) }
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 38), line.leadingAnchor.constraint(equalTo: leadingAnchor),
             line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -50,19 +47,19 @@ final class ProjectBar: NSView, Repaintable {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    private func open(_ make: (() -> NSMenu)?, below button: BarButton) {
-        guard let menu = make?() else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.isFlipped ? button.bounds.maxY + 5 : -5), in: button)
-    }
-
     // MARK: Layout
+
+    /// In line with the words of the list below, and the same in every folder of a project.
+    private static let start: CGFloat = 18
+    /// Git can’t answer, and there is nothing to run.
+    var isEmpty: Bool { wishes.isEmpty }
 
     override func layout() {
         super.layout()
-        let made = ProjectBarLayout(wishes, in: bounds.width - 20)
+        let made = ProjectBarLayout(wishes, in: bounds.width - Self.start - 10)
         write(isShort: made.isShort)
-        var x: CGFloat = 10
-        for (view, width) in [(name, made.name), (branch, made.branch), (sync, made.sync), (changes, made.changes)] as [(NSView, CGFloat)] {
+        var x = Self.start
+        for (view, width) in [(branch, made.branch), (sync, made.sync), (changes, made.changes)] as [(NSView, CGFloat)] {
             view.isHidden = width <= 0
             guard width > 0 else { continue }
             let height = view is BarButton ? Theme.buttonHeight : view.intrinsicContentSize.height
@@ -99,19 +96,9 @@ final class ProjectBar: NSView, Repaintable {
 
     // MARK: Content
 
-    /// - Parameter worktrees: how many there are, with the main one.
-    func show(_ project: ProjectInfo, status: GitStatus?, worktrees: Int, looked unseen: Int?, shows scope: BrowserModel.ChangeScope?) {
+    func show(_ project: ProjectInfo, status: GitStatus?, looked unseen: Int?, shows scope: BrowserModel.ChangeScope?) {
         // One button for both, because they are one place. Nil before anything was compared, or when FXer doesn't keep track here.
         let review = unseen.flatMap { $0 == 0 ? nil : "\($0.formatted()) to review" }
-        let title = SmallFile.displayable(project.name)
-        name.setMenu(title)
-        let made = project.madeWith.map { "Made with \($0)" }
-        // What has no place in the bar is still said to whoever points at it, or can't see it.
-        let more = [project.packagePath.map { "In \(SmallFile.displayable($0))" }, project.checkout == .worktree ? "This folder is a worktree" : nil, worktrees > 1 ? "\(worktrees.formatted()) worktrees" : nil, made].compactMap(\.self)
-        name.toolTip = ([project.root] + more).joined(separator: "\n")
-        name.setAccessibilityLabel(([title] + more).joined(separator: ", "))
-        name.setAccessibilityHelp("Opens a menu: the project’s folder, and its worktrees")
-
         let hasGit = status != nil
         if let status {
             branch.stringValue = SmallFile.displayable(status.branch ?? "detached at \(status.commit?.prefix(7) ?? "?")") + (project.checkout == .submodule ? "  (submodule)" : "")
@@ -148,7 +135,6 @@ final class ProjectBar: NSView, Repaintable {
         func width(_ view: NSView, _ isThere: Bool) -> CGFloat { isThere ? view.intrinsicContentSize.width.rounded(.up) : 0 }
         // Until git has answered in a repository, there is nothing to say about changes.
         if !hasGit, project.isRepository { (wishes.changes, wishes.shortChanges) = (0, 0) }
-        wishes.name = width(name, true)
         wishes.branch = width(branch, !branch.stringValue.isEmpty)
         wishes.sync = width(sync, !sync.stringValue.isEmpty)
         wishes.run = width(run, !project.commands.isEmpty)
@@ -167,7 +153,8 @@ final class BarButton: NSButton, Repaintable {
     var isOn = false { didSet { updateLayer(); setAccessibilityValue(isOn ? "on" : nil) } }
     private var isHovered = false { didSet { updateLayer() } }
 
-    init() {
+    /// - Parameter active: when it answers to the pointer. In full screen, the toolbar's window never has the keyboard.
+    init(_ active: NSTrackingArea.Options = .activeInKeyWindow) {
         super.init(frame: .zero)
         isBordered = false
         wantsLayer = true
@@ -178,7 +165,7 @@ final class BarButton: NSButton, Repaintable {
         lineBreakMode = .byTruncatingMiddle
         target = self
         action = #selector(clicked)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, active, .inVisibleRect], owner: self))
     }
 
     @available(*, unavailable)
@@ -193,12 +180,8 @@ final class BarButton: NSButton, Repaintable {
 
     static func small(_ symbol: String) -> NSImage? { NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9.5, weight: .bold)) }
 
-    /// With the sign that it opens a menu.
-    func setMenu(_ text: String) {
-        write(text, Theme.text)
-        image = NSImage(systemSymbolName: Theme.Icon.menu, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 8, weight: .bold))
-        imagePosition = .imageTrailing
-        contentTintColor = Theme.secondary
+    func open(_ menu: NSMenu?) {
+        menu?.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 5 : -5), in: self)
     }
 
     /// With a picture that has colours of its own.

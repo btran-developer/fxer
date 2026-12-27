@@ -85,9 +85,23 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d) We knew that and left it plain, and a person asked where
   the sky had gone. → **Do:** find that window by a view of ours in it (`FullScreenSky`), and never by its class.
   Its content grows when a tab is opened there, and doesn't resize what is in it: the row of tabs was black, but only for tabs that came later. → **Do:** follow its frame yourself, and let a stand-in be as unhelpful as the real one.
+  In 0.10.0 the title bar was made plain on the way there and see-through again on arrival. That was a blink, and a tab opened there kept AppKit's plain layer above our sky, although the window said it was see-through. Our check
+  opened a tab and then looked at the first one. → **Do:** leave `titlebarAppearsTransparent` alone, put the sky in as soon as the toolbar moves (`FolderHeader.onMove`), and look at the window that a person would see. (0.11.0)
   A tab that isn't chosen has a window that calls itself visible. → **Do:** ask the window server which are on the screen. (0.10.0, `DevTools.wholePicture`)
 - A view in the toolbar that could be shorter isn't: AppKit takes the whole item away, and buttons with it, as soon as the wish doesn't fit. A long folder name emptied the toolbar of a narrow window.
-  → **Do:** give it a largest width that follows the window. (0.10.0, `TitleLabel.follow`)
+  → **Do:** give it a largest width that follows the window. (0.10.0, `FolderHeader.follow`)
+- Labels are moved to whole points where the display is a simple one, and count the empty space beside a letter: a slash stood a point nearer to one name than to the other. → **Do:** draw what has to be exact by where the letters
+  really begin and end, and measure it in the picture. (`HeaderWords`)
+- On the blue of the day's sky, `onSkySecondary` is the palest that can be read (4.6 to 1). A quieter name there was 3.1. → **Do:** make it quieter by its weight, not by its colour. (`Theme.besideTitle`)
+- Room that a view in the toolbar is told only when something changes its size is missing in a window that opens and stays as it is: a long name folded the three views into a menu. → **Do:** tell it when it is made as well. (`WindowToolbar.makeRoom`)
+- `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
+- macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
+- Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
+- Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.
+  → **Do:** while views are being hidden and shown, take a change of the keyboard for nobody's wish (`ColumnsView.isArranging`), and try columns folded, too (`SelfTestFolded`).
+- An app that vanishes without a word may have used up its stack. → **Do:** run it hidden in `lldb --batch -o run -k bt`, with `target.process.thread.max-backtrace-depth` raised, and look for the frames that repeat.
+- Git 2.54, which comes with macOS's tools, tidies in the background after a commit and deletes notes of worktrees that are only half written. A test that writes such notes itself lost one of 230 now and then, and it looked as if a listing had left it out.
+  → **Do:** `maintenance.auto=false` in every repository of a test.
 - One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with
@@ -122,7 +136,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** check that a test's own tidying up worked, or the failure shows somewhere else. (0.10.0, `EdgeCheck.follow`)
 - An open menu gives its badges no more room than they had at the start: "…" became "2" instead of "2 changes". A larger `minimumWidth` made it worse, and the drawn sketch of the menu showed nothing of it.
   → **Do:** put text that comes later into the item's words, behind a tab with its place from the start, and look at the real menu. (0.10.0, `NSMenuItem.show(count:)`)
-- With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac. → **Do:** look at when the display went off before looking for a fault. (`pmset -g log`)
+- With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac, and 2 of 344 when the display went off in the middle. → **Do:** look at when the display went off before looking for a fault (`pmset -g log`).
+  A run that begins on a locked Mac is without movement and says so (`runHidden`): run it again before a release if it does.
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files

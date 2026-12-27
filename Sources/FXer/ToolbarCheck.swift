@@ -6,7 +6,7 @@ import FXCore
 extension SelfTest {
     /// The controls that AppKit made for the items, by identifier.
     /// In full screen the toolbar is in a window of its own.
-    private static func controls(_ window: NSWindow) -> [String: NSControl] {
+    static func controls(_ window: NSWindow) -> [String: NSControl] {
         func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
         var found: [String: NSControl] = [:]
         for view in NSApp.windows.compactMap({ $0.contentView?.superview }).flatMap(all) where "\(Swift.type(of: view))".contains("ToolbarItemViewer") {
@@ -35,11 +35,18 @@ extension SelfTest {
         await besideTheSidebar(browser, browser.model.path)
         await skyInFullScreen(browser, "without tabs")
         AppDelegate.shared.openTab(at: browser.model.path, beside: window)
+        // The new one first: that is what a person sees, and it had a plain top while the first tab was right.
+        if let new = window.tabbedWindows?.first(where: { $0 !== window })?.windowController as? BrowserWindowController {
+            await check("toolbar: the new tab is on show", quiet: true) { new.window?.tabGroup?.selectedWindow === new.window }
+            await skyInFullScreen(new, "in a tab opened there")
+            await besideTheSidebar(new, browser.model.path)
+        } else { _ = await check("toolbar: a tab opened in full screen", { false }) }
         window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(for: .seconds(1))
         await skyInFullScreen(browser, "with tabs")
         for other in window.tabbedWindows ?? [] where other !== window { other.close() }
         try? await Task.sleep(for: .seconds(1))
+        await themesInFullScreen(browser)
         for isHidden in [true, false] {
             window.toolbar?.validateVisibleItems()
             let button = controls(window)["sidebar"] as? NSButton
@@ -50,18 +57,46 @@ extension SelfTest {
         }
     }
 
-    /// What the window server shows, at the left edge where no cloud and no text is: the sky goes on from the window to the toolbar.
-    private static func skyInFullScreen(_ browser: BrowserWindowController, _ what: String) async {
+    /// Each theme chosen there, with and without a tab that is opened after that, and one that was behind while it changed.
+    private static func themesInFullScreen(_ browser: BrowserWindowController) async {
         guard let window = browser.window else { return }
+        let before = Settings.theme
+        var tops: [[CGFloat]] = []
+        for theme in WindowTheme.allCases.filter({ $0 != before }) + [before] {
+            Settings.theme = theme
+            tops.append(await skyInFullScreen(browser, "changed to \(theme)"))
+            AppDelegate.shared.openTab(at: browser.model.path, beside: window)
+            guard let new = window.tabbedWindows?.first(where: { $0 !== window })?.windowController as? BrowserWindowController else { _ = await check("toolbar: a tab opened in \(theme)", { false }); continue }
+            await check("toolbar: the new tab is on show in \(theme)", quiet: true) { new.window?.tabGroup?.selectedWindow === new.window }
+            let top = await skyInFullScreen(new, "in a tab opened in \(theme)")
+            await check("toolbar: in full screen, both have the sky of \(theme)") { zip(top, tops.last!).allSatisfy { abs($0 - $1) < 0.03 } }
+            let next = WindowTheme.allCases[(WindowTheme.allCases.firstIndex(of: theme)! + 1) % WindowTheme.allCases.count]
+            Settings.theme = next
+            await skyInFullScreen(new, "in a tab, changed from \(theme) to \(next)")
+            window.makeKeyAndOrderFront(nil)
+            try? await Task.sleep(for: .seconds(1))
+            await skyInFullScreen(browser, "in the tab that was behind, changed from \(theme) to \(next)")
+            new.close()
+            try? await Task.sleep(for: .seconds(1))
+        }
+        Settings.theme = before
+        await check("toolbar: in full screen, each theme has a sky of its own: \(tops)") { tops.count == 3 && zip(tops, tops.dropFirst() + tops.prefix(1)).allSatisfy { a, b in zip(a, b).contains { abs($0 - $1) > 0.02 } } }
+    }
+
+    /// What the window server shows, at the left edge where no cloud and no text is: the sky goes on from the window to the toolbar.
+    /// - Returns: the colour at the very top.
+    @discardableResult private static func skyInFullScreen(_ browser: BrowserWindowController, _ what: String) async -> [CGFloat] {
+        guard let window = browser.window else { return [] }
         let full = browser.scene.fullScreen
         await check("toolbar: in full screen \(what), the sky is behind it") { full.strip?.window != nil && full.strip?.window === browser.scene.name.window && window.titlebarAppearsTransparent && full.strip!.frame.width >= window.frame.width - 1 }
         try? await Task.sleep(for: .seconds(1))
-        guard let strip = full.strip, let host = strip.window, let picture = DevTools.wholePicture(of: window) else { _ = await check("toolbar: a picture of full screen", { false }); return }
+        guard let strip = full.strip, let host = strip.window, let picture = DevTools.wholePicture(of: window) else { _ = await check("toolbar: a picture of full screen", { false }); return [] }
         let scale = CGFloat(picture.pixelsHigh) / window.frame.height, seam = window.frame.maxY - host.convertToScreen(strip.convert(strip.bounds, to: nil)).minY
         func colour(_ y: CGFloat) -> [CGFloat] { picture.colorAt(x: Int(5 * scale), y: Int(y * scale)).map { [$0.redComponent, $0.greenComponent, $0.blueComponent] } ?? [0, 0, 0] }
         let above = colour(seam - 3), below = colour(seam + 3), top = colour(6)
         print("      full screen \(what): the toolbar's window is \(host.frame), the main one \(window.frame), colours \(top) \(above) \(below)")
         await check("toolbar: in full screen \(what), there is no step where it ends, and no black") { zip(above, below).allSatisfy { abs($0 - $1) < 0.05 } && top.reduce(0, +) > 0.05 && zip(top, below).allSatisfy { abs($0 - $1) < 0.35 } }
+        return top
     }
 
     /// Back and Forward begin with the sheet, wherever the sidebar's divider goes, and nothing is drawn between them and the sidebar's button.
@@ -110,6 +145,26 @@ extension SelfTest {
         window.tabbedWindows?.filter { $0 !== window }.forEach { $0.close() }
     }
 
+    /// No words below the pictures, nothing that offers them, and a tooltip that says the same.
+    private static func iconsOnly(_ browser: BrowserWindowController) async {
+        guard let window = browser.window, let toolbar = window.toolbar else { return }
+        ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        for (what, window) in [("window", window), ("manual", ManualWindowController.shared?.window)] {
+            await check("toolbar: pictures only in the \(what), and nothing to change that") { window?.toolbar.map { $0.displayMode == .iconOnly && !$0.allowsDisplayModeCustomization && !$0.allowsUserCustomization && !$0.autosavesConfiguration } == true }
+            guard let window, let frame = window.contentView?.superview,
+                  let click = NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: frame.bounds.midX, y: frame.bounds.maxY - 20), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { continue }
+            let views = all(frame).filter { "\(Swift.type(of: $0))".contains("Toolbar") || "\(Swift.type(of: $0))".contains("Titlebar") }
+            let offered = views.compactMap { $0.menu(for: click) }.map { $0.items.filter { !$0.isHidden }.map(\.title) }
+            await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
+        }
+        let pickers = toolbar.items.compactMap { ($0 as? NSToolbarItemGroup)?.subitems }.flatMap(\.self), buttons = toolbar.items.filter { $0.action != nil && !($0 is NSToolbarItemGroup) }
+        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 3 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
+        let picker = controls(window)["views"] as? NSSegmentedControl
+        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && (0..<3).map { picker?.toolTip(forSegment: $0) } == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)"] }
+        await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
+    }
+
     static func toolbars(_ browser: BrowserWindowController, _ work: String) async {
         guard let window = browser.window, let toolbar = window.toolbar else { _ = await check("toolbar: there is one") { false }; return }
         let list = browser.list, model = browser.model, places = browser.scene.children.compactMap { $0 as? PlacesSplit }.first!
@@ -124,6 +179,7 @@ extension SelfTest {
 
         let names = toolbar.items.filter { $0.action != nil || $0 is NSToolbarItemGroup }.map(\.itemIdentifier.rawValue)
         await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 5 && names.allSatisfy { controls(window)[$0] != nil } }
+        await iconsOnly(browser)
         var wrong: [String] = [], combinations = 0, everOn = Set<String>()
         for style in FolderStyle.allCases {
             list.setStyle(style)

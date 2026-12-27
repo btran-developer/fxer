@@ -347,9 +347,15 @@ final class ColumnsView: NSView {
         arrange()
     }
 
+    /// While it hides and shows columns, AppKit may move the keyboard. That is nobody's wish to open another folder.
+    private(set) var isArranging = false
+
     func arrange() {
         let total = bounds.width, height = bounds.height
         guard !panes.isEmpty, total > 0 else { return }
+        let wasArranging = isArranging
+        isArranging = true
+        defer { isArranging = wasArranging }
         let index = panes.firstIndex { $0 === active } ?? panes.count - 1
         let made = ColumnLayout(panes.map { $0.chosenWidth ?? $0.fittingWidth }, active: index,
                                 preview: showsPreview ? Settings.previewWidth.map { CGFloat($0) } ?? ColumnLayout.previewWidth(in: total) : nil, total: total)

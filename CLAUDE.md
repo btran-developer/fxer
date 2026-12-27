@@ -54,7 +54,9 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   AppKit still does the dragging. A new divider conforms to `Dividing`, and a window with dividers is a `ResizingWindow` with `edges.attach()`. Both checks above try every divider.
   It also brings the arrow back after text, links and the borders of titles, because macOS tells only its tracking area. A view that shows another pointer by a cursor rectangle must be known to `hasOwnPointer`.
   Text that begins at a divider is a `ClearingTextView`, whose scroll view starts beside the grip. `--edges` measures every grip: nine points.
-- `ProjectBar` shows only what is needed all the time, placed by `ProjectBarLayout` (core, tested). The rest is in the menu on the name, made in `GoingToWorktrees`; `WorktreeChoice` (core, tested) says which worktrees it shows and what each
+- `FolderHeader` is the name in the toolbar: project and folder on show, one button with the project's menu. `HeaderSteps` and `HeaderLayout` (core, tested) say which names and what gives way. AppKit's words for toolbar buttons are off everywhere (`showsIconsOnly`).
+  `TabNaming` gives a window its title, by `TabNames` (core, tested): two tabs with the same name also say what differs. Never set a browser window's title elsewhere.
+- `ProjectBar` shows only what is needed all the time, beginning with the branch, placed by `ProjectBarLayout` (core, tested). The rest is in the menu on the name, made in `GoingToWorktrees`; `WorktreeChoice` (core, tested) says which worktrees it shows and what each
   is called, `WorktreeList` is the list of all, and `WorktreeCounts` asks git, three at a time and only for those on show.
 - In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
 - `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share until somebody drags it, `PreviewHeading` its line of words.
@@ -65,7 +67,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

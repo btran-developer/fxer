@@ -52,6 +52,7 @@ extension SkyCheck {
         }
         browser.showAsList(nil)
 
+        await header(browser, in: root)
         Settings.scenery = .off
         for theme in WindowTheme.allCases {
             Settings.theme = theme
@@ -103,6 +104,78 @@ extension SkyCheck {
         (Settings.theme, Settings.scenery) = before
     }
 
+    /// The name on the sky is outside of the window's content, so it is looked at by itself. And the bar below it may be away while the theme changes.
+    private static func header(_ browser: BrowserWindowController, in root: String) async {
+        guard let window = browser.window else { return }
+        let header = browser.scene.name, bar = browser.list.projectBar, sky = browser.scene.sky
+        browser.naming?.cancel()
+        let deep = HeaderSteps("/a/harbor/src/components", title: "components", root: "/a/harbor")
+        header.show(deep, path: "/a", facts: [])
+        for (old, new) in [(WindowTheme.dusk, WindowTheme.door), (.door, .dusk), (.dusk, .rain), (.rain, .dusk)] {
+            Settings.theme = new
+            let inks = [Theme.onSky, Theme.onSkySecondary]
+            await check("theme: the name in the header changes from \(old) to \(new)", { "\(amount(of: old, not: new, of: inks, in: header, scale: 3)), \(amount(of: new, not: old, of: inks, in: header, scale: 3))" }) {
+                amount(of: new, not: old, of: inks, in: header, scale: 3) > 60 && amount(of: old, not: new, of: inks, in: header, scale: 3) < 5
+            }
+        }
+
+        // Nothing of the picture is behind the words, however long they are and whatever is hidden: each line of it has one colour there.
+        let frame = window.frame, long = String(repeating: "customer-portal-", count: 12)
+        for theme in [WindowTheme.dusk, .door] {
+            Settings.theme = theme
+            for isHidden in [false, true] {
+                if browser.scene.places.isSidebarHidden != isHidden { browser.toggleSidebar(nil) }
+                try? await Task.sleep(for: .milliseconds(500))
+                for name in ["src", long] {
+                    header.show(HeaderSteps("/a/harbor/x/" + name, title: name, root: "/a/harbor"), path: "/a", facts: [])
+                    var wrong: [String] = []
+                    for size in [NSSize(width: 580, height: 320), NSSize(width: 980, height: 600), NSSize(width: 1800, height: 900)] {
+                        window.setFrame(NSRect(origin: frame.origin, size: size), display: true)
+                        try? await Task.sleep(for: .milliseconds(150))
+                        window.contentView?.superview?.layoutSubtreeIfNeeded()
+                        for weather in Weather.allCases {
+                            browser.scene.show(weather)
+                            let area = sky.convert(header.convert(header.bounds, to: nil), from: nil)
+                            guard let picture = sky.picture(), area.width > 40 else { wrong.append("no picture"); continue }
+                            for y in stride(from: area.minY + 4, to: area.maxY, by: 4) {
+                                let row = stride(from: area.minX, to: area.maxX, by: 3).compactMap { picture.colorAt(x: Int($0 * 2), y: Int(y * 2)).map(parts) }
+                                if !row.allSatisfy({ zip($0, row[0]).allSatisfy { abs($0 - $1) <= 3 } }) { wrong.append("\(weather) at \(Int(size.width)) × \(Int(size.height))"); break }
+                            }
+                        }
+                    }
+                    report("theme: in \(theme), the picture stays clear of a \(name == long ? "long" : "short") name, with the sidebar \(isHidden ? "hidden" : "shown")", wrong.isEmpty, wrong.joined(separator: ", "))
+                }
+            }
+            if browser.scene.places.isSidebarHidden { browser.toggleSidebar(nil) }
+        }
+        window.setFrame(frame, display: true)
+
+        // A change of theme while the bar has nothing to say.
+        let repo = root + "/theme-bar"
+        try? FileManager.default.createDirectory(atPath: repo, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: repo + "/a.txt", contents: Data("a".utf8))
+        await git(repo, "init", "-q")
+        browser.model.open(repo)
+        await check("theme: a project with a change") { bar.changes.title == "1 change" && !bar.isHidden }
+        browser.model.open(root)
+        await check("theme: a folder without a bar") { browser.model.path == root && browser.model.phase == .ready && bar.isHidden }
+        Settings.theme = .door
+        browser.model.open(repo)
+        await check("theme: the bar comes back with the sign of the new theme") { !bar.isHidden && bar.changes.title == "1 change" && bar.changes.image?.tiffRepresentation == Pictures.beforeWords(Pictures.sign(.rain))?.tiffRepresentation }
+        browser.model.open(root)
+        await check("theme: back in the folder") { browser.model.path == root && browser.model.phase == .ready }
+        browser.nameFolder()
+        Settings.theme = .dusk
+    }
+
+    private static func git(_ folder: String, _ arguments: String...) async {
+        let process = Process()
+        process.executableURL = URL(filePath: Git.executable!)
+        process.arguments = ["-C", folder, "-c", "maintenance.auto=false"] + arguments
+        try? process.run()
+        while process.isRunning { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
     private static func isChanged(_ what: String, _ window: NSWindow?, _ old: WindowTheme, _ new: WindowTheme) async {
         // A few dots can be mixed from other colours.
         await check("theme: \(what) changes from \(old) to \(new), and nothing stays behind", { "\(amount(of: old, not: new, in: window)) dots of \(old), \(amount(of: new, not: old, in: window)) of \(new)" }) {
@@ -121,17 +194,23 @@ extension SkyCheck {
 
     /// How many dots of a window have a colour that only one of the two themes has.
     private static func amount(of theme: WindowTheme, not other: WindowTheme, in window: NSWindow?) -> Int {
-        guard let window, let view = window.contentView, view.bounds.width > 0 else { return 0 }
+        guard let window, let view = window.contentView else { return 0 }
         window.displayIfNeeded()
-        let width = Int(view.bounds.width), height = Int(view.bounds.height)
+        return amount(of: theme, not: other, of: [Theme.page, Theme.panel, Theme.wash, Theme.code, Theme.chosen, Theme.accent, Theme.line, Theme.folder.front, Theme.folder.back], in: view)
+    }
+
+    private static func amount(of theme: WindowTheme, not other: WindowTheme, of all: [NSColor], in view: NSView, scale: Int = 1) -> Int {
+        guard view.bounds.width > 0 else { return 0 }
+        view.displayIfNeeded()
+        let width = Int(view.bounds.width) * scale, height = Int(view.bounds.height) * scale
         guard let layer = view.layer, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return 0 }
         var wanted: [[Int]] = [], others: [[Int]] = []
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
-            let all = [Theme.page, Theme.panel, Theme.wash, Theme.code, Theme.chosen, Theme.accent, Theme.line, Theme.folder.front, Theme.folder.back]
             others = all.map { parts(Theme.colour($0, in: other)) }
             wanted = all.map { parts(Theme.colour($0, in: theme)) }.filter { colour in !others.contains { isNear($0, colour) } }
         }
+        context.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
         layer.render(in: context)
         // The small pictures in Settings show every theme at once, on purpose.
         for button in themeButtons(in: view) {

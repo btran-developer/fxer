@@ -226,8 +226,8 @@ final class SkyView: NSView {
         art.frame = whole
         guard scenery != .off else { return }
 
-        // Low clouds sink behind the edge of the window as far as the places above them need the room.
-        func height(_ cloud: Artwork.Cloud) -> CGFloat { max(size.height + cloud.bounds.minY, sidebarTextEnd + Theme.cloudGap) }
+        // Low clouds sink behind the edge of the window as far as the places above them need the room. The large pictures also stay below the header, when there are no places.
+        func height(_ cloud: Artwork.Cloud) -> CGFloat { max(size.height + cloud.bounds.minY, sidebarTextEnd + Theme.cloudGap, theme == .rain ? 0 : Artwork.sceneTop.bounds.height) }
         for (cloud, layer) in lowClouds { layer.position = CGPoint(x: cloud.bounds.minX, y: height(cloud)) }
         rightCloud?.position = CGPoint(x: size.width - 150 + Artwork.rainNear.bounds.minX, y: size.height + Artwork.rainNear.bounds.minY + 40)
         arrangeStrips(size.width, height(strip), bottom: size.height)

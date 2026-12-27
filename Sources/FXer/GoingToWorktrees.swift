@@ -1,8 +1,39 @@
 import AppKit
 import FXCore
 
-/// The menu on the project's name, and the way to its other checkouts. The window's part of it; see `WorktreeList` for the long list.
-extension BrowserWindowController {
+/// The project's name in the header with its menu, and the way to its other checkouts. The window's part of it; see `WorktreeList` for the long list.
+extension BrowserWindowController: FolderTab {
+    private var folderName: String { model.path == "/" ? "Top of the Disk" : model.path == TrashPlace.path ? "Trash" : PathTools.name(of: model.path) }
+
+    var tab: TabNames.Tab {
+        let project = projectOnShow
+        return .init(title: folderName, path: model.path, repository: project == nil ? nil : model.repository?.shared, branch: project == nil ? nil : model.status?.branch)
+    }
+
+    /// The model still has the one of the folder before, until the new one is read.
+    private var projectOnShow: ProjectInfo? { model.project.flatMap { PathFormats.relative(model.path, to: $0.root) == nil ? nil : $0 } }
+
+    /// In the header and on the tab.
+    func nameFolder() {
+        naming?.cancel()
+        TabNaming.name(window)
+        let project = projectOnShow, path = model.path, steps = HeaderSteps(path, title: folderName, root: project?.root)
+        // The name would jump aside when the project's comes before it. So the header waits for that, as the rows do.
+        if project == nil, model.phase == .loading {
+            naming = Task {
+                try? await Task.sleep(for: .milliseconds(200))
+                if !Task.isCancelled { scene.name.show(steps, path: path, facts: []) }
+            }
+            return
+        }
+        let worktrees = model.repository?.worktrees.count ?? 0
+        let facts = project.map { [
+            $0.packagePath.map { "In \(SmallFile.displayable($0))" }, $0.checkout == .worktree ? "This folder is a worktree" : nil,
+            worktrees > 1 ? "\(worktrees.formatted()) worktrees" : nil, $0.madeWith.map { "Made with \($0)" },
+        ].compactMap(\.self) } ?? []
+        scene.name.show(steps, path: path, facts: facts)
+    }
+
     var worktreeObstacle: String? {
         model.project == nil ? "Not in a project" : (model.repository?.worktrees.count ?? 0) < 2 ? "This project has only one checkout" : nil
     }

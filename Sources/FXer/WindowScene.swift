@@ -10,7 +10,7 @@ final class WindowScene: NSViewController {
     private let shade = SheetShade()
     private let sidebar: SidebarViewController
     /// Beside the traffic lights and buttons, on the sky.
-    let name = TitleLabel()
+    let name = FolderHeader()
     private var appearanceWatch: NSKeyValueObservation?
 
     var splitView: NSSplitView { places.splitView }
@@ -23,7 +23,10 @@ final class WindowScene: NSViewController {
         addChild(places)
         sidebar.onLayout = { [weak self] in self?.makeWay() }
         name.onLayout = { [weak self] in self?.makeWay() }
-        name.onMove = { [weak self] in self?.followToolbar() }
+        name.onMove = { [weak self] in
+            self?.followToolbar()
+            self?.view.window?.recalculateKeyViewLoop()
+        }
     }
 
     @available(*, unavailable)
@@ -66,12 +69,13 @@ final class WindowScene: NSViewController {
     }
 
     /// In full screen the toolbar goes to a window that AppKit makes, and comes back later. Tabs that are opened there have it from the start.
-    /// Without the sky behind it, a see-through title bar is black there.
     func followToolbar() {
         guard let window = view.window else { return }
         let host = name.window === window ? nil : name.window
         fullScreen.follow(host)
-        window.titlebarAppearsTransparent = !window.styleMask.contains(.fullScreen) || fullScreen.strip != nil
+        // It has a place of its own there, so the buttons have to find the edge of the sheet again: now, and once AppKit has laid it out.
+        places.onResize?()
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.places.onResize?() } }
     }
 
     func show(_ weather: Weather) {
@@ -125,56 +129,10 @@ final class BrowserWindow: ResizingWindow {
             if view.acceptsFirstResponder { stops.append(view) }
             next = view.nextKeyView
         }
+        // The project's name is in the toolbar, which AppKit leaves out. In full screen that is another window, where Tab can't go.
+        if let name = (contentViewController as? WindowScene)?.name.button, name.window === self, !stops.contains(name) { stops.insert(name, at: 0) }
         guard stops.count > 1 else { return }
         for (view, following) in zip(stops, stops.dropFirst() + stops.prefix(1)) { view.nextKeyView = following }
-    }
-}
-
-/// The name of the folder, in the font for titles. The window still has its title, for tabs, the Window menu and VoiceOver.
-final class TitleLabel: NSTextField {
-    private lazy var limit = widthAnchor.constraint(lessThanOrEqualToConstant: Self.widest)
-    private static let widest: CGFloat = 420, narrowest: CGFloat = 60
-    var onLayout: (() -> Void)?
-    /// To another window, or to none.
-    var onMove: (() -> Void)?
-
-    init() {
-        super.init(frame: .zero)
-        isEditable = false
-        isSelectable = false
-        isBordered = false
-        drawsBackground = false
-        font = Theme.title(17)
-        textColor = Theme.onSky
-        lineBreakMode = .byTruncatingMiddle
-        // A long name is shortened before the toolbar would push buttons out of sight.
-        setContentCompressionResistancePriority(.init(200), for: .horizontal)
-        limit.isActive = true
-        setAccessibilityElement(false)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    /// AppKit shortens nothing in a toolbar: a name that is too long goes, and buttons with it. So it is told how much there is.
-    func follow(_ room: CGFloat) {
-        let wanted = min(max(room, Self.narrowest), Self.widest)
-        guard limit.constant != wanted else { return }
-        // Not at once: during layout AppKit goes on with the old width.
-        RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.limit.constant = wanted } }
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        // The window's own style is only right once AppKit is through with moving things.
-        if window != nil { RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.onMove?() } } }
-    }
-
-    override var mouseDownCanMoveWindow: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    override func layout() {
-        super.layout()
-        onLayout?()
     }
 }
 

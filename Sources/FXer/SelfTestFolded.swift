@@ -1,0 +1,73 @@
+#if DEBUG || FXER_TOOLS
+import AppKit
+import FXCore
+
+/// Columns in a narrow window, where the first ones are folded to strips: whatever brings the keyboard to one, it opens, once.
+extension SelfTest {
+    static func foldedColumns(_ browser: BrowserWindowController, _ base: String) async {
+        guard let window = browser.window else { return }
+        let files = FileManager.default, model = browser.model, list = browser.list, view = list.columns
+        for path in ["a/one/deep/x.txt", "a/two.txt", "a/a name long enough to need a wider column than the others do.txt", "b/index.js", "c.txt"] {
+            try? files.createDirectory(atPath: PathTools.parent(of: base + "/" + path)!, withIntermediateDirectories: true)
+            files.createFile(atPath: base + "/" + path, contents: Data("x\n".utf8))
+        }
+        let usual = list.style, frame = window.frame
+        defer { list.setStyle(usual); window.setFrame(frame, display: false) }
+        list.setStyle(.columns)
+        func widen(to width: CGFloat) {
+            window.setFrame(NSRect(x: window.frame.minX, y: window.frame.minY, width: window.frame.width + width - view.bounds.width, height: window.frame.height), display: false)
+            window.layoutIfNeeded()
+        }
+        func hasKeyboard() -> Bool { window.firstResponder === list.table && !list.table.isHiddenOrHasHiddenAncestor }
+        func isFolded() -> Bool { view.panes.count > 1 && view.panes[0].isStrip && !view.panes[1].isStrip }
+        /// A file is selected in the second column, and the first is a strip.
+        func start(_ what: String, width: CGFloat = 834) async {
+            widen(to: width)
+            model.open(base, selecting: ["a"])
+            await check("(folded columns, \(what): the first folder)", quiet: true) { model.path == base && model.phase == .ready && view.panes.count == 2 && view.panes[1].rows.count == 3 }
+            model.open(base + "/a", selecting: ["two.txt"])
+            window.makeFirstResponder(list.table)
+            await check("(folded columns, \(what))", quiet: true) { model.path == base + "/a" && model.phase == .ready && list.selectedItems.map(\.name) == ["two.txt"] && isFolded() == (width < 1000) && hasKeyboard() }
+        }
+        func arrived(_ names: [String] = ["a"]) -> Bool { model.path == base && model.phase == .ready && list.selectedItems.map(\.name) == names && hasKeyboard() && !view.panes[0].isStrip }
+
+        await start("the keyboard goes to its table")
+        window.makeFirstResponder(view.panes[0].table)
+        if let row = view.panes[0].rows.firstIndex(where: { $0.item?.name == "b" }) { view.panes[0].table.selectRowIndexes([row], byExtendingSelection: false) }
+        await check("folded column: the keyboard in its table opens it, and a selection holds") { arrived(["b"]) }
+        await start("a click")
+        view.panes[0].strip.onOpen?()
+        await check("folded column: a click opens it") { arrived() }
+        await start("the left arrow")
+        await press(left)
+        await check("folded column: the left arrow opens it") { arrived() }
+        await start("Tab")
+        window.selectNextKeyView(nil)
+        print("      folded column: Tab leads to \(window.firstResponder.map { "\(Swift.type(of: $0))" } ?? "nothing"), in \(PathTools.name(of: model.path))")
+        await check("folded column: Tab leads to something that is on show") { (window.firstResponder as? NSView)?.isHiddenOrHasHiddenAncestor != true }
+        await start("Shift-Tab")
+        window.selectPreviousKeyView(nil)
+        print("      folded column: Shift-Tab leads to \(window.firstResponder.map { "\(Swift.type(of: $0))" } ?? "nothing"), in \(PathTools.name(of: model.path))")
+        await check("folded column: Shift-Tab, too") { (window.firstResponder as? NSView)?.isHiddenOrHasHiddenAncestor != true }
+        await start("Back")
+        browser.goBack(nil)
+        await check("folded column: Back opens it") { arrived() }
+        await start("a drop")
+        let drag = StandInDrag(paths: [base + "/a/two.txt"], mask: .every)
+        _ = view.panes[0].strip.validate?(drag)
+        await check("folded column: a drag above it opens nothing at once") { model.path == base + "/a" && isFolded() }
+        view.panes[0].strip.onDragEnd?()
+
+        // It folds while the keyboard is in it, or right after.
+        await start("a narrower window", width: 1300)
+        window.makeFirstResponder(view.panes[0].table)
+        widen(to: 834)
+        await check("folded column: made narrower while the first has the keyboard") { model.path == base && hasKeyboard() }
+        await start("narrower first", width: 1300)
+        widen(to: 834)
+        await check("folded column: made narrower while the second has it") { model.path == base + "/a" && isFolded() && hasKeyboard() }
+        for width in [600, 420, 834, 1300] as [CGFloat] { widen(to: width) }
+        await check("folded column: and wide again") { model.path == base + "/a" && !isFolded() && hasKeyboard() }
+    }
+}
+#endif

@@ -10,7 +10,7 @@ import Testing
     private func git(_ folder: String, _ arguments: String...) throws {
         let process = Process()
         process.executableURL = URL(filePath: try #require(Git.executable))
-        process.arguments = ["-C", folder, "-c", "user.name=Sam", "-c", "user.email=sam@example.com", "-c", "commit.gpgsign=false"] + arguments
+        process.arguments = ["-C", folder, "-c", "user.name=Sam", "-c", "user.email=sam@example.com", "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false"] + arguments
         process.standardError = FileHandle.nullDevice
         try process.run()
         process.waitUntilExit()
@@ -100,6 +100,8 @@ import Testing
             try "ref: refs/heads/w\(number)\n".write(toFile: note + "/HEAD", atomically: false, encoding: .utf8)
             try "gitdir: \(note)\n".write(toFile: path + "/.git", atomically: false, encoding: .utf8)
         }
-        #expect(Worktree.all(of: try #require(ProjectInfo.detect(at: main))).count == 231)
+        let project = try #require(ProjectInfo.detect(at: main)), found = Worktree.all(of: project)
+        let missing = Set((0..<230).map { "w\($0)" }).subtracting(found.map(\.name))
+        #expect(found.count == 231 && missing.isEmpty, "\(found.count) found, without \(missing.sorted()), of which are on the disk: \(missing.filter { FileManager.default.fileExists(atPath: main + "/.git/worktrees/" + $0) })")
     }
 }

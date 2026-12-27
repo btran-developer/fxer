@@ -19,13 +19,6 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **How likely:** likely, and a small nuisance.
 - **Why it waits:** one width can't be right for a small and a full-screen window. It has to be kept as a share, together with that of the columns.
 
-## The toolbar is plain for half a second on the way into full screen
-
-- **What happens:** while macOS makes the window larger, the strip with the toolbar has no sky. It comes as soon as the window has arrived. Coming back, it is there all the time.
-- **When:** each time full screen begins.
-- **How likely:** certain, and easy to miss.
-- **Why it waits:** macOS shows pictures of its own during that time. Without a plain background the strip was black there.
-
 ## The footer counts a file twice
 
 - **What happens:** in Not Committed, a file that is staged and changed again afterwards is in two sections, and the footer counts rows: “2,403 items” where the bar says 2,402 changes.
@@ -46,3 +39,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** for everybody who works with VoiceOver.
 - **How likely:** certain for them.
 - **Why it waits:** it needs somebody at the Mac, with the sound on.
+
+## Labels under the toolbar's buttons
+
+- **What happens:** the toolbar shows icons only. macOS's own “Icon and Text” is switched off, because it looked like an afterthought. Shelved until it has a design of its own.
+- **When:** for people who would rather read what a button does than point at it.
+- **How likely:** some.
+- **Why it waits:** words under small icons need another height, spacing and set of names, thought through together.

@@ -123,20 +123,20 @@ private final class PathSteps: NSView, Repaintable {
     }
 
     private func write(_ text: String, on button: NSButton, isLast: Bool) {
-        button.attributedTitle = NSAttributedString(string: text, attributes: [.font: Theme.font(11.5, isLast ? .semibold : .regular), .foregroundColor: isLast ? Theme.text : Theme.secondary])
+        button.attributedTitle = NSAttributedString(string: text, attributes: [.font: Theme.font(11.5), .foregroundColor: isLast ? Theme.text : Theme.secondary])
         button.setAccessibilityLabel(text)
     }
 
     override func layout() {
         super.layout()
         guard !crumbs.isEmpty, bounds.width > 0 else { return }
-        func width(_ text: String, isLast: Bool) -> CGFloat { ((text as NSString).size(withAttributes: [.font: Theme.font(11.5, isLast ? .semibold : .regular)]).width + 4).rounded(.up) }
+        func width(_ text: String) -> CGFloat { ((text as NSString).size(withAttributes: [.font: Theme.font(11.5)]).width + 4).rounded(.up) }
         let names = crumbs.map { SmallFile.displayable($0.name) }
         // From the end: the nearest folders matter most. "…" stands for the rest, and leads to the nearest of them.
-        var first = names.count - 1, used = min(width(names[first], isLast: true), bounds.width)
+        var first = names.count - 1, used = min(width(names[first]), bounds.width)
         while first > 0 {
-            let next = min(width(names[first - 1], isLast: false), 180) + Self.gap
-            let reserve = first > 1 ? width("…", isLast: false) + Self.gap : 0
+            let next = min(width(names[first - 1]), 180) + Self.gap
+            let reserve = first > 1 ? width("…") + Self.gap : 0
             if used + next + reserve > bounds.width { break }
             used += next
             first -= 1
@@ -153,7 +153,7 @@ private final class PathSteps: NSView, Repaintable {
             let isLast = index == shown.count - 1
             write(shown[index].text, on: button, isLast: isLast)
             button.toolTip = shown[index].path
-            let wanted = width(shown[index].text, isLast: isLast)
+            let wanted = width(shown[index].text)
             button.frame = NSRect(x: x, y: 0, width: isLast ? min(wanted, max(20, bounds.width - x)) : min(wanted, 180), height: bounds.height)
             x = button.frame.maxX + Self.gap
         }

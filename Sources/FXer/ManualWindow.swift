@@ -84,7 +84,7 @@ final class ManualWindowController: NSWindowController, NSWindowDelegate, NSSear
         window.edges.attach()
         let toolbar = NSToolbar(identifier: "manual")
         toolbar.delegate = self
-        toolbar.displayMode = .iconOnly
+        toolbar.showsIconsOnly()
         window.toolbar = toolbar
         window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 900, height: 660))
