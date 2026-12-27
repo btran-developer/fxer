@@ -102,6 +102,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - An app that vanishes without a word may have used up its stack. → **Do:** run it hidden in `lldb --batch -o run -k bt`, with `target.process.thread.max-backtrace-depth` raised, and look for the frames that repeat.
 - Git 2.54, which comes with macOS's tools, tidies in the background after a commit and deletes notes of worktrees that are only half written. A test that writes such notes itself lost one of 230 now and then, and it looked as if a listing had left it out.
   → **Do:** `maintenance.auto=false` in every repository of a test.
+- A check for full screen that had never run would have looked at a sky that was still fading, at a tab whose git had not answered, and for a difference between two dark skies that a display's colours can swallow. → **Do:** before asking for the screen, read a new check with the slowest answer
+  and the darkest colours in mind, and work out by how much it passes. (`ToolbarCheck.themesInFullScreen`)
 - One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with

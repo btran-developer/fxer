@@ -68,6 +68,8 @@ extension SelfTest {
             AppDelegate.shared.openTab(at: browser.model.path, beside: window)
             guard let new = window.tabbedWindows?.first(where: { $0 !== window })?.windowController as? BrowserWindowController else { _ = await check("toolbar: a tab opened in \(theme)", { false }); continue }
             await check("toolbar: the new tab is on show in \(theme)", quiet: true) { new.window?.tabGroup?.selectedWindow === new.window }
+            // Until git has answered, it has the sky of still weather.
+            await check("toolbar: the new tab has the same weather in \(theme)", quiet: true) { new.scene.sky.weather == browser.scene.sky.weather }
             let top = await skyInFullScreen(new, "in a tab opened in \(theme)")
             await check("toolbar: in full screen, both have the sky of \(theme)") { zip(top, tops.last!).allSatisfy { abs($0 - $1) < 0.03 } }
             let next = WindowTheme.allCases[(WindowTheme.allCases.firstIndex(of: theme)! + 1) % WindowTheme.allCases.count]
@@ -80,7 +82,8 @@ extension SelfTest {
             try? await Task.sleep(for: .seconds(1))
         }
         Settings.theme = before
-        await check("toolbar: in full screen, each theme has a sky of its own: \(tops)") { tops.count == 3 && zip(tops, tops.dropFirst() + tops.prefix(1)).allSatisfy { a, b in zip(a, b).contains { abs($0 - $1) > 0.02 } } }
+        // At night the tops of two themes are only ten steps of 255 apart, in all three colours together.
+        await check("toolbar: in full screen, each theme has a sky of its own: \(tops)") { tops.count == 3 && zip(tops, tops.dropFirst() + tops.prefix(1)).allSatisfy { a, b in !a.isEmpty && zip(a, b).reduce(0) { $0 + abs($1.0 - $1.1) } > 0.02 } }
     }
 
     /// What the window server shows, at the left edge where no cloud and no text is: the sky goes on from the window to the toolbar.
@@ -89,7 +92,8 @@ extension SelfTest {
         guard let window = browser.window else { return [] }
         let full = browser.scene.fullScreen
         await check("toolbar: in full screen \(what), the sky is behind it") { full.strip?.window != nil && full.strip?.window === browser.scene.name.window && window.titlebarAppearsTransparent && full.strip!.frame.width >= window.frame.width - 1 }
-        try? await Task.sleep(for: .seconds(1))
+        // Another weather or theme fades in.
+        try? await Task.sleep(for: .seconds(Theme.weatherFade + 0.5))
         guard let strip = full.strip, let host = strip.window, let picture = DevTools.wholePicture(of: window) else { _ = await check("toolbar: a picture of full screen", { false }); return [] }
         let scale = CGFloat(picture.pixelsHigh) / window.frame.height, seam = window.frame.maxY - host.convertToScreen(strip.convert(strip.bounds, to: nil)).minY
         func colour(_ y: CGFloat) -> [CGFloat] { picture.colorAt(x: Int(5 * scale), y: Int(y * scale)).map { [$0.redComponent, $0.greenComponent, $0.blueComponent] } ?? [0, 0, 0] }

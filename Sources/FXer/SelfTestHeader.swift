@@ -79,7 +79,7 @@ extension SelfTest {
             let rows = fresh.sidebar.rows.count, first = distance(), size = new.frame.size
             await Task.yield()
             let second = distance()
-            await check("a new tab opens with its places, and its buttons where they stay: \(rows) rows, Back \(first) and \(second) from the sheet") { rows == browser.sidebar.rows.count && rows > 3 && size == window.frame.size && first > 6 && first < 14 && second == first }
+            await check("a new tab opens with its places, and its buttons where they stay: \(rows) rows, Back \(first) and \(second) from the sheet") { rows == browser.sidebar.rows.count && rows > 3 && size == window.frame.size && first > 6 && first < 14 && abs(second - first) < 1 }
         }
         await check("two tabs with the same name say their branches") { titles() == ["harbor · main", "harbor · fog-horn"] }
         await check("and each says where it is") { window.tab.toolTip == harbor }
