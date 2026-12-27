@@ -190,10 +190,10 @@ extension SelfTest {
                 }
                 for (path, isDeep) in [(root + "/" + String(repeating: "single-sign-on-", count: 10), true), (root, false)] {
                     model.open(path)
-                    await check("\(name): the header has its names in its room, and the views stay three buttons\(isDeep ? ", also in a folder with a long name" : "")") {
+                    await check("\(name): the header has its names in its room, and the views stay four buttons\(isDeep ? ", also in a folder with a long name" : "")") {
                         guard model.phase == .ready, model.path == path, let parts = Optional(header.words.parts), let last = parts.last, let views = controls(window)["views"] as? NSSegmentedControl else { return false }
                         let end = header.convert(NSPoint(x: last.place.maxX, y: 0), to: nil).x
-                        return views.segmentCount == 3 && views.frame.width > 90 && end < views.convert(NSPoint.zero, to: nil).x && last.place.width >= 30 && parts.count <= (isDeep ? 2 : 1) && !header.button.isHidden
+                        return views.segmentCount == 4 && views.frame.width > 120 && end < views.convert(NSPoint.zero, to: nil).x && last.place.width >= 30 && parts.count <= (isDeep ? 2 : 1) && !header.button.isHidden
                     }
                 }
                 model.open(root, selecting: [long + ".txt"])

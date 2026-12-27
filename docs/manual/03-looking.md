@@ -37,10 +37,41 @@ To change a width, drag the line between two columns or the left edge of the pre
 
 Each tab remembers its own view.
 
+There is a fourth view, for what takes up the space: ⌘4, As Storage.
+
+## What takes up the space
+<!-- find: storage, disk full, disk space, free up space, size of folders, largest files, large files, clean up, caches, node_modules, how much, gigabytes, GB, disk usage, as storage -->
+
+Press ⌘4, As Storage, in any folder to see how much is in it, and what. For the whole disk, click your disk under Volumes in the sidebar first. FXer counts only when you ask for this view.
+
+- The bar at the top has a colour for each kind: photos and videos, apps, code, what tools made, and so on. Point at a part to read its name and size.
+- **Kinds**, on the left, lists the same with their sizes. Click one to see its largest things, wherever they are. Click it again to go back to all.
+- **Largest places**, on the right, lists the largest folders and files. Double-click a folder to look into it. ⌘[ goes back.
+
+Counting a whole disk takes a while. The numbers grow as it goes, and the bar at the bottom says when it is done. ⌘R, Refresh, counts again.
+
+New folders, pasting, renaming and the filter need the list: press ⌘2, As List.
+
+## Make room on the disk
+<!-- find: free up space, clean up, delete large files, disk full, caches, node_modules, made by tools, build folders -->
+
+Press ⌘4, As Storage, in your home folder or on the whole disk.
+
+1. Click **Made by tools**. These are build folders, packages and caches, and your tools make them again when they need them.
+2. Choose what can go, and click **Move to Trash**. ⌘Z brings it back.
+3. Empty the Trash. Only then the space is free.
+
+You can move other files to the Trash here too, with ⌘⌫. Space shows a preview first. To see a file among its neighbours, press ⌘↩, Show in Enclosing Folder.
+
+## Not looked into
+<!-- find: private data, containers, missing space, system data, full disk access, snapshots -->
+
+FXer doesn’t open the private data of other apps, because macOS would ask you about it again and again. For a whole disk, that room is in **Not looked into**, with what is in the Trash and what macOS keeps for itself. In a folder, FXer says how many folders it didn’t open.
+
 ## Sort the list
 <!-- find: order, sort by date, newest, size, kind, arrange -->
 
-In the list, click a title to sort by it, and click again to reverse the order. In every view, the same works from the keyboard, with Control and Command held down:
+In the list, click a title to sort by it, and click again to reverse the order. In the icons and columns too, the same works from the keyboard, with Control and Command held down:
 
 | Press | To sort by |
 | --- | --- |

@@ -17,6 +17,7 @@ extension NSTextField {
 /// The table of the kinds, and the one of the places.
 final class StorageTable: NSTableView {
     var onOpen: (() -> Void)?
+    var onQuickLook: (() -> Void)?
     /// Returns false when there was nothing to let go.
     var onCancel: (() -> Bool)?
     /// A click on the row that is chosen already lets go of it.
@@ -49,10 +50,21 @@ final class StorageTable: NSTableView {
         if letsGo { deselectAll(nil) }
     }
 
+    /// For what is chosen, so the row below the pointer is chosen first, as in the list.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard menu != nil else { return nil }
+        window?.makeFirstResponder(self)
+        let row = row(at: convert(event.locationInWindow, from: nil))
+        guard row >= 0, delegate?.tableView?(self, shouldSelectRow: row) != false else { deselectAll(nil); return menu }
+        if !selectedRowIndexes.contains(row) { selectRowIndexes([row], byExtendingSelection: false) }
+        return menu
+    }
+
     override func keyDown(with event: NSEvent) {
         guard event.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]) else { return super.keyDown(with: event) }
         switch event.charactersIgnoringModifiers {
         case "\r", "\u{3}": onOpen?()
+        case " " where onQuickLook != nil: onQuickLook?()
         case "\u{1b}" where onCancel?() == true: break
         default: super.keyDown(with: event)
         }

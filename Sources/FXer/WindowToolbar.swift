@@ -93,10 +93,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         return item
     }
 
-    /// For the name, beside the buttons, which always are as wide. With less than this left over, AppKit folds the three views into a menu.
+    /// For the name, beside the buttons, which always are as wide. With less than this left over, AppKit folds the four views into a menu.
     private func makeRoom() {
         let places = scene.places, start = places.isSidebarHidden ? 136 : places.splitView.arrangedSubviews[0].frame.maxX
-        scene.name.follow(places.splitView.bounds.width - start - 278)
+        scene.name.follow(places.splitView.bounds.width - start - 318)
     }
 
     private func titleTool() -> NSToolbarItem {
@@ -110,10 +110,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     }
 
     private func viewTool() -> NSToolbarItem {
-        let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
-        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns"], target: target, action: actions.pickView)
+        let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns"), (Theme.Icon.storage, "Storage")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
+        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns", "Storage"], target: target, action: actions.pickView)
         group.label = "View"
-        for (item, tip) in zip(group.subitems, ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)"]) { item.toolTip = tip }
+        for (item, tip) in zip(group.subitems, ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"]) { item.toolTip = tip }
         group.selectedIndex = FolderStyle.allCases.firstIndex(of: style)!
         viewPicker = group
         return group

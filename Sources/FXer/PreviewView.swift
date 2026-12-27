@@ -27,7 +27,7 @@ final class PreviewView: NSView {
     let notice = CutNotice()
     private var noticeHeight: NSLayoutConstraint!
     /// The file on show, for the notice's button.
-    private var shownPath: String?
+    private(set) var shownPath: String?
     let code = CodeView()
     let archive = ArchiveView()
     let prose = CodeTextView(usingTextLayoutManager: false)
@@ -172,8 +172,9 @@ final class PreviewView: NSView {
             title.toolTip = item.path
             fileComment.isHidden = true
             show(nil, nil)
-            let when = item.modified.formatted(.relative(presentation: .named))
-            return display(.message(item.kind, detail: "Changed \(when)", symbol: Theme.Icon.folder), keepsPlace: false)
+            // A row that isn't from a list tells it a moment later.
+            let when = item.modified == .distantPast ? "" : "Changed " + item.modified.formatted(.relative(presentation: .named))
+            return display(.message(item.kind, detail: when, symbol: Theme.Icon.folder), keepsPlace: false)
         }
         let answer = item.change?.answer
         if !isSame {

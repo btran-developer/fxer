@@ -17,6 +17,13 @@ Try these once with files that don't matter. Everything should also be undone by
       macOS or another app takes them.
 - [ ] Swipe through long lists and wide columns. Rows glide after ⌘Z and after a click on a column title.
 
+## The storage view
+
+- [ ] ⌘4 on the disk under Volumes. macOS asks nothing it didn't ask before. Compare the number above with Finder's.
+- [ ] Click Made by tools, choose something you can do without, Move to Trash, ⌘Z.
+- [ ] Empty the Trash, here and once in Finder. The words about the Trash at the bottom go away.
+- [ ] Click and press the arrow keys, Space, Escape and Tab. Go into a folder and back.
+
 ## New in 0.6.0
 
 - [ ] ⌘1: click, drag a frame around several, drag one onto a folder, click slowly twice on a name. Move the slider.

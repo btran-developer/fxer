@@ -31,6 +31,7 @@ extension SelfTest {
         func still() -> Bool { center.active.isEmpty }
 
         await storageView()
+        await storageInWindow(browser, root, bin)
 
         // Archives.
         write("ship/hull/keel.txt", "oak")

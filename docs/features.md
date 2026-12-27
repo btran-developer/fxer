@@ -32,6 +32,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Columns | Widths you set last until the tab is closed. The preview’s width is kept |
 | List | In a narrow window it leaves out the kind, then the size, then the date. They come back with the room |
 | Preview beside the list | Takes its share of the window until you drag its edge. That width lasts until the window is closed |
+| Storage | Lists the 200 largest places, and the 200 largest things of each kind. The rest is one number. What you move to the Trash takes up space until you empty it. That can free less than it says, because copies on a Mac often share their space, and each is counted in full. Private data of other apps is not opened. Counts nothing by itself: other changes show after a Refresh, ⌘R. New windows and tabs never begin with it |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
 | Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
 | Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone. Something added in the very last moment, or to a folder already in the Trash, goes too |
@@ -79,6 +80,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Icons | ⌘1. Pictures of your files. ⌘+ and ⌘- or the slider change their size: Larger Icons, Smaller Icons |
 | List | ⌘2. Name, date, size and kind |
 | Columns | ⌘3. Earlier folders shrink to strips, and the preview stays at the right |
+| Storage | ⌘4. What takes up the space in a folder or on a disk, by kind and by place. Move to Trash works there, and ⌘R, Refresh, counts again |
 | Column widths | Drag the line between columns or the edge of the preview. Double-click to fit |
 | Sort | Click a title, or ⌃⌘1 name, ⌃⌘2 date, ⌃⌘3 size, ⌃⌘4 kind |
 | Folders First | In the View menu. Keeps folders on top when you sort by date or size |

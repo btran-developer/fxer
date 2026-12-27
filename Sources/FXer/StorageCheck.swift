@@ -59,7 +59,7 @@ enum StorageCheck {
             case .counting: view.show(.sample(.counting))
             case .folder: view.show(.sample(.folder))
             case .empty: view.show(.sample(.empty))
-            case .guarded: view.show(.notCounted, at: "/Users/me/Library/Containers")
+            case .guarded: view.show(StorageCheck.guarded, at: "/Users/me/Library/Containers")
             case .missing: view.show(.failed(.notFound), at: "/Users/me/dev/gone")
             case .single: view.show(.sample(.single))
             case .unseen:
@@ -80,6 +80,8 @@ enum StorageCheck {
             window.contentView?.layoutSubtreeIfNeeded()
         }
     }
+
+    static let guarded = FolderState.notCounted("“Containers” holds other apps’ private data, and macOS would ask you about it again and again.")
 
     static func picture(_ state: State, width: CGFloat, height: CGFloat, choosing row: Int?) async -> NSView? {
         let page = Page(state, width: width, height: height)
@@ -179,7 +181,7 @@ extension SelfTest {
     private static func storageHands() async {
         let page = StorageCheck.Page(.disk), view = page.view, tidewatch = "/Users/me/dev/tidewatch/target"
         var opened: [String] = [], trashed: [[String]] = [], footers: [String] = []
-        view.onOpen = { opened.append($0.path) }
+        view.onOpen = { opened += view.selectedPaths }
         view.onTrash = { trashed.append($0) }
         view.onFooter = { footers.append($0) }
         func part(_ kind: StorageKind) -> NSPoint {
@@ -254,7 +256,7 @@ extension SelfTest {
         // Straight from rows that were chosen, which nobody sees any more.
         page.show(.tools)
         page.show(.guarded)
-        await check("storage: so does one that FXer never opens") { view.problem == .notCounted && view.selectedPaths.isEmpty && view.places.numberOfRows == 0 && view.kinds.numberOfRows == 0 }
+        await check("storage: so does one that FXer never opens") { view.problem == StorageCheck.guarded && view.selectedPaths.isEmpty && view.places.numberOfRows == 0 && view.kinds.numberOfRows == 0 }
         page.show(.disk)
         await check("storage: and it comes back from that") { view.problem == nil && !view.kindsScroll.isHidden && view.rows.count == 9 }
     }

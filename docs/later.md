@@ -60,3 +60,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** only while the Mac was very busy: 2 of 100 pictures with 0.11.1, 3 of 100 with the version after it, and none of 25 with either on a quiet Mac.
 - **How likely:** unknown for a person. In `scripts/pictures.sh` it shows as a CHANGED picture now and then: take that one again on a quiet Mac.
 - **Why it waits:** the cause isn't found. `ToolbarCheck` asks what the buttons do and not whether their symbols were drawn.
+
+## Rows of the storage view can't be dragged
+
+- **What happens:** in the list and the icons a file can be dragged to another folder, to the sidebar or to another app. In the storage view it can't.
+- **When:** somebody finds a large film there and wants it on another disk.
+- **How likely:** likely, now and then. Copy and paste work instead.
+- **Why it waits:** after a move the count has to follow, as it does with the Trash, and so far it only knows that way.

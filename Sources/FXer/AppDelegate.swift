@@ -243,7 +243,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func openTab(at path: String, beside window: NSWindow?, selecting names: Set<String> = []) {
-        let style = (window?.windowController as? BrowserWindowController)?.list.style ?? Settings.style
+        let style = (window?.windowController as? BrowserWindowController)?.list.style.inNewTab(else: Settings.style) ?? Settings.style
         guard let window else { openWindow(at: path, view: .init(selection: names)); return }
         let controller = add(BrowserWindowController(path: path, style: style, view: .init(selection: names)))
         guard let tab = controller.window else { return }

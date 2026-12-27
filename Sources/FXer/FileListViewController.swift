@@ -15,17 +15,20 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     var table: FileTableView { active.table }
     let tables: TableRows
     private let icons: IconsPlace
+    private let storage: StoragePlace
     private lazy var browser = ColumnBrowser(model, in: self)
     private let bars = FolderBars()
     private let message = FolderMessage()
     /// Whatever shows the rows now.
     private var seen: any RowsView { icons.isShown ? icons.grid : active }
     /// What has the keyboard when the files have it.
-    var keyboardView: NSView { seen.keyboardView }
+    var keyboardView: NSView { storage.isShown ? storage.view.keyboardView : seen.keyboardView }
     private var rows: [ListRow] { active.rows }
 
     var grid: IconGrid { icons.grid }
     var isGridShown: Bool { icons.isShown }
+    /// Nil while it doesn't show.
+    var storageView: StorageView? { storage.isShown ? storage.view : nil }
     var columns: ColumnsView { browser.view }
     var columnPreview: PreviewView { browser.preview }
     var projectBar: ProjectBar { bars.project }
@@ -39,6 +42,9 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     private var isAlwaysList: Bool { model.changes != nil || model.search != nil }
     var showsColumns: Bool { style == .columns && !isAlwaysList }
     var showsIcons: Bool { style == .icons && !isAlwaysList }
+    var showsStorage: Bool { style == .storage && !isAlwaysList }
+    /// What takes up the space, made when somebody first asks for it.
+    var onStorage: ((StorageView) -> Void)?
     /// The keys and clicks of every table lead to the same actions.
     var configure: ((FileTableView) -> Void)? { didSet { configure?(whole.table) } }
     /// Whether a file is already shown beside the list.
@@ -75,6 +81,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         active = whole
         tables = TableRows(model, whole: whole)
         icons = IconsPlace(model, over: whole, drops: tables.drops)
+        storage = StoragePlace(model)
         super.init(nibName: nil, bundle: nil)
         model.delegate = self
     }
@@ -82,7 +89,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    var selectedItems: [FileItem] { active.selectedItems }
+    /// What every action works on. With the storage view there are no rows behind it, so that nothing hidden can be meant.
+    var selectedItems: [FileItem] { storage.isShown ? storage.selectedItems : active.selectedItems }
     private var panes: [Pane] { [whole] + browser.panes }
 
     // MARK: Views
@@ -149,11 +157,10 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
             if table.selectedRow < 0 { active.selectFirst() }
         }
 
+        storage.onMake = { [weak self] in self?.setUp($0) }
+        storage.onSelect = { [weak self] in self?.storageSelected() }
         message.onShowHidden = { [weak self] in self?.onShowHidden?() }
-        message.onGoToNearest = { [weak self] in
-            guard let model = self?.model else { return }
-            model.open(PathTools.nearestExistingFolder(to: model.path))
-        }
+        message.onGoToNearest = { [weak self] in self?.goToNearest() }
         message.onRetry = { [weak self] in self?.model.refresh() }
         message.onWiden = { [weak self] in
             guard let self else { return }
@@ -176,6 +183,35 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         configure?(table)
     }
 
+    private func goToNearest() { model.open(PathTools.nearestExistingFolder(to: model.path)) }
+
+    /// Where the columns are, and never both.
+    private func setUp(_ made: StorageView) {
+        made.onFooter = { [weak self] _ in self?.updateCounts() }
+        made.onRetry = { [weak self] in self?.countAgain(); self?.model.refresh() }
+        made.onGoToNearest = { [weak self] in self?.goToNearest() }
+        onStorage?(made)
+        made.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(made, positioned: .above, relativeTo: columns)
+        NSLayoutConstraint.activate([
+            made.topAnchor.constraint(equalTo: bars.view.bottomAnchor), made.bottomAnchor.constraint(equalTo: progress.topAnchor),
+            made.leadingAnchor.constraint(equalTo: view.leadingAnchor), made.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        view.layoutSubtreeIfNeeded()
+    }
+
+    private func storageSelected() {
+        // Rows come from anywhere below, so the way to the one that is chosen is worth saying.
+        let one = selectedItems.count == 1 ? selectedItems[0] : nil
+        pathBar.show(path: one.flatMap { $0.isFolder ? $0.path : PathTools.parent(of: $0.path) } ?? model.path)
+        updateCounts()
+        selectionChanged()
+    }
+
+    /// Only somebody who asks gets a new count.
+    func countAgain() { storage.countAgain() }
+    var isCounting: Bool { storage.isCounting }
+
     /// The folded row opens with a single click, anywhere on it.
     @objc private func clicked() {
         guard table.clickedRow >= 0, table.clickedRow < rows.count, case .quiet = rows[table.clickedRow] else { return }
@@ -190,11 +226,13 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     func stop() {
         bars.stop()
         browser.stop()
+        storage.stop()
     }
 
     // MARK: Filtering
 
     func beginFilter() {
+        guard !storage.isShown else { return }
         if filterBar.isHidden { showFilterBar(true) }
         view.window?.makeFirstResponder(filterBar.field)
     }
@@ -244,7 +282,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     // MARK: Model changes
 
     func currentViewState() -> NavigationHistory.ViewState {
-        .init(selection: Set(selectedItems.map(\.key)), scrollOffset: seen.scroll.contentView.bounds.minY)
+        if storage.isShown { return .init(selection: storage.names) }
+        return         .init(selection: Set(selectedItems.map(\.key)), scrollOffset: seen.scroll.contentView.bounds.minY)
     }
 
     func locationDidChange() {
@@ -252,6 +291,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         whole.isQuietExpanded = false
         whole.path = model.path
         if showsColumns { browser.arrange() } else { showWhole() }
+        storage.arrive()
         pathBar.show(path: model.path)
         keyboardView.setAccessibilityLabel("Files in \(PathTools.name(of: model.path))")
         onLocationChange?()
@@ -266,7 +306,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
             }
             renaming?.endEditing(nil)
         }
-        if showsColumns != active.isColumn || showsIcons != icons.isShown { switchView() }
+        if isOtherView { switchView() }
+        if storage.isShown { return contentDidChangeBehindStorage(change) }
         let isAhead = active.isAhead
         switch change {
         case .slow:
@@ -332,6 +373,22 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         }
     }
 
+    /// The list has no rows then, or a hidden one could be what an action finds selected.
+    private func contentDidChangeBehindStorage(_ change: BrowserModel.Change) {
+        active.show([], selecting: [])
+        // Whoever ended a list of changes ended its filter, too.
+        if !filterBar.isHidden { showFilterBar(false) }
+        updateBars()
+        clearMessage()
+        if case .slow = change { return }
+        storage.folderWasRead()
+        updateCounts()
+        guard case .arrived = change else { return }
+        selectionChanged()
+        onSettled?()
+        onArrival?()
+    }
+
     #if DEBUG || FXER_TOOLS
     func selectForTest(_ key: String) {
         if let row = rows.firstIndex(where: { $0.key == key }) { table.selectRowIndexes([row], byExtendingSelection: false) }
@@ -360,12 +417,12 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         refresh()
     }
 
-    private func refresh() { showsColumns ? browser.panes.forEach { $0.refresh() } : icons.isShown ? icons.grid.refresh() : whole.refresh() }
+    private func refresh() { if storage.isShown { return }; showsColumns ? browser.panes.forEach { $0.refresh() } : icons.isShown ? icons.grid.refresh() : whole.refresh() }
 
     @objc private func cutDidChange() { refresh() }
 
     @objc private func sizesDidChange() {
-        for pane in panes where !pane.quiet.isEmpty {
+        for pane in panes where !pane.quiet.isEmpty && !storage.isShown {
             if pane === whole, icons.isShown { icons.grid.refresh() } else { tables.showSizes(in: pane) }
         }
     }
@@ -398,7 +455,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     // MARK: Renaming
 
     func beginRename() {
-        guard renaming == nil, selectedItems.count == 1, let item = selectedItems.first else { return }
+        guard renaming == nil, !storage.isShown, selectedItems.count == 1, let item = selectedItems.first else { return }
         table.scrollRowToVisible(table.selectedRow)
         guard let cell = seen.renaming(ofRow: table.selectedRow) else { return }
         renaming = cell
@@ -442,6 +499,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     }
 
     private func updateCounts() {
+        if storage.isShown { return pathBar.show(counts: storage.view.footer) }
         guard model.phase == .ready else { return pathBar.show(counts: "") }
         let selected = selectedItems.count
         // Rows, when some are selected: a file can have several, and each can be selected.
@@ -481,16 +539,31 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
 
     func sort(by column: ItemOrder.Column) { tables.sort(by: column) }
 
-    // MARK: List, columns or icons
+    // MARK: List, columns, icons or storage
+
+    private var isOtherView: Bool { showsColumns != active.isColumn || showsIcons != icons.isShown || showsStorage != storage.isShown }
 
     func setStyle(_ wanted: FolderStyle) {
-        guard wanted != style else { return }
+        guard wanted != style || wanted == .storage && !showsStorage else { return }
+        let selection = storage.isShown ? storage.names : active.selectedKeys
         style = wanted
-        Settings.style = wanted
+        // New windows begin with rows, and never with a count.
+        if wanted != .storage { Settings.style = wanted }
+        // What is found or changed is a list, and whoever asks for this one wants to see it.
+        if wanted == .storage {
+            storage.forgetOld()
+            while endFilter() {}
+        }
         pathBar.showsSize = showsIcons
-        guard showsColumns != active.isColumn || showsIcons != icons.isShown, model.phase != .loading else { return }
-        let selection = active.selectedKeys
+        guard isOtherView, model.phase != .loading else { return }
         switchView()
+        if storage.isShown {
+            active.show([], selecting: [])
+            storage.choose(selection)
+            updateCounts()
+            return selectionChanged()
+        }
+        pathBar.show(path: model.path)
         if model.quiet.contains(where: { selection.contains($0.key) }) { active.isQuietExpanded = true }
         active.show(makeRows(active), selecting: selection)
         active.scrollToSelection()
@@ -506,7 +579,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         if showsColumns { browser.arrange() } else { showWhole() }
         if active !== old {
             active.isAhead = false
-            active.show(old.rows, selecting: old.selectedKeys)
+            active.show(storage.isShown ? [] : old.rows, selecting: storage.isShown ? [] : old.selectedKeys)
         }
     }
 
@@ -515,7 +588,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         let hadFocus = hasFocus
         columns.isHidden = true
         icons.show(showsIcons)
-        whole.isHidden = icons.isShown
+        storage.show(showsStorage)
+        whole.isHidden = icons.isShown || storage.isShown
         pathBar.showsSize = icons.isShown
         active = whole
         whole.path = model.path
@@ -528,6 +602,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     func makeRoomForColumns() {
         columns.isHidden = false
         icons.show(false)
+        storage.show(false)
         whole.isHidden = true
         pathBar.showsSize = false
     }
@@ -537,10 +612,11 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     func showNextNow() { browser.showNextNow() }
 
     /// The files have the keyboard, and not the sidebar or a bar.
-    var hasKeyboard: Bool { view.window?.firstResponder === keyboardView }
+    var hasKeyboard: Bool { storage.isShown ? storage.view.hasKeyboard : view.window?.firstResponder === keyboardView }
 
     /// The same, in whichever column.
     var hasFocus: Bool {
+        if storage.isShown { return storage.view.hasKeyboard }
         guard let first = view.window?.firstResponder as? NSView else { return false }
         return icons.isShown && first === icons.grid || panes.contains { first === $0.table }
     }

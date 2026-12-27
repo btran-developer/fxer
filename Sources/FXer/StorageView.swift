@@ -7,14 +7,16 @@ import UniformTypeIdentifiers
 ///
 /// It shows a `StorageCount` and says what somebody does with it. It counts nothing, changes no file, and knows neither the window nor the list.
 final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
-    /// Double-click or Return on a place.
-    var onOpen: ((StorageCount.Row) -> Void)?
+    /// Double-click or Return on what is chosen.
+    var onOpen: (() -> Void)?
     /// Other rows are chosen, or none.
     var onSelect: (() -> Void)?
     /// The button beside Made by tools, with the full paths of the chosen rows.
     var onTrash: (([String]) -> Void)?
     /// Other words for the bar at the bottom.
     var onFooter: ((String) -> Void)?
+    /// Escape, before anything here is let go of. False when it meant nothing.
+    var onEscape: (() -> Bool)?
     var onRetry: (() -> Void)?
     var onGoToNearest: (() -> Void)?
 
@@ -72,8 +74,8 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         kinds.clickLetsGo = true
         kinds.onOpen = { [weak self] in if let self { window?.makeFirstResponder(places) } }
         places.allowsMultipleSelection = true
-        places.onOpen = { [weak self] in if let self, let row = chosen.first, chosen.count == 1 { onOpen?(row) } }
-        for table in [kinds, places] { table.onCancel = { [weak self] in self?.letGo() == true } }
+        places.onOpen = { [weak self] in if let self, !chosen.isEmpty { onOpen?() } }
+        for table in [kinds, places] { table.onCancel = { [weak self] in self?.onEscape?() == true || self?.letGo() == true } }
         bar.onPick = { [weak self] in if let self { choose($0 == kind ? nil : $0) } }
         for view in [number, detail, bar, line, between, kindsTitle, placesTitle, sentence, trash, kindsScroll, placesScroll] { addSubview(view) }
         write()
@@ -92,14 +94,17 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     // MARK: What it shows
 
     /// Again for every new state of the count. Chosen rows stay chosen, by their paths.
-    func show(_ new: StorageCount) {
+    /// - Parameter ended: when it was counted, if that isn't now.
+    func show(_ new: StorageCount, at ended: Date? = nil) {
         let isElsewhere = new.root != count?.root
         // After a new count of the same place, too, the order is worked out afresh.
         let keepsOrder = !isElsewhere && (count?.isFinished == false || new.inTrash != count?.inTrash)
+        // What Undo brought back belongs where it was, and not at the end.
+        let isBack = count?.isFinished == true && new.inTrash < (count?.inTrash ?? 0)
         if isElsewhere { kind = nil }
-        if new.isFinished, isElsewhere || count?.isFinished != true { countedAt = .now; watchTheClock() }
+        if new.isFinished, isElsewhere || count?.isFinished != true { countedAt = ended ?? .now; watchTheClock() }
         (count, problem) = (new, new.isFinished && new.counted == 0 && new.disk == nil ? .noStorage : nil)
-        write(keepsOrder: keepsOrder, isElsewhere: isElsewhere)
+        write(keepsOrder: keepsOrder && !isBack, isElsewhere: isElsewhere)
     }
 
     /// In place of everything else, when the place can't be counted.
@@ -243,7 +248,8 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         message?.removeFromSuperview()
         message = nil
         let isOver = problem != nil
-        for view in [number, detail, bar, line, between, kindsTitle, placesTitle, kindsScroll, placesScroll] { view.isHidden = isOver }
+        // The places stay, without a row: they have the keyboard, and hidden they would lose it.
+        for view in [number, detail, bar, line, between, kindsTitle, placesTitle, kindsScroll] { view.isHidden = isOver }
         guard let problem, let root = count?.root else { return }
         let hosted = NSHostingView(rootView: FolderStateView(state: problem, folderName: PathTools.name(of: root), showHidden: {}, goToNearest: { [weak self] in self?.onGoToNearest?() }, retry: { [weak self] in self?.onRetry?() }, widen: {}))
         hosted.safeAreaRegions = []

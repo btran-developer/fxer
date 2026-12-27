@@ -39,6 +39,8 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Sources/FXCore/Storage`: what takes up the room, by `design/storage/README.md`. `StorageCounter` counts with `StorageFolder` (`getattrlistbulk`), `StorageRules` says the kind on the way down, `StoragePlaces` has every place known by its path
   and the one list of what is never opened. `StorageCount` is the result, which a view only shows; it also follows Move to Trash without a new count. `StorageLayout` (tested) says what gives way in a narrow window.
 - `StorageView` in the app shows a count: `StorageBar`, `StorageRows`. It counts nothing and says by closures what somebody does. `StorageCheck` has its pictures (`FXer --storage out.png --state tools`) and checks (`--storage-check`), with made-up counts.
+- `StoragePlace` is its turn in the window (⌘4): it counts, keeps the counts of where a tab has been, and follows the ledger of Undo. `Storing` has the window's actions. While it shows, the list behind it has no rows, so that no action can reach a hidden selection: always ask `list.selectedItems`.
+  It is never what a window, tab or restored session begins with. `SelfTestStorage` checks it in a window. With `Settings.isEphemeral` it never counts the real home or a folder around it.
 - `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
   `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
@@ -54,7 +56,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
-  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
+  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `FileListViewController` only says when each part has its turn. The parts don't know it: `TableRows` answers all tables (cells, sorting, dragging), `IconsPlace` has the icons, `ColumnBrowser` which columns there are
   and the way between them, `FolderBars` the bars above, `FolderMessage` what an empty folder says. What a pane's rows are and how they are marked is in `PaneRows`.
@@ -81,7 +83,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `StorageCheck.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
