@@ -120,6 +120,8 @@ extension SelfTest {
         browser.goForward(nil)
         await check("as storage: forward, too") { isCounted(home + "/harbor") && list.selectedItems.map(\.path) == [home + "/harbor/src"] }
         await go(home + "/tide")
+        list.storage.take(.nothing(at: home), UUID())
+        await check("as storage: what is still on its way from a count that was left is not shown") { isCounted(home + "/tide") && view()?.count?.root == home + "/tide" }
         browser.goUp(nil)
         await check("as storage: going up chooses the folder it came from") { isCounted(home) && list.selectedItems.map(\.path) == [home + "/tide"] }
         write("gull.txt", 300)

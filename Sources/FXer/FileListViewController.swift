@@ -15,7 +15,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     var table: FileTableView { active.table }
     let tables: TableRows
     private let icons: IconsPlace
-    private let storage: StoragePlace
+    let storage: StoragePlace
     private lazy var browser = ColumnBrowser(model, in: self)
     private let bars = FolderBars()
     private let message = FolderMessage()

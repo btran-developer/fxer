@@ -227,6 +227,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts
   in the app's own tips. → **Do:** compare the name together with the shortcut (`docs/commands.txt`), and let a test fail for each new thing until the manual or a list with a reason names it. (`ManualSyncTests`)
 
+- **Faults put in on purpose hide each other when they are tried together.** 28 of them in five groups all looked noticed; three of a group had no failing
+  check of their own, and one was a real guard that nothing tested. → **Do:** group them to save time, but name the check that belongs to each, and try
+  alone what has none. (`SelfTestStorage`, a late count)
+
 ## Working with the person
 
 - Words of our own for a known thing aren't understood: "seen" and "put back" had to be explained after a whole tour, "keep" and "discard" are known from

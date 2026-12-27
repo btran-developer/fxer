@@ -199,7 +199,7 @@ final class StoragePlace: NSObject {
     }
 
     /// - Parameter id: which count it is from. One that was left can still have something on its way.
-    private func take(_ count: StorageCount, _ id: UUID) {
+    func take(_ count: StorageCount, _ id: UUID) {
         guard isShown, here?.id == id, here?.ended == nil else { return }
         here?.count = count
         here?.trashed = [:]
