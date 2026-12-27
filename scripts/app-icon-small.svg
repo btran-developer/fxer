@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FXer app icon" width="824" height="824" viewBox="0 0 824 824">
+<!-- Only the face, for 16 points at 2x, where the whole fox runs together. -->
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a82c2"/><stop offset="1" stop-color="#a5d4f0"/></linearGradient>
+<clipPath id="pl">
+<rect width="824" height="824" rx="194"/></clipPath></defs>
+<g clip-path="url(#pl)">
+<rect width="824" height="824" fill="url(#bg)"/>
+<g transform="translate(412 34) scale(1.24) translate(-412 0)">
+<path d="M202 316L166 118Q160 74 200 92L384 206z" fill="#ee8434" stroke="#ee8434" stroke-width="20" stroke-linejoin="round"/>
+<path d="M224 236L204 144Q202 130 216 137L318 194z" fill="#5b2f22" stroke="#5b2f22" stroke-width="12" stroke-linejoin="round"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M202 316L166 118Q160 74 200 92L384 206z" fill="#ee8434" stroke="#ee8434" stroke-width="20" stroke-linejoin="round"/>
+<path d="M224 236L204 144Q202 130 216 137L318 194z" fill="#5b2f22" stroke="#5b2f22" stroke-width="12" stroke-linejoin="round"/></g>
+<clipPath id="fh">
+<path d="M412 186C296 186 196 238 172 352C164 402 214 440 268 474C322 510 366 552 412 552S502 510 556 474C610 440 660 402 652 352C628 238 528 186 412 186z"/></clipPath>
+<path d="M412 186C296 186 196 238 172 352C164 402 214 440 268 474C322 510 366 552 412 552S502 510 556 474C610 440 660 402 652 352C628 238 528 186 412 186z" fill="#ee8434"/>
+<g clip-path="url(#fh)">
+<path d="M150 372C230 346 318 366 350 424C368 456 388 462 412 462V570H150z" fill="#fff8ee"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M150 372C230 346 318 366 350 424C368 456 388 462 412 462V570H150z" fill="#fff8ee"/></g></g>
+<circle cx="304" cy="352" r="46" fill="#12161b"/>
+<circle cx="318.7" cy="337.3" r="14.7" fill="#fff"/>
+<circle cx="520" cy="352" r="46" fill="#12161b"/>
+<circle cx="534.7" cy="337.3" r="14.7" fill="#fff"/>
+<path d="M352 448q0-28 60-28t60 28q0 44-60 58q-60-14-60-58z" fill="#12161b"/></g>
+</g>
+</svg>
