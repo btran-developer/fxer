@@ -7,7 +7,7 @@ import Vision
 /// What Settings says and saves, in windows that are never shown.
 extension SelfTest {
     /// A part of Settings, whose words are read from its picture, because SwiftUI tells them to nobody else here.
-    private final class Page {
+    final class Page {
         let host: NSView, window: NSWindow
 
         init(_ part: some View) {
@@ -37,13 +37,18 @@ extension SelfTest {
                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return "" }
             bitmap.size = host.bounds.size
             host.cacheDisplay(in: host.bounds, to: bitmap)
+            guard let drawn = bitmap.cgImage else { return "" }
+            // The same picture is read rightly or wrongly by how much room is around it, so it is read three times: what is there is in one of them, and what isn't is in none.
+            return [0, 30, 60].map { read(drawn, size, margin: $0) }.joined(separator: " | ")
+        }
+
+        private func read(_ drawn: CGImage, _ size: NSSize, margin: Int) -> String {
             // On paper of its own: with nothing behind it, black words were lost.
-            guard let drawn = bitmap.cgImage, let paper = CGContext(data: nil, width: drawn.width, height: drawn.height, bitsPerComponent: 8, bytesPerRow: 0,
-                                                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return "" }
-            let place = CGRect(origin: .zero, size: size)
+            guard let paper = CGContext(data: nil, width: drawn.width + 2 * margin, height: drawn.height + 2 * margin, bitsPerComponent: 8, bytesPerRow: 0,
+                                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return "" }
             paper.setFillColor(.white)
-            paper.fill(place)
-            paper.draw(drawn, in: place)
+            paper.fill(CGRect(x: 0, y: 0, width: paper.width, height: paper.height))
+            paper.draw(drawn, in: CGRect(origin: CGPoint(x: margin, y: margin), size: size))
             guard let picture = paper.makeImage() else { return "" }
             let request = VNRecognizeTextRequest()
             try? VNImageRequestHandler(cgImage: picture).perform([request])
@@ -71,7 +76,7 @@ extension SelfTest {
             buttons.map(\.theme) == WindowTheme.allCases && buttons.allSatisfy { $0.superview === buttons[0].superview && $0.accessibilityRole() == .radioButton && $0.accessibilityLabel() == $0.theme.title }
         }
         for theme in [WindowTheme.dusk, .door, .rain, .door] {
-            buttons.first { $0.theme == theme }?.performClick(nil)
+            click(buttons.first { $0.theme == theme })
             await pause()
             let words = page.said()
             await check("theme: a click chooses \(theme), and the line below Scenery is about it: \(words)") {
@@ -98,8 +103,8 @@ extension SelfTest {
         await pause()
         guard let control = page.controls(NSSegmentedControl.self).first else { _ = await check("scenery: there is a choice") { false }; return }
         for (index, scenery) in [(2, Scenery.off), (0, .full), (1, .soft), (2, .off), (1, .soft), (0, .full)] {
-            control.selectedSegment = index
-            control.sendAction(control.action, to: control.target)
+            // The three are equally wide.
+            click(at: control.convert(NSPoint(x: control.bounds.width * (CGFloat(index) + 0.5) / 3, y: control.bounds.midY), to: nil), in: page.window)
             await pause()
             let words = page.said()
             await check("scenery: \(scenery) is chosen, and it says: \(words)") { Settings.scenery == scenery && words.contains(scenery.words(in: Settings.theme).dropLast()) && !words.contains("Not showing") && !words.contains("for now") }

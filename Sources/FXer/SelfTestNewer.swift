@@ -329,6 +329,7 @@ extension SelfTest {
         if browser.window?.isVisible != true {
             await toolbars(browser, work)
             await settings(browser)
+            await clicks(browser, work + "/clicks")
         }
         // Last, because closing its tab brings a hidden window up, as far as AppKit knows.
         await header(browser, work + "/header")

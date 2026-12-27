@@ -8,7 +8,7 @@ import Testing
     struct Source {
         let name: String, isCore: Bool, lines: [String]
         /// Checks of the app itself, which are not in a release.
-        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded"].contains(name) }
+        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded", "ClickCheck"].contains(name) }
     }
 
     static let sources: [Source] = {
@@ -86,6 +86,12 @@ import Testing
 
     @Test func coloursAndFontsLiveInTheTheme() throws {
         #expect(try Self.breaches(#"NSColor\((red|srgbRed|white|calibrated|device|display|hue)|Color\(red:|[sS]ystemFont\(|\.system\(size:"#, in: app, allowed: ["Theme"]) == [])
+    }
+
+    /// AppKit takes a click on these only where it would draw its own box and title. One that draws itself needs a cell of its own, as `ThemeButton` has.
+    @Test func noPictureIsAPlainRadioButton() throws {
+        #expect(try Self.breaches(#"setButtonType\(\.(radio|switch)\)"#, in: app, allowed: ["ThemePicker"]) == [])
+        #expect(try Self.sources.first { $0.name == "ThemePicker" }?.lines.contains { try $0.contains(Regex("override class var cellClass")) } == true)
     }
 
     @Test func nothingMayCrashOnPurpose() throws {

@@ -85,6 +85,14 @@ final class ThemeButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    /// AppKit takes a click on a radio button only where it would draw its own ring and title: a strip in the middle of the picture, as long as the name.
+    private final class Whole: NSButtonCell {
+        override func hitTest(for event: NSEvent, in cellFrame: NSRect, of controlView: NSView) -> NSCell.HitResult {
+            cellFrame.contains(controlView.convert(event.locationInWindow, from: nil)) ? [.contentArea, .trackableArea] : []
+        }
+    }
+    override class var cellClass: AnyClass? { get { Whole.self } set {} }
+
     override var isFlipped: Bool { true }
     override var state: NSControl.StateValue { didSet { needsDisplay = true } }
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); load() }
