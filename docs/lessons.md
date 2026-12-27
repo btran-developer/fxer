@@ -168,6 +168,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Just reading a file that is only in iCloud downloads it. → **Do:** check `SF_DATALESS` and set the thread's I/O policy, as `Disk` and `SmallFile` do.
 - Looking into Documents, Desktop or Downloads makes macOS ask for permission. → **Do:** leave them out where nobody asked, as `TreeWalker` does.
 - Swift joins an accent with the character before it, also a slash or a space. → **Do:** cut paths and git's output by bytes. (`PathTools`, `GitStatus`)
+- `/` and `/System/Volumes/Data` give the same `st_dev`, so staying on one disk by that number counts the startup disk's files twice. → **Do:** leave `/System/Volumes` out by name. (`StoragePlaces`)
+- `du` and `fts` without changing folders give up on paths beyond 1,024 bytes, and their sum is then too small. → **Do:** walk them in pieces with `openat`. (`StorageFolder`)
 - Disk events carry real paths: `/private/tmp`, never `/tmp`. → **Do:** compare by `PathTools.realPath`. (`FolderWatcher`, `Worktree`)
 
 ## Shell scripts and other programs
@@ -177,6 +179,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - `tar` gets names with accents wrong without a UTF-8 `LC_ALL`. (`ToolRun`)
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
+- `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
 
 ## Building and testing
 

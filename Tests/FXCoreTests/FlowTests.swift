@@ -215,7 +215,7 @@ import Testing
                     "uploadpack.packObjectsHook", "gpg.ssh.program", "gpg.x509.program", "sequence.editor", "interactive.diffFilter"] {
             try git(temp.path, "config", key, trap)
         }
-        for alias in ["ls-files", "log", "rev-parse", "symbolic-ref", "remote", "config"] { try git(temp.path, "config", "alias.\(alias)", "!\(trap)") }
+        for alias in ["ls-files", "check-ignore", "log", "rev-parse", "symbolic-ref", "remote", "config"] { try git(temp.path, "config", "alias.\(alias)", "!\(trap)") }
         try git(temp.path, "config", "core.hooksPath", outside.path + "/hooks")
         try git(temp.path, "config", "log.showSignature", "true")
         try git(temp.path, "config", "remote.evil.url", "ext::\(trap)")
@@ -237,6 +237,8 @@ import Testing
         _ = GitHubLink.make(for: temp.path, isFolder: true)
         _ = Git(in: temp.path).run(["ls-files", "--others", "--exclude-standard"])
         #expect(LastCommit.of("src dir/ä #1?.txt", in: temp.path) != nil && LastCommit.of("", in: temp.path) != nil)
+        try temp.folder("src dir/build")
+        #expect(StorageRepository(root: temp.path).status(ignoring: ["src dir/build"])?.isIgnored("src dir/build") == false)
         try outside.file("copy", bytes: 3)
         #expect(Diff.load(from: outside.path + "/copy", to: temp.path + "/src dir/ä #1?.txt") != nil)
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")

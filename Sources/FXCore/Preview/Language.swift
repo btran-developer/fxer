@@ -108,6 +108,8 @@ public struct Language: Sendable, Equatable {
     private static let xml = Language(name: "XML", block: ("<!--", "-->"), isMarkup: true)
     static let markdown = Language(name: "Markdown", quotes: [Quote(open: "`", close: "`", escapes: false)])
 
+    static var extensions: some Sequence<String> { byExtension.keys }
+
     private static let byExtension: [String: Language] = {
         var table: [String: Language] = [:]
         for (language, extensions) in [

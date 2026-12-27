@@ -36,6 +36,8 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
   `TreeCopy` copies to a temporary name, `Disk` holds the system calls, `Trash` is swappable for tests.
   `Compression` and `Extraction` run macOS's `tar` through `ToolRun`; `ArchiveFormat` recognises an archive by its bytes.
 - `Sources/FXCore/Info`: what Get Info shows: `ItemInfo` (at once), `FolderContents` (counted), `Checksum` (on request). `Preview/Thumbnails` is for the icon view.
+- `Sources/FXCore/Storage`: what takes up the room, by `design/storage/README.md`. `StorageCounter` counts with `StorageFolder` (`getattrlistbulk`), `StorageRules` says the kind on the way down, `StoragePlaces` has every place known by its path
+  and the one list of what is never opened. `StorageCount` is the result, which a view only shows; it also follows Move to Trash without a new count. Nothing in the app uses it yet.
 - `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
   `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).

@@ -15,21 +15,33 @@ The pictures are the target for the looks. Their names and sizes are made up.
 
 1. **macOS:** the sealed system volume, and `/System` and `/private/var` as far as they can be read.
 2. **Made by tools:** what `QuietFolders` finds, with the evidence it asks for, never by the name alone. Also known caches in the home folder: each folder in `Library/Caches`, `Library/Developer/Xcode/DerivedData`, `.npm`, `.cargo/registry`, `.m2/repository`, `.gradle/caches`, `.bun/install/cache`, `go/pkg/mod` and the like. Only what is made or fetched again by itself: no toolchains (`.rustup`, `.nvm`), no settings.
+   In a repository git has the last word, as elsewhere: a folder with tracked files is never offered, and neither is any while git can't say.
 3. **Virtual machines:** `Library/Developer/CoreSimulator`, `.colima`, `.lima`, `.docker` and disk files such as `.qcow2`, `.vmdk`, `.utm`.
-4. **Apps:** `.app` packages, `/Applications`, `Library/Application Support`.
-5. **Photos and videos**, 6. **Documents:** by the file's extension.
-7. **Code:** by extension, and whatever else is in a project, with its `.git`.
+4. **Apps:** `.app` packages, `/Applications`, `Library/Application Support`. Also programs that tools installed: `/opt/homebrew`, `.rustup`, `.nvm` and the like. Many of these are repositories, and would pass for the person's own code.
+5. **Photos and videos**, 6. **Documents:** by the file's extension. `.ts` is TypeScript, not video. Music, archives and disk images have no kind of their own.
+7. **Code:** by extension, and whatever else is in a project, with its `.git`. The home folder is no project, and Downloads, Documents and the like only with a repository in them: a stray `package.json` makes none.
 8. **Everything else.**
 
-**Not looked into** is only for a disk: used, less everything counted. It holds other apps' private data, snapshots and what macOS keeps for itself. Chosen, it says that in one sentence. It is never below zero.
+**Not looked into** is only for a disk: used, less everything counted. It holds other apps' private data, snapshots and what macOS keeps for itself. Chosen, it says that in one sentence. It is never below zero. While it counts there is no such row, because until then most of it is only not counted yet.
+
+## What a row is
+
+- **A place:** what is directly in the folder. For the startup disk what is in the home folder stands beside `Applications` and the others, instead of `Users`.
+- **A thing of a kind:** the largest whole that tools, an app or macOS would know: one `node_modules`, one folder in `Library/Caches` (not all of `Caches`, as the picture has it), one `.app`, one package, one `.git`; otherwise a single file.
+  A folder of an app shows only its own part, while `sizes` has everything that goes with it into the Trash.
+- Each list keeps its 200 largest rows. The rest is a number. What takes no room has no row.
 
 ## Counting
 
 - `getattrlistbulk`, a few folders at a time, cancellable, off the main thread. Room on the disk, not the length of the file. A file with several names counts once. Links are not followed, other disks not entered, nothing fetched from iCloud. A package counts as one thing.
+  A file with several names belongs to the first by its path, so that two counts agree.
 - The startup disk is two volumes joined by firmlinks. Count each file once, and show paths as people know them (`/Users`, not `/System/Volumes/Data/Users`).
-- **Never open what makes macOS ask a question again and again:** `Library/Containers` and `Library/Group Containers` ask after every launch. These and other guarded places (Mail, Messages, Safari, the Trash, the inside of a Photos library when it is refused) are left out by a list in one place, and are in Not looked into. FXer doesn't ask for Full Disk Access.
-- Copies that share their room (clones) can count more than once. FXer's own copies for Review Changes are clones, so they are left out of the sum. Goes into the limits of `features.md`.
+  Both volumes give the same disk number, so comparing that is not enough: `/System/Volumes` is left out by name.
+- **Used** is the disk's room less what is free, for all volumes of the startup disk. Another volume shows only its own, though it may share its room. Free is without what macOS could still clear away, so Finder may say more.
+- **Never open what makes macOS ask a question again and again:** `Library/Containers` and `Library/Group Containers` ask after every launch. These and other guarded places (Mail, Messages, Safari, the Trash, the inside of a Photos library when it is refused) are left out by a list in one place (`StoragePlaces`), and are in Not looked into. Opened on one of them, or inside, the view says that it doesn't look there. In a folder there is no Not looked into, so say how many folders were not opened. FXer doesn't ask for Full Disk Access.
+- Copies that share their room (clones) can count more than once. FXer's own copies for Review Changes are clones, so they are left out of the sum. For the same reason, and because of files with several names, emptying the Trash can free less than the footer says: `freesLess` knows of the names, nothing knows of the clones, so write “up to”. Goes into the limits of `features.md`.
 - Shows what it has while it counts, without rows jumping under the pointer. The footer says "Counting…", then "Counted just now". ⌘R counts again. Nothing is counted before somebody opens the view: a restored window comes back as a list, and FXer never counts by itself.
+- After Move to Trash and Undo the numbers change without a new count. On a disk the room is then in Not looked into, where the Trash is, until it is emptied. A row that is gone from the list needs ⌘R, and so does a folder that was only known by the `package.json` that went.
 
 ## Colours
 
