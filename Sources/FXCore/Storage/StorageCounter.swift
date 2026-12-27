@@ -6,11 +6,13 @@ import Foundation
 public struct StorageCounter: Sendable {
     /// Rows that are kept for each list. The rest is only a number.
     static let kept = 200
-    /// Folders read at a time.
-    static let workers = 4
+    /// Folders read at a time. More of them wait for each other in macOS.
+    static let workers = max(4, min(6, ProcessInfo.processInfo.activeProcessorCount - 2))
 
     let rules: StorageRules
     private let room: @Sendable (String) -> DiskRoom?
+    /// Before a folder is read. Tests wait here, as macOS lets an app wait for an answer.
+    var onRead: (@Sendable (String) -> Void)?
 
     /// - Parameter room: how full a disk is, or nil for a folder. Tests bring their own.
     public init(places: StoragePlaces = StoragePlaces(), room: @escaping @Sendable (String) -> DiskRoom? = DiskRoom.of) {
@@ -29,7 +31,7 @@ public struct StorageCounter: Sendable {
         guard let real = PathTools.realPath(path) else { throw ListingError(errno: errno) }
         let root = StoragePlaces.known(real)
         let setting = try rules.setting(for: root)
-        let walk = StorageWalk(root: root, setting: setting, rules: rules, disk: room(root), pause: pause, progress: progress)
+        let walk = StorageWalk(root: root, setting: setting, rules: rules, disk: room(root), workers: workers, pause: pause, onRead: onRead, progress: progress)
         withoutActuallyEscaping(isCancelled) { isCancelled in
             // Every use of it is over when this returns, and it only reads a flag.
             nonisolated(unsafe) let isCancelled = isCancelled
@@ -37,9 +39,8 @@ public struct StorageCounter: Sendable {
         }
         if isCancelled() || walk.isStopped { throw CancellationError() }
         if walk.problem != 0 { throw ListingError(errno: walk.problem) }
-        var count = walk.sums.count(root: root)
         // Asked again, because the disk went on filling or emptying in the meantime.
-        count.disk = room(root)
+        var count = walk.sums.count(root: root, disk: room(root))
         count.isFinished = true
         return count
     }
@@ -53,14 +54,28 @@ private final class StorageWalk: @unchecked Sendable {
         /// Indices in the sums, or -1. Without a place, everything directly in here is one.
         let place: Int
         let thing: Int
+        var lane = 0
+    }
+
+    /// Folders waiting to be read, for one place. The places take turns, so that one with a million small folders doesn't keep the others waiting.
+    private struct Lane {
+        /// macOS can ask about something in it, and whoever reads there then waits for the answer.
+        let asks: Bool
+        var jobs: [Job] = []
     }
 
     private let root: String, rules: StorageRules, disk: DiskRoom?
     private let progress: (StorageCount) -> Void
+    private let onRead: (@Sendable (String) -> Void)?
 
     /// Guards everything below.
     private let lock = NSCondition()
-    private var jobs: [Job]
+    private var lanes = [Lane(asks: false)]
+    /// Lanes with jobs, in the order of their turns, from `first` on.
+    private var turns: [Int] = [], first = 0
+    /// Those with jobs that wait because enough read where macOS asks. The rest of the count goes on.
+    private var held: [Int] = [], asking = 0
+    private let mostAsking: Int
     private var busy = 0
     private var device: Int32?
     private var isReporting = false
@@ -71,19 +86,22 @@ private final class StorageWalk: @unchecked Sendable {
     private(set) var isStopped = false
     private(set) var problem: Int32 = 0
 
-    init(root: String, setting: StorageRules.Setting, rules: StorageRules, disk: DiskRoom?, pause: Duration, progress: @escaping (StorageCount) -> Void) {
+    init(root: String, setting: StorageRules.Setting, rules: StorageRules, disk: DiskRoom?, workers: Int, pause: Duration, onRead: (@Sendable (String) -> Void)?, progress: @escaping (StorageCount) -> Void) {
         self.root = root
         self.rules = rules
         self.disk = disk
         self.pause = pause
         next = .now + pause / 2
         self.progress = progress
-        jobs = [Job(path: root, setting: setting, place: -1, thing: -1)]
+        self.onRead = onRead
+        mostAsking = max(1, workers / 2)
+        add(Job(path: root, setting: setting, place: -1, thing: -1))
     }
 
     func work(_ isCancelled: () -> Bool) {
         var folder = StorageFolder(), limits = StorageSums.Limits()
         while let (job, disk) = take() {
+            onRead?(job.path)
             let code = folder.read(job.path, onDisk: disk, isCancelled: isCancelled)
             var found = code == 0 ? look(at: folder, job, limits) : StorageSums.Found()
             if code != 0 { found.fail(job.path, code) }
@@ -95,10 +113,36 @@ private final class StorageWalk: @unchecked Sendable {
     private func take() -> (Job, disk: Int32?)? {
         lock.lock()
         defer { lock.unlock() }
-        while jobs.isEmpty, busy > 0, !isStopped { lock.wait() }
-        guard !isStopped, let job = jobs.popLast() else { return nil }
-        busy += 1
-        return (job, device)
+        while !isStopped {
+            if let job = nextJob() {
+                busy += 1
+                return (job, device)
+            }
+            if busy == 0 { return nil }
+            lock.wait()
+        }
+        return nil
+    }
+
+    private func add(_ job: Job) {
+        if lanes[job.lane].jobs.isEmpty { turns.append(job.lane) }
+        lanes[job.lane].jobs.append(job)
+    }
+
+    private func nextJob() -> Job? {
+        while first < turns.count {
+            let lane = turns[first]
+            first += 1
+            if first > 4096, first * 2 > turns.count { turns.removeFirst(first); first = 0 }
+            if lanes[lane].asks {
+                guard asking < mostAsking else { held.append(lane); continue }
+                asking += 1
+            }
+            let job = lanes[lane].jobs.removeLast()
+            if !lanes[lane].jobs.isEmpty { turns.append(lane) }
+            return job
+        }
+        return nil
     }
 
     private func stop() {
@@ -115,20 +159,30 @@ private final class StorageWalk: @unchecked Sendable {
             device = disk
             problem = code
         }
-        jobs += sums.add(found, to: job)
+        if lanes[job.lane].asks {
+            asking -= 1
+            turns += held
+            held = []
+        }
+        for (folder, new) in zip(found.folders, sums.add(found, to: job)) {
+            var new = new
+            if folder.isPlace || folder.asks {
+                lanes.append(Lane(asks: folder.asks))
+                new.lane = lanes.count - 1
+            }
+            add(new)
+        }
         busy -= 1
         lock.broadcast()
         let limits = sums.limits, now = ContinuousClock.now
-        guard now >= next, !isReporting, !isStopped, busy > 0 || !jobs.isEmpty else {
+        guard now >= next, !isReporting, !isStopped, busy > 0 || first < turns.count else {
             lock.unlock()
             return limits
         }
         isReporting = true
         let copy = sums
         lock.unlock()
-        var count = copy.count(root: root)
-        count.disk = self.disk
-        progress(count)
+        progress(copy.count(root: root, disk: self.disk))
         lock.lock()
         isReporting = false
         // Never more than a tenth of one thread's time.
@@ -154,7 +208,7 @@ private final class StorageWalk: @unchecked Sendable {
                 case .closed(let reason): if let reason { found.leaveOut(path, reason) }
                 case .open(let setting, let begins):
                     let isOpened = job.place < 0 && root == rules.places.top && (path == rules.places.home || path == rules.places.users)
-                    found.folders.append(.init(path: path, setting: setting, begins: begins, isPlace: job.place < 0 && !isOpened))
+                    found.folders.append(.init(path: path, setting: setting, begins: begins, isPlace: job.place < 0 && !isOpened, asks: rules.places.mayAsk(path)))
                 }
                 continue
             }
@@ -202,7 +256,7 @@ private struct StorageSums {
 
     /// What one folder adds.
     struct Found {
-        struct Folder { let path: String, setting: StorageRules.Setting, begins: StorageKind?, isPlace: Bool }
+        struct Folder { let path: String, setting: StorageRules.Setting, begins: StorageKind?, isPlace: Bool, asks: Bool }
         var tally = Tally()
         var folders: [Folder] = []
         var things: [(kind: StorageKind, row: Row)] = []
@@ -258,7 +312,7 @@ private struct StorageSums {
     private var placeFiles = Largest()
     private var filePlaces = 0
     private var linked: [FileID: Linked] = [:]
-    private var notOpened: [StorageCount.NotOpened] = []
+    private var notOpened: [StorageCount.NotOpened] = [], asks: [String] = []
 
     var limits: Limits {
         var limits = Limits(place: placeFiles.limit)
@@ -280,6 +334,7 @@ private struct StorageSums {
         for row in found.places { placeFiles.add(row) }
         filePlaces += found.filePlaces
         if notOpened.count < 200 { notOpened += found.notOpened.prefix(200 - notOpened.count) }
+        asks += found.notOpened.filter { $0.reason == .asks }.map(\.path)
         for (id, file) in found.linked { add(file, id) }
         return found.folders.map { folder in
             var place = job.place, thing = job.thing
@@ -291,7 +346,7 @@ private struct StorageSums {
                 things.append(Thing(path: folder.path, kind: kind, place: place, outer: thing))
                 thing = things.count - 1
             }
-            return StorageWalk.Job(path: folder.path, setting: folder.setting, place: place, thing: thing)
+            return StorageWalk.Job(path: folder.path, setting: folder.setting, place: place, thing: thing, lane: job.lane)
         }
     }
 
@@ -326,8 +381,14 @@ private struct StorageSums {
     }
 
     /// What there is to show. On a copy, because files with several names are only added here.
-    func count(root: String) -> StorageCount {
+    func count(root: String, disk: DiskRoom?) -> StorageCount {
         var sums = self
+        // What macOS has on other volumes belongs to the rest of it.
+        if let system = disk?.system, system > 0, let index = things.firstIndex(where: { $0.path == Disk.join(root, "System") }) {
+            var more = Tally()
+            more.sizes[.macOS] = system
+            sums.add(more, place: things[index].place, thing: index)
+        }
         for file in linked.values {
             // It stays when the row goes that doesn't have all of its names.
             let isElsewhere = file.seen < file.links, isThing = file.thing < 0 && file.size > 0
@@ -348,13 +409,16 @@ private struct StorageSums {
             one.things[things[index].kind.rawValue] = 1
             sums.add(one, place: things[index].place, thing: index)
         }
-        return sums.listed(root)
+        var count = sums.listed(root)
+        count.disk = disk
+        return count
     }
 
     private func listed(_ root: String) -> StorageCount {
         var count = StorageCount(root: root)
         count.tally = tally
         count.notOpened = notOpened
+        count.asks = asks.sorted()
 
         let folders = places.filter { $0.tally.sizes.total > 0 }
         var rows = folders.map { Row(path: $0.path, isFolder: true, kind: nil, tally: $0.tally) }

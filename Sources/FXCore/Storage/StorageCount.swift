@@ -69,6 +69,8 @@ public struct StorageCount: Sendable, Equatable {
         public enum Reason: Sendable, Equatable {
             /// On the list of what is never opened.
             case guarded
+            /// macOS would ask first, and nobody wanted that yet.
+            case asks
             /// macOS or the folder's permissions said no.
             case refused
             /// FXer's copies for Review Changes, which share their room with the files themselves.
@@ -114,6 +116,8 @@ public struct StorageCount: Sendable, Equatable {
     public internal(set) var places = Listing()
     /// At most the first 200 that were not opened; `notOpenedCount` has all.
     public internal(set) var notOpened: [NotOpened] = []
+    /// Those that macOS would ask about first.
+    public internal(set) var asks: [String] = []
     var tally = Tally()
     var things = [Listing](repeating: Listing(), count: 8)
     var removed: [Removed] = []

@@ -48,7 +48,15 @@ Press ⌘4, As Storage, in any folder to see how much is in it, and what. For th
 - **Kinds**, on the left, lists the same with their sizes. Click one to see its largest things, wherever they are. Click it again to go back to all.
 - **Largest places**, on the right, lists the largest folders and files. Double-click a folder to look into it. ⌘[ goes back.
 
-Counting a whole disk takes a while. The numbers grow as it goes, and the bar at the bottom says when it is done. ⌘R, Refresh, counts again.
+### Folders that macOS asks about
+
+macOS asks you before an app may read some folders, such as Desktop, Documents, Downloads, Pictures and iCloud Drive. FXer leaves them out at first, and a row under the bar says how many. Click **Count Them Too** to count them as well (**Count It Too** if there is only one). macOS then asks once for each and remembers your answer, and FXer counts them from then on. A folder you don’t allow stays out. To change an answer, open System Settings ▸ Privacy & Security ▸ Files & Folders.
+
+You can also open such a folder yourself and press ⌘4 there. That counts it alone.
+
+### While it counts
+
+Counting a whole disk can take a minute, longer if there are millions of small files. The largest places come early, the numbers grow as it goes, and the bar at the bottom says how much is counted. ⌘R, Refresh, counts again.
 
 New folders, pasting, renaming and the filter need the list: press ⌘2, As List.
 
@@ -57,7 +65,7 @@ New folders, pasting, renaming and the filter need the list: press ⌘2, As List
 
 Press ⌘4, As Storage, in your home folder or on the whole disk.
 
-1. Click **Made by tools**. These are build folders, packages and caches, and your tools make them again when they need them.
+1. Click **Made by tools**. These are build folders, packages and caches in your projects and your home folder, and your tools make them again when they need them.
 2. Choose what can go, and click **Move to Trash**. ⌘Z brings it back.
 3. Empty the Trash. Only then the space is free.
 
@@ -66,7 +74,11 @@ You can move other files to the Trash here too, with ⌘⌫. Space shows a previ
 ## Not looked into
 <!-- find: private data, containers, missing space, system data, full disk access, snapshots -->
 
-FXer doesn’t open the private data of other apps, because macOS would ask you about it again and again. For a whole disk, that room is in **Not looked into**, with what is in the Trash and what macOS keeps for itself. In a folder, FXer says how many folders it didn’t open.
+FXer doesn’t open the private data of other apps, because macOS would ask you about it again and again. For a whole disk, that room is in **Not looked into**, with the folders that macOS asks about until you click **Count Them Too**, those you didn’t allow, what is in the Trash, and snapshots.
+
+Finder and System Settings can show other numbers. They often count space as free that macOS can clear when it is needed, and FXer doesn’t.
+
+In a folder, FXer says how many folders it didn’t open.
 
 ## Sort the list
 <!-- find: order, sort by date, newest, size, kind, arrange -->

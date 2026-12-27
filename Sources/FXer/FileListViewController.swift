@@ -298,6 +298,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     }
 
     func contentDidChange(_ change: BrowserModel.Change) {
+        if case .arrived = change, model.phase == .ready { StoragePlace.wasRead(model.path) }
         if renaming != nil {
             // Live updates wait until the name is typed. Going elsewhere abandons it.
             switch change {

@@ -231,6 +231,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   check of their own, and one was a real guard that nothing tested. → **Do:** group them to save time, but name the check that belongs to each, and try
   alone what has none. (`SelfTestStorage`, a late count)
 
+- **A made-up home asks no questions, the real one asks many.** The storage view passed every check, and on the first real disk macOS asked about folder after folder, and one forgotten folder of 800,000 others kept
+  everything large waiting. → **Do:** let a test play the question (`StorageCounter.onRead`), and look at the 20 largest things of each kind on a real disk before calling a view of it done. (`StorageKindTests`)
+
 ## Working with the person
 
 - Words of our own for a known thing aren't understood: "seen" and "put back" had to be explained after a whole tour, "keep" and "discard" are known from

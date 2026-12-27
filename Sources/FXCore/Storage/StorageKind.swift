@@ -22,7 +22,7 @@ public enum StorageKind: Int, Sendable, CaseIterable {
     public var explanation: String? {
         switch self {
         case .madeByTools: "Build folders, packages and caches. Tools make them again when needed."
-        case .notLookedInto: "Other apps’ private data, the Trash, snapshots and what macOS keeps for itself. FXer doesn’t open these."
+        case .notLookedInto: "Folders that macOS asks about or keeps closed, other apps’ private data, the Trash and snapshots."
         default: nil
         }
     }

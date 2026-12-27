@@ -7,6 +7,15 @@ import Testing
         StorageLayout(width: width, height: height, kinds: kinds, row: 29, kindName: 133, rowName: name, size: 56)
     }
 
+    /// The row about left out folders takes its height from the lists, and nothing else changes.
+    @Test func theNoticeTakesItsRoomFromTheLists() {
+        for (width, height) in [(900.0, 700.0), (780, 520), (380, 260)] {
+            let without = layout(width, height), with = StorageLayout(width: width, height: height, kinds: 9, row: 29, kindName: 133, rowName: 180, size: 56, notice: 40)
+            #expect(with.headerHeight == without.headerHeight + 40 && with.places.minY == without.places.minY + 40 && with.places.maxY == height)
+            #expect(with.kindsHeight == without.kindsHeight - 40 && with.isLow == without.isLow)
+        }
+    }
+
     /// First the bars in the rows go, then the kinds get narrower, and only then they move above the places.
     @Test func whatGivesWayFirst() {
         #expect(layout(900).rowBar == 150)

@@ -7,6 +7,8 @@ extension SelfTest {
     /// For a picture: `folder` is the home, too.
     static func showStorage(_ browser: BrowserWindowController, home: String, kind: String?, choosing path: String?) async {
         StoragePlace.home = home
+        // The same on every Mac, whatever somebody chose there. The row about folders that macOS asks about has pictures of its own.
+        Settings.countsAsked = true
         browser.showAsStorage(nil)
         while browser.list.isCounting { try? await Task.sleep(for: .milliseconds(50)) }
         guard let view = browser.list.storageView else { return }
@@ -21,7 +23,12 @@ extension SelfTest {
         let files = FileManager.default, model = browser.model, list = browser.list, center = OperationCenter.shared
         let home = root + "/storage", usual = list.style, before = model.path, realHome = StoragePlace.home
         StoragePlace.home = home
-        defer { StoragePlace.home = realHome }
+        let choice = (Settings.countsAsked, Settings.foldersRead)
+        (Settings.countsAsked, Settings.foldersRead) = (false, [])
+        defer {
+            StoragePlace.home = realHome
+            (Settings.countsAsked, Settings.foldersRead) = choice
+        }
         func write(_ path: String, _ kilobytes: Int) {
             try? files.createDirectory(atPath: PathTools.parent(of: home + "/" + path)!, withIntermediateDirectories: true)
             files.createFile(atPath: home + "/" + path, contents: Data(repeating: 7, count: kilobytes * 1_000))
@@ -57,6 +64,10 @@ extension SelfTest {
         window.makeFirstResponder(list.keyboardView)
         await press("4", .command)
         await check("as storage: ⌘4 shows it, and counts") { isCounted(home) && list.style == .storage && view()?.isHidden == false && list.whole.isHidden }
+        await check("as storage: what macOS asks about is left out, and one row says so") { view()?.rows.map(\.name) == ["harbor", "tide", "wreck.txt", "anchor.txt"] && view()?.notice.isHidden == false && view()?.notice.folders == [home + "/Pictures"] }
+        window.layoutIfNeeded()
+        click(view()?.notice.button)
+        await check("as storage: its button counts them, too, and that is remembered") { isCounted(home) && Settings.countsAsked && view()?.notice.isHidden == true && view()?.rows.contains { $0.name == "Pictures" } == true }
         await check("as storage: with the largest first") { view()?.rows.map(\.name) == ["harbor", "tide", "Pictures", "wreck.txt", "anchor.txt"] }
         await check("as storage: what was selected still is") { list.selectedItems.map(\.path) == [home + "/wreck.txt"] }
         await check("as storage: it has the keyboard") { list.hasKeyboard && window.firstResponder === view()?.places }
@@ -153,6 +164,22 @@ extension SelfTest {
         model.showChanges(.sinceLooked)
         browser.showAsStorage(nil)
         await check("as storage: asking for it ends the changes") { model.changes == nil && view() != nil }
+
+        // Without the choice, only what was read already.
+        Settings.countsAsked = false
+        try? files.createDirectory(atPath: home + "/Downloads", withIntermediateDirectories: true)
+        await press("r", .command)
+        await check("as storage: without that choice it is left out again") { isCounted(home) && view()?.notice.folders == [home + "/Downloads", home + "/Pictures"] }
+        await go(home + "/Downloads")
+        await check("as storage: a folder that somebody opens is counted, and known from then on") { Settings.foldersRead == [home + "/Downloads"] && !Settings.countsAsked }
+        await go(home + "/Pictures")
+        await check("as storage: (Pictures)") { isCounted(home + "/Pictures") && view()?.rows.map(\.name) == ["boat.png"] }
+        await go(home)
+        await press("r", .command)
+        await check("as storage: Pictures is not, because more in it can ask") { isCounted(home) && view()?.notice.folders == [home + "/Pictures"] }
+        Settings.countsAsked = true
+        await press("r", .command)
+        _ = await check("(storage: all of it)", quiet: true) { isCounted(home) && view()?.notice.isHidden == true }
 
         // Going to a file.
         view()?.choose(.photosAndVideos)

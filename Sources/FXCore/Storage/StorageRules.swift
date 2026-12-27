@@ -9,7 +9,7 @@ struct StorageRules: Sendable {
         var sealed: StorageKind?
         /// Everything directly in here is a thing of its own, of this kind.
         var each: StorageKind?
-        /// Part of an app, unless tools made it or it is a virtual machine.
+        /// Part of an app, unless it is a virtual machine.
         var isApp = false
         var isProject = false
         var repository: StorageRepository?
@@ -33,7 +33,8 @@ struct StorageRules: Sendable {
     /// - Parameter folders: the names among them that are folders, and no links.
     func arrive(at path: String, _ setting: Setting, names: [String], folders: [String]) -> Folder {
         var here = Folder(setting: setting)
-        if setting.sealed != nil || (setting.each != nil && setting.each != .apps) { return here }
+        // What came with a program is part of it, whatever its name: nobody makes the `bin` of a compiler or the `node_modules` of an extension again.
+        if setting.sealed != nil || setting.each != nil || setting.isApp { return here }
         here.hasGit = names.contains(".git") && ProjectInfo.isRepository(path)
         if places.isHomeOrAbove(path) { return here }
         if here.hasGit { here.setting.repository = StorageRepository(root: path) }
@@ -57,11 +58,11 @@ struct StorageRules: Sendable {
         if name == ".Trashes" { return .closed(.guarded) }
         switch places.rules[path] {
         case .guarded: return .closed(.guarded)
+        case .asks: return .closed(.asks)
         case .elsewhere: return .closed(nil)
-        case .whole(.apps): return .open(Setting(isApp: true), begins: .apps)
+        case .ordinary: return .open(Setting(), begins: nil)
         case .whole(let kind): return .open(Setting(sealed: kind), begins: kind)
         case .each(let kind): return .open(Setting(each: kind), begins: nil)
-        case .ordinary: return .open(Setting(), begins: nil)
         case nil: break
         }
         if name == KeptFolders.name, places.isOwnCopies(path) { return .closed(.ownCopies) }
@@ -80,6 +81,7 @@ struct StorageRules: Sendable {
         }
         if inside.isApp { return .open(inside, begins: nil) }
         if name == ".git", folder.hasGit { return begin(.code) }
+        if places.isProgramsOwn(path, name) { return .open(Setting(isApp: true), begins: .apps) }
         if ending == .apps { return begin(.apps) }
         if !FileKind.fileExtension(of: name).isEmpty, Self.isPackage(path, name) { return begin(ending ?? (inside.isProject ? .code : .everythingElse)) }
         return .open(inside, begins: nil)
@@ -107,6 +109,8 @@ struct StorageRules: Sendable {
                 folder.hasGit = ProjectInfo.isRepository(above)
             }
             switch enter(part, at: path, from: folder) {
+            // Whoever goes there themselves has decided.
+            case .closed(.asks?): setting = Setting()
             case .closed(let reason?): throw StorageProblem.notOpened(path, reason)
             // Other disks are left out of this one, and can be counted themselves.
             case .closed(nil): setting = Setting()

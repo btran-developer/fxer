@@ -17,7 +17,11 @@ public struct StorageLayout: Equatable, Sendable {
 
     /// The number and the large bar take less in a low window.
     public private(set) var isLow = false
-    public var headerHeight: CGFloat { isLow ? 70 : 96 }
+    public var headerHeight: CGFloat { Self.header(isLow, notice) }
+    /// The row about what macOS asks about first, with the space below it. 0 is none.
+    public let notice: CGFloat
+    private static func header(_ isLow: Bool, _ notice: CGFloat) -> CGFloat { (isLow ? 70 : 96) + notice }
+    public static func isLow(_ height: CGFloat) -> Bool { height < 300 }
     /// The kinds are above the places.
     public private(set) var isStacked = false
     public private(set) var kindsWidth: CGFloat
@@ -33,9 +37,11 @@ public struct StorageLayout: Equatable, Sendable {
     ///   - kindName: how wide the longest name of a kind is, with its colour before it.
     ///   - rowName: how wide the longest name in a row is, with the folder it is in.
     ///   - size: how wide the longest number is.
-    public init(width: CGFloat, height: CGFloat, kinds: Int, row: CGFloat, kindName: CGFloat, rowName: CGFloat, size: CGFloat) {
-        isLow = height < 300
-        let lists = max(0, height - (height < 300 ? 70 : 96))
+    ///   - notice: how high the row about left out folders is, with the space below it.
+    public init(width: CGFloat, height: CGFloat, kinds: Int, row: CGFloat, kindName: CGFloat, rowName: CGFloat, size: CGFloat, notice: CGFloat = 0) {
+        isLow = Self.isLow(height)
+        self.notice = notice
+        let top = Self.header(Self.isLow(height), notice), lists = max(0, height - top)
         let name = min(Self.widestName, max(Self.leastName, rowName))
         // Above each other there is more room for the names, if it is high enough for that. If not, everything gets closer together.
         let canStack = lists >= 300, leastName = canStack ? min(name, 190) : Self.leastName
@@ -66,7 +72,6 @@ public struct StorageLayout: Equatable, Sendable {
             kindsWidth = min(least.kinds, (width * 0.53).rounded())
         }
         kindsWidth = max(0, kindsWidth)
-        let top = height < 300 ? 70.0 : 96.0
         // One point is the line between them.
         places = isStacked ? CGRect(x: 0, y: top + kindsHeight + 1, width: width, height: max(0, lists - kindsHeight - 1))
             : CGRect(x: kindsWidth + 1, y: top, width: max(0, width - kindsWidth - 1), height: lists)

@@ -51,6 +51,12 @@ final class StoragePlace: NSObject {
     private func makeView() -> StorageView {
         let made = StorageView(home: Self.home)
         made.onSelect = { [weak self] in self?.selected() }
+        made.onCountAsked = { [weak self] in
+            Settings.countsAsked = true
+            // Counts from before are without them.
+            self?.earlier = [:]
+            self?.countAgain()
+        }
         onMake?(made)
         return made
     }
@@ -103,6 +109,9 @@ final class StoragePlace: NSObject {
         begin(model.path)
         wanted = chosen
     }
+
+    /// A folder was read, in whichever view. If macOS asks about it, the answer was yes, and a count can include it from now on.
+    static func wasRead(_ path: String) { if StoragePlaces.isSettledByReading(path, home: home) { Settings.foldersRead.insert(path) } }
 
     /// The folder was read, or can't be any more.
     func folderWasRead() {
@@ -185,7 +194,7 @@ final class StoragePlace: NSObject {
         let new = Counted(path: path, count: .nothing(at: path), before: Set(OperationCenter.shared.ledger.trashed.map(\.inTrash)))
         here = new
         view.show(new.count)
-        let counter = StorageCounter(places: StoragePlaces(home: Self.home))
+        let counter = StorageCounter(places: StoragePlaces(home: Self.home, opens: Settings.countsAsked ? .all : .only(Settings.foldersRead)))
         task = Task { [weak self] in
             do {
                 let count = try await counter.count(path) { count in Task { @MainActor in self?.take(count, new.id) } }

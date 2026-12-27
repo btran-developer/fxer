@@ -54,6 +54,16 @@ enum Settings {
         return isEphemeral ? .init() : .init(reducesTransparency: mac.accessibilityDisplayShouldReduceTransparency, increasesContrast: mac.accessibilityDisplayShouldIncreaseContrast)
     }
 
+    /// Storage counts folders that macOS asks about before an app may read them. Somebody chose that once.
+    static var countsAsked: Bool = UserDefaults.standard.bool(forKey: "countsAsked") {
+        didSet { if !isEphemeral { UserDefaults.standard.set(countsAsked, forKey: "countsAsked") } }
+    }
+
+    /// Of those, the ones that FXer has read already: macOS doesn't ask again, and has no way to tell beforehand.
+    static var foldersRead: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "foldersRead") ?? []) {
+        didSet { if !isEphemeral, foldersRead != oldValue { UserDefaults.standard.set(foldersRead.sorted(), forKey: "foldersRead") } }
+    }
+
     static var showsPreview: Bool = UserDefaults.standard.bool(forKey: "showsPreview") {
         didSet { if !isEphemeral { UserDefaults.standard.set(showsPreview, forKey: "showsPreview") } }
     }

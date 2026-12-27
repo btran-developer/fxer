@@ -81,3 +81,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** once, while the storage view was made, in a run in which 12 checks of the header had failed before it. All whole runs since passed.
 - **How likely:** unknown. Whether a real window can stay that narrow isn't known either.
 - **Why it waits:** the cause isn't found, only a guess: the window had just grown, and its share comes a moment later. When it fails again, look at that moment, and don't run it until it passes.
+
+## Count Them Too can't be taken back in FXer
+
+- **What happens:** once clicked, every later count in Storage includes the folders that macOS asks about. FXer has no switch to leave them out again.
+- **When:** somebody clicked it and would rather not have them counted.
+- **How likely:** seldom. Taking the permission away in System Settings ▸ Privacy & Security leaves them out as well.
+- **Why it waits:** it takes a setting of its own, with its place in the settings window and in the manual.

@@ -13,11 +13,12 @@ The pictures are the target for the looks. Their names and sizes are made up.
 
 ## Kinds, the first that fits
 
-1. **macOS:** the sealed system volume, and `/System` and `/private/var` as far as they can be read.
+1. **macOS:** `/System`, `/usr`, `/private/var` and the like as far as they can be read, and the volumes in `/System/Volumes` that share the startup disk: what it starts from, and memory put on the disk (`DiskRoom.system`).
 2. **Made by tools:** what `QuietFolders` finds, with the evidence it asks for, never by the name alone. Also known caches in the home folder: each folder in `Library/Caches`, `Library/Developer/Xcode/DerivedData`, `.npm`, `.cargo/registry`, `.m2/repository`, `.gradle/caches`, `.bun/install/cache`, `go/pkg/mod` and the like. Only what is made or fetched again by itself: no toolchains (`.rustup`, `.nvm`), no settings.
+   Never what came with a program: the `node_modules` of an extension or the `bin` of a compiler would break it, and nobody makes them again.
    In a repository git has the last word, as elsewhere: a folder with tracked files is never offered, and neither is any while git can't say.
 3. **Virtual machines:** `Library/Developer/CoreSimulator`, `.colima`, `.lima`, `.docker` and disk files such as `.qcow2`, `.vmdk`, `.utm`.
-4. **Apps:** `.app` packages, `/Applications`, `Library/Application Support`. Also programs that tools installed: `/opt/homebrew`, `.rustup`, `.nvm` and the like. Many of these are repositories, and would pass for the person's own code.
+4. **Apps:** `.app` packages, `/Applications`, and each folder in `Library`, `Library/Application Support`, `.local/share`, `.config`, `/opt`, `/opt/homebrew/Cellar` and `/usr/local`. Also every other hidden folder in the home, such as `.rustup` or `.vscode`. Many of these are repositories, and would pass for the person's own code.
 5. **Photos and videos**, 6. **Documents:** by the file's extension. `.ts` is TypeScript, not video. Music, archives and disk images have no kind of their own.
 7. **Code:** by extension, and whatever else is in a project, with its `.git`. The home folder is no project, and Downloads, Documents and the like only with a repository in them: a stray `package.json` makes none.
 8. **Everything else.**
@@ -38,12 +39,20 @@ The pictures are the target for the looks. Their names and sizes are made up.
 - The startup disk is two volumes joined by firmlinks. Count each file once, and show paths as people know them (`/Users`, not `/System/Volumes/Data/Users`).
   Both volumes give the same disk number, so comparing that is not enough: `/System/Volumes` is left out by name.
 - **Used** is the disk's room less what is free, for all volumes of the startup disk. Another volume shows only its own, though it may share its room. Free is without what macOS could still clear away, so Finder may say more.
+- **Ask first where macOS asks once:** Desktop, Documents, Downloads, Pictures, Music, Movies, iCloud Drive and other clouds (`StoragePlaces.asking`) are left out until somebody clicks **Count Them Too** in the row under the bar, or goes there. The click is remembered (`Settings.countsAsked`).
+  There is no way to ask macOS beforehand whether an app may read a folder without setting off the question. So FXer notes which of Desktop, Documents and Downloads it has read before, and counts those without the row. In the others one answer isn't for everything, because the libraries of Photos and Music ask for themselves.
+  A question stops the thread that opened the folder until it is answered. At most half of them read such places at a time, so the rest goes on.
+- **Places take turns.** Each place has its own pile of folders, and the threads take from the piles in turn. With one pile a forgotten folder of 800,000 small folders kept everything large waiting for 30 seconds.
+- **What was tried and saves nothing:** opening by number instead of by path, and leaving out the last call for a folder whose number of entries is known. Nearly all of the time is macOS opening and listing folders; git, sorting and drawing can't be seen beside it. More than six threads wait for each other.
+  The system volume is walked all the same: it takes 4 seconds beside the others, and its own size (12.6 GB) is less than what `/System` holds, because a part of that lies on the volume with everybody's files.
 - **Never open what makes macOS ask a question again and again:** `Library/Containers` and `Library/Group Containers` ask after every launch. These and other guarded places (Mail, Messages, Safari, the Trash, the inside of a Photos library when it is refused) are left out by a list in one place (`StoragePlaces`), and are in Not looked into. Opened on one of them, or inside, the view says that it doesn't look there. In a folder there is no Not looked into, so say how many folders were not opened. FXer doesn't ask for Full Disk Access.
 - Copies that share their room (clones) can count more than once. FXer's own copies for Review Changes are clones, so they are left out of the sum. For the same reason, and because of files with several names, emptying the Trash can free less than the footer says: `freesLess` knows of the names, nothing knows of the clones, so write “up to”. Goes into the limits of `features.md`.
-- Shows what it has while it counts, without rows jumping under the pointer. The footer says "Counting…", then "Counted just now". ⌘R counts again. Nothing is counted before somebody opens the view: a restored window comes back as a list, and FXer never counts by itself.
+- Shows what it has while it counts, without rows jumping under the pointer. The footer says "Counting… 184.1 GB of 371.2 GB so far", then "Counted just now". ⌘R counts again. Nothing is counted before somebody opens the view: a restored window comes back as a list, and FXer never counts by itself.
 - After Move to Trash and Undo the numbers change without a new count. On a disk the room is then in Not looked into, where the Trash is, until it is emptied. A row that is gone from the list needs ⌘R, and so does a folder that was only known by the `package.json` that went.
 
 ## As it was built
+
+`app/asks*.png` have the row about folders that macOS asks about. In a low window it is one short line, and the tooltip has the rest.
 
 `app/` has pictures of every state, from `FXer --storage`. Those that begin with `window` are the real window in all three themes, with a made-up home that was counted, from `scripts/snapshot.sh … --as-storage`; `least` is its least width. What differs from the first pictures, and why:
 

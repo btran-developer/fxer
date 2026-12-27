@@ -7,7 +7,9 @@ private final class MadeUpDisk {
     let temp: TempFolder
     let top: String
     var home: String { top + "/Users/me" }
-    var places: StoragePlaces { StoragePlaces(home: home, top: top) }
+    /// Most tests want everything. Those about questions say so.
+    var opens = StoragePlaces.Opens.all
+    var places: StoragePlaces { StoragePlaces(home: home, top: top, opens: opens) }
 
     init() throws {
         temp = try TempFolder()
@@ -285,19 +287,19 @@ private extension StorageCount {
             ("~/Library/Caches/one/e.png", 2), ("~/Library/Caches/two/f", 3), ("~/.npm/_cacache/g.pdf", 4), ("~/.cargo/registry/h.rs", 5), ("~/.cargo/config.toml", 1),
             ("~/.colima/vm/i.png", 6), ("~/Library/Application Support/Box/disk.qcow2", 7), ("~/Documents/Windows.utm/data.img", 8),
             ("~/Library/Application Support/Box/j.pdf", 9), ("Applications/K.app/Contents/k.png", 10), ("~/Downloads/L.app/l.pdf", 11), ("~/.nvm/versions/node.h", 12),
-            ("opt/homebrew/Cellar/x.py", 13), ("~/Pictures/m.HEIC", 14), ("~/Movies/n.mov", 15), ("~/Documents/o.pdf", 16), ("~/dev/p/Package.swift", 1),
+            ("opt/homebrew/Cellar/tool/x.py", 13), ("~/Pictures/m.HEIC", 14), ("~/Movies/n.mov", 15), ("~/Documents/o.pdf", 16), ("~/dev/p/Package.swift", 1),
             ("~/dev/p/data.bin", 17), ("~/dev/p/q.png", 18), ("~/Downloads/r.zip", 19), ("~/Downloads/package.json", 1), ("~/Documents/film.ts", 20),
         ] { try disk.add(path, size) }
         let count = try disk.count()
         #expect(count.blocks == [
-            .macOS: 3, .madeByTools: 14, .virtualMachines: 21, .apps: 55, .photosAndVideos: 47, .documents: 17, .code: 40, .everythingElse: 19,
+            .macOS: 3, .madeByTools: 14, .virtualMachines: 21, .apps: 57, .photosAndVideos: 47, .documents: 16, .code: 39, .everythingElse: 19,
         ])
         #expect(count.addsUp)
         #expect(count.names(.madeByTools) == ["Users/me/.cargo/registry", "Users/me/.npm", "Users/me/Library/Caches/two", "Users/me/Library/Caches/one"])
         #expect(count.names(.virtualMachines) == ["Users/me/Documents/Windows.utm", "Users/me/Library/Application Support/Box/disk.qcow2", "Users/me/.colima"])
-        #expect(count.names(.apps) == ["opt/homebrew/Cellar", "Users/me/.nvm", "Users/me/Downloads/L.app", "Applications/K.app", "Users/me/Library/Application Support/Box"])
+        #expect(count.names(.apps) == ["opt/homebrew/Cellar/tool", "Users/me/.nvm", "Users/me/Downloads/L.app", "Applications/K.app", "Users/me/Library/Application Support/Box", "Users/me/.cargo", "usr/local/share"])
         // An app's folder shows its own part, and knows what else is in it.
-        let box = try #require(count.things(of: .apps).rows.last)
+        let box = try #require(count.things(of: .apps).rows.first { $0.name == "Box" })
         #expect(box.size == 9 * block && box.sizes.total == 16 * block && box.folder.hasSuffix("Application Support"))
         // For the disk, the home folder is taken apart.
         #expect(count.placeNames.contains("Users/me/Library") && count.placeNames.contains("Applications") && !count.placeNames.contains("Users"))
@@ -306,6 +308,26 @@ private extension StorageCount {
         #expect(try disk.count("~/Library/Caches/one").names(.madeByTools) == ["e.png"])
         #expect(try disk.count("~/Library/Application Support/Box").names(.apps) == ["j.pdf"])
         #expect(try disk.count("~/Library").names(.madeByTools) == ["Caches/two", "Caches/one"])
+    }
+
+    /// What came with a program goes with it, and is never offered as something that tools make again.
+    @Test func partsOfProgramsAreNotMadeByTools() throws {
+        let disk = try MadeUpDisk()
+        for path in ["Applications/Editor.app/Contents/app", "~/.vim/plugged/thing", "~/.vscode/extensions/one", "~/.local/share/nvim", "~/Library/Application Support/Zed/languages/x", "opt/homebrew/lib", "opt/tool"] {
+            try disk.add(path + "/package.json")
+            try disk.add(path + "/node_modules/a/index.js", 2)
+            try disk.add(path + "/dist/b.js", 3)
+        }
+        // Caches among them still are, wherever they lie, and so is a project of somebody's own.
+        try disk.add("~/.npm/x", 4)
+        try disk.add("~/.cache/y/z", 5)
+        try disk.add("Library/Caches/w/v", 6)
+        try disk.add("~/dev/p/package.json")
+        try disk.add("~/dev/p/node_modules/a.js", 7)
+        try disk.add("Library/Updates/1/new.pkg", 8)
+        let count = try disk.count()
+        #expect(count.blocks == [.apps: 42, .madeByTools: 22, .code: 1, .macOS: 8] && count.addsUp)
+        #expect(count.names(.madeByTools) == ["Users/me/dev/p/node_modules", "Library/Caches/w", "Users/me/.cache/y", "Users/me/.npm"])
     }
 
     @Test func aPackageIsOneThing() throws {
@@ -342,7 +364,7 @@ private extension StorageCount {
         // Without the right to read, an attempt would be called refused.
         for path in guarded { chmod(path, 0) }
         let count = try disk.count(room: DiskRoom(capacity: 900 * block, used: 500 * block, free: 400 * block))
-        #expect(count.blocks == [.documents: 1])
+        #expect(count.blocks == [.apps: 1])
         #expect(Set(count.notOpened.map(\.path)) == Set(guarded + [disk.path(".Trashes")]) && count.notOpened.allSatisfy { $0.reason == .guarded })
         #expect(count.notLookedInto == 499 * block)
         // Nor when somebody is in there already.
@@ -351,6 +373,99 @@ private extension StorageCount {
         #expect(throws: StorageProblem.notOpened(trash, .guarded)) { try disk.count("~/.Trash") }
         try disk.temp.folder("Users/me/Library/Containers/app/Data")
         #expect(throws: StorageProblem.notOpened(disk.path("~/Library/Containers"), .guarded)) { try disk.count("~/Library/Containers/app/Data") }
+    }
+
+    private static let asking = ["Desktop", "Documents", "Downloads", "Library/CloudStorage", "Library/Mobile Documents", "Movies", "Music", "Pictures"]
+
+    @Test func whatMacOSAsksAboutWaitsForSomebody() throws {
+        let disk = try MadeUpDisk(), asking = Self.asking.map { disk.path("~/" + $0) }
+        for name in Self.asking { try disk.add("~/\(name)/in/a.pdf", 2) }
+        try disk.add("~/b.pdf", 1)
+        let read = Paths()
+        func count(_ path: String, _ opens: StoragePlaces.Opens) throws -> StorageCount {
+            disk.opens = opens
+            var counter = StorageCounter(places: disk.places)
+            counter.onRead = { read.add($0) }
+            return try counter.count(disk.path(path))
+        }
+        var now = try count("", .none)
+        #expect(now.blocks == [.documents: 1] && now.asks == asking && now.notOpened.allSatisfy { $0.reason == .asks })
+        // Not even looked at.
+        #expect(read.all.allSatisfy { path in !asking.contains { path.hasPrefix($0) } })
+        // Those whose answer is known.
+        now = try count("", .only([asking[0]]))
+        #expect(now.blocks == [.documents: 3] && now.asks == Array(asking.dropFirst()))
+        now = try count("", .all)
+        #expect(now.blocks == [.documents: 17] && now.asks.isEmpty && now.notOpenedCount == 0)
+        // Whoever goes there has decided, for this one.
+        for name in Self.asking {
+            now = try count("~/" + name, .none)
+            #expect(now.blocks == [.documents: 2] && now.asks.isEmpty)
+            #expect(try count("~/\(name)/in", .none).blocks == [.documents: 2])
+        }
+        #expect(try count("~/Library", .none).asks.count == 2)
+        // Somebody said no.
+        chmod(asking[0], 0)
+        now = try count("", .all)
+        #expect(now.asks.isEmpty && now.notOpened == [.init(path: asking[0], reason: .refused)])
+        chmod(asking[0], 0o700)
+        #expect(Self.asking.filter { StoragePlaces.isSettledByReading(disk.path("~/" + $0), home: disk.home) } == ["Desktop", "Documents", "Downloads"])
+    }
+
+    /// macOS keeps whoever opens such a folder waiting until somebody answers.
+    @Test func anOpenQuestionHoldsUpNothingElse() async throws {
+        let disk = try MadeUpDisk()
+        for name in Self.asking { try disk.add("~/\(name)/a.pdf", 2) }
+        for number in 0..<60 { try disk.add("~/dev/\(number)/b.png", 1) }
+        let read = Paths(), answer = DispatchSemaphore(value: 0), asking = Set(Self.asking.map { disk.path("~/" + $0) })
+        var counter = StorageCounter(places: disk.places)
+        counter.onRead = { path in
+            read.add(path)
+            if asking.contains(path) { answer.wait(); answer.signal() }
+        }
+        let task = Task { [counter] in try await counter.count(disk.top) }
+        // All the others are read while nobody has answered.
+        let limit = ContinuousClock.now + .seconds(20)
+        while read.all.count(where: { $0.contains("/dev/") }) < 60, .now < limit { try await Task.sleep(for: .milliseconds(5)) }
+        let whileWaiting = read.all
+        answer.signal()
+        let count = try await task.value
+        #expect(whileWaiting.count { $0.contains("/dev/") } == 60)
+        #expect((1..<StorageCounter.workers).contains(whileWaiting.count { asking.contains($0) }))
+        #expect(count.blocks == [.documents: 16, .photosAndVideos: 60])
+    }
+
+    /// One place with very many folders must not keep what is large elsewhere waiting.
+    @Test func placesTakeTurns() throws {
+        let disk = try MadeUpDisk()
+        // Several, so that the order of names on the disk can't make it right by luck.
+        for number in 0..<300 { try disk.add("t/many \(number % 6)/\(number)/a.txt") }
+        for name in ["a", "b", "z"] { try disk.add("t/\(name)/in/large.mov", 50) }
+        let read = Paths()
+        var counter = StorageCounter(places: disk.places)
+        counter.onRead = { read.add($0) }
+        let count = try counter.count(disk.path("t"), workers: 1)
+        #expect(count.files == 303)
+        #expect(try #require(read.all.lastIndex { $0.hasSuffix("/in") }) < 30)
+    }
+
+    @Test func otherVolumesOfMacOSBelongToIt() throws {
+        let disk = try MadeUpDisk()
+        try disk.add("System/a", 5)
+        try disk.add("~/b.pdf", 1)
+        let count = try disk.count(room: DiskRoom(capacity: 100 * block, used: 60 * block, free: 40 * block, system: 20 * block))
+        #expect(count.blocks == [.macOS: 25, .documents: 1] && count.addsUp && count.notLookedInto == 34 * block)
+        #expect(count.places.rows.first?.name == "System" && count.places.rows.first?.size == 25 * block)
+        // On this Mac: what it starts from and memory on the disk, never more than is used.
+        let room = try #require(DiskRoom.of("/"))
+        #expect(room.system > 0 && room.system < room.used)
+    }
+
+    final class Paths: Sendable {
+        private let lock = NSLock()
+        nonisolated(unsafe) private var paths: [String] = []
+        var all: [String] { lock.withLock { paths } }
+        func add(_ path: String) { lock.withLock { paths.append(path) } }
     }
 
     @Test func ownCopiesAreLeftOut() throws {

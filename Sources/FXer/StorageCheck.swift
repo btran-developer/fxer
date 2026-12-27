@@ -7,7 +7,7 @@ import FXCore
 ///     FXer --storage out.png --state folder [--dark] [--theme dusk | door] [--width 780] [--height 520] [--row 0]
 ///         states: see `State`. The count is made up, and nothing on the disk is looked at
 enum StorageCheck {
-    enum State: String, CaseIterable { case disk, tools, counting, folder, empty, guarded, missing, single, unseen, trashed, long, longTools = "long-tools" }
+    enum State: String, CaseIterable { case disk, asks, tools, counting, folder, empty, guarded, missing, single, unseen, trashed, long, longTools = "long-tools" }
 
     /// Says that it is the one in front, so that chosen rows look as they do then.
     final class InUse: NSWindow {
@@ -56,6 +56,7 @@ enum StorageCheck {
                 view.choose(.madeByTools)
                 view.select(["/Users/me/dev/tidewatch/target"])
                 window.makeFirstResponder(view.kinds)
+            case .asks: view.show(.sample(.asks))
             case .counting: view.show(.sample(.counting))
             case .folder: view.show(.sample(.folder))
             case .empty: view.show(.sample(.empty))
@@ -135,7 +136,7 @@ extension SelfTest {
                 if page.window.contentView?.frame.width != width { outside.append("\(place): the window is \(page.window.contentView?.frame.width ?? 0) wide") }
                 guard view.problem == nil else { continue }
                 // What is beside or below each other, and never over it.
-                let parts: [(String, NSView)] = [("number", view.number), ("detail", view.detail), ("bar", view.bar), ("Kinds", view.kindsTitle), ("the kinds", view.kindsScroll), ("the heading", view.placesTitle),
+                let parts: [(String, NSView)] = [("number", view.number), ("detail", view.detail), ("bar", view.bar), ("the row about left out folders", view.notice), ("Kinds", view.kindsTitle), ("the kinds", view.kindsScroll), ("the heading", view.placesTitle),
                                                  ("the sentence", view.sentence), ("the button", view.trash), ("the places", view.placesScroll)].filter { !$0.1.isHidden && $0.1.frame.width > 0 && $0.1.frame.height > 0 }
                 for (index, one) in parts.enumerated() {
                     let area = one.1.alignmentRect(forFrame: one.1.frame)
@@ -240,7 +241,7 @@ extension SelfTest {
 
     private static func storageCounts() async {
         let page = StorageCheck.Page(.counting), view = page.view
-        await check("storage: while it counts, the footer says so, and there is no Not looked into") { view.footer == "Counting…" && !view.kindRows.contains { $0.kind == .notLookedInto } }
+        await check("storage: while it counts, the footer says so, how far it is, and there is no Not looked into") { view.footer == "Counting… 184.1 GB of 371.2 GB so far" && !view.kindRows.contains { $0.kind == .notLookedInto } }
         view.select(["/Applications"])
         let before = view.rows.map(\.path)
         view.show(.sample(.disk))
@@ -252,8 +253,20 @@ extension SelfTest {
         await check("storage: after Move to Trash the row is gone, and the footer says what emptying frees") {
             !view.rows.contains { $0.name == "target" } && view.footer == "In the Trash. Empty it to free up to 21.4 GB." && view.kind == .madeByTools && view.kindRows.last?.size == 37_600_000_000
         }
+        page.show(.asks)
+        var asked = 0
+        view.onCountAsked = { asked += 1 }
+        await check("storage: one row says what macOS asks about, and how often") {
+            !view.notice.isHidden && view.notice.label.stringValue == "macOS asks before FXer may count 7 folders, such as Desktop and Pictures. It asks once for each and remembers the answer."
+        }
+        click(view.notice.button)
+        await check("storage: its button asks for them") { asked == 1 && view.notice.button.title == "Count Them Too" }
+        await check("storage: with one or two folders it names them") {
+            StorageNotice.words(["/Users/me/Library/Mobile Documents"], isShort: false).first == "macOS asks before FXer may count iCloud Drive." && StorageNotice.words(["/a/Music", "/a/Desktop"], isShort: false).first == "macOS asks before FXer may count Desktop and Music."
+        }
         page.show(.unseen)
-        await check("storage: Not looked into has a sentence and no rows") { view.places.numberOfRows == 0 && view.sentence.stringValue.hasPrefix("Other apps’ private data") && !view.sentence.isHidden }
+        await check("storage: without such folders the row is gone") { view.notice.isHidden && view.arrangement.notice == 0 }
+        await check("storage: Not looked into has a sentence and no rows") { view.places.numberOfRows == 0 && view.sentence.stringValue.hasPrefix("Folders that macOS asks about") && !view.sentence.isHidden }
         // With a kind chosen that both have.
         page.show(.tools)
         page.show(.folder)

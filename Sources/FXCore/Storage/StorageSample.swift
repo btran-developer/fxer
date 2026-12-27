@@ -3,7 +3,7 @@ import Foundation
 
 extension StorageCount {
     /// Made up, for pictures and checks of the view. Not in a release.
-    package enum Sample: String, CaseIterable { case disk, counting, folder, empty, single, long }
+    package enum Sample: String, CaseIterable { case disk, asks, counting, folder, empty, single, long }
 
     package static func sample(_ which: Sample, home: String = "/Users/me") -> StorageCount {
         func bytes(_ gigabytes: Double) -> Int64 { Int64((gigabytes * 1000).rounded()) * 1_000_000 }
@@ -24,6 +24,11 @@ extension StorageCount {
         }
         let dev = home + "/dev"
         switch which {
+        case .asks:
+            var count = sample(.disk, home: home)
+            count.asks = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Movies", "Music", "Pictures"].map { home + "/" + $0 }
+            for path in count.asks { if count.moveToTrash(path) { count.trashWasEmptied() } }
+            return count
         case .disk:
             var count = made("/", [(.photosAndVideos, 96.4), (.madeByTools, 78.3), (.apps, 61.7), (.virtualMachines, 44), (.documents, 21.6), (.code, 9.8), (.macOS, 24.9), (.everythingElse, 18.3)], [
                 place(home + "/Pictures", (.photosAndVideos, 71.2)), place(dev, (.madeByTools, 53.6), (.code, 9.8)),

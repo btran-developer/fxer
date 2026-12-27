@@ -18,6 +18,8 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     /// Escape, before anything here is let go of. False when it meant nothing.
     var onEscape: (() -> Bool)?
     var onRetry: (() -> Void)?
+    /// Count what macOS asks about, too.
+    var onCountAsked: (() -> Void)? { get { notice.onCount } set { notice.onCount = newValue } }
     var onGoToNearest: (() -> Void)?
 
     private(set) var count: StorageCount?
@@ -32,7 +34,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     let number = NSTextField(labelWithString: ""), detail = NSTextField(labelWithString: "")
     let kindsTitle = NSTextField(labelWithString: "Kinds"), placesTitle = NSTextField(labelWithString: "")
     let sentence = NSTextField(wrappingLabelWithString: "")
-    let trash = BarButton()
+    let trash = BarButton(), notice = StorageNotice()
     let kindsScroll = QuietScrollView(), placesScroll = QuietScrollView()
     private let line = LineView(), between = LineView()
     private var message: NSView?
@@ -77,7 +79,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         places.onOpen = { [weak self] in if let self, !chosen.isEmpty { onOpen?() } }
         for table in [kinds, places] { table.onCancel = { [weak self] in self?.onEscape?() == true || self?.letGo() == true } }
         bar.onPick = { [weak self] in if let self { choose($0 == kind ? nil : $0) } }
-        for view in [number, detail, bar, line, between, kindsTitle, placesTitle, sentence, trash, kindsScroll, placesScroll] { addSubview(view) }
+        for view in [number, detail, bar, notice, line, between, kindsTitle, placesTitle, sentence, trash, kindsScroll, placesScroll] { addSubview(view) }
         write()
     }
 
@@ -162,7 +164,12 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         if !selected.isEmpty { return "\(selected.count.formatted()) selected, \(Self.words(selected.reduce(0) { $0 + $1.size }))" }
         if count.inTrash > 0, bounds.width < 460 { return "\(Self.words(count.inTrash)) in the Trash" }
         if count.inTrash > 0 { return "In the Trash. Empty it to free up to \(Self.words(count.inTrash))." }
-        guard count.isFinished, let countedAt else { return "Counting…" }
+        guard count.isFinished, let countedAt else {
+            // Never all of what is used: some of it can't be looked into.
+            guard count.counted > 0 else { return "Counting…" }
+            guard let disk = count.disk, bounds.width >= 460 else { return "Counting… \(Self.words(count.counted)) so far" }
+            return "Counting… \(Self.words(count.counted)) of \(Self.words(disk.used)) so far"
+        }
         return Date.now.timeIntervalSince(countedAt) < 60 ? "Counted just now" : "Counted at \(countedAt.formatted(date: .omitted, time: .shortened))"
     }
 
@@ -207,6 +214,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
             details = (place + (missing == 0 ? "" : missing == 1 ? ", without 1 folder that wasn’t opened" : ", without \(missing.formatted()) folders that weren’t opened"), place)
         }
         detail.toolTip = details.0
+        notice.show(count?.asks ?? [])
         titles = kind.map { ($0 == .notLookedInto ? $0.title : $0.title + ", largest first", $0.title) } ?? ("Largest places", "Largest places")
         places.setAccessibilityLabel(titles.whole)
         sentence.stringValue = kind?.explanation ?? ""
@@ -250,6 +258,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         let isOver = problem != nil
         // The places stay, without a row: they have the keyboard, and hidden they would lose it.
         for view in [number, detail, bar, line, between, kindsTitle, placesTitle, kindsScroll] { view.isHidden = isOver }
+        notice.isHidden = isOver || notice.folders.isEmpty
         guard let problem, let root = count?.root else { return }
         let hosted = NSHostingView(rootView: FolderStateView(state: problem, folderName: PathTools.name(of: root), showHidden: {}, goToNearest: { [weak self] in self?.onGoToNearest?() }, retry: { [weak self] in self?.onRetry?() }, widen: {}))
         hosted.safeAreaRegions = []
@@ -275,7 +284,9 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         let names = kindRows.map { ceil(($0.kind.title as NSString).size(withAttributes: [.font: Theme.font(13)]).width) + 5 }.max() ?? 0
         let longest = nameWidth ?? rows.map { StorageCell.nameWidth($0, in: surroundings(of: $0)) }.max() ?? 0
         nameWidth = longest
-        let made = StorageLayout(width: bounds.width, height: bounds.height, kinds: kindRows.count, row: Theme.storageRow, kindName: Theme.swatch + 9 + names, rowName: longest, size: sizeWidth)
+        // How high it is decides how much room the lists have, so it comes first, with margins of its own.
+        let isLow = StorageLayout.isLow(bounds.height), asked = notice.isHidden ? 0 : notice.fit(max(0, bounds.width - 40), isLow: isLow)
+        let made = StorageLayout(width: bounds.width, height: bounds.height, kinds: kindRows.count, row: Theme.storageRow, kindName: Theme.swatch + 9 + names, rowName: longest, size: sizeWidth, notice: asked == 0 ? 0 : asked + 6)
         let margin = made.margin
         arrangement = made
 
@@ -286,6 +297,9 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         if detail.wantedWidth > left { detail.stringValue = details.1 }
         detail.place(x: margin + numberWidth + 10, width: min(max(0, left), detail.wantedWidth), middle: middle, baseline: middle + (number.font?.capHeight ?? 0) / 2)
         bar.frame = NSRect(x: margin, y: made.isLow ? 38 : 50, width: inside, height: made.isLow ? 16 : Theme.storageBar)
+        // Closer to the edges it never needs more lines.
+        if !notice.isHidden, margin != 20 { _ = notice.fit(inside, isLow: isLow) }
+        notice.frame = NSRect(x: margin, y: bar.frame.maxY + (made.isLow ? 8 : 12), width: inside, height: asked)
         line.frame = NSRect(x: 0, y: made.headerHeight - 1, width: bounds.width, height: 1)
 
         let top = made.headerHeight, head = StorageLayout.headingHeight, area = made.places

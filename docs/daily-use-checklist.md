@@ -19,7 +19,7 @@ Try these once with files that don't matter. Everything should also be undone by
 
 ## The storage view
 
-- [ ] ⌘4 on the disk under Volumes. macOS asks nothing it didn't ask before. Compare the number above with Finder's.
+- [ ] ⌘4 on the disk under Volumes. macOS asks nothing. Click Count Them Too: macOS asks once for each folder, and after a restart of FXer not again. Compare the number above with Finder's.
 - [ ] Click Made by tools, choose something you can do without, Move to Trash, ⌘Z.
 - [ ] Empty the Trash, here and once in Finder. The words about the Trash at the bottom go away.
 - [ ] Click and press the arrow keys, Space, Escape and Tab. Go into a folder and back.
