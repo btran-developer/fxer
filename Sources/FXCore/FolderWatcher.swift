@@ -69,9 +69,11 @@ public final class FolderWatcher: @unchecked Sendable {
     }
 
     /// On a busy Mac it can take macOS seconds to begin, and it never tells what happened until then. Whoever asked has read the folder long before.
+    /// Told once at most, also for a folder that was never there.
     private func catchUp(since asked: Date) {
         var info = stat()
-        let isNew = stat(root, &info) == 0 && Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9 >= asked.timeIntervalSince1970
+        // One that is gone by now is news, too.
+        let isNew = stat(root, &info) != 0 || Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9 >= asked.timeIntervalSince1970
         // The folder's own date tells of names only, not of what was written into a file or happened further down.
         if isNew || Date.now.timeIntervalSince(asked) > 0.2 { onChange(root) }
     }

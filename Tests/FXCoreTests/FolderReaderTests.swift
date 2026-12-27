@@ -143,4 +143,20 @@ import Testing
             withExtendedLifetime(watcher) {}
         }
     }
+
+    @Test func aFolderThatIsGoneBeforeTheWatchingBeginsIsToldOnce() async throws {
+        let temp = try TempFolder(), root = temp.path
+        try temp.folder("deleted")
+        try temp.folder("renamed")
+        // The last one was never there, and must not be told again and again.
+        let changes: [@Sendable () -> Void] = [{ _ = rmdir(root + "/deleted") }, { _ = rename(root + "/renamed", root + "/other") }, {}]
+        for (name, change) in zip(["deleted", "renamed", "never"], changes) {
+            let hits = Mutex(0)
+            let watcher = FolderWatcher(path: root + "/" + name, latency: 0.05, starting: change) { _ in hits.withLock { $0 += 1 } }
+            for _ in 0..<100 where hits.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(50)) }
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(hits.withLock { $0 } == 1, "\(name)")
+            withExtendedLifetime(watcher) {}
+        }
+    }
 }
