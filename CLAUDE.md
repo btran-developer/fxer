@@ -96,6 +96,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
 - `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share until somebody drags it, `PreviewHeading` its line of words.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
+- `FittedWindow` is a window as high as its content, or as the screen allows, and then it scrolls, also by keys: Settings and the list of shortcuts. `WindowFit` (core, tested) says how high and where.
 - `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
 - `TrashPlace` is the Trash as a place. Every request passes `TrashPlace.proper`, so nothing is ever plainly moved or copied into it.
 - Columns never scroll sideways: `ColumnLayout` (core, tested) decides what gets narrower, folds to a strip or goes.

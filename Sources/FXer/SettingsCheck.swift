@@ -65,17 +65,52 @@ extension SelfTest {
         await recentFolders()
         await updates()
         await shortScreen()
+        await shortcutsOnAShortScreen()
+    }
+
+    /// Nothing in this list takes the keyboard, so the keys have to scroll it.
+    private static func shortcutsOnAShortScreen() async {
+        let real = FittedWindow.room
+        defer { FittedWindow.room = real }
+        var whole: CGFloat = 0
+        for height in [CGFloat(2000), 700] {
+            let room = NSRect(x: 0, y: 60, width: 1400, height: height)
+            FittedWindow.room = { _ in room }
+            let window = ShortcutsWindow.make(ShortcutsView.current())
+            await pause()
+            let clip = window.scroll.contentView, page = window.scroll.documentView?.frame.height ?? 0, end = page - clip.bounds.height
+            if height == 2000 {
+                whole = page
+                await check("shortcuts: with room for them, all \(page) points show, and nothing scrolls") { page > 700 && end == 0 && window.frame.height < height }
+                window.close()
+                continue
+            }
+            await check("shortcuts: on a short screen the window is \(window.frame.height) points high, of \(height), and its title bar can be reached") {
+                window.frame.height <= height && window.frame.maxY <= room.maxY && window.frame.minY >= room.minY && page == whole && end > 0
+            }
+            func type(_ key: NSEvent.SpecialKey, _ flags: NSEvent.ModifierFlags = []) {
+                let text = String(key.unicodeScalar)
+                if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0) { window.sendEvent(event) }
+            }
+            var places: [CGFloat] = []
+            for key in [NSEvent.SpecialKey.downArrow, .upArrow, .pageDown, .end, .home] {
+                type(key, .function)
+                places.append(clip.bounds.minY)
+            }
+            await check("shortcuts: the keys scroll to the last line and back: \(places), of \(end)") { places.count == 5 && places[0] > 0 && places[1] == 0 && places[2] > places[0] && places[3] == end && places[4] == 0 }
+            window.close()
+        }
     }
 
     /// The window as it is, with room for all of it and then with less.
     private static func shortScreen() async {
-        let real = SettingsWindow.room
-        defer { (SettingsWindow.room, Updates.pretended) = (real, nil) }
+        let real = FittedWindow.room
+        defer { (FittedWindow.room, Updates.pretended) = (real, nil) }
         Updates.pretended = false
         var whole: CGFloat = 0
         for height in [CGFloat(2000), 700] {
             let room = NSRect(x: 0, y: 60, width: 1400, height: height)
-            SettingsWindow.room = { _ in room }
+            FittedWindow.room = { _ in room }
             let window = SettingsWindow.make()
             await pause()
             guard let content = window.contentView else { continue }
@@ -116,7 +151,7 @@ extension SelfTest {
             await check("settings: where the keyboard goes, the page follows, to each of \(users.count); not to \(unseen)") { users.count > 6 && unseen.isEmpty }
             // SwiftUI's own buttons and boxes take it only when the Mac lets Tab stop at everything. Then this is asked for them, too.
             scrollTo(0)
-            if let box { (window.contentViewController as? SettingsController)?.reveal(box) }
+            if let box { window.reveal(box) }
             await check("settings: and to the last one") { isShown(box) }
             window.close()
         }
