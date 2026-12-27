@@ -1,6 +1,6 @@
 # FXer
 
-Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party dependencies, no Xcode project.
+Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no Xcode project. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. FXer uses the internet for nothing else.
 
 **Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
 Known things to mend later are described in `docs/later.md`; their order is in the backlog, see below. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
@@ -46,6 +46,8 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
 - `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
   Install only when its owner says so: keep the app that was there as a backup, then tag the commit `vVERSION`.
+- `scripts/ship.sh` is the one command for a version that other people get: it raises the number, runs the checks, builds through `scripts/release.sh`, and saves a draft on GitHub. It publishes only after a yes: `docs/release.md`.
+  Never run `--publish` without the owner's own yes for that version. What is about FXer alone is in `scripts/ship.conf`, so that Beaky and Puddle can use the same script.
 - With `FXER_UNSEEN=1` a debug or tools build shows none of its windows, so checks and flat pictures don't disturb anybody at the Mac. `check.sh` sets it.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.

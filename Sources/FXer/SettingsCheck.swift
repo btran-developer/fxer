@@ -63,6 +63,17 @@ extension SelfTest {
         await scenery()
         await choices(browser)
         await recentFolders()
+        await updates()
+    }
+
+    /// In a copy that was built here. What a shared one does is tried by scripts/rehearse.sh.
+    private static func updates() async {
+        let page = Page(UpdateToggle())
+        await pause()
+        let words = page.said()
+        await check("updates: Settings says why a copy built here has none: \(words)") { words.contains("Keep FXer up to date") && words.contains("doesn't update itself") }
+        let command = MenuCommands.all().first { $0.item.action == #selector(AppDelegate.checkForUpdates) }
+        await check("updates: and so does the command: \(command?.obstacle ?? "nothing")") { command?.obstacle?.contains("built on a Mac") == true }
     }
 
     /// By a click on each picture, and from the menu while Settings is open.

@@ -7,8 +7,13 @@ APP="$1"
 DIR="$HOME/Library/Application Support/FXer Signing"
 KEYCHAIN="$DIR/fxer.keychain-db"
 
+# From the inside out: a signature covers what is inside it.
+SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+PARTS=("$APP")
+if [[ -d "$SPARKLE" ]]; then PARTS=("$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE" "$APP"); fi
+
 if [[ ! -f "$KEYCHAIN" ]]; then
-  codesign --force --sign - "$APP"
+  for part in "${PARTS[@]}"; do codesign --force --sign - "$part"; done
   echo "signed ad hoc"
   exit
 fi
@@ -22,5 +27,5 @@ PRIVATE_HOME="$(mktemp -d)"
 trap 'rm -rf "$PRIVATE_HOME"' EXIT
 mkdir -p "$PRIVATE_HOME/Library/Preferences"
 HOME="$PRIVATE_HOME" security list-keychains -d user -s "$KEYCHAIN"
-HOME="$PRIVATE_HOME" codesign --force --keychain "$KEYCHAIN" --sign "$IDENTITY" "$APP"
+for part in "${PARTS[@]}"; do HOME="$PRIVATE_HOME" codesign --force --keychain "$KEYCHAIN" --sign "$IDENTITY" "$part"; done
 echo "signed with FXer's local certificate"

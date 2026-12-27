@@ -25,6 +25,7 @@ enum MainMenu {
 
         _ = add("FXer", [
             item("About FXer", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Check for Updates…", #selector(AppDelegate.checkForUpdates)),
             .separator(),
             item("Settings…", #selector(AppDelegate.showSettings), ","),
             .separator(),

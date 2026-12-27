@@ -181,10 +181,20 @@ Open them with ⌘,
 | Track changes in a project when an agent starts there | On |
 | AI agent | The first one found, then the one used last |
 | Recent folders | Remembered, on this Mac only. **Forget** clears them |
+| Keep FXer up to date | On, in a copy from the download page |
 
 If the editor, terminal or agent you chose can’t be found, FXer uses another and says so in Settings. Your choice is kept.
 
 The choices for Return, editor and terminal are also on the screen under Help ▸ Welcome to FXer.
+
+## Updates, in short
+<!-- find: update, new version, upgrade, latest, internet, privacy, version number -->
+
+| Feature | How |
+| --- | --- |
+| Updates | Once a week FXer looks for a new version on its download page, and puts it in when you quit. **Keep FXer up to date** in Settings turns that off |
+| Check for Updates | FXer menu. Looks right away. Not in a copy that somebody built from the code |
+| Internet | FXer uses it for nothing else, and sends nothing about you or your files |
 
 ## The weather, in short
 <!-- find: sky, scenery, clouds, rain, storm, sun, moon, comet, door, background, wallpaper, theme, colours, look -->

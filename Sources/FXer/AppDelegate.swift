@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Launcher.shared.refresh()
         Agents.shared.refresh()
         Places.setUp()
+        Updates.begin()
         // `FXer ~/some/folder` starts there.
         let argument = CommandLine.arguments.dropFirst().first { !$0.hasPrefix("-") }
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
@@ -182,6 +183,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func refreshAll() { controllers.forEach { $0.list.allModels.forEach { $0.refresh() } } }
 
+    @objc func checkForUpdates(_ sender: Any?) { Updates.check() }
+
+    /// Why an action of the app itself can't run now, or nil when it can.
+    func obstacle(to action: Selector?) -> String? { action == #selector(checkForUpdates) ? Updates.obstacle : nil }
+
     @objc func showSettings(_ sender: Any?) { SettingsWindow.show() }
     @objc func showWelcome(_ sender: Any?) { WelcomeWindow.show() }
     @objc func showManual(_ sender: Any?) { ManualWindowController.show() }
@@ -293,6 +299,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if item.action == #selector(toggleQuietFolders) { item.state = Settings.quietFolders ? .on : .off }
         if item.action == #selector(toggleFoldersFirst) { item.state = Settings.order.foldersAlwaysFirst ? .on : .off }
         if item.action == #selector(toggleHiddenFiles) { item.title = Settings.showsHidden ? "Hide Hidden Files" : "Show Hidden Files" }
-        return true
+        return obstacle(to: item.action) == nil
     }
 }

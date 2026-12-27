@@ -102,6 +102,8 @@ private struct SettingsView: View {
             KeptList()
             Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             RecentFolders()
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
+            UpdateToggle()
         }
         .padding(24)
         .frame(width: 500)

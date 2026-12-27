@@ -7,6 +7,18 @@ macOS asks before it lets an app see folders such as Desktop, Documents and Down
 
 Click **Open Privacy Settings** there and allow FXer. Then go back and click **Try Again**. macOS may want to quit FXer first. Your tabs come back when you open it again.
 
+## FXer doesn’t update itself
+<!-- find: update, new version, upgrade, old version, check for updates, brew, homebrew -->
+
+FXer looks for a new version once a week, and puts it in **when you quit**. If you never quit, it asks you after a while.
+
+- To look right away, choose **FXer ▸ Check for Updates…**.
+- If nothing ever comes, see whether **Keep FXer up to date** is on in Settings (⌘,).
+- If FXer isn’t in Applications, move it there first. macOS doesn’t let an app change itself where it was only opened from a download.
+- A copy that somebody built from the code never updates itself. The command is grey there.
+
+Your tabs, settings and permissions stay as they are.
+
 ## A change doesn’t show up
 <!-- find: refresh, reload, network, smb, server, nas, stale, not updating, missing file -->
 
