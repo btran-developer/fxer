@@ -8,7 +8,10 @@ enum Updates {
     private static var controller: SPUStandardUpdaterController?
 
     /// Only a version made to be shared knows where to look. One that somebody built is never replaced.
-    static var isPossible: Bool { controller != nil }
+    static var isPossible: Bool { controller != nil || pretended != nil }
+
+    /// For checks: as if this were a version made to be shared, which is switched on or off here and looks nowhere.
+    static var pretended: Bool?
 
     static func begin() {
         guard controller == nil, !Settings.isEphemeral, Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
@@ -18,8 +21,9 @@ enum Updates {
 
     /// Looking for one, and putting it in when FXer quits.
     static var isOn: Bool {
-        get { controller?.updater.automaticallyChecksForUpdates ?? false }
+        get { pretended ?? controller?.updater.automaticallyChecksForUpdates ?? false }
         set {
+            if pretended != nil { return pretended = newValue }
             controller?.updater.automaticallyChecksForUpdates = newValue
             controller?.updater.automaticallyDownloadsUpdates = newValue
         }

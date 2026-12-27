@@ -112,22 +112,88 @@ private struct SettingsView: View {
     }
 }
 
+/// As high as the settings are, and no higher than the screen: then they scroll. Each new setting made the window higher, until the last one was below a small display.
+final class SettingsController: NSViewController {
+    let scroll = QuietScrollView()
+    private let page = NSHostingView(rootView: SettingsView())
+    private lazy var most = scroll.heightAnchor.constraint(lessThanOrEqualToConstant: 10_000)
+    private var focus: NSKeyValueObservation?
+    private var lastHeight: CGFloat = 0
+
+    override func loadView() {
+        scroll.drawsBackground = false
+        scroll.horizontalScrollElasticity = .none
+        scroll.verticalScrollElasticity = .none
+        scroll.documentView = page
+        page.sizingOptions = [.intrinsicContentSize]
+        page.translatesAutoresizingMaskIntoConstraints = false
+        page.setContentHuggingPriority(.required, for: .vertical)
+        page.setContentCompressionResistancePriority(.required, for: .vertical)
+        // Stronger than the window's wish to stay as it is, so that it follows when a line of words comes or goes.
+        let whole = scroll.heightAnchor.constraint(equalTo: page.heightAnchor)
+        whole.priority = .init(600)
+        NSLayoutConstraint.activate([
+            scroll.widthAnchor.constraint(equalToConstant: 500), whole, most,
+            page.topAnchor.constraint(equalTo: scroll.contentView.topAnchor), page.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            page.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+        ])
+        view = scroll
+    }
+
+    /// Asked again each time Settings are shown, because the display can be another one by then.
+    func fit() {
+        guard let window = view.window else { return }
+        let bar = window.frame.height - window.contentLayoutRect.height
+        most.constant = WindowFit.height(of: .greatestFiniteMagnitude, below: bar, in: SettingsWindow.room(window).height)
+        window.layoutIfNeeded()
+        follow(window)
+    }
+
+    /// Wherever the keyboard goes, by Tab or otherwise, can be seen.
+    private func follow(_ window: NSWindow) {
+        guard focus == nil else { return }
+        focus = window.observe(\.firstResponder) { [weak self] window, _ in
+            MainActor.assumeIsolated {
+                guard let self, let used = window.firstResponder as? NSView, used !== self.page, used.isDescendant(of: self.page) else { return }
+                self.reveal(used)
+            }
+        }
+    }
+
+    /// Clear of the fade at the edge.
+    func reveal(_ view: NSView) { view.scrollToVisible(view.bounds.insetBy(dx: 0, dy: -Theme.fade)) }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard let window = view.window, window.frame.height != lastHeight else { return }
+        lastHeight = window.frame.height
+        let place = WindowFit.place(window.frame, in: SettingsWindow.room(window))
+        if place != window.frame { window.setFrameOrigin(place.origin) }
+    }
+}
+
 enum SettingsWindow {
     private(set) static var window: NSWindow?
+    /// Where windows can be on the screen of this one. Checks pretend another.
+    static var room: (NSWindow) -> NSRect = { ($0.screen ?? .main)?.visibleFrame ?? $0.frame }
+
+    static func make() -> NSWindow {
+        let made = NSWindow(contentViewController: SettingsController())
+        made.title = "Settings"
+        made.styleMask = [.titled, .closable]
+        made.titlebarAppearsTransparent = true
+        made.backgroundColor = Theme.page
+        made.isReleasedWhenClosed = false
+        made.tabbingMode = .disallowed
+        (made.contentViewController as? SettingsController)?.fit()
+        made.center()
+        made.setFrameOrigin(WindowFit.place(made.frame, in: room(made)).origin)
+        return made
+    }
 
     static func show() {
         // Made anew each time, to show the apps installed now.
-        if window?.isVisible != true {
-            let made = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            made.title = "Settings"
-            made.styleMask = [.titled, .closable]
-            made.titlebarAppearsTransparent = true
-            made.backgroundColor = Theme.page
-            made.isReleasedWhenClosed = false
-            made.tabbingMode = .disallowed
-            made.center()
-            window = made
-        }
+        if window?.isVisible != true { window = make() } else { (window?.contentViewController as? SettingsController)?.fit() }
         window?.makeKeyAndOrderFront(nil)
     }
 }
