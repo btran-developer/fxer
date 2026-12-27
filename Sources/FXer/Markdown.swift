@@ -52,7 +52,7 @@ enum Markdown {
             // Items of a list stand close together, and what follows does not.
             if isNew { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
             if followsList { style.paragraphSpacingBefore += 6 }
-            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote || (look == .manual && block.isTableHeader) ? Theme.secondary : Theme.text]
+            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: (look == .manual ? block.isTableHeader : block.isQuote) ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
             attributes[.font] = font(block, intent)
             if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.code }
@@ -184,7 +184,8 @@ enum Markdown {
             let quote = box(nil, padding: 0)
             quote.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
             quote.setWidth(3, type: .absoluteValueType, for: .border, edge: .minX)
-            quote.setBorderColor(Theme.line)
+            // In the manual it is what nobody should miss.
+            quote.setBorderColor(look == .manual ? Theme.orange : Theme.line)
             style.paragraphSpacing = 0
             style.textBlocks = [quote]
         } else if let place = block.table, let cell = block.cell {
