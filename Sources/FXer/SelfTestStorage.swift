@@ -4,6 +4,17 @@ import FXCore
 
 /// As Storage in a window, with a made-up home in the test's own folder. `StorageCheck` has the view by itself.
 extension SelfTest {
+    /// For a picture: `folder` is the home, too.
+    static func showStorage(_ browser: BrowserWindowController, home: String, kind: String?, choosing path: String?) async {
+        StoragePlace.home = home
+        browser.showAsStorage(nil)
+        while browser.list.isCounting { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let view = browser.list.storageView else { return }
+        view.choose(StorageKind.allCases.first { $0.title.lowercased().hasSuffix(kind ?? "?") })
+        if let path { view.select([home + "/" + path]) }
+        try? await Task.sleep(for: .seconds(1))
+    }
+
     static func storageInWindow(_ browser: BrowserWindowController, _ root: String, _ bin: String) async {
         typealias Browser = BrowserWindowController
         guard let window = browser.window else { return }

@@ -23,6 +23,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --storage out.png --state disk | tools | … [--dark] [--width 380]     the storage view alone, with a made-up count: see StorageCheck.swift
+///     FXer --snapshot out.png --folder /some/home --as-storage [apps | tools | …] [--choose dev/app/target]     the storage view in the window, in a made-up home that is counted; see SelfTestStorage.swift
 ///     FXer --storage-check     only its checks, which are also in `ui-test.sh --without-keyboard`
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
@@ -193,6 +194,7 @@ enum DevTools {
         }
         if arguments.contains("--point-at-name") { browser.scene.name.button.mouseEntered(with: NSEvent()) }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
+        if arguments.contains("--as-storage") { await SelfTest.showStorage(browser, home: folder, kind: value("--as-storage"), choosing: value("--choose")) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
             browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)

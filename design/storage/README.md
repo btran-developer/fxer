@@ -45,9 +45,11 @@ The pictures are the target for the looks. Their names and sizes are made up.
 
 ## As it was built
 
-`app/` has pictures of every state, from `FXer --storage`. What differs from the first pictures, and why:
+`app/` has pictures of every state, from `FXer --storage`. Those that begin with `window` are the real window in all three themes, with a made-up home that was counted, from `scripts/snapshot.sh … --as-storage`; `least` is its least width. What differs from the first pictures, and why:
 
 - Numbers and paths are written as everywhere in FXer: "44 GB" and not "44.0 GB", and the path of the disk begins with "/".
+- ⌘↩ goes to the folder of a row as a list. Renaming, duplicating and compressing are done there, because their results would have no row here.
+- With a row chosen, the path at the bottom is that of the folder it is in, or of the folder itself.
 - Up to 200 of the largest places can be scrolled, instead of nine.
 - The parts of a bar are in the order of their size.
 - A count of a folder says how many folders in it were not opened. In a narrow window the words beside the number get shorter.
