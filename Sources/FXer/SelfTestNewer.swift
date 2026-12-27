@@ -293,7 +293,11 @@ extension SelfTest {
         Launcher.shared.scripted = { plans.append($0) }
         await select("ship")
         await press("a", [.command, .control])
-        await check("Ctrl-Cmd-A starts the agent in the selected folder") { plans.count == 1 && Settings.agent == careful.name }
+        await check("Ctrl-Cmd-A starts the agent in the selected folder") {
+            // The script is written where this test cleans up.
+            guard case .open(let paths, _)? = plans.first, let script = paths.first else { return false }
+            return plans.count == 1 && Settings.agent == careful.name && script.hasPrefix(Launcher.shared.temporary + "/fxer-run-") && Launcher.shared.temporary != NSTemporaryDirectory()
+        }
         await check("the menus list the agents that are here") { agentMenu().map(\.title) == [careful.name, quick.name] }
         await check("some act without asking, which is said before the first time") {
             quick.note.map { Agents.alert(for: quick, note: $0) }.map { $0.messageText.contains(quick.name) && $0.informativeText.contains("only once") } == true

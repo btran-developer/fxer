@@ -23,6 +23,7 @@ enum SelfTest {
         let bin = (PathTools.parent(of: root) ?? root) + "/trash"
         try? FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
         OperationCenter.shared.trash = FolderTrash { _ in bin }
+        Launcher.shared.temporary = PathTools.parent(of: root) ?? root
         let browser = BrowserWindowController(path: root, style: .list)
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
@@ -51,6 +52,7 @@ enum SelfTest {
         let bin = (PathTools.parent(of: root) ?? root) + "/trash"
         try? files.createDirectory(atPath: bin, withIntermediateDirectories: true)
         OperationCenter.shared.trash = FolderTrash { _ in bin }
+        Launcher.shared.temporary = PathTools.parent(of: root) ?? root
 
         let browser = AppDelegate.shared.openWindow(at: root)
         NSApp.activate()
@@ -746,7 +748,6 @@ enum SelfTest {
             let text = String(decoding: script, as: UTF8.self)
             return app == "/Applications/Ghostty.app" && path.hasSuffix("/run.command") && !path.contains("touch") && text.contains("\nyarn run 'a;touch RAN'\n")
         }
-        if case .open(let paths, _)? = plans.first, let folder = paths.first.flatMap(PathTools.parent) , folder.contains("fxer-run-") { try? files.removeItem(atPath: folder) }
         let known = Launcher.shared.apps
         Launcher.shared.apps = KnownApp.all.filter { $0.id == "dev.warp.Warp-Stable" }.map { Launcher.App(known: $0, path: "/Applications/Warp.app", executable: nil) }
         plans = []

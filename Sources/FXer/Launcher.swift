@@ -18,6 +18,8 @@ final class Launcher {
 
     /// The self-test looks at what would be started, and starts nothing.
     var scripted: ((LaunchPlan) -> Void)?
+    /// Where the script for a terminal is written. It removes itself when the terminal runs it, which never happens in a test, so the self-test has a folder of its own.
+    var temporary = NSTemporaryDirectory()
 
     /// Asks Launch Services, which knows apps wherever they are installed.
     func refresh() { Task { apps = await Self.find() } }
@@ -67,7 +69,7 @@ final class Launcher {
         guard app.known.runPlan != .copyInstead, let shell = RunPlan.shell(Self.loginShell),
               let script = RunPlan.script(for: command, shell: shell) else { return .copyInstead }
         do {
-            let path = try RunPlan.write(script)
+            let path = try RunPlan.write(script, in: temporary)
             let plan: LaunchPlan = switch app.known.runPlan {
             case .run(let tool, let before): .run(executable: app.path + "/" + tool, arguments: before + [path])
             default: .open(paths: [path], app: app.path)
@@ -85,7 +87,7 @@ final class Launcher {
     /// Only ever for an agent somebody picked.
     func start(_ agent: Agent.Installed, in folder: String, with app: App) async -> RunResult {
         do {
-            switch try agent.start(in: folder, terminal: app.known, app: app.path, shell: Self.loginShell, tools: Bundle.main.resourcePath) {
+            switch try agent.start(in: folder, terminal: app.known, app: app.path, shell: Self.loginShell, tools: Bundle.main.resourcePath, temporary: temporary) {
             case .copy: return .copyInstead
             case .launch(let plan):
                 if let scripted { scripted(plan); return .started }

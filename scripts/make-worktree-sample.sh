@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes a small made-up repository with four worktrees, to try FXer's worktree menu with.
 #
-#   scripts/make-worktree-sample.sh ~/dev/fxer-worktree-sample
+#   scripts/make-worktree-sample.sh FOLDER        scripts/playground.sh has the same sample, with more around it
 #
 # bakery                 the main folder, on main
 # bakery-opening-hours   a worktree without changes

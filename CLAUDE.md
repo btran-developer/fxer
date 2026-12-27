@@ -6,6 +6,12 @@ Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party d
 Known things to mend later are in `docs/later.md`, and nowhere else. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
 After a surprise, a fault found by a person, or a second try at the same thing, add it there in the same branch.
 
+## One place for versions in progress
+
+- Work on a branch in a folder of its own: `scripts/version.sh new BRANCH` makes it in `~/dev/fxer-versions`, named after the branch, and prints where. `list` shows all of them and what is unsaved, unpushed or not in main.
+- Never clone FXer again, and never put a version in `/private/tmp`, in a scratch folder or beside `~/dev/fxer`. That folder stays on main, with the app in daily use.
+- When the branch is merged, run `scripts/version.sh done BRANCH` from `~/dev/fxer`. It moves the folder to the Trash, and refuses while anything in it could be lost or somebody is at work there. Never remove a version in another way.
+
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
