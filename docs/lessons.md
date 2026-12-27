@@ -108,6 +108,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   what was shown before. (0.10.0, `CutNotice`)
 - A picture that is repeated, or sinks behind an edge, repeats and cuts whatever stands in it: two doors beside the welcome sheet, and only the head of one below Trash in a small window. Every check of
   colours and sizes passed. → **Do:** look at the smallest window, the widest one and the welcome screen, and let a landmark show once and whole, or not at all. (after 0.10.0, `SkyView.arrangeStrips`)
+- The large pictures of the themes sank behind the places in the sidebar, and with the sidebar hidden there were none: in a small window they stood behind the name in the toolbar. The check of contrast only knew the sidebar shown. → **Do:** try each rule
+  about room with the sidebar hidden, too. And a check of `contentView` never sees the toolbar: look at `FolderHeader` by itself. (0.11.0, `ThemeCheck.header`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
