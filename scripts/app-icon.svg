@@ -1,1 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FXer app icon" width="150" height="150" viewBox="0 0 150 150"><defs><clipPath id="iq"><rect x="5" y="5" width="140" height="140" rx="33"></rect></clipPath><clipPath id="if"><path d="M26 58q0-7 7-7h84q7 0 7 7v49q0 8-8 8H34q-8 0-8-8z"></path></clipPath><linearGradient id="ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86b7df"></stop><stop offset=".5" stop-color="#b9dbef"></stop><stop offset="1" stop-color="#f6f2e2"></stop></linearGradient></defs><g clip-path="url(#iq)"><rect width="150" height="150" fill="#1d5f9b"></rect><path d="M150 0v46L0 132V88z" fill="#fff" opacity=".13"></path><path d="M118 0h16L0 78V66z" fill="#fff" opacity=".13"></path><path d="M26 44q0-8 8-8h25l9 9h48q8 0 8 8v30H26z" fill="#0f4373"></path><g clip-path="url(#if)"><rect width="150" height="150" fill="#8cc4ee"></rect><path d="M150 40v26L20 140v-30z" fill="#fff6d2" opacity=".65"></path><defs><clipPath id="ik"><circle cx="36.0" cy="112.0" r="16.0"></circle><circle cx="58.0" cy="100.0" r="19.0"></circle><circle cx="84.0" cy="90.0" r="23.0"></circle><circle cx="110.0" cy="100.0" r="18.0"></circle><circle cx="126.0" cy="108.0" r="14.0"></circle><circle cx="25.1" cy="104.5" r="5.0"></circle><circle cx="32.2" cy="99.8" r="4.2"></circle><circle cx="39.6" cy="98.7" r="6.3"></circle><circle cx="43.4" cy="101.5" r="4.8"></circle><circle cx="47.8" cy="106.8" r="4.3"></circle><circle cx="45.3" cy="91.1" r="5.0"></circle><circle cx="52.8" cy="85.5" r="6.1"></circle><circle cx="59.2" cy="84.2" r="7.3"></circle><circle cx="67.3" cy="87.5" r="5.4"></circle><circle cx="73.0" cy="93.8" r="5.0"></circle><circle cx="66.9" cy="79.2" r="6.7"></circle><circle cx="75.6" cy="72.4" r="9.2"></circle><circle cx="89.1" cy="70.8" r="9.5"></circle><circle cx="94.8" cy="74.9" r="8.4"></circle><circle cx="101.2" cy="82.5" r="6.5"></circle><circle cx="97.5" cy="91.6" r="6.8"></circle><circle cx="101.8" cy="86.3" r="5.5"></circle><circle cx="111.3" cy="85.0" r="5.7"></circle><circle cx="118.5" cy="88.2" r="4.9"></circle><circle cx="123.8" cy="94.1" r="5.5"></circle><circle cx="116.4" cy="101.4" r="4.7"></circle><circle cx="120.5" cy="97.3" r="5.5"></circle><circle cx="126.7" cy="96.3" r="3.9"></circle><circle cx="133.5" cy="98.8" r="4.1"></circle><circle cx="136.6" cy="103.4" r="4.7"></circle><rect x="20" y="108" width="121" height="300" rx="0"></rect></clipPath></defs><g clip-path="url(#ik)" opacity="1"><rect x="0" y="-60" width="161" height="800" fill="#a9c9e2"></rect><g fill="#dcebf5"><circle cx="37.6" cy="111.7" r="15.8"></circle><circle cx="59.9" cy="99.6" r="18.8"></circle><circle cx="86.3" cy="89.5" r="22.8"></circle><circle cx="111.8" cy="99.6" r="17.8"></circle><circle cx="127.4" cy="107.7" r="13.9"></circle><circle cx="25.6" cy="104.4" r="4.9"></circle><circle cx="32.6" cy="99.7" r="4.1"></circle><circle cx="40.2" cy="98.5" r="6.2"></circle><circle cx="43.9" cy="101.4" r="4.8"></circle><circle cx="48.3" cy="106.7" r="4.3"></circle><circle cx="45.8" cy="91.0" r="5.0"></circle><circle cx="53.4" cy="85.4" r="6.0"></circle><circle cx="59.9" cy="84.0" r="7.2"></circle><circle cx="67.9" cy="87.4" r="5.4"></circle><circle cx="73.5" cy="93.7" r="5.0"></circle><circle cx="67.6" cy="79.1" r="6.6"></circle><circle cx="76.6" cy="72.2" r="9.2"></circle><circle cx="90.0" cy="70.6" r="9.4"></circle><circle cx="95.7" cy="74.7" r="8.3"></circle><circle cx="101.8" cy="82.3" r="6.5"></circle><circle cx="98.2" cy="91.4" r="6.7"></circle><circle cx="102.3" cy="86.1" r="5.5"></circle><circle cx="111.9" cy="84.9" r="5.6"></circle><circle cx="119.0" cy="88.1" r="4.8"></circle><circle cx="124.3" cy="94.0" r="5.5"></circle><circle cx="116.8" cy="101.3" r="4.7"></circle><circle cx="121.0" cy="97.2" r="5.5"></circle><circle cx="127.1" cy="96.2" r="3.8"></circle><circle cx="133.9" cy="98.7" r="4.1"></circle><circle cx="137.0" cy="103.3" r="4.7"></circle></g><g fill="#ffffff"><circle cx="38.6" cy="108.2" r="15.5"></circle><circle cx="61.0" cy="95.4" r="18.4"></circle><circle cx="87.7" cy="84.5" r="22.3"></circle><circle cx="112.9" cy="95.7" r="17.5"></circle><circle cx="128.2" cy="104.6" r="13.6"></circle><circle cx="25.9" cy="103.3" r="4.8"></circle><circle cx="32.9" cy="98.8" r="4.1"></circle><circle cx="40.6" cy="97.2" r="6.1"></circle><circle cx="44.1" cy="100.3" r="4.7"></circle><circle cx="48.5" cy="105.7" r="4.2"></circle><circle cx="46.1" cy="89.9" r="4.9"></circle><circle cx="53.7" cy="84.0" r="5.9"></circle><circle cx="60.4" cy="82.4" r="7.0"></circle><circle cx="68.2" cy="86.2" r="5.3"></circle><circle cx="73.8" cy="92.6" r="4.9"></circle><circle cx="68.0" cy="77.6" r="6.5"></circle><circle cx="77.1" cy="70.2" r="9.0"></circle><circle cx="90.6" cy="68.6" r="9.2"></circle><circle cx="96.2" cy="72.8" r="8.2"></circle><circle cx="102.2" cy="80.9" r="6.3"></circle><circle cx="98.6" cy="89.9" r="6.6"></circle><circle cx="102.7" cy="84.9" r="5.4"></circle><circle cx="112.2" cy="83.6" r="5.5"></circle><circle cx="119.3" cy="87.0" r="4.7"></circle><circle cx="124.7" cy="92.8" r="5.4"></circle><circle cx="117.1" cy="100.3" r="4.6"></circle><circle cx="121.3" cy="96.0" r="5.4"></circle><circle cx="127.3" cy="95.4" r="3.7"></circle><circle cx="134.2" cy="97.8" r="4.0"></circle><circle cx="137.3" cy="102.3" r="4.6"></circle></g></g></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FXer app icon" width="824" height="824" viewBox="0 0 824 824">
+<!-- The fox with its folder. The arms belong to the body, behind the folder, and only the paws lie on it. -->
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a82c2"/><stop offset="1" stop-color="#a5d4f0"/></linearGradient>
+<clipPath id="pl">
+<rect width="824" height="824" rx="194"/></clipPath></defs>
+<g clip-path="url(#pl)">
+<rect width="824" height="824" fill="url(#bg)"/>
+<path d="M540 800C700 806 800 700 776 560C764 478 712 430 722 372C646 420 606 520 618 610C626 690 590 740 540 760z" fill="#c65f1e"/>
+<path d="M722 372C646 420 608 512 616 596C646 560 666 580 696 548C722 566 748 548 774 552C762 476 712 430 722 372z" fill="#fff8ee"/>
+<path d="M414 460C326 460 282 514 240 562C194 614 160 660 160 718C160 776 196 802 240 798V850H414z" fill="#e47a2b"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M414 460C326 460 282 514 240 562C194 614 160 660 160 718C160 776 196 802 240 798V850H414z" fill="#e47a2b"/></g>
+<path d="M412 490C340 490 312 560 312 660H512C512 560 484 490 412 490z" fill="#f6dcc0"/>
+<g transform="translate(412 -22) scale(1) translate(-412 0)">
+<path d="M202 316L166 118Q160 74 200 92L384 206z" fill="#ee8434" stroke="#ee8434" stroke-width="20" stroke-linejoin="round"/>
+<path d="M224 236L204 144Q202 130 216 137L318 194z" fill="#5b2f22" stroke="#5b2f22" stroke-width="12" stroke-linejoin="round"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M202 316L166 118Q160 74 200 92L384 206z" fill="#ee8434" stroke="#ee8434" stroke-width="20" stroke-linejoin="round"/>
+<path d="M224 236L204 144Q202 130 216 137L318 194z" fill="#5b2f22" stroke="#5b2f22" stroke-width="12" stroke-linejoin="round"/></g>
+<clipPath id="fh">
+<path d="M412 186C296 186 196 238 172 352C164 402 214 440 268 474C322 510 366 552 412 552S502 510 556 474C610 440 660 402 652 352C628 238 528 186 412 186z"/></clipPath>
+<path d="M412 186C296 186 196 238 172 352C164 402 214 440 268 474C322 510 366 552 412 552S502 510 556 474C610 440 660 402 652 352C628 238 528 186 412 186z" fill="#ee8434"/>
+<g clip-path="url(#fh)">
+<path d="M150 372C230 346 318 366 350 424C368 456 388 462 412 462V570H150z" fill="#fff8ee"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M150 372C230 346 318 366 350 424C368 456 388 462 412 462V570H150z" fill="#fff8ee"/></g></g>
+<circle cx="304" cy="352" r="40" fill="#12161b"/>
+<circle cx="316.8" cy="339.2" r="12.8" fill="#fff"/>
+<circle cx="520" cy="352" r="40" fill="#12161b"/>
+<circle cx="532.8" cy="339.2" r="12.8" fill="#fff"/>
+<path d="M372 446q0-18 40-18t40 18q0 30-40 40q-40-10-40-40z" fill="#12161b"/>
+<path d="M352 490q30 26 60 2q30 24 60-2" fill="none" stroke="#5b2f22" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="238" cy="410" rx="26" ry="16" fill="#f2a88a" opacity=".75"/>
+<g transform="translate(824 0) scale(-1 1)">
+<ellipse cx="238" cy="410" rx="26" ry="16" fill="#f2a88a" opacity=".75"/></g></g>
+<g transform="rotate(-3 412 690)">
+<path fill="#0f4373" d="M254 584q0-34 34-34h85q14 0 24 10l26 26h113q34 0 34 34V730H254z"/>
+<clipPath id="ff">
+<rect x="254" y="600" width="316" height="194" rx="34"/></clipPath>
+<g clip-path="url(#ff)">
+<rect x="254" y="600" width="316" height="284" fill="#8cc4ee"/>
+<path d="M570 580v81L254 833V746z" fill="#fff6d2" opacity=".65"/>
+<g fill="#dcebf5">
+<circle cx="267" cy="790" r="44"/>
+<circle cx="324" cy="770" r="51"/>
+<circle cx="400" cy="745" r="63"/>
+<circle cx="476" cy="766" r="54"/>
+<circle cx="539" cy="787" r="44"/>
+<rect x="254" y="761" width="316" height="194"/></g>
+<g fill="#fff">
+<circle cx="277" cy="804" r="44"/>
+<circle cx="334" cy="784" r="51"/>
+<circle cx="410" cy="759" r="63"/>
+<circle cx="486" cy="780" r="54"/>
+<circle cx="549" cy="801" r="44"/>
+<rect x="254" y="775" width="316" height="194"/></g></g></g>
+<path d="M160 688C146 768 186 812 250 808C296 802 318 784 318 754C318 726 294 714 266 714C228 714 194 710 160 688z" fill="#5b2f22"/>
+<g transform="translate(824 0) scale(-1 1)">
+<path d="M160 688C146 768 186 812 250 808C296 802 318 784 318 754C318 726 294 714 266 714C228 714 194 710 160 688z" fill="#5b2f22"/></g>
+</g>
+</svg>
