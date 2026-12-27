@@ -95,6 +95,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
             table.menu = self.map(MainMenu.context(for:))
         }
+        connectStorage()
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
         palette.onTopic = { ManualWindowController.show($0) }
         palette.onTab = { $0.makeKeyAndOrderFront(nil) }
@@ -176,7 +177,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if ArchiveFormat.looksLikeOne(item.name), !item.isBrokenLink {
             if TrashPlace.contains(item.path) { return report("“\(item.name)” is in the Trash.", detail: "Move it out to extract it. What it holds would only land in the Trash, too.") }
             // Beside the archive, and in view. From ⌘K that can be another folder.
-            if let folder = PathTools.parent(of: item.path), folder != model.path { model.open(folder, selecting: [item.name]) }
+            if let folder = PathTools.parent(of: item.path), folder != model.path || list.showsStorage { reveal(item.path, in: folder) }
             return run(.extract([item.path]))
         }
         if item.isBrokenLink { return report("“\(item.name)” points to something that is not there.", detail: item.linkTarget ?? "") }
@@ -210,7 +211,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func goBack(_ sender: Any?) { model.goBack() }
     @objc func goForward(_ sender: Any?) { model.goForward() }
     @objc func goUp(_ sender: Any?) { model.goUp() }
-    @objc func refreshFolder(_ sender: Any?) { model.refresh() }
+    @objc func refreshFolder(_ sender: Any?) { list.countAgain(); model.refresh() }
 
     /// The menu item carries the path.
     @objc func goToPlace(_ sender: NSMenuItem) {
@@ -258,7 +259,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    private func reveal(_ path: String, in folder: String) {
+    func reveal(_ path: String, in folder: String) {
+        leaveStorage()
         let name = PathTools.name(of: path)
         model.open(folder, selecting: [name])
         window?.makeFirstResponder(list.keyboardView)
@@ -379,6 +381,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// Asked for by another app or the `fxer` command.
     func show(_ folder: String, selecting names: Set<String>) {
         if names.isEmpty { return go(to: folder) }
+        leaveStorage()
         model.open(folder, selecting: names)
         window?.makeFirstResponder(list.keyboardView)
         if !Settings.showsHidden, names.contains(where: { $0.hasPrefix(".") && !QuietFolders.isUsefulHidden($0) }) { list.pathBar.flash("It is hidden: ⇧⌘. shows it") }
@@ -492,7 +495,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func enlargeIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: true) { Settings.iconSize = size } }
     @objc func shrinkIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: false) { Settings.iconSize = size } }
 
-    private func setStyle(_ wanted: FolderStyle) {
+    func setStyle(_ wanted: FolderStyle) {
         list.setStyle(wanted)
         tools?.show(wanted)
         if !isInFilter { window?.makeFirstResponder(list.keyboardView) }
@@ -517,6 +520,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(showAsIcons): item.state = list.style == .icons ? .on : .off
         case #selector(showAsList): item.state = list.style == .list ? .on : .off
         case #selector(showAsColumns): item.state = list.style == .columns ? .on : .off
+        case #selector(showAsStorage): item.state = list.style == .storage ? .on : .off
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
         case #selector(compressSelection):
             let selected = list.selectedItems
@@ -553,7 +557,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// These make sense while typing in the filter, where the files are still in view.
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
-        #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
+        #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
         #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(askAgain), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
@@ -574,9 +578,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if action == #selector(showPalette), palette.isVisible { return nil }
         // As the menu and the keys, at any time.
         if action == #selector(toggleSidebar) { return nil }
-        if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(viewPicked)].contains(action), !isEditingName { return nil }
+        if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
+        if let reason = storageObstacle(to: action) { return reason }
         let selected = list.selectedItems
         let unreadable: String? = switch model.phase {
         case .ready: list.isPassing ? "Still opening a folder" : nil
@@ -620,7 +625,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(openSelection), #selector(toggleQuickLook), #selector(togglePreview): return selected.isEmpty ? "Nothing selected" : nil
         case #selector(revealSelection):
             guard selected.count == 1 else { return selected.isEmpty ? "Nothing selected" : "Select one item" }
-            return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering && model.changes == nil ? "Already in its folder" : nil
+            return PathTools.parent(of: selected[0].path) == model.path && !model.isFiltering && model.changes == nil && !list.showsStorage ? "Already in its folder" : nil
         // With the keyboard in the sidebar, Cmd-Delete must not hit files the user isn't looking at.
         case #selector(duplicateSelection), #selector(trashSelection), #selector(copy(_:)), #selector(cut(_:)), #selector(compressSelection):
             return selected.isEmpty ? "Nothing selected" : list.hasKeyboard ? nil : "Click the file list first"

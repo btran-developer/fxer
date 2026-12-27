@@ -22,6 +22,9 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
+///     FXer --storage out.png --state disk | tools | … [--dark] [--width 380]     the storage view alone, with a made-up count: see StorageCheck.swift
+///     FXer --snapshot out.png --folder /some/home --as-storage [apps | tools | …] [--choose dev/app/target]     the storage view in the window, in a made-up home that is counted; see SelfTestStorage.swift
+///     FXer --storage-check     only its checks, which are also in `ui-test.sh --without-keyboard`
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
 ///     FXer --snapshot out.png --folder /some/folder --progress
@@ -43,6 +46,26 @@ enum DevTools {
             Settings.isEphemeral = true
             guard let list = value("--check-manual"), !list.hasPrefix("--") else { fail("--check-manual needs docs/commands.txt") }
             Task { exit(await ManualCheck.report(list: list, accepts: arguments.contains("--accept")) ? 0 : 1) }
+            return true
+        }
+        if arguments.contains("--storage-check") {
+            Settings.isEphemeral = true
+            Motion.isStill = true
+            setlinebuf(stdout)
+            Task { exit(await SelfTest.storageAlone() ? 0 : 1) }
+            return true
+        }
+        if let output = value("--storage") {
+            guard let state = StorageCheck.State(rawValue: value("--state") ?? "disk") else { fail("--state is one of \(StorageCheck.State.allCases.map(\.rawValue))") }
+            Settings.isEphemeral = true
+            Motion.isStill = true
+            Theme.use(WindowTheme(saved: value("--theme")))
+            NSApp.appearance = NSAppearance(named: arguments.contains("--dark") ? .darkAqua : .aqua)
+            Task {
+                guard let view = await StorageCheck.picture(state, width: value("--width").flatMap { Double($0) } ?? 780, height: value("--height").flatMap { Double($0) } ?? 520, choosing: value("--row").flatMap { Int($0) }) else { fail("nothing to draw") }
+                do { try onPage(view).representation(using: .png, properties: [:])?.write(to: URL(filePath: output)) } catch { fail("\(error)") }
+                exit(0)
+            }
             return true
         }
         let output = value("--snapshot")
@@ -171,6 +194,7 @@ enum DevTools {
         }
         if arguments.contains("--point-at-name") { browser.scene.name.button.mouseEntered(with: NSEvent()) }
         if arguments.contains("--side-preview") { browser.toggleSidePreview(nil); browser.toggleSidePreview(nil) }
+        if arguments.contains("--as-storage") { await SelfTest.showStorage(browser, home: folder, kind: value("--as-storage"), choosing: value("--choose")) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
             browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
@@ -504,6 +528,17 @@ enum DevTools {
         bitmap.size = size
         view.cacheDisplay(in: view.bounds, to: bitmap)
         return bitmap
+    }
+
+    /// The window's own colour is not in the picture of a view.
+    private static func onPage(_ view: NSView) -> NSBitmapImageRep {
+        let bitmap = draw(view), below = draw(view)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: below)
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { Theme.page.setFill(); view.bounds.fill() }
+        bitmap.draw(in: view.bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        NSGraphicsContext.restoreGraphicsState()
+        return below
     }
 
     /// Glass is made by the window server and comes out blank here. So each glass

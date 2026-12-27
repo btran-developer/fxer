@@ -12,6 +12,8 @@ enum FolderState: Equatable {
     case privateTrash, emptyTrash
     /// Review Changes: before it was turned on here, and after.
     case notKept(String), copying(String, Int, Int), allSeen, keptUnreadable, noAnswers
+    /// The storage view: nothing takes any room, or FXer never looks in here.
+    case noStorage, notCounted(String)
 }
 
 /// A picture, a title and a line, and what can be done about it.
@@ -109,6 +111,10 @@ struct FolderStateView: View {
                 Message("FXer can’t compare this folder", icon: Theme.Icon.problem, text: "The folder or FXer’s copies can’t be read. If it stays like this, stop and start again.") {
                     Button("Stop Tracking…", action: stopKeeping)
                 }
+            case .noStorage:
+                Message("Nothing in here takes up space", picture: Pictures.clearSkies)
+            case .notCounted(let why):
+                Message("FXer doesn’t look in here", icon: Theme.Icon.locked, text: why)
             case .emptyTrash:
                 Message("The Trash is empty", picture: Pictures.clearSkies)
             case .privateTrash:

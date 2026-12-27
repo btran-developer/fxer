@@ -165,9 +165,9 @@ extension SelfTest {
             await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
         }
         let pickers = toolbar.items.compactMap { ($0 as? NSToolbarItemGroup)?.subitems }.flatMap(\.self), buttons = toolbar.items.filter { $0.action != nil && !($0 is NSToolbarItemGroup) }
-        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 3 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
+        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
         let picker = controls(window)["views"] as? NSSegmentedControl
-        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && (0..<3).map { picker?.toolTip(forSegment: $0) } == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)"] }
+        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && (0..<4).map { picker?.toolTip(forSegment: $0) } == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"] }
         await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
     }
 
@@ -211,7 +211,7 @@ extension SelfTest {
         }
         if places.isSidebarHidden { places.toggleSidebar(nil) }
         list.setStyle(.list)
-        await check("toolbar: grey only when it can’t run, in \(combinations) situations\(wrong.isEmpty ? "" : ": \(wrong.count) wrong, such as \(wrong[0])")") { combinations == 15 && wrong.isEmpty }
+        await check("toolbar: grey only when it can’t run, in \(combinations) situations\(wrong.isEmpty ? "" : ": \(wrong.count) wrong, such as \(wrong[0])")") { combinations == 20 && wrong.isEmpty }
         await check("toolbar: no button is always grey") { Set(names).subtracting(everOn).subtracting(["forward"]).isEmpty }
 
         await besideTheSidebar(browser, folder)
@@ -250,6 +250,9 @@ extension SelfTest {
         await check("toolbar: back") { model.path == folder && model.phase == .ready }
         click("forward")
         await check("toolbar: forward") { model.path == PathTools.parent(of: folder) && model.phase == .ready }
+        // Not the folder above, which nobody knows here and which the storage view would count.
+        model.open(folder)
+        await check("toolbar: the folder again", quiet: true) { model.path == folder && model.phase == .ready }
         for (index, style) in FolderStyle.allCases.enumerated().reversed() {
             click("views", index)
             await check("toolbar: the view picker shows \(style)") { list.style == style }
