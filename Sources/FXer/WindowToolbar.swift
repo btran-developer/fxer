@@ -12,7 +12,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     private weak var target: AnyObject?
     private let actions: Actions
     private var style: FolderStyle
-    private weak var viewPicker: NSToolbarItemGroup?
+    private var viewButtons: [ViewButton] = []
     private weak var gap: PlacesGap?
 
     init(scene: WindowScene, style: FolderStyle, target: AnyObject, actions: Actions) {
@@ -27,7 +27,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
 
     func show(_ style: FolderStyle) {
         self.style = style
-        viewPicker?.selectedIndex = FolderStyle.allCases.firstIndex(of: style)!
+        for button in viewButtons { button.state = button.style == style ? .on : .off }
     }
 
     /// The widths that otherwise come a moment later. Not during layout.
@@ -41,13 +41,13 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         static let back = NSToolbarItem.Identifier("back")
         static let forward = NSToolbarItem.Identifier("forward")
         static let up = NSToolbarItem.Identifier("up")
-        static let views = NSToolbarItem.Identifier("views")
+        static let views = FolderStyle.allCases.map { NSToolbarItem.Identifier("view." + $0.rawValue) }
         static let places = NSToolbarItem.Identifier("places")
         static let title = NSToolbarItem.Identifier("title")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace, Tool.views]
+        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace] + Tool.views
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -60,10 +60,9 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Tool.back: tool(id, "Back", Theme.Icon.back, "⌘[", actions.back)
         case Tool.forward: tool(id, "Forward", Theme.Icon.forward, "⌘]", actions.forward)
         case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", actions.up)
-        case Tool.views: viewTool()
         case Tool.places: placesTool()
         case Tool.title: titleTool()
-        default: nil
+        default: Tool.views.firstIndex(of: id).map { viewTool(id, FolderStyle.allCases[$0]) }
         }
     }
 
@@ -109,14 +108,35 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         return item
     }
 
-    private func viewTool() -> NSToolbarItem {
-        let images = [(Theme.Icon.icons, "Icons"), (Theme.Icon.list, "List"), (Theme.Icon.columns, "Columns"), (Theme.Icon.storage, "Storage")].map { NSImage(systemSymbolName: $0.0, accessibilityDescription: $0.1)! }
-        let group = NSToolbarItemGroup(itemIdentifier: Tool.views, images: images, selectionMode: .selectOne, labels: ["Icons", "List", "Columns", "Storage"], target: target, action: actions.pickView)
-        group.label = "View"
-        for (item, tip) in zip(group.subitems, ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"]) { item.toolTip = tip }
-        group.selectedIndex = FolderStyle.allCases.firstIndex(of: style)!
-        viewPicker = group
-        return group
+    /// Four buttons like Back and Forward, side by side on one glass, which macOS marks and hovers alike. One `NSSegmentedControl`, as `NSToolbarItemGroup` makes it,
+    /// draws a line between any two that aren't chosen, whatever its style.
+    private func viewTool(_ id: NSToolbarItem.Identifier, _ style: FolderStyle) -> NSToolbarItem {
+        let (name, symbol, keys) = switch style {
+        case .icons: ("Icons", Theme.Icon.icons, "⌘1")
+        case .list: ("List", Theme.Icon.list, "⌘2")
+        case .columns: ("Columns", Theme.Icon.columns, "⌘3")
+        case .storage: ("Storage", Theme.Icon.storage, "⌘4")
+        }
+        let item = NSToolbarItem(itemIdentifier: id), button = ViewButton(style, NSImage(systemSymbolName: symbol, accessibilityDescription: name)!)
+        button.target = self
+        button.action = #selector(pick)
+        button.toolTip = "\(name) (\(keys))"
+        button.setAccessibilityLabel(name)
+        item.view = button
+        item.label = name
+        item.toolTip = button.toolTip
+        // The name gives way before one of these does.
+        item.visibilityPriority = .high
+        viewButtons.append(button)
+        for button in viewButtons { button.setAccessibilityLinkedUIElements(viewButtons) }
+        show(self.style)
+        return item
+    }
+
+    /// A click turns a button on or off by itself, and another on the chosen one must not turn that off.
+    @objc private func pick(_ sender: ViewButton) {
+        show(sender.style)
+        NSApp.sendAction(actions.pickView, to: target, from: sender)
     }
 
     private func tool(_ id: NSToolbarItem.Identifier, _ label: String, _ symbol: String, _ keys: String, _ action: Selector) -> NSToolbarItem {
@@ -133,6 +153,36 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         item.toolTip = "\(label) (\(keys))"
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
     }
+}
+
+/// One of the choices for the view. Only one of them is on, which VoiceOver says as it does of radio buttons.
+final class ViewButton: NSButton {
+    let style: FolderStyle
+
+    init(_ style: FolderStyle, _ image: NSImage) {
+        self.style = style
+        super.init(frame: .zero)
+        self.image = image
+        imagePosition = .imageOnly
+        bezelStyle = .toolbar
+        setButtonType(.pushOnPushOff)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.radioButton)
+        widthAnchor.constraint(equalToConstant: Theme.viewButton).isActive = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// AppKit leaves one point between the second and the third, whatever their width, where a click did nothing.
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) ?? (!isHidden && frame.insetBy(dx: -1, dy: 0).contains(point) ? self : nil) }
+
+    override func mouseDown(with event: NSEvent) {
+        // The button itself only answers inside its frame.
+        if bounds.insetBy(dx: 0.5, dy: 0).contains(convert(event.locationInWindow, from: nil)) { super.mouseDown(with: event) } else { performClick(nil) }
+    }
+
+    override func accessibilityValue() -> Any? { NSNumber(value: state == .on) }
 }
 
 extension NSToolbar {

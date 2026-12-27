@@ -11,7 +11,7 @@ extension SelfTest {
         var found: [String: NSControl] = [:]
         for view in NSApp.windows.compactMap({ $0.contentView?.superview }).flatMap(all) where "\(Swift.type(of: view))".contains("ToolbarItemViewer") {
             guard view.responds(to: NSSelectorFromString("item")), let item = view.value(forKey: "item") as? NSToolbarItem, item.toolbar === window.toolbar else { continue }
-            found[item.itemIdentifier.rawValue] = all(view).compactMap { $0 as? NSControl }.first { $0 is NSButton || $0 is NSSegmentedControl }
+            found[item.itemIdentifier.rawValue] = all(view).compactMap { $0 as? NSControl }.first { $0 is NSButton }
         }
         return found
     }
@@ -43,6 +43,10 @@ extension SelfTest {
         } else { _ = await check("toolbar: a tab opened in full screen", { false }) }
         window.makeKeyAndOrderFront(nil)
         try? await Task.sleep(for: .seconds(1))
+        for style in [FolderStyle.icons, .list] {
+            click(viewButtons(window).first { ($0 as? ViewButton)?.style == style })
+            await check("toolbar: in full screen, a click there shows \(style)") { browser.list.style == style && viewButtons(window).map { $0.state == .on } == FolderStyle.allCases.map { $0 == style } }
+        }
         await skyInFullScreen(browser, "with tabs")
         for other in window.tabbedWindows ?? [] where other !== window { other.close() }
         try? await Task.sleep(for: .seconds(1))
@@ -164,10 +168,9 @@ extension SelfTest {
             let offered = views.compactMap { $0.menu(for: click) }.map { $0.items.filter { !$0.isHidden }.map(\.title) }
             await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
         }
-        let pickers = toolbar.items.compactMap { ($0 as? NSToolbarItemGroup)?.subitems }.flatMap(\.self), buttons = toolbar.items.filter { $0.action != nil && !($0 is NSToolbarItemGroup) }
+        let pickers = toolbar.items.filter { $0.view is ViewButton }, buttons = toolbar.items.filter { $0.action != nil && !($0.view is ViewButton) }
         await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
-        let picker = controls(window)["views"] as? NSSegmentedControl
-        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && (0..<4).map { picker?.toolTip(forSegment: $0) } == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"] }
+        await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && viewButtons(window).map(\.toolTip) == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"] }
         await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
     }
 
@@ -183,8 +186,8 @@ extension SelfTest {
         await check("toolbar: a folder with one above it") { model.path == folder && model.phase == .ready }
         window.layoutIfNeeded()
 
-        let names = toolbar.items.filter { $0.action != nil || $0 is NSToolbarItemGroup }.map(\.itemIdentifier.rawValue)
-        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 5 && names.allSatisfy { controls(window)[$0] != nil } }
+        let names = toolbar.items.filter { $0.action != nil }.map(\.itemIdentifier.rawValue)
+        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 8 && names.allSatisfy { controls(window)[$0] != nil } }
         await iconsOnly(browser)
         var wrong: [String] = [], combinations = 0, everOn = Set<String>()
         for style in FolderStyle.allCases {
@@ -217,13 +220,9 @@ extension SelfTest {
         await besideTheSidebar(browser, folder)
 
         // On what AppKit made, as a hand does.
-        func click(_ name: String, _ segment: Int? = nil) {
+        func click(_ name: String) {
             toolbar.items.forEach { $0.validate() }
-            guard let control = controls(window)[name] else { return }
-            if let segments = control as? NSSegmentedControl, let segment {
-                segments.selectedSegment = segment
-                segments.sendAction(segments.action, to: segments.target)
-            } else { Self.click(control) }
+            Self.click(controls(window)[name])
         }
         let side = toolbar.items[0].itemIdentifier.rawValue
         func place() -> CGFloat? { controls(window)[side].map { $0.convert($0.bounds, to: nil).midX } }
@@ -253,11 +252,15 @@ extension SelfTest {
         // Not the folder above, which nobody knows here and which the storage view would count.
         model.open(folder)
         await check("toolbar: the folder again", quiet: true) { model.path == folder && model.phase == .ready }
-        for (index, style) in FolderStyle.allCases.enumerated().reversed() {
-            click("views", index)
+        for style in FolderStyle.allCases.reversed() {
+            click("view.\(style)")
             await check("toolbar: the view picker shows \(style)") { list.style == style }
         }
         list.setStyle(.list)
+        window.makeFirstResponder(list.keyboardView)
+
+        await viewButtonsWork(browser)
+        await viewButtonsLook(browser)
         window.makeFirstResponder(list.keyboardView)
 
         // When nothing in the window has the keyboard, nobody but the window itself is asked.

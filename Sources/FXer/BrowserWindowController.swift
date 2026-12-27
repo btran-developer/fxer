@@ -491,7 +491,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func showAsColumns(_ sender: Any?) { setStyle(.columns) }
     /// Asked by its own button, and by the menu and ⌘K when nothing in the window has the keyboard.
     @objc func toggleSidebar(_ sender: Any?) { scene.places.toggleSidebar(sender) }
-    @objc private func viewPicked(_ sender: NSToolbarItemGroup) { setStyle(FolderStyle.allCases[sender.selectedIndex]) }
+    @objc private func viewPicked(_ sender: ViewButton) { setStyle(sender.style) }
     @objc func enlargeIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: true) { Settings.iconSize = size } }
     @objc func shrinkIcons(_ sender: Any?) { if let size = IconLayout.size(after: Settings.iconSize, larger: false) { Settings.iconSize = size } }
 

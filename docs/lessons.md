@@ -95,6 +95,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - On the blue of the day's sky, `onSkySecondary` is the palest that can be read (4.6 to 1). A quieter name there was 3.1. → **Do:** make it quieter by its weight, not by its colour. (`Theme.besideTitle`)
 - Room that a view in the toolbar is told only when something changes its size is missing in a window that opens and stays as it is: a long name folded the three views into a menu. → **Do:** tell it when it is made as well. (`WindowToolbar.makeRoom`)
 - `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
+- `NSSegmentedControl`, which `NSToolbarItemGroup` makes of a choice, draws a faint line between any two parts that aren't chosen, in every style. It stood in every picture beside Back and Forward, which have none, and a person had to say so.
+  → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and marks and hovers them like its own buttons. (0.12.0, `ViewButtonsCheck`)
+- Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
+  (0.12.0, `ViewButton.hitTest`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
 - Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
 - Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.
