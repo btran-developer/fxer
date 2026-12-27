@@ -104,6 +104,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** `maintenance.auto=false` in every repository of a test.
 - A check for full screen that had never run would have looked at a sky that was still fading, at a tab whose git had not answered, and for a difference between two dark skies that a display's colours can swallow. → **Do:** before asking for the screen, read a new check with the slowest answer
   and the darkest colours in mind, and work out by how much it passes. (`ToolbarCheck.themesInFullScreen`)
+- Checks of columns passed without a screen and failed with one, 26 of 695, because there an earlier part had used columns, and they remember where they began. It cost the owner a second go at the screen. → **Do:** let each part of the self-test bring about what it relies on,
+  and try it hidden after the state that earlier parts leave behind. (`SelfTestFolded`)
 - One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with

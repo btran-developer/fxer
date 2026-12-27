@@ -13,7 +13,15 @@ extension SelfTest {
         }
         let usual = list.style, frame = window.frame
         defer { list.setStyle(usual); window.setFrame(frame, display: false) }
+        // Columns begin where they began before, above all of this. That is right, and with a screen it has happened by now.
         list.setStyle(.columns)
+        model.open(PathTools.parent(of: base)!)
+        await check("(folded columns: they begin further up)", quiet: true) { model.phase == .ready && view.panes.contains { $0.path == model.path } }
+        // From a folder that is nowhere near, they begin anew.
+        let root = PathTools.parent(of: PathTools.parent(of: base)!)!, elsewhere = PathTools.parent(of: root)! + "/elsewhere"
+        try? files.createDirectory(atPath: elsewhere, withIntermediateDirectories: true)
+        model.open(elsewhere)
+        await check("(folded columns: they begin anew)", quiet: true) { model.phase == .ready && view.panes.map(\.path) == [elsewhere] }
         func widen(to width: CGFloat) {
             window.setFrame(NSRect(x: window.frame.minX, y: window.frame.minY, width: window.frame.width + width - view.bounds.width, height: window.frame.height), display: false)
             window.layoutIfNeeded()

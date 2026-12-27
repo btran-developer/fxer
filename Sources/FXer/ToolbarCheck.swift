@@ -99,6 +99,8 @@ extension SelfTest {
         func colour(_ y: CGFloat) -> [CGFloat] { picture.colorAt(x: Int(5 * scale), y: Int(y * scale)).map { [$0.redComponent, $0.greenComponent, $0.blueComponent] } ?? [0, 0, 0] }
         let above = colour(seam - 3), below = colour(seam + 3), top = colour(6)
         print("      full screen \(what): the toolbar's window is \(host.frame), the main one \(window.frame), colours \(top) \(above) \(below)")
+        // A faint one is known, only without tabs: see `docs/later.md`.
+        if abs(above[0] - below[0]) > 0.015 { print("      from above the edge to below it, in points: \(stride(from: CGFloat(-24), through: 8, by: 2).map { y in "\(Int(y)): \(colour(seam + y).map { Int(($0 * 255).rounded()) })" })") }
         await check("toolbar: in full screen \(what), there is no step where it ends, and no black") { zip(above, below).allSatisfy { abs($0 - $1) < 0.05 } && top.reduce(0, +) > 0.05 && zip(top, below).allSatisfy { abs($0 - $1) < 0.35 } }
         return top
     }
