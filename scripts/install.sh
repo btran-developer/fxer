@@ -24,12 +24,24 @@ fresh="$MAIN/build/.FXer-$version.app"
 says() { plutil -extract "$2" raw "$1/Contents/Info.plist"; }
 # Its version, its name for macOS, and a signature that fits what is in it.
 is_whole() { [[ -d "$1" && ! -L "$1" ]] && [[ "$(says "$1" CFBundleShortVersionString)" == "$2" && "$(says "$1" CFBundleIdentifier)" == dev.btran.fxer ]] && codesign --verify --deep --strict "$1" 2> /dev/null; }
-away() { if [[ -n "${FXER_PRETEND_TRASH:-}" ]]; then mv "$1" "$FXER_PRETEND_TRASH/"; else /usr/bin/trash -s "$1"; fi; }
+# By the file and not only by its path, which macOS can write in more than one way, such as /var for /private/var.
+is_open() {
+  local running
+  [[ -z "$(/usr/sbin/lsof -t -- "$app/Contents/MacOS/FXer" 2> /dev/null || true)" ]] || return 0
+  running="$(ps -axww -o command=)"
+  grep -Fq "$app/Contents/MacOS/" <<< "$running"
+}
+# The certificate, or nothing for an app that was signed without one.
+signer() { codesign -d -r- "$1" 2> /dev/null | sed -n 's/.*certificate leaf = //p'; }
+away() {
+  if [[ -z "${FXER_PRETEND_TRASH:-}" ]]; then /usr/bin/trash -s "$1"
+  elif [[ -d "$FXER_PRETEND_TRASH" ]]; then mv "$1" "$FXER_PRETEND_TRASH/"
+  else return 1; fi
+}
 
 [[ -d "$staged" ]] || refuse "there is no $staged. scripts/release.sh builds it"
 is_whole "$staged" "$version" || refuse "$staged is not FXer $version with a good signature"
-running="$(ps -axo command=)"
-! grep -Fq "$app/Contents/MacOS/" <<< "$running" || refuse "FXer is open. Its owner quits it with ⌘Q"
+! is_open || refuse "FXer is open. Its owner quits it with ⌘Q"
 [[ ! -e "$fresh" ]] || refuse "$fresh is left from another try. Look at it first"
 
 backup=""
@@ -38,12 +50,16 @@ if [[ -e "$app" ]]; then
   [[ "$old" != "$version" ]] || refuse "$version is installed already"
   backup="$kept/previous-$old.app"
   [[ ! -e "$backup" ]] || refuse "$backup is there already"
+  # macOS knows FXer again by it. With another one it would ask for every folder once more.
+  by="$(signer "$app")"
+  [[ -z "$by" || "$(signer "$staged")" == "$by" ]] || refuse "$staged is not signed as the app that is there. See scripts/sign.sh"
 fi
 
 # The copy is made and looked at while the old app is still in its place.
 mkdir -p "$MAIN/build" "$kept"
 ditto "$staged" "$fresh"
 is_whole "$fresh" "$version" || refuse "the copy $fresh is not whole. The app that was there is untouched"
+if is_open; then away "$fresh" || true; refuse "FXer was opened meanwhile. Its owner quits it with ⌘Q"; fi
 [[ -z "$backup" ]] || mv "$app" "$backup"
 if ! mv "$fresh" "$app"; then
   [[ -z "$backup" ]] || mv "$backup" "$app"

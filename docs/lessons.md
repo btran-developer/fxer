@@ -245,3 +245,5 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Screen, real pointer, install: each needs a go-ahead for that version. Prepare everything first, then ask once for the whole run.
 - Save the replaced app, so that a bad release can be taken back at once. Every release was saved by hand and none was ever cleared, until a person found FXer apps all over the disk.
   → **Do:** install with `scripts/install.sh`, which keeps one, and put away trial builds with the work they were for. (0.12.0)
+- The first `install.sh` looked for an open FXer by its path in the list of programs, and would have replaced an open one: macOS wrote `/var` where git said `/private/var`. It was written where the tests could only run with stand-ins. → **Do:** ask `lsof` for the file itself,
+  and run a script's tests on a Mac before trusting it with the app in daily use. (`InstallScriptTests.whatIsWrongChangesNothing`)
