@@ -45,7 +45,8 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
   names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
 - `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
-  Install only when its owner says so: keep the app that was there as a backup, then tag the commit `vVERSION`.
+- `scripts/install.sh VERSION` installs that, only when its owner says so, and refuses while FXer is open. The app that was there stays as the one backup, `.build-release/previous-VERSION.app` in the main folder,
+  and older backups and staged builds go to the Trash. Then tag the commit `vVERSION`. Never install by hand.
 - With `FXER_UNSEEN=1` a debug or tools build shows none of its windows, so checks and flat pictures don't disturb anybody at the Mac. `check.sh` sets it.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.

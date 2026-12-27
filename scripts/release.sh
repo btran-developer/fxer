@@ -4,8 +4,8 @@
 #   scripts/release.sh             builds .build-release/staged-VERSION/FXer.app
 #   scripts/release.sh --tree [C]  says what is checked out, or commit C: the id of its contents, or "changed" when something isn't committed
 #
-# It installs nothing, and never touches build/: the app there is in daily use. To install, keep the app that is replaced, so that a bad release
-# can be taken back, and then tag the commit: the next release compares its pictures with the newest tag.
+# It installs nothing, and never touches build/: the app there is in daily use. scripts/install.sh installs it when FXer's owner says so.
+# Then tag the commit: the next release compares its pictures with the newest tag.
 source "$(dirname "$0")/env.sh"
 
 # The numbers of checks are about the checks, not about the app.

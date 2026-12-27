@@ -39,7 +39,7 @@ import Testing
             try run(["/bin/bash", (folder ?? main) + "/scripts/version.sh"] + arguments)
         }
 
-        private func run(_ command: [String]) throws -> (status: Int32, text: String) {
+        func run(_ command: [String]) throws -> (status: Int32, text: String) {
             let process = Process(), pipe = Pipe()
             process.executableURL = URL(filePath: command[0])
             process.arguments = Array(command.dropFirst())
