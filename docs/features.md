@@ -162,7 +162,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Go to Another Worktree | In the menu on the project’s name: the five used last |
 | All worktrees | From that menu or the Project menu, to search by typing. Shows each one’s branch, place, changes and when it was last used |
 | Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers** |
-| What ⌘G opens | One of the first two in its list of changes, whichever you used last, or the other when that one is empty |
+| What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |

@@ -65,7 +65,7 @@ __With more than five__, you see the ones used last. For the rest:
 
 1. Choose **All 38 Worktrees…** (with your own number), or **Project ▸ Go to Another Worktree…**
 2. Type a part of a branch or a folder.
-3. Move with ↑ and ↓, and press Return. Escape closes the list.
+3. Move with the arrow keys, and press Return. Escape closes the list.
 
 Used last means when you last opened a folder of it in FXer, or when git last wrote something down about it, such as a commit or a checkout, whichever is later. Editing a file alone doesn’t count.
 
