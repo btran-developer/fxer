@@ -10,7 +10,7 @@ Click **Open Privacy Settings** there and allow FXer. Then go back and click **T
 ## FXer doesn’t update itself
 <!-- find: update, new version, upgrade, old version, check for updates, brew, homebrew -->
 
-FXer looks for a new version once a week, and puts it in **when you quit**. If you never quit, it asks you after a while.
+FXer looks for a new version once a week, and puts it in when you quit. If you never quit, it asks you after a while.
 
 - To look right away, choose **FXer ▸ Check for Updates…**.
 - If nothing ever comes, see whether **Keep FXer up to date** is on in Settings (⌘,).
