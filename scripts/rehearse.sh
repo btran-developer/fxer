@@ -3,6 +3,7 @@
 # Your own FXer is not touched: the made-up one has another name, identifier and preferences. It opens windows for about three minutes.
 source "$(dirname "$0")/env.sh"
 stop() { echo "FAIL  $1" >&2; exit 1; }
+register=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 port=8767 id=dev.btran.fxer.rehearsal name="FXer Rehearsal"
 if lsof -nP -iTCP:$port -sTCP:LISTEN > /dev/null 2>&1; then stop "something else uses port $port"; fi
 work="$PWD/.build-rehearsal" server=""
@@ -12,7 +13,13 @@ running() { pgrep -f "^$work/[a-z]*/$name.app/Contents/MacOS/FXer" || true; }
 finish() {
   if [[ -n "$server" ]]; then kill "$server" 2> /dev/null || true; fi
   for p in $(running); do kill "$p" 2> /dev/null || true; done
+  for _ in $(seq 10); do [[ -n "$(running)" ]] || break; sleep 0.5; done
   rm -rf "$work/keys"
+  # What an app leaves in a home folder, only under the made-up name.
+  defaults delete "$id" > /dev/null 2>&1 || true
+  rm -rf "$HOME/Library/Application Support/$name" "$HOME/Library/Caches/$id" "$HOME/Library/HTTPStorages/$id" "$HOME/Library/Saved Application State/$id.savedState" "$HOME/Library/Preferences/$id.plist"
+  # And macOS should not offer it for opening folders.
+  for app in "$work"/*/"$name.app"; do "$register" -u "$app" > /dev/null 2>&1 || true; done
 }
 trap finish EXIT
 
@@ -89,6 +96,9 @@ echo "ok    macOS knows it as the same app, so its permissions stay"
 close
 
 echo "Another old one is offered an update made by a stranger"
+# It has the same preferences, which say that it looked just now, and then it wouldn't again for a week.
+defaults delete "$id" > /dev/null
+rm -rf "$HOME/Library/Caches/$id"
 offer fake bad; start guard
 for _ in $(seq 30); do sleep 2; if grep -q "appcast.xml" "$work/server.log"; then break; fi; done
 grep -q "appcast.xml" "$work/server.log" || stop "it never looked, so this proves nothing"
