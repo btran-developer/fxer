@@ -72,7 +72,8 @@ made=0 wrong=0
 ok() { made=$((made + 1)); if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; wrong=$((wrong + 1)); sed 's/^/      /' "$T/said"; fi; }
 ship() { status=0; scripts/ship.sh "$@" > "$T/said" 2>&1 < /dev/null || status=$?; }
 says() { grep -qF -- "$1" "$T/said"; }
-commit() { echo "$1" >> notes; git add -A; git commit -qm "$1"; }
+# By a pipe, because Linux takes no argument as long as one of these.
+commit() { echo "$1" >> notes; git add -A; printf "%s\n" "$1" | git commit -qF -; }
 version() { sed -E 's/.*<string>(.*)<.*/\1/' scripts/Info.plist; }
 there() { git -C "$T/remote.git" rev-parse -q --verify "$1" 2> /dev/null; }
 
