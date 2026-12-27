@@ -27,6 +27,7 @@ enum Markdown {
             let block = Block(parts)
             let isNew = lastBlock != block.id
             if isNew, result.length > 0 { result.append(NSAttributedString(string: "\n")) }
+            let isNextCell = block.table != nil && lastCell?.table == block.table?.id
             // Empty cells have no text and so no run. Without them the others would move over.
             if isNew, let table = block.table, let cell = block.cell {
                 let isSame = lastCell?.table == table.id
@@ -50,8 +51,8 @@ enum Markdown {
             if isNew { followsTable = wasTable && block.table == nil; wasTable = block.table != nil }
             if followsTable { style.paragraphSpacingBefore = 14 }
             // Items of a list stand close together, and what follows does not.
-            // The headings of a table all move down together, or the first would stand lower than the others.
-            let isNextHeading = block.isTableHeader && (block.cell?.column ?? 0) > 0
+            // The headings of a table all move down together, or the first would stand lower than the others. The first can be an empty one, which never comes here.
+            let isNextHeading = block.isTableHeader && isNextCell
             if isNew, !isNextHeading { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
             if followsList { style.paragraphSpacingBefore += 6 }
             var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: (look == .manual ? block.isTableHeader : block.isQuote) ? Theme.secondary : Theme.text]
