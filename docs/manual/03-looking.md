@@ -96,7 +96,7 @@ You can do the same with any other file there:
 ## Not looked into
 <!-- find: private data, containers, missing space, system data, full disk access, snapshots -->
 
-For a whole disk, **Not looked into** is the room that FXer can’t explain. It holds:
+For a whole disk, **Not looked into** is room that is taken, but that FXer didn’t look into. It holds:
 
 - __The private data of other apps.__ FXer doesn’t open it, because macOS would ask you about it again and again.
 - __Folders that macOS asks about__, until you click **Count Them Too**, and those you didn’t allow.
