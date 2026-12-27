@@ -15,12 +15,22 @@ public final class FolderWatcher: @unchecked Sendable {
     private var stream: FSEventStreamRef?
     private var root = ""
 
-    /// - Parameter onChange: called once for each batch of events, with the first path that matters.
-    public init(path: String, latency: Double = 0.2, isRelevant: (@Sendable (String) -> Bool)? = nil, onChange: @escaping @Sendable (String) -> Void) {
+    /// - Parameter onChange: called once for each batch of events, with the first path that matters. Also once when something may have changed before the watching began.
+    public convenience init(path: String, latency: Double = 0.2, isRelevant: (@Sendable (String) -> Bool)? = nil, onChange: @escaping @Sendable (String) -> Void) {
+        self.init(path: path, latency: latency, isRelevant: isRelevant, starting: {}, onChange: onChange)
+    }
+
+    /// `starting` stands for the time that macOS takes to begin, in tests.
+    init(path: String, latency: Double, isRelevant: (@Sendable (String) -> Bool)? = nil, starting: @escaping @Sendable () -> Void, onChange: @escaping @Sendable (String) -> Void) {
         self.onChange = onChange
         self.isRelevant = isRelevant
         // Resolving the path can touch a slow disk, so it happens off the caller's thread.
-        queue.async { [weak self] in self?.start(path, latency: latency) }
+        let asked = Date.now
+        queue.async { [weak self] in
+            starting()
+            self?.start(path, latency: latency)
+            self?.catchUp(since: asked)
+        }
     }
 
     deinit {
@@ -56,6 +66,14 @@ public final class FolderWatcher: @unchecked Sendable {
         stream = created
         FSEventStreamSetDispatchQueue(created, queue)
         FSEventStreamStart(created)
+    }
+
+    /// On a busy Mac it can take macOS seconds to begin, and it never tells what happened until then. Whoever asked has read the folder long before.
+    private func catchUp(since asked: Date) {
+        var info = stat()
+        let isNew = stat(root, &info) == 0 && Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9 >= asked.timeIntervalSince1970
+        // The folder's own date tells of names only, not of what was written into a file or happened further down.
+        if isNew || Date.now.timeIntervalSince(asked) > 0.2 { onChange(root) }
     }
 
     private func concerns(_ path: String, flags: FSEventStreamEventFlags) -> Bool {

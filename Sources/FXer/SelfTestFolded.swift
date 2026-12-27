@@ -44,6 +44,12 @@ extension SelfTest {
         if let row = view.panes[0].rows.firstIndex(where: { $0.item?.name == "b" }) { view.panes[0].table.selectRowIndexes([row], byExtendingSelection: false) }
         await check("folded column: the keyboard in its table opens it, and a selection holds") { arrived(["b"]) }
         await start("a click")
+        // As on a small display, such as that of GitHub's Macs. A window on the screen can't be larger than it.
+        if isHidden {
+            window.setFrame(NSRect(x: window.frame.minX, y: window.frame.minY, width: window.frame.width, height: (NSScreen.screens.map(\.frame.height).max() ?? 1000) + 400), display: false)
+            window.layoutIfNeeded()
+        }
+        let size = window.frame.size
         let strip = view.panes[0].strip, opens = strip.onOpen
         var opened = 0
         strip.onOpen = { opened += 1 }
@@ -51,6 +57,7 @@ extension SelfTest {
         for point in grid(strip, 5, 9, within: strip.bounds.insetBy(dx: 8, dy: 8)).flatMap(\.self) { click(at: point, in: window) }
         strip.onOpen = opens
         await check("folded column: all of it takes a click, \(opened) of 45") { opened == 45 }
+        if isHidden { await check("folded column: and the window is as large as before, also when the display isn’t") { window.frame.size == size } }
         click(strip)
         await check("folded column: a click opens it") { arrived() }
         await start("the left arrow")

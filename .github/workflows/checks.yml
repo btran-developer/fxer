@@ -27,4 +27,7 @@ jobs:
           swift --version
       - run: scripts/check.sh unit manual hidden sky
       - if: failure()
-        run: tail -n 200 .build-check/*.log
+        run: |
+          # What failed and why first, because the end of a long log may be about something else.
+          grep -A 3 -E '^FAIL|error:|recorded an issue|^STOPPED' .build-check/*.log || true
+          tail -n 200 .build-check/*.log

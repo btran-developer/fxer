@@ -27,11 +27,27 @@ extension SelfTest {
         }
     }
 
+    private static var keepsFrame = false
+
+    /// AppKit fits a window that is larger than the display to it when it is ordered in, and the place to click was measured before.
+    private static func keepFrame(_ kind: NSWindow.Type) {
+        let name = #selector(NSWindow.constrainFrameRect(_:to:))
+        guard prepared.insert("\(kind) \(name)").inserted, let usual = class_getMethodImplementation(kind, name), let method = class_getInstanceMethod(kind, name) else { return }
+        let ask = unsafeBitCast(usual, to: (@convention(c) (AnyObject, Selector, NSRect, AnyObject?) -> NSRect).self)
+        let answer: @convention(block) (AnyObject, NSRect, AnyObject?) -> NSRect = { it, frame, screen in MainActor.assumeIsolated { keepsFrame } ? frame : ask(it, name, frame, screen) }
+        class_replaceMethod(kind, name, imp_implementationWithBlock(answer), method_getTypeEncoding(method))
+    }
+
     /// AppKit hands a click on only in a window that is ordered in and in use. So a hidden one is ordered in, unseen and with nothing that reaches it from outside,
     /// and says that it is in use. AppKit itself knows better, and would keep the click from those that don't take the first one.
     private static func prepare(_ window: NSWindow, _ point: NSPoint) {
         (window.alphaValue, window.ignoresMouseEvents) = (0, true)
-        if !window.isVisible { window.orderBack(nil) }
+        if !window.isVisible {
+            keepFrame(Swift.type(of: window))
+            keepsFrame = true
+            window.orderBack(nil)
+            keepsFrame = false
+        }
         pretend(#selector(getter: NSWindow.isKeyWindow), Swift.type(of: window))
         if let frame = window.contentView?.superview, let hit = frame.hitTest(frame.convert(point, from: nil)) { pretend(#selector(NSView.acceptsFirstMouse), Swift.type(of: hit)) }
     }

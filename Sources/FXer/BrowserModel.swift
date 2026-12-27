@@ -210,12 +210,17 @@ final class BrowserModel {
     /// The folder was read, also when it looks the same: permissions, for one, are not among its rows.
     var onRead: (() -> Void)?
 
+    /// How long the old rows stay while a folder is read.
+    static var patience = Duration.milliseconds(200)
+
     private func load(arriving: Bool) {
         loadTask?.cancel()
         let path = path, order = order, view = history.current.view
         loadTask = Task {
             let patience = arriving ? Task {
-                try await Task.sleep(for: .milliseconds(200))
+                try await Task.sleep(for: Self.patience)
+                // Its time can be up while the folder has come, and then this would come after it, and empty the list for good.
+                guard !Task.isCancelled, phase == .loading, self.path == path else { return }
                 delegate?.contentDidChange(.slow)
             } : nil
             defer { patience?.cancel() }

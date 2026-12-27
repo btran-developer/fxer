@@ -1520,6 +1520,11 @@ enum SelfTest {
         print("      key: \(NSApp.keyWindow?.title ?? "-"), focus: \(NSApp.keyWindow?.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "-"),",
               "sheet: \(browser?.window?.attachedSheet != nil), active: \(OperationCenter.shared.active.map(\.title)),",
               "clipboard: \(FileClipboard.shared.paths.map(PathTools.name)), at: \(browser?.model.path ?? "-"), selected: \(browser?.list.selectedItems.map(\.name) ?? []), palette: \(browser?.palette.isVisible == true ? browser!.palette.rows.prefix(4).map { String(describing: $0).prefix(90) } : [])")
+        // Late and never are different faults. Asked only for the first ones, because the others mostly follow from them.
+        guard failures <= 3 else { return false }
+        let phase = browser.map { "\($0.model.phase), \($0.list.rowKeys.count) rows" } ?? "no window", began = ContinuousClock.now
+        while !condition(), ContinuousClock.now - began < .seconds(10) { try? await Task.sleep(for: .milliseconds(50)) }
+        print("      after three seconds: \(phase); \(condition() ? "it became true \((ContinuousClock.now - began) / .seconds(1)) s later" : "still not true ten seconds later")")
         return false
     }
 }

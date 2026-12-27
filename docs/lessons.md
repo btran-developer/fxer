@@ -121,6 +121,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
 - A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
   → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
+- AppKit fits a window that is larger than the display to it when it is ordered in. On GitHub's Mac, with 1024 × 768, the clicks of a check then fell beside their places, measured before. → **Do:** try checks with a window larger than the display. (`SelfTestFolded`)
+- A Mac kept very busy showed two faults that no quiet run did. The word “loading” fell due just as the folder came, was told after it, and emptied the list for good. And macOS took up to 2.7 seconds to begin watching a folder, and never told what
+  happened until then, so a new file stayed missing. → **Do:** when a timer's turn comes, ask whether what it was for is still so. When something begins to watch, look once more. And ask of a check that failed whether it was late or never: it now says so.
+  (after 0.11.0, `BrowserModel.load`, `FolderWatcher.catchUp`, `SelfTest.check`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)

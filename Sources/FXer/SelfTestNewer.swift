@@ -94,6 +94,23 @@ extension SelfTest {
         await press("[", .command)
         await check("and back selects it again") { model.path == work + "/bay" && selected() == ["zone"] && list.hasKeyboard }
 
+        // The word that it takes long falls due just as the folder is there. It must not empty the list afterwards.
+        let patience = BrowserModel.patience
+        var emptied = 0
+        for i in 0..<120 {
+            BrowserModel.patience = .microseconds(i * 40)
+            let name = i % 2 == 0 ? "cove" : "zone"
+            model.open(work + "/bay/" + name)
+            // Busy in small steps, so that both wait in line for their turn.
+            for _ in 0..<12 { await Task.yield(); usleep(1000) }
+            for _ in 0..<400 where model.path != work + "/bay/" + name || model.phase != .ready { try? await Task.sleep(for: .milliseconds(5)) }
+            try? await Task.sleep(for: .milliseconds(5))
+            if list.rowKeys != [i % 2 == 0 ? "shell.txt" : "reef.txt"] { emptied += 1 }
+        }
+        BrowserModel.patience = patience
+        await check("a folder that is there just as it begins to take long keeps its files, \(emptied) of 120 don’t") { emptied == 0 }
+        await go(work + "/bay")
+
         await select("buoy.txt")
         await press("F2")
         await check("F2 edits the name under the picture") { browser.window?.firstResponder is NSTextView }

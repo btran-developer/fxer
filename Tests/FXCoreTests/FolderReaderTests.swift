@@ -128,4 +128,19 @@ import Testing
         #expect(hits.withLock { $0 } > 0)
         withExtendedLifetime(watcher) {}
     }
+
+    @Test func whatHappensBeforeTheWatchingBeginsIsNotMissed() async throws {
+        let temp = try TempFolder(), file = temp.path + "/old", new = temp.path + "/new"
+        try temp.file("old")
+        try await Task.sleep(for: .milliseconds(20))
+        // A new name, and one that only has other contents, which the folder's date doesn't show.
+        for change in [{ _ = FileManager.default.createFile(atPath: new, contents: nil) },
+                       { try? Data("other".utf8).write(to: URL(filePath: file)); Thread.sleep(forTimeInterval: 0.3) }] as [@Sendable () -> Void] {
+            let hits = Mutex(0)
+            let watcher = FolderWatcher(path: temp.path, latency: 0.05, starting: change) { _ in hits.withLock { $0 += 1 } }
+            for _ in 0..<100 where hits.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(50)) }
+            #expect(hits.withLock { $0 } > 0)
+            withExtendedLifetime(watcher) {}
+        }
+    }
 }
