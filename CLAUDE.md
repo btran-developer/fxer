@@ -169,7 +169,9 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.
 - The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
   `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
-  How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
+  How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two topics about limits.
+  People scan it. Begin with the answer, keep a paragraph to two short sentences, and give several things a list, steps numbers, and choices a table.
+  `**Name**` is only for a name on the screen, letter by letter. `__what matters__` looks the same on the page and marks the few words to catch while scanning. `>` is for a warning. `ManualSyncTests` holds all of that, too.
   `docs/commands.txt` lists every command with its shortcut and the other words the manual has for it. `scripts/check-manual.sh` compares it with the real menus, and tries the links,
   the search and ⌘K; it needs no keyboard. `ManualSyncTests` then holds the manual, and the app's own tips and messages, against that list, and against the buttons, settings, limits and `scripts/fxer`.
   After changing a command or shortcut: `scripts/check-manual.sh --accept`, then mend every place that `scripts/test.sh` names. Say what a shortcut does wherever one is written.
