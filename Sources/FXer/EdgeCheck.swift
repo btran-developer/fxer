@@ -718,7 +718,10 @@ enum EdgeCheck {
                 for isSlow in [true, false] {
                     let grip = reach(of: line), bars = barsBeside(line)
                     check("\(kind), \(line.name): the grip is nine points wide", grip.count + bars == 18 && bars <= 2)
-                    for offset in [grip.first, 0, grip.last].compactMap({ $0 }) {
+                    // macOS tells where the real pointer is in whole points. On a Retina display a divider can be half a point beside them, and its outermost place then counts as outside.
+                    let middle = screen(line.x(), 0).x
+                    let ends = (grip.first.map { (middle + $0).rounded(.up) - middle }, grip.last.map { (middle + $0).rounded(.down) - middle })
+                    for offset in [ends.0, 0, ends.1].compactMap({ $0 }) {
                         let name = "\(kind), \(line.name), taken at \(offset), then \(isSlow ? "slowly" : "in one jump") to the \(side > 0 ? "right" : "left")"
                         let y: CGFloat = 200, x = line.x()
                         // In from the side, step by step.
@@ -761,6 +764,7 @@ enum EdgeCheck {
         let before = NSEvent.mouseLocation
         func global(_ point: NSPoint) -> CGPoint { CGPoint(x: point.x, y: main.frame.maxY - point.y) }
         let canPost = CGPreflightPostEventAccess()
+        print("displays: \(NSScreen.screens.map { "\(Int($0.frame.width)) x \(Int($0.frame.height)) at \($0.backingScaleFactor)" }.joined(separator: ", "))")
         print(canPost ? "moving the real pointer" : "moving the real pointer, with events only from here (Privacy & Security > Accessibility)")
         func post(_ type: CGEventType, _ point: NSPoint, pause: Int = 40) async {
             if canPost { CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: global(point), mouseButton: .left)?.post(tap: .cghidEventTap) } else {

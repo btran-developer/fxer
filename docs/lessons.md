@@ -125,6 +125,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A Mac kept very busy showed two faults that no quiet run did. The word “loading” fell due just as the folder came, was told after it, and emptied the list for good. And macOS took up to 2.7 seconds to begin watching a folder, and never told what
   happened until then, so a new file stayed missing. → **Do:** when a timer's turn comes, ask whether what it was for is still so. When something begins to watch, look once more. And ask of a check that failed whether it was late or never: it now says so.
   (after 0.11.0, `BrowserModel.load`, `FolderWatcher.catchUp`, `SelfTest.check`)
+- The check with the real pointer passed with two large monitors and failed on the Mac's own display. There a divider can be half a point beside the whole ones, and macOS tells the pointer's place in whole points, so the outermost place of the grip counted as outside.
+  → **Do:** give the real pointer whole points only, and note which displays a run on the screen had. (`EdgeCheck.dividersOnScreen`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)

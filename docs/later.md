@@ -33,14 +33,6 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **How likely:** unlikely for a repository, likely for a folder with texts.
 - **Why it waits:** it needs a real iCloud account and a file that macOS took off the disk. No test can make one.
 
-## Nobody has seen the arrow keys choose a theme
-
-- **What happens:** unknown. The pictures of the themes in Settings are radio buttons, where the arrow keys should go from one to the next. A click, Space and VoiceOver are checked.
-- **When:** choosing a theme with the keyboard.
-- **How likely:** seldom, because the themes are in the menu as well.
-- **Why it waits:** only a window in front can tell. The test on the screen tries it and prints a line that begins with “arrow keys”. Once that says that it works, let `SelfTest.themeKeys` fail when it doesn't.
-  If AppKit's own buttons in that line don't move either, it is the Mac's setting for keyboard navigation, and nothing to mend.
-
 ## VoiceOver was never used from beginning to end
 
 - **What happens:** every control has a name, and each name is checked. Whether somebody finds their way with them is not known.

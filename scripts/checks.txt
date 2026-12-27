@@ -1,4 +1,3 @@
-screen 677
 edges-on-screen 395
 unit 349
 manual 63
@@ -7,3 +6,4 @@ edges 1684
 sky 182
 pace 11
 pictures 59
+screen 680
