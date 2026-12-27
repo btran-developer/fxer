@@ -54,7 +54,7 @@ The pictures are the target for the looks. Their names and sizes are made up.
 - The parts of a bar are in the order of their size.
 - A count of a folder says how many folders in it were not opened. In a narrow window the words beside the number get shorter.
 - After a minute the footer says when it was counted.
-- When there is little room, the bars in the rows go first, then the kinds move above the places. In a window that is low, too, they stay beside them, by name alone, and Move to Trash is only its sign.
+- When there is little room, the bars in the rows go first, then the kinds move above the places. In a window that is low, too, they stay beside them, everything is closer together, long names are shortened in the middle, and Move to Trash is only its sign. A size is never left out. The bars go before the folder that a row is in, because `node_modules` is in many.
 
 ## Colours
 

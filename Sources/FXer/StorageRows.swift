@@ -77,7 +77,8 @@ final class StorageCell: NSTableCellView, Repaintable {
     let swatch = Swatch(), icon = NSImageView(), bar = RowBar()
     let name = NSTextField(labelWithString: ""), detail = NSTextField(labelWithString: ""), size = NSTextField(labelWithString: "")
     /// Room for the longest number, and for the longest bar.
-    private var sizeWidth: CGFloat = 0, barWidth: CGFloat = 0, hasIcon = false, showsSize = true
+    private var sizeWidth: CGFloat = 0, barWidth: CGFloat = 0, hasIcon = false
+    var margin: CGFloat = 0, gap: CGFloat = 0
     private var shownPath = ""
 
     init() {
@@ -101,12 +102,18 @@ final class StorageCell: NSTableCellView, Repaintable {
     /// Pictures with a made-up count have files that are nowhere.
     static var picture: (FileItem, @escaping (NSImage) -> Void) -> NSImage = { IconProvider.shared.icon(for: $0, whenReady: $1) }
 
-    func show(kind: StorageKind, size bytes: Int64, sizeWidth: CGFloat, showsSize: Bool) {
-        write(kind.title, "", bytes, sizeWidth: sizeWidth, bar: 0, showsSize: showsSize)
+    func show(kind: StorageKind, size bytes: Int64, sizeWidth: CGFloat) {
+        write(kind.title, "", bytes, sizeWidth: sizeWidth, bar: 0)
         swatch.kind = kind
         (swatch.isHidden, icon.isHidden, hasIcon) = (false, true, false)
         toolTip = "\(kind.title), \(size.stringValue)"
         name.setAccessibilityLabel(toolTip)
+    }
+
+    /// How much room a row's name wants, with the folder it is in.
+    static func nameWidth(_ row: StorageCount.Row, in folder: String) -> CGFloat {
+        func width(_ text: String, _ size: CGFloat) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: Theme.font(size)]).width) + 5 }
+        return width(SmallFile.displayable(row.name), 13) + (folder.isEmpty ? 0 : 8 + width("in " + SmallFile.displayable(folder), 12))
     }
 
     /// - Parameter share: of the largest there is.
@@ -138,28 +145,23 @@ final class StorageCell: NSTableCellView, Repaintable {
         name.setAccessibilityLabel(toolTip)
     }
 
-    private func write(_ title: String, _ more: String, _ bytes: Int64, sizeWidth: CGFloat, bar width: CGFloat, showsSize: Bool = true) {
+    private func write(_ title: String, _ more: String, _ bytes: Int64, sizeWidth: CGFloat, bar width: CGFloat) {
         name.stringValue = title
         detail.stringValue = more
         size.stringValue = StorageView.words(bytes)
-        (self.sizeWidth, barWidth, self.showsSize) = (sizeWidth, width, showsSize)
+        (self.sizeWidth, barWidth) = (sizeWidth, width)
         bar.isHidden = width == 0
-        size.isHidden = !showsSize
         needsLayout = true
         showColours()
     }
 
     override func layout() {
         super.layout()
-        let middle = bounds.midY, margin = StorageLayout.margin
-        var end = bounds.width - margin
-        if showsSize {
-            size.place(x: end - sizeWidth, width: sizeWidth, middle: middle)
-            end -= sizeWidth + 14
-        }
+        let middle = bounds.midY
+        var end = bounds.width - margin - sizeWidth - gap
         if barWidth > 0 {
             bar.frame = NSRect(x: end - barWidth, y: middle - Theme.storageRowBar / 2, width: barWidth, height: Theme.storageRowBar).insetBy(dx: -RowBar.edge, dy: -RowBar.edge)
-            end -= barWidth + 14
+            end -= barWidth + gap
         }
         let side = hasIcon ? Theme.rowIcon : Theme.swatch, from = margin + side + (hasIcon ? Theme.rowGap : 9)
         icon.frame = NSRect(x: margin, y: middle - Theme.rowIcon / 2, width: Theme.rowIcon, height: Theme.rowIcon)
@@ -170,7 +172,7 @@ final class StorageCell: NSTableCellView, Repaintable {
         name.place(x: from, width: wanted, middle: middle)
         // Words of two sizes stand on the same line.
         if !detail.isHidden { detail.place(x: from + wanted + 8, width: min(left, detail.wantedWidth), middle: middle, baseline: middle + (name.font?.capHeight ?? 0) / 2) }
-        size.place(x: size.isHidden ? 0 : bounds.width - margin - sizeWidth, width: sizeWidth, middle: middle, baseline: middle + (name.font?.capHeight ?? 0) / 2)
+        size.place(x: bounds.width - margin - sizeWidth, width: sizeWidth, middle: middle, baseline: middle + (name.font?.capHeight ?? 0) / 2)
     }
 
     override var backgroundStyle: NSView.BackgroundStyle { didSet { showColours() } }

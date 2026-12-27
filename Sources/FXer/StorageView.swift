@@ -23,7 +23,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private(set) var count: StorageCount?
     private(set) var kind: StorageKind?
     private(set) var problem: FolderState?
-    private(set) var arrangement = StorageLayout(width: 0, height: 0, kinds: 0, row: 0, kindName: 0, size: 0)
+    private(set) var arrangement = StorageLayout(width: 0, height: 0, kinds: 0, row: 0, kindName: 0, rowName: 0, size: 0)
     private var countedAt: Date?
     private var home: String
 
@@ -38,7 +38,7 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private var message: NSView?
 
     private(set) var kindRows: [(kind: StorageKind, size: Int64)] = []
-    private(set) var rows: [StorageCount.Row] = []
+    private(set) var rows: [StorageCount.Row] = [] { didSet { nameWidth = nil } }
     private(set) var smaller = StorageCount.Smaller.none
     /// The words beside the number, whole and for a narrow window.
     private var details = ("", ""), titles = (whole: "", short: "")
@@ -262,6 +262,8 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     // MARK: Where it is
 
     private var sizeWidth: CGFloat = 0
+    /// Of the rows there are, until they change.
+    private var nameWidth: CGFloat?
 
     override func layout() {
         super.layout()
@@ -271,8 +273,10 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         // The largest numbers aren't always the longest.
         sizeWidth = max(52, (kindRows.map(\.size) + rows.map(\.size) + [smaller.size]).map(width).max() ?? 0)
         let names = kindRows.map { ceil(($0.kind.title as NSString).size(withAttributes: [.font: Theme.font(13)]).width) + 5 }.max() ?? 0
-        let made = StorageLayout(width: bounds.width, height: bounds.height, kinds: kindRows.count, row: Theme.storageRow, kindName: Theme.swatch + 9 + names, size: sizeWidth)
-        let margin = StorageLayout.margin
+        let longest = nameWidth ?? rows.map { StorageCell.nameWidth($0, in: surroundings(of: $0)) }.max() ?? 0
+        nameWidth = longest
+        let made = StorageLayout(width: bounds.width, height: bounds.height, kinds: kindRows.count, row: Theme.storageRow, kindName: Theme.swatch + 9 + names, rowName: longest, size: sizeWidth)
+        let margin = made.margin
         arrangement = made
 
         let middle: CGFloat = made.isLow ? 21 : 30, inside = max(0, bounds.width - 2 * margin)
@@ -336,8 +340,9 @@ final class StorageView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     private func fill(_ cell: StorageCell, _ table: NSTableView, _ row: Int) {
+        (cell.margin, cell.gap) = (arrangement.margin, arrangement.gap)
         if table === kinds {
-            if kindRows.indices.contains(row) { cell.show(kind: kindRows[row].kind, size: kindRows[row].size, sizeWidth: sizeWidth, showsSize: arrangement.showsKindSizes) }
+            if kindRows.indices.contains(row) { cell.show(kind: kindRows[row].kind, size: kindRows[row].size, sizeWidth: sizeWidth) }
             return
         }
         let most = Double(max(1, rows.map(\.size).max() ?? 0, smaller.size))

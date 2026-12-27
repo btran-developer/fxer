@@ -2,17 +2,16 @@ import Foundation
 
 /// Where the parts of the storage view are, for every size of the window.
 ///
-/// When it gets narrow, the bars in the rows go first. Then the kinds move above the places, or where it is also low,
-/// stay beside them with their names alone. Nothing in it can hold the window wide.
+/// When it gets narrow, the bars in the rows go first, before what tells two rows of the same name apart. Then the kinds move above
+/// the places, or where it is also low, stay beside them, closer together. Sizes never go. Nothing in it can hold the window wide.
 public struct StorageLayout: Equatable, Sendable {
-    /// From the edges and the line between the lists to what is in them.
-    public static let margin: CGFloat = 20
+    static let widestMargin: CGFloat = 20, narrowestMargin: CGFloat = 12
     /// Icon and name, name and bar, bar and number.
-    static let iconRoom: CGFloat = 25, gap: CGFloat = 14
+    static let iconRoom: CGFloat = 25, widestGap: CGFloat = 14, narrowestGap: CGFloat = 10
     static let widestBar: CGFloat = 150, narrowestBar: CGFloat = 60
     static let widestKinds: CGFloat = 252
-    /// What names keep before a bar may have its room, and at least.
-    static let comfortableName: CGFloat = 190, leastName: CGFloat = 120
+    /// What the longest name in a row counts for, with the folder it is in: a name can have 200 letters. And what names keep at least.
+    static let widestName: CGFloat = 260, leastName: CGFloat = 120
     /// The first row begins this far below the top of its list, with one line of heading.
     public static let headingHeight: CGFloat = 37
 
@@ -23,7 +22,8 @@ public struct StorageLayout: Equatable, Sendable {
     public private(set) var isStacked = false
     public private(set) var kindsWidth: CGFloat
     public private(set) var kindsHeight: CGFloat
-    public private(set) var showsKindSizes = true
+    /// From the edges and the line between the lists to what is in them, and from a name to its number.
+    public let margin: CGFloat, gap: CGFloat
     /// How long the longest bar in a row is. 0 is none.
     public private(set) var rowBar: CGFloat = 0
     public private(set) var places: CGRect
@@ -31,28 +31,39 @@ public struct StorageLayout: Equatable, Sendable {
     /// - Parameters:
     ///   - kinds: how many rows there are.
     ///   - kindName: how wide the longest name of a kind is, with its colour before it.
+    ///   - rowName: how wide the longest name in a row is, with the folder it is in.
     ///   - size: how wide the longest number is.
-    public init(width: CGFloat, height: CGFloat, kinds: Int, row: CGFloat, kindName: CGFloat, size: CGFloat) {
+    public init(width: CGFloat, height: CGFloat, kinds: Int, row: CGFloat, kindName: CGFloat, rowName: CGFloat, size: CGFloat) {
         isLow = height < 300
         let lists = max(0, height - (height < 300 ? 70 : 96))
-        let taken = 2 * Self.margin + Self.iconRoom + Self.gap + size
-        let leastKinds = min(Self.widestKinds, 2 * Self.margin + kindName + Self.gap + size)
+        let name = min(Self.widestName, max(Self.leastName, rowName))
+        // Above each other there is more room for the names, if it is high enough for that. If not, everything gets closer together.
+        let canStack = lists >= 300, leastName = canStack ? min(name, 190) : Self.leastName
+        func room(_ margin: CGFloat, _ gap: CGFloat) -> (kinds: CGFloat, row: CGFloat) {
+            (min(Self.widestKinds, 2 * margin + kindName + gap + size), 2 * margin + Self.iconRoom + gap + size)
+        }
+        var least = room(Self.widestMargin, Self.widestGap), margin = Self.widestMargin, gap = Self.widestGap
+        if !canStack, width < least.kinds + least.row + min(name, 190) {
+            (margin, gap) = (Self.narrowestMargin, Self.narrowestGap)
+            least = room(margin, gap)
+        }
+        (self.margin, self.gap) = (margin, gap)
         kindsHeight = lists
-        kindsWidth = Self.widestKinds
-        if width >= leastKinds + taken + Self.leastName {
-            kindsWidth = min(Self.widestKinds, width - taken - Self.leastName)
-            let spare = width - kindsWidth - taken - Self.gap - Self.comfortableName
+        if width >= least.kinds + least.row + leastName {
+            kindsWidth = min(Self.widestKinds, width - least.row - leastName)
+            // Closer together the names need all there is.
+            if margin < Self.widestMargin { kindsWidth = least.kinds }
+            let spare = width - kindsWidth - least.row - gap - name
             if spare >= Self.narrowestBar { rowBar = min(Self.widestBar, spare) }
-        } else if lists >= 300 {
+        } else if canStack {
             isStacked = true
             kindsWidth = width
             // The places are what can be acted on, so they keep more than half.
             kindsHeight = min(Self.headingHeight + CGFloat(kinds) * row + 6, (lists * 0.45).rounded())
-            let spare = width - taken - Self.gap - Self.leastName
+            let spare = width - least.row - gap - name
             if spare >= Self.narrowestBar { rowBar = min(Self.widestBar, spare) }
         } else {
-            showsKindSizes = false
-            kindsWidth = min(2 * Self.margin + kindName, (width * 0.47).rounded())
+            kindsWidth = min(least.kinds, (width * 0.53).rounded())
         }
         kindsWidth = max(0, kindsWidth)
         let top = height < 300 ? 70.0 : 96.0

@@ -126,7 +126,7 @@ extension SelfTest {
     }
 
     private static func storageLooks() async {
-        var over: [String] = [], crooked: [String] = [], outside: [String] = [], rows = 0
+        var over: [String] = [], numberless: [String] = [], alike: [String] = [], crooked: [String] = [], outside: [String] = [], rows = 0
         for state in StorageCheck.State.allCases {
             let page = StorageCheck.Page(state), view = page.view
             for (width, height) in [(1200, 700), (780, 520), (660, 520), (600, 420), (500, 420), (440, 560), (380, 480), (380, 260), (380, 190)] as [(CGFloat, CGFloat)] {
@@ -148,6 +148,8 @@ extension SelfTest {
                     for cell in cells(table) {
                         cell.layoutSubtreeIfNeeded()
                         rows += 1
+                        if cell.size.isHidden || cell.size.frame.minX < 0 || cell.size.wantedWidth > cell.size.alignmentRect(forFrame: cell.size.frame).width + 0.5 { numberless.append("\(place), “\(cell.name.stringValue.prefix(12))”") }
+                        if !cell.bar.isHidden, cell.detail.isHidden, !cell.detail.stringValue.isEmpty, cell.name.wantedWidth < 180 { alike.append("\(place), “\(cell.name.stringValue.prefix(12))”") }
                         let row = "\(place), “\(cell.name.stringValue.prefix(12))”"
                         let line = ([cell.swatch, cell.icon, cell.name, cell.detail, cell.bar, cell.size] as [NSView]).filter { !$0.isHidden }.map { $0.alignmentRect(forFrame: $0.frame) }
                         for (left, right) in zip(line, line.dropFirst()) where left.maxX > right.minX + 0.5 { over.append(row) }
@@ -167,6 +169,11 @@ extension SelfTest {
         await check("storage: names, numbers, colours, icons and bars are on one line, and both headings, too") { crooked.isEmpty }
         if !outside.isEmpty { print("      " + outside.prefix(12).joined(separator: "\n      ")) }
         await check("storage: nothing sticks out or holds the window wide, with names of 200 letters") { outside.isEmpty }
+
+        if !numberless.isEmpty { print("      " + numberless.prefix(12).joined(separator: "\n      ")) }
+        await check("storage: every row has its size, whole, however small the window is") { numberless.isEmpty }
+        if !alike.isEmpty { print("      " + alike.prefix(12).joined(separator: "\n      ")) }
+        await check("storage: a bar goes before the folder that a row is in") { alike.isEmpty }
 
         let page = StorageCheck.Page(.long), view = page.view
         await check("storage: a long name is all in the tooltip") { cells(view.places).first?.toolTip?.contains("a name that goes on and on and on") == true && cells(view.places).first?.toolTip?.contains("to its end") == true }

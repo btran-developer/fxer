@@ -3,8 +3,8 @@ import Testing
 @testable import FXCore
 
 @Suite struct StorageLayoutTests {
-    private func layout(_ width: CGFloat, _ height: CGFloat = 520, kinds: Int = 9) -> StorageLayout {
-        StorageLayout(width: width, height: height, kinds: kinds, row: 29, kindName: 133, size: 56)
+    private func layout(_ width: CGFloat, _ height: CGFloat = 520, kinds: Int = 9, name: CGFloat = 180) -> StorageLayout {
+        StorageLayout(width: width, height: height, kinds: kinds, row: 29, kindName: 133, rowName: name, size: 56)
     }
 
     /// First the bars in the rows go, then the kinds get narrower, and only then they move above the places.
@@ -21,7 +21,10 @@ import Testing
         }
         #expect(stage == 3)
         #expect(layout(380, 230).isStacked == false)
-        #expect(layout(380, 230).showsKindSizes == false)
+        // Low and narrow: closer together, with room for every size and most of the names.
+        #expect(layout(380, 230).margin == 12 && layout(380, 230).kindsWidth == 201)
+        #expect(layout(500, 380).places.width - 24 - 25 - 10 - 56 > 155)
+        #expect(layout(398, 230).kindsWidth - 24 - 10 - 56 > 115)
         #expect(layout(380, 230).isLow)
     }
 
@@ -34,12 +37,24 @@ import Testing
                 if width >= 380, height >= 200 {
                     #expect(now.places.maxX == width && abs(now.places.maxY - height) < 0.01)
                     // Names keep some room, whatever else there is.
-                    let taken = 2 * StorageLayout.margin + 25 + 14 + 56 + (now.rowBar > 0 ? now.rowBar + 14 : 0)
+                    let taken = 2 * now.margin + 25 + now.gap + 56 + (now.rowBar > 0 ? now.rowBar + now.gap : 0)
                     #expect(now.places.width - taken >= 60, "\(width) x \(height)")
                     if now.isStacked { #expect(now.places.height > now.kindsHeight) }
                 }
             }
         }
+    }
+
+    /// `node_modules` is in many projects: the bar goes before the words that say in which.
+    @Test func aBarNeverTakesTheRoomOfANameAndItsFolder() {
+        for width in stride(from: 380.0, through: 1000, by: 1) {
+            for (name, kept) in [(80.0, 120.0), (180, 180), (900, 260)] {
+                let now = layout(width, name: name)
+                if now.rowBar > 0 { #expect(now.places.width - 2 * now.margin - 25 - 56 - 2 * now.gap - now.rowBar >= kept - 1, "\(name) at \(width)") }
+                if name == 180 { #expect(now.places.width - 2 * now.margin - 25 - 56 - now.gap >= 179, "at \(width)") }
+            }
+        }
+        #expect(layout(380, name: 80).rowBar > 0 && layout(380, name: 180).rowBar == 0)
     }
 
     private typealias Share = (kind: StorageKind, share: Double)
