@@ -878,7 +878,8 @@ enum SelfTest {
         try? files.createDirectory(atPath: base + "/void", withIntermediateDirectories: true)
 
         // Room for every column. What gives way in a small window is checked later.
-        let frame = browser.window?.frame
+        let frame = browser.window?.frame, room = browser.window?.screen?.visibleFrame.width ?? 1430
+        guard room >= 1430 else { return print("      columns: LEFT OUT, because this display is \(Int(room)) points wide and they need 1430. Nothing is wrong with FXer.") }
         if let window = browser.window { window.setFrame(NSRect(x: window.screen?.visibleFrame.minX ?? 0, y: window.frame.minY, width: min(1430, window.screen?.visibleFrame.width ?? 1430), height: window.frame.height), display: true) }
         defer { if let frame { browser.window?.setFrame(frame, display: true) } }
         model.open(base, selecting: ["a"])

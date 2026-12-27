@@ -67,7 +67,7 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

@@ -1062,7 +1062,7 @@ final class FileListViewController: NSViewController, NSTableViewDataSource, NST
 
     /// After a click or Tab in another column.
     private func enter(_ pane: Pane) {
-        guard pane !== active, pane.isColumn, columns.panes.contains(where: { $0 === pane }) else { return }
+        guard pane !== active, pane.isColumn, !columns.isArranging, columns.panes.contains(where: { $0 === pane }) else { return }
         renaming?.endEditing(nil)
         model.open(pane.path, selecting: pane.selectedKeys)
     }

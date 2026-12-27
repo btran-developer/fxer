@@ -42,7 +42,7 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 
 ## Labels under the toolbar's buttons
 
-- **What happens:** the toolbar shows icons only. macOS's own “Icon and Text” is switched off, because it looked like an afterthought. Shelved on the owner's word.
+- **What happens:** the toolbar shows icons only. macOS's own “Icon and Text” is switched off, because it looked like an afterthought. Shelved until it has a design of its own.
 - **When:** for people who would rather read what a button does than point at it.
 - **How likely:** some.
-- **Why it waits:** it comes back only with a design of its own.
+- **Why it waits:** words under small icons need another height, spacing and set of names, thought through together.

@@ -10,14 +10,15 @@ DIR=/private/tmp/fxer-ui-test.$$
 mkdir -m 700 "$DIR"
 # macOS should not take this copy for the FXer that other apps open.
 FORGET=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+# Without that last option, macOS asks after a crash whether to open the windows again, and an unattended run waits for the answer.
 trap 'rm -rf "$DIR"; "$FORGET" -u "$PWD/.build-ui/$APP_NAME.app" > /dev/null 2>&1 || true' EXIT
 # Through `open`, because macOS only lets apps started that way come to the front.
 mkdir "$DIR/files"
 if [[ "${1:-}" == --without-keyboard ]]; then
-  ".build-ui/$APP_NAME.app/Contents/MacOS/FXer" --self-test --without-keyboard --folder "$DIR/files"
+  ".build-ui/$APP_NAME.app/Contents/MacOS/FXer" --self-test --without-keyboard --folder "$DIR/files" -ApplePersistenceIgnoreState YES
   exit
 fi
-open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files"
+open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files" -ApplePersistenceIgnoreState YES
 cat "$DIR/log"
 # Another app took the keyboard: neither passed nor failed.
 if tail -1 "$DIR/log" | grep -q "^STOPPED"; then exit 2; fi

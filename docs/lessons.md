@@ -97,6 +97,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
 - Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
+- Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.
+  → **Do:** while views are being hidden and shown, take a change of the keyboard for nobody's wish (`ColumnsView.isArranging`), and try columns folded, too (`SelfTestFolded`).
+- An app that vanishes without a word may have used up its stack. → **Do:** run it hidden in `lldb --batch -o run -k bt`, with `target.process.thread.max-backtrace-depth` raised, and look for the frames that repeat.
+- Git 2.54, which comes with macOS's tools, tidies in the background after a commit and deletes notes of worktrees that are only half written. A test that writes such notes itself lost one of 230 now and then, and it looked as if a listing had left it out.
+  → **Do:** `maintenance.auto=false` in every repository of a test.
 - One label that must not be cut (`.required`) widens the window to whatever it says: a message with two long names in the footer made it 2,900 points wide. → **Do:** stay below 490, and say what gives way. (`PathBar`)
 - A frame you set for a label holds two points less on each side than it asked for, and "fog-horn" became "fog…rn" with room to spare. → **Do:** `frame(forAlignmentRect:)`. (`ProjectBar.layout`)
 - A hidden notice kept its words, and their priority of 300 beat the 260 with which the preview keeps its width: after one long file the preview stayed wide. → **Do:** stay below 260 inside the preview, and test with

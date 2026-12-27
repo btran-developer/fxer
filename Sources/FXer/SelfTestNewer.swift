@@ -319,6 +319,7 @@ extension SelfTest {
 
         await handingOver(browser, work)
         await sinceLooked(browser, work)
+        await foldedColumns(browser, work + "/folded")
         await quickArrows(browser, work)
         // The same with or without a screen, so only once. In full screen the toolbar is another one: see `SelfTest`.
         if browser.window?.isVisible != true {
