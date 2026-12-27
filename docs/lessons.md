@@ -179,6 +179,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - In POSIX `sh`, a failed redirection on `exec` ends the script at once, without a word. → **Do:** use `command exec` and check the result. (9fcafc1)
 - An app started from the Dock knows only macOS's own PATH. → **Do:** ask through `LoginPath`.
 - `tar` gets names with accents wrong without a UTF-8 `LC_ALL`. (`ToolRun`)
+- `git log … | grep -q` in a script with `pipefail` says "not found" for something it found: `grep -q` stops at the first match, and git, still writing, fails. A version with something new now and then got the number of a mere fix, and the test of it failed in 1 run of 4.
+  → **Do:** `| grep … > /dev/null`, which reads to the end, and give the test more text than a pipe holds, so that it fails every time. (`ship.sh`, `version.sh`, `ship-test.sh`)
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 

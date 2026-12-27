@@ -55,7 +55,8 @@ KINDS
 next() {
   local major minor patch
   IFS=. read -r major minor patch <<< "$1"
-  if subjects | grep -qE '^(feat(\([^)]*\))?!?|[a-z]+(\([^)]*\))?!): '; then echo "$major.$((minor + 1)).0"; else echo "$major.$minor.$((${patch:-0} + 1))"; fi
+  # Not grep -q: it stops reading at the first one, git then fails, and with pipefail that means "nothing new".
+  if subjects | grep -E '^(feat(\([^)]*\))?!?|[a-z]+(\([^)]*\))?!): ' > /dev/null; then echo "$major.$((minor + 1)).0"; else echo "$major.$minor.$((${patch:-0} + 1))"; fi
 }
 raise() {
   local plist

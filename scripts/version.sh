@@ -29,7 +29,7 @@ folder_for() {
   echo "$PLACE/${1//\//-}"
 }
 
-is_worktree() { git worktree list --porcelain | grep -Fxq "worktree $1"; }
+is_worktree() { git worktree list --porcelain | grep -Fx "worktree $1" > /dev/null; }
 is_in() { git merge-base --is-ancestor "$1" "$2" 2> /dev/null; }
 is_pushed() { [[ -n "$(git for-each-ref --contains "$1" --count=1 refs/remotes/origin)" ]]; }
 changes() { git -C "$1" status --porcelain --untracked-files=all | wc -l | tr -d ' '; }
