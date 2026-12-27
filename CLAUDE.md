@@ -49,7 +49,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   the session says which commit it pushed, and the cloud thread that sent it brings the commit to the real branch at once, with
   `git fetch origin claude/project-thread-ID && git push origin FETCH_HEAD:refs/heads/fix/toolbar-divider`.
   Git refuses that if the real branch has something else by now: then merge, and never force it. A pull request always comes from the real branch.
-- **After merging** the branch goes, and so does a temporary one once `git merge-base --is-ancestor` says that all of it is in main. Cloud threads can't delete branches on GitHub (403), so don't try another way:
+- **After merging** the branch goes, and so does a temporary one once `git merge-base --is-ancestor` says that all of it is in main. Claude Code's own proxy keeps cloud threads from deleting branches (403), so don't try another way:
   name what can go in the last report, and the repository's owner deletes it on GitHub's page of branches. `scripts/version.sh done` puts only the folder on the Mac away.
 
 ## Commands
