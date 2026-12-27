@@ -1353,6 +1353,7 @@ enum SelfTest {
         await press(",", .command)
         await check("Settings open") { SettingsWindow.window?.isKeyWindow == true }
         audit("settings", SettingsWindow.window)
+        await themeKeys(SettingsWindow.window)
         await press("w", .command)
         await check("and close") { SettingsWindow.window?.isVisible == false && browser.window?.isKeyWindow == true }
 

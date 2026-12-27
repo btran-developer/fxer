@@ -133,12 +133,64 @@ extension SelfTest {
         await check("clicks: a picture shows that it is pressed, and only as long") { wasPressed && !buttons[0].isHighlighted && Settings.theme == .rain }
         _ = buttons[2].accessibilityPerformPress()
         await check("clicks: VoiceOver chooses one, too") { Settings.theme == .door }
-        // The arrow keys can't be tried here: in a hidden window AppKit's own radio buttons don't answer to them either.
+        // The arrow keys can't be tried here: in a hidden window AppKit's own radio buttons don't answer to them either. See `themeKeys`.
         window.makeFirstResponder(buttons[0])
         if let space = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49) { window.firstResponder?.keyDown(with: space) }
         await check("clicks: and so does Space") { Settings.theme == .rain }
         click(at: middle(1), in: window)
         await check("clicks: and the window says so") { page.said().contains(Scenery.full.words(in: .dusk).dropLast()) }
+    }
+
+    /// The arrow keys, in Settings on the screen, and for comparison on three radio buttons of AppKit's own. Only a window in front can tell whether AppKit answers to them,
+    /// and with which settings of the Mac. So until that has been seen once, it is said and not judged: see docs/later.md.
+    static func themeKeys(_ settings: NSWindow?) async {
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        let ours = settings?.contentView.map(all)?.compactMap { $0 as? ThemeButton } ?? []
+        guard let settings, ours.count == 3 else { _ = await check("arrow keys: three themes in Settings") { false }; return }
+        let before = Settings.theme
+        let counter = Counter(), plain = (0..<3).map { NSButton(radioButtonWithTitle: "\($0)", target: counter, action: #selector(Counter.add)) }
+        let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 60), styleMask: [.titled], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        for (index, button) in plain.enumerated() {
+            button.frame = NSRect(x: 10 + 95 * index, y: 15, width: 85, height: 30)
+            other.contentView?.addSubview(button)
+        }
+        other.center()
+
+        /// Which one is chosen after each key, and which has the keyboard.
+        func walk(_ window: NSWindow, _ buttons: [NSButton], _ chosen: () -> Int?) async -> (chosen: [Int?], keyboard: [Int?]) {
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(buttons[0])
+            var walked: [Int?] = [], keyboard: [Int?] = []
+            for (key, wanted) in [(right, 1), (right, 2), (left, 1)] {
+                // Real arrow keys come with these two.
+                await press(key, [.numericPad, .function], queued: true)
+                for _ in 0..<20 where chosen() != wanted { try? await Task.sleep(for: .milliseconds(50)) }
+                walked.append(chosen())
+                keyboard.append(buttons.firstIndex { $0 === window.firstResponder })
+            }
+            return (walked, keyboard)
+        }
+        /// The one with the ring, when there is only one.
+        func ring(_ buttons: [NSButton]) -> Int? { buttons.count { $0.state == .on } == 1 ? buttons.firstIndex { $0.state == .on } : nil }
+
+        plain[0].state = .on
+        let usual = await walk(other, plain) { ring(plain) }
+        other.close()
+        Settings.theme = .rain
+        for _ in 0..<20 where ring(ours) != 0 { try? await Task.sleep(for: .milliseconds(50)) }
+        let walked = await walk(settings, ours) { ring(ours).flatMap { ours[$0].theme == Settings.theme ? $0 : nil } }
+        if walked.chosen == [1, 2, 1] {
+            await check("arrow keys: right, right, left go from one theme to the next, and the ring with them") { true }
+        } else {
+            func said(_ list: [Int?]) -> String { list.map { $0.map(String.init) ?? "none" }.joined(separator: ", ") }
+            print("note  arrow keys: right, right, left should choose the themes 1, 2, 1, and chose \(said(walked.chosen)), with the keyboard at \(said(walked.keyboard));",
+                  "AppKit’s own radio buttons chose \(said(usual.chosen)), with the keyboard at \(said(usual.keyboard)); keyboard navigation is \(NSApp.isFullKeyboardAccessEnabled ? "on" : "off")")
+        }
+        Settings.theme = before
+        settings.makeKeyAndOrderFront(nil)
+        settings.makeFirstResponder(nil)
+        await check("(arrow keys: the theme is as before)", quiet: true) { Settings.theme == before && settings.isKeyWindow }
     }
 
     // MARK: Everything else
