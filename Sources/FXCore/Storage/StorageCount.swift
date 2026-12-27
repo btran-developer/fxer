@@ -35,6 +35,9 @@ public struct StorageCount: Sendable, Equatable {
         public internal(set) var count = 0
         public internal(set) var sizes = KindSizes()
         public var size: Int64 { sizes.total }
+
+        init(count: Int = 0, sizes: KindSizes = KindSizes()) { (self.count, self.sizes) = (count, sizes) }
+        public static let none = Smaller()
     }
 
     public struct Listing: Sendable, Equatable {
@@ -116,6 +119,9 @@ public struct StorageCount: Sendable, Equatable {
     var removed: [Removed] = []
 
     init(root: String) { self.root = root }
+
+    /// Before anything is counted, and where nothing can be.
+    public static func nothing(at root: String) -> StorageCount { StorageCount(root: root) }
 
     /// The largest things of a kind, wherever they are. None for Not looked into.
     public func things(of kind: StorageKind) -> Listing { kind == .notLookedInto ? Listing() : things[kind.rawValue] }

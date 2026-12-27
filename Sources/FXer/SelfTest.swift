@@ -32,6 +32,15 @@ enum SelfTest {
         return failures == 0
     }
 
+    /// The storage view needs no folder and no browser.
+    static func storageAlone() async -> Bool {
+        isHidden = true
+        NSApp.setActivationPolicy(.prohibited)
+        await storageView()
+        print("\(checks - failures) of \(checks) checks passed")
+        return failures == 0
+    }
+
     static func run(in root: String) async -> Bool {
         guard (try? FileManager.default.contentsOfDirectory(atPath: root))?.isEmpty == true else {
             print("the test folder must exist and be empty")

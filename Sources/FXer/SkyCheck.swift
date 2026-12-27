@@ -336,6 +336,24 @@ enum SkyCheck {
             }
         }
         report("\(themeName)every colour of text can be read where it is used", weak.isEmpty, weak.joined(separator: "; "))
+        kindColours()
+    }
+
+    /// The colours of the storage view are no text, and each has its name beside it. The palest is meant to be: Everything else.
+    private static func kindColours() {
+        var weak: [String] = []
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            NSAppearance(named: name)!.performAsCurrentDrawingAppearance {
+                for kind in StorageKind.allCases {
+                    let colour = light(Theme.colour(of: kind)), isQuiet = kind == .everythingElse || kind == .notLookedInto
+                    let behind = kind == .notLookedInto ? [("between its stripes", Theme.betweenStripes)] : [("the sheet", Theme.page), ("what is free", Theme.wash), ("a chosen row", Theme.chosen), ("its outline", Theme.onAccent)]
+                    for (what, back) in behind where ratio(colour, light(back)) < (isQuiet ? 1.6 : 1.9) {
+                        weak.append("\(kind.title) on \(what), \(name == .aqua ? "light" : "dark"): \(String(format: "%.2f", ratio(colour, light(back))))")
+                    }
+                }
+            }
+        }
+        report("\(themeName)the colours of the kinds are seen on the sheet, in a chosen row and beside what is free", weak.isEmpty, weak.joined(separator: "; "))
     }
 }
 #endif

@@ -264,6 +264,26 @@ enum Theme {
         }
     }
 
+    /// What something on the disk is, in the storage view: the same in all themes. Never the only sign, because each has its name beside it.
+    static func colour(of kind: StorageKind) -> NSColor { kindColours[kind.rawValue] }
+    private static let kindColours = StorageKind.allCases.map { kind in
+        switch kind {
+        case .photosAndVideos: colour(0x2F7FD6, 0x4A93E0)
+        case .madeByTools: colour(0xE8892B, 0xD97B22)
+        case .apps: colour(0x00A58E, 0x0FA08A)
+        case .virtualMachines: colour(0x8A5BD0, 0x9A78E6)
+        case .documents: colour(0xE0699A, 0xD9588C)
+        case .code: colour(0x6B8F1F, 0x7D9C2C)
+        case .macOS: colour(0x71879A, 0x7D95A8)
+        case .everythingElse: colour(0xA3B4C1, 0x566C7E)
+        case .notLookedInto: colour(0x9FB2C0, 0x4B6377)
+        }
+    }
+    /// Behind the stripes of Not looked into.
+    static let betweenStripes = colour(0xE4ECF2, 0x1C2F3F)
+    /// How much is left of the other parts of the bar, with a kind chosen.
+    static let unchosenKind = 0.34
+
     // MARK: Type
 
     static func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular) -> NSFont { .systemFont(ofSize: size, weight: weight) }
@@ -327,6 +347,8 @@ enum Theme {
     /// How far around the border of a column's title AppKit shows its arrows at most.
     static let titleBorderReach: CGFloat = 5
     static let infoWidth: CGFloat = 310
+    /// In the storage view: a row, the colour before a kind, and the bars above and in the rows.
+    static let storageRow: CGFloat = 29, swatch: CGFloat = 11, storageBar: CGFloat = 22, storageRowBar: CGFloat = 8
     static let tileCorner: CGFloat = 10
     static let buttonCorner: CGFloat = 6
     static let pillCorner: CGFloat = 4
@@ -415,6 +437,7 @@ enum Theme {
         static let sameContent = "lock.doc"
         static let search = "magnifyingglass"
         static let special = "gearshape"
+        static let storage = "chart.pie"
         static let stop = "xmark.circle.fill"
         static let tick = "checkmark"
         static let trash = "trash"

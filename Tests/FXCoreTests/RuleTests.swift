@@ -8,7 +8,7 @@ import Testing
     struct Source {
         let name: String, isCore: Bool, lines: [String]
         /// Checks of the app itself, which are not in a release.
-        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded", "ClickCheck"].contains(name) }
+        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "StorageCheck", "StorageSample"].contains(name) }
     }
 
     static let sources: [Source] = {

@@ -43,6 +43,17 @@ The pictures are the target for the looks. Their names and sizes are made up.
 - Shows what it has while it counts, without rows jumping under the pointer. The footer says "Counting…", then "Counted just now". ⌘R counts again. Nothing is counted before somebody opens the view: a restored window comes back as a list, and FXer never counts by itself.
 - After Move to Trash and Undo the numbers change without a new count. On a disk the room is then in Not looked into, where the Trash is, until it is emptied. A row that is gone from the list needs ⌘R, and so does a folder that was only known by the `package.json` that went.
 
+## As it was built
+
+`app/` has pictures of every state, from `FXer --storage`. What differs from the first pictures, and why:
+
+- Numbers and paths are written as everywhere in FXer: "44 GB" and not "44.0 GB", and the path of the disk begins with "/".
+- Up to 200 of the largest places can be scrolled, instead of nine.
+- The parts of a bar are in the order of their size.
+- A count of a folder says how many folders in it were not opened. In a narrow window the words beside the number get shorter.
+- After a minute the footer says when it was counted.
+- When there is little room, the bars in the rows go first, then the kinds move above the places. In a window that is low, too, they stay beside them, by name alone, and Move to Trash is only its sign.
+
 ## Colours
 
 In `Theme`, the same for all three themes. Light, dark. Checked with a colour-blindness check beside each other in this order, on the sheet of After the rain; `SkyCheck` has to measure them on the others.
@@ -59,4 +70,5 @@ In `Theme`, the same for all three themes. Light, dark. Checked with a colour-bl
 | Everything else | `A3B4C1` | `566C7E` |
 | Not looked into | stripes `9FB2C0` on `E4ECF2` | stripes `4B6377` on `1C2F3F` |
 
+`SkyCheck` measures them in all themes: at least 1.9 to 1 against the sheet and a chosen row, and 1.6 for the two that are meant to be quiet.
 The colour is never the only sign: every kind has its name beside it, and every part of the bar a tooltip and a name for VoiceOver.
