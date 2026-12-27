@@ -1,4 +1,4 @@
-// Draws the app icon from scripts/app-icon.svg, and from scripts/app-icon-small.svg for 16 and 32 pixels, and writes scripts/AppIcon.icns.
+// Draws the app icon from scripts/app-icon.svg, and from scripts/app-icon-small.svg for 16 points at 2x, and writes scripts/AppIcon.icns.
 //   SDKROOT=... swift scripts/make-icon.swift
 import AppKit
 
@@ -23,25 +23,24 @@ func drawWhole() {
     whole.draw(in: plate)
 }
 
-/// macOS 26 puts some small icons on a grey plate. Found by trying in Puddle: at 16 points it leaves one alone
-/// that has a margin at 2x, and one that fills its square at 1x.
-func drawFace(margin: Bool) {
-    let side: CGFloat = margin ? 832 : 1024
-    face.draw(in: NSRect(x: (1024 - side) / 2, y: (1024 - side) / 2, width: side, height: side))
+/// macOS 26 puts a small icon on a grey plate and shrinks it, unless it has a margin: 13/16 of the width at 16 points at 2x.
+func drawFace() {
+    face.draw(in: NSRect(x: 96, y: 96, width: 832, height: 832))
 }
 
 let set = FileManager.default.temporaryDirectory.appending(path: "FXer-\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
 defer { try? FileManager.default.removeItem(at: set) }
 for points in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
+    // At 1x, 16 and 32 points got the plate with every margin and format that was tried. Left out, macOS makes them from the larger ones, without it.
+    for scale in points <= 32 ? [2] : [1, 2] {
         let pixels = points * scale
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,
                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         NSGraphicsContext.current?.imageInterpolation = .high
         NSGraphicsContext.current?.cgContext.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
-        if pixels <= 32 { drawFace(margin: scale == 2) } else { drawWhole() }
+        if points == 16 { drawFace() } else { drawWhole() }
         try bitmap.representation(using: .png, properties: [:])!
             .write(to: set.appending(path: "icon_\(points)x\(points)\(scale == 2 ? "@2x" : "").png"))
     }

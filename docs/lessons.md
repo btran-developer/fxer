@@ -223,6 +223,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
 - The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts
   in the app's own tips. → **Do:** compare the name together with the shortcut (`docs/commands.txt`), and let a test fail for each new thing until the manual or a list with a reason names it. (`ManualSyncTests`)
+- macOS 26 put the icon on a grey plate at 16 and 32 points at 1x, with every margin, and whether stored as ARGB, as the older RGB with a mask, or as PNG, which also shows as coloured noise.
+  → **Do:** leave those two out of the icon file, so that macOS makes them from the larger ones, and look at `NSWorkspace.shared.icon(forFile:)` in every size, not at the drawing. (`make-icon.swift`)
 
 ## Working with the person
 
