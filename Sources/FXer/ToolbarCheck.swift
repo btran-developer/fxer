@@ -223,7 +223,7 @@ extension SelfTest {
             if let segments = control as? NSSegmentedControl, let segment {
                 segments.selectedSegment = segment
                 segments.sendAction(segments.action, to: segments.target)
-            } else { (control as? NSButton)?.performClick(nil) }
+            } else { Self.click(control) }
         }
         let side = toolbar.items[0].itemIdentifier.rawValue
         func place() -> CGFloat? { controls(window)[side].map { $0.convert($0.bounds, to: nil).midX } }
@@ -270,7 +270,7 @@ extension SelfTest {
         ManualWindowController.prepareForCheck(await ManualLibrary.loading.value)
         guard let manual = ManualWindowController.shared, let page = manual.window, let bar = page.toolbar else { _ = await check("toolbar: the manual opens") { false }; return }
         page.layoutIfNeeded()
-        func press(_ name: String) { bar.items.forEach { $0.validate() }; (controls(page)[name] as? NSButton)?.performClick(nil) }
+        func press(_ name: String) { bar.items.forEach { $0.validate() }; Self.click(controls(page)[name]) }
         func isOn(_ name: String) -> Bool { bar.items.first { $0.itemIdentifier.rawValue == name }.map { $0.validate(); return $0.isEnabled } ?? false }
         manual.open(chapter: 0)
         manual.open(chapter: 1)

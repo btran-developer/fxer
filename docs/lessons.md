@@ -114,6 +114,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   colours and sizes passed. → **Do:** look at the smallest window, the widest one and the welcome screen, and let a landmark show once and whole, or not at all. (after 0.10.0, `SkyView.arrangeStrips`)
 - The large pictures of the themes sank behind the places in the sidebar, and with the sidebar hidden there were none: in a small window they stood behind the name in the toolbar. The check of contrast only knew the sidebar shown. → **Do:** try each rule
   about room with the sidebar hidden, too. And a check of `contentView` never sees the toolbar: look at `FolderHeader` by itself. (0.11.0, `ThemeCheck.header`)
+- The three pictures of the themes in Settings are radio buttons that draw themselves, and most clicks on them did nothing. AppKit takes a click on a radio button or a tick box only where it would draw its own ring and title: here a strip of 8 points
+  in the middle, as long as the name. `hitTest` finds the button everywhere, and the check used `performClick`, which asks nobody. A person found it. → **Do:** give a button that draws itself a cell whose `hitTest` is all of it, and check with
+  `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
+- A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
+  → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)

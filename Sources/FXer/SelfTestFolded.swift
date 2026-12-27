@@ -44,7 +44,14 @@ extension SelfTest {
         if let row = view.panes[0].rows.firstIndex(where: { $0.item?.name == "b" }) { view.panes[0].table.selectRowIndexes([row], byExtendingSelection: false) }
         await check("folded column: the keyboard in its table opens it, and a selection holds") { arrived(["b"]) }
         await start("a click")
-        view.panes[0].strip.onOpen?()
+        let strip = view.panes[0].strip, opens = strip.onOpen
+        var opened = 0
+        strip.onOpen = { opened += 1 }
+        // The window's edge is the first few points, and the divider the last.
+        for point in grid(strip, 5, 9, within: strip.bounds.insetBy(dx: 8, dy: 8)).flatMap(\.self) { click(at: point, in: window) }
+        strip.onOpen = opens
+        await check("folded column: all of it takes a click, \(opened) of 45") { opened == 45 }
+        click(strip)
         await check("folded column: a click opens it") { arrived() }
         await start("the left arrow")
         await press(left)

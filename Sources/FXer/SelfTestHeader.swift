@@ -53,7 +53,7 @@ extension SelfTest {
         await check("it has the project’s menu") { usual?()?.items.map(\.title) == browser.projectMenu().items.map(\.title) && usual?()?.items.contains { $0.title == "Go to packages/web" } == true }
         var asked = 0
         header.makeMenu = { asked += 1; return nil }
-        header.button.performClick(nil)
+        click(header.button)
         await check("a click asks for it") { asked == 1 }
         window.makeFirstResponder(header.button)
         if let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49) { header.button.keyDown(with: key) }
