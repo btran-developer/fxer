@@ -3,7 +3,7 @@
 Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no third-party dependencies, no Xcode project.
 
 **Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
-Known things to mend later are in `docs/later.md`, and nowhere else. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
+Known things to mend later are described in `docs/later.md`; their order is in the backlog, see below. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
 After a surprise, a fault found by a person, or a second try at the same thing, add it there in the same branch.
 
 ## One place for versions in progress
@@ -11,6 +11,33 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - Work on a branch in a folder of its own: `scripts/version.sh new BRANCH` makes it in `~/dev/fxer-versions`, named after the branch, and prints where. `list` shows all of them and what is unsaved, unpushed or not in main.
 - Never clone FXer again, and never put a version in `/private/tmp`, in a scratch folder or beside `~/dev/fxer`. That folder stays on main, with the app in daily use.
 - When the branch is merged, run `scripts/version.sh done BRANCH` from `~/dev/fxer`. It moves the folder to the Trash, and refuses while anything in it could be lost or somebody is at work there. Never remove a version in another way.
+
+## The backlog
+
+- Features, ideas, bugs and upkeep are in one sheet, [FXer backlog](https://claude.ai/artifact/7YvJY4tjj3o4r8Hhd1Lp4j). FXer's owner puts it in order and writes in "Your notes", so read it again before you go by it, and take work from the top.
+  It says what comes first. It is no go-ahead for using the screen, installing, merging or releasing.
+- An item keeps its number for good, and a new one gets the next free number. Whoever starts one sets it to `Now`, and whoever released it sets it to `Done`. Leave the rest of the order to the owner.
+- Write there what an owner who doesn't read code can judge: what it means for them. A fault's details stay in `docs/later.md`. A new entry there gets a row in the sheet, and a mended one goes from the file and is `Done` in the sheet.
+- If you can't reach the sheet, say in your report what belongs in it.
+
+## Commits and pull requests
+
+By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older commits stay as they are, and nobody rewrites a branch for this.
+
+    fix(preview): remember the width that somebody chose
+
+    Why, and what a reader of the change should know.
+
+    Backlog: 7
+
+- `type(scope): what it does`, in small letters, as an order ("add", not "added"), without a full stop, 72 letters at most. Everything else goes into the body.
+- **Types:** `feat` something new for the person, `fix` a fault that a person could meet, `perf` faster, `refactor` nothing changes for the person, `test` only checks, `docs` manual, features or notes, `build` scripts and packaging, `ci` GitHub's checks, `chore` the rest.
+  A feature with its manual page and its checks is one `feat`.
+- **Scope** is optional: one word for the part, such as `list`, `columns`, `icons`, `preview`, `storage`, `git`, `review`, `agents`, `search`, `sidebar`, `toolbar`, `themes`, `files`, `settings`.
+- `!` before the colon marks what takes something away or changes a habit, such as another shortcut: `feat(review)!: open all changes with ⌘G`. The body says what people do instead.
+- `Backlog: 7` at the end names the item, if there is one. `[skip ci]` goes into the body, not the first line.
+- A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
+- A release is `chore(release): 0.12.0`. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
 ## Commands
 

@@ -1,9 +1,9 @@
 # Later
 
-What we know doesn't work well yet, can happen on an ordinary day, and is too big to mend in passing. One list, so that nothing is forgotten.
+What we know doesn't work well yet, can happen on an ordinary day, and is too big to mend in passing. This file says what is wrong and why it waits; the order is in the backlog (see `CLAUDE.md`), where each entry has a row.
 
 **Add:** something that a person would meet in daily use, with these four points. **Leave out** what is rare (less than one chance in ten) or extreme: it needs no entry.
-**Take out** what is done. A real limit that people should know is also in the limits of `features.md`.
+**Take out** what is done, and set its row to Done. A real limit that people should know is also in the limits of `features.md`.
 
 ## A window with places and preview doesn't fit half a small screen
 
