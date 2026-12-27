@@ -3,7 +3,7 @@
 ## Open files and folders
 <!-- find: launch, enter, double-click, return key -->
 
-Select something and __press Return__, or double-click it. ⌘O and ⌘↓ do the same: they open it.
+Select something and __press Return__, or double-click it. ⌘O and ⌘↓ open it, too.
 
 - __A folder__ opens in the same window.
 - __A file__ opens in its usual app.
