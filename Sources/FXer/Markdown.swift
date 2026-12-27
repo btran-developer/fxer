@@ -50,7 +50,9 @@ enum Markdown {
             if isNew { followsTable = wasTable && block.table == nil; wasTable = block.table != nil }
             if followsTable { style.paragraphSpacingBefore = 14 }
             // Items of a list stand close together, and what follows does not.
-            if isNew { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
+            // The headings of a table all move down together, or the first would stand lower than the others.
+            let isNextHeading = look == .manual && block.isTableHeader && (block.cell?.column ?? 0) > 0
+            if isNew, !isNextHeading { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
             if followsList { style.paragraphSpacingBefore += 6 }
             var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: (look == .manual ? block.isTableHeader : block.isQuote) ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
@@ -70,6 +72,8 @@ enum Markdown {
                 plain[.link] = nil
                 plain[.backgroundColor] = nil
                 plain[.foregroundColor] = Theme.secondary
+                // Numbers look alike, also where a step begins with something bold.
+                if look == .manual { plain[.font] = font(block, []) }
                 // A second paragraph of the same item has no marker of its own.
                 result.append(NSAttributedString(string: "\t" + (lastItem == block.item ? "" : marker) + "\t", attributes: plain))
                 lastItem = block.item
