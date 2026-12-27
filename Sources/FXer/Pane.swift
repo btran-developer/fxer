@@ -12,6 +12,8 @@ final class Pane: NSView, BrowserModelDelegate {
     var rows: [ListRow] = [] { didSet { measured = nil } }
     var quiet: [FileItem] = []
     var isQuietExpanded = false
+    /// What gets selected meanwhile is nobody's choice.
+    var isRestoringSelection = false
     /// The rows were there before the folder was opened, so whatever is selected by now counts.
     var isAhead = false
     /// Once the rows are there, the first is selected.

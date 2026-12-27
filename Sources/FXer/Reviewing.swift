@@ -2,7 +2,7 @@ import AppKit
 import FXCore
 
 /// Review Changes: what is new since somebody last looked, to keep or to discard, file by file. The window's part of it; see `Looking` for the rest.
-extension BrowserWindowController {
+extension BrowserWindowController: ReviewActions {
     @objc func toggleLooked(_ sender: Any?) {
         if model.changes?.scope == .sinceLooked { model.endChanges() } else { model.showChanges(.sinceLooked) }
         window?.makeFirstResponder(list.keyboardView)

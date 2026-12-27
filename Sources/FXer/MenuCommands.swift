@@ -2,15 +2,7 @@ import AppKit
 
 /// The menu bar as a list: the one source for the palette's commands and the shortcuts window.
 enum MenuCommands {
-    struct Command {
-        let item: NSMenuItem
-        /// `Copy As: Full Path`
-        let title: String
-        let menu: String
-        let keys: String
-        /// Why it can't run now, or nil when it can.
-        let obstacle: String?
-    }
+    typealias Command = MenuCommand
 
     /// - Parameter browser: asked for what no one else does, as when its window is not in front.
     static func all(for browser: BrowserWindowController? = nil) -> [Command] {
