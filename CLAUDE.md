@@ -56,6 +56,11 @@ After a surprise, a fault found by a person, or a second try at the same thing, 
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
   with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
+- `FileListViewController` only says when each part has its turn. The parts don't know it: `TableRows` answers all tables (cells, sorting, dragging), `IconsPlace` has the icons, `ColumnBrowser` which columns there are
+  and the way between them, `FolderBars` the bars above, `FolderMessage` what an empty folder says. What a pane's rows are and how they are marked is in `PaneRows`.
+  Another way to show the same rows adopts `RowsView`, gets a part of its own and is named in `seen`, `setStyle` and `FolderStyle`. Put nothing into the others for it.
+- A view asks the window for something through `ReviewActions` or a closure, never by the window's name. `circlesStaySmall` in `RuleTests` measures which files all lead to each other:
+  a type that several files use has a file of its own.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
   Run both before a release: only the second sees the pointer that macOS really shows. Cursor rectangles are applied anew only when the arrows are still on the screen.
   macOS doesn't always say that the pointer left, so while its arrows show, it looks for itself. Run `--edges` after changing anything that takes width: a bar that can't get narrower keeps the whole window wide, even when hidden.
