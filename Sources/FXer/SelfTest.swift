@@ -344,13 +344,13 @@ enum SelfTest {
         func drag(_ names: [String], onto name: String?, _ mask: NSDragOperation) async -> NSDragOperation {
             let drag = StandInDrag(paths: names.map { work + "/" + $0 }, mask: mask)
             let row = name.flatMap { name in model.items.firstIndex { $0.name == name } } ?? -1
-            var answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+            var answer = browser.list.tables.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
             // The disks are looked up in the background, as during a real drag.
             for _ in 0..<5 {
                 try? await Task.sleep(for: .milliseconds(40))
-                answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                answer = browser.list.tables.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
             }
-            if answer != [] { _ = browser.list.tableView(table, acceptDrop: drag, row: row, dropOperation: .on) }
+            if answer != [] { _ = browser.list.tables.tableView(table, acceptDrop: drag, row: row, dropOperation: .on) }
             return answer
         }
         let everything: NSDragOperation = [.copy, .move, .link, .generic]
@@ -364,7 +364,7 @@ enum SelfTest {
         await check("a folder can’t be dropped on itself") { inside == [] && has("fresh/one.txt") }
         let hover = StandInDrag(paths: [work + "/one.txt"], mask: everything)
         if let row = model.items.firstIndex(where: { $0.name == "target" }) {
-            _ = browser.list.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
+            _ = browser.list.tables.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
         }
         await check("hovering over a folder opens it") { model.path == work + "/target" }
 
@@ -940,10 +940,10 @@ enum SelfTest {
         if let target, let row = target.rows.firstIndex(where: { $0.item?.name == "a" }) {
             var answer: NSDragOperation = []
             for _ in 0..<5 {
-                answer = list.tableView(target.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                answer = list.tables.tableView(target.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
                 try? await Task.sleep(for: .milliseconds(40))
             }
-            if answer != [] { _ = list.tableView(target.table, acceptDrop: drag, row: row, dropOperation: .on) }
+            if answer != [] { _ = list.tables.tableView(target.table, acceptDrop: drag, row: row, dropOperation: .on) }
         }
         await check("dropping onto another column moves there") { files.fileExists(atPath: base + "/a/c.txt") && !files.fileExists(atPath: base + "/c.txt") && OperationCenter.shared.active.isEmpty }
         await press("f", .command)

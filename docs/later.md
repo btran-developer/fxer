@@ -53,3 +53,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** in full screen, in every theme, and only without tabs. 0.10.0 had it as well.
 - **How likely:** certain, and hard to see.
 - **Why it waits:** only a real full screen has it. `ToolbarCheck` prints the colours around the edge, which should tell where it comes from.
+
+## The toolbar's symbols can be missing in a picture
+
+- **What happens:** the symbols on the toolbar's buttons (sidebar, back, forward, up, view) were not in a test picture, `changes.png`. Whether the real window can show that is not known.
+- **When:** only while the Mac was very busy: 2 of 100 pictures with 0.11.1, 3 of 100 with the version after it, and none of 25 with either on a quiet Mac.
+- **How likely:** unknown for a person. In `scripts/pictures.sh` it shows as a CHANGED picture now and then: take that one again on a quiet Mac.
+- **Why it waits:** the cause isn't found. `ToolbarCheck` asks what the buttons do and not whether their symbols were drawn.
