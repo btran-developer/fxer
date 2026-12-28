@@ -42,7 +42,7 @@ All of it was drawn for FXer. Use nothing from any film, and nothing whose licen
   Everything else stays in the system font. Names that the font can't show fall back to the system font.
 - Empty folder: a small cloud with a ray of light, "Clear skies". Other empty states keep their words.
 - Finished operation: a small sun. Progress is a round bar in `sel`.
-- App icon: `app-icon.svg`.
+- App icon: `app-icon.svg` was the first one. The icon in use is `scripts/app-icon.svg`, a fox, to go with Beaky and Puddle.
 
 ## Settings
 

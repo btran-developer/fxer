@@ -62,7 +62,7 @@ public struct ProjectInfo: Sendable, Equatable {
     }
 
     /// A folder, or in worktrees and submodules a file that points elsewhere. An empty `.git` folder is neither.
-    private static func isRepository(_ path: String) -> Bool {
+    static func isRepository(_ path: String) -> Bool {
         let git = path + "/.git"
         return PathTools.isFolder(git) ? Disk.exists(git + "/HEAD") : pointer(git) != nil
     }

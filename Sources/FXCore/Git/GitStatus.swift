@@ -135,6 +135,24 @@ public struct GitStatus: Sendable, Equatable {
         return output.text.utf8.count { $0 == 0 }
     }
 
+    /// Blocking. Only what `QuietFolders` asks about, without comparing a single file, so that many repositories can be asked in a row.
+    static func trackedOnly(in root: String) -> GitStatus? {
+        guard let files = Git(in: root, timeout: 10, workTree: root).run(["ls-files", "-z"]), files.status == 0, !files.isTruncated else { return nil }
+        var status = GitStatus()
+        status.trackedGenerated = generated(in: files.text)
+        return status
+    }
+
+    /// Blocking. The same, knowing also which of these paths are ignored. Nil when git can't say.
+    func asking(whichAreIgnored paths: [String], in root: String) -> GitStatus? {
+        let input = Data(paths.joined(separator: "\0").utf8 + [0])
+        // It refuses to take names literally, and does so by itself but for a colon at the start. Status 1 means that none is ignored.
+        guard let answer = Git(in: root, timeout: 10, workTree: root).run(["--no-literal-pathspecs", "check-ignore", "-z", "--stdin"], input: input), answer.status <= 1 else { return nil }
+        var status = self
+        status.ignored.formUnion(answer.text.utf8.split(separator: 0).map { String(Substring($0)) })
+        return status
+    }
+
     /// The first generated folder on the way to each tracked file.
     static func generated(in listing: String) -> Set<String> {
         var found: Set<String> = [], last = ""

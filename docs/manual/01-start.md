@@ -1,8 +1,8 @@
 # Start here
 
-FXer shows the files on your Mac, like Finder. It also knows when a folder is a project, and helps you get around it.
+FXer shows the files on your Mac, like Finder. It also knows when a folder is a __project__, and helps you get around it.
 
-You don’t have to read this manual from front to back. Press ⌘K in any window with files and type what you want to do, such as “rename” or “hidden files”. You get the command itself, and the page of this manual that explains it.
+You don’t have to read this manual from front to back. __Press ⌘K and type what you want to do__, such as “rename” or “hidden files”. You get the command itself, and the page that explains it.
 
 ## Five keys worth knowing
 <!-- find: basics, tour, shortcuts, learn, tips, quick start -->
@@ -22,7 +22,7 @@ If you only learn five, learn these.
 ## What the key signs mean
 <!-- find: symbols, signs, modifier, control, option, shift, command, caret, keyboard, legend, shortcut does nothing -->
 
-macOS writes shortcuts with signs, here and in every menu. Some look alike, above all Control and Shift.
+macOS writes shortcuts with signs, here and in every menu. Some look alike, above all __Control__ and __Shift__.
 
 | Sign | Key | On the keyboard |
 | --- | --- | --- |
@@ -33,7 +33,9 @@ macOS writes shortcuts with signs, here and in every menu. Some look alike, abov
 | ⌫ | Delete | At the end of the row with the numbers |
 | ⇥ | Tab | Above Caps Lock |
 
-Hold the signs down together, and then press the last key. ⌃⌘S is Control, Command and S. Rest the pointer on a shortcut in this manual, or in Help ▸ Keyboard Shortcuts (⌘/), to read it in words.
+__Hold the signs down together__, and then press the last key. ⌃⌘S is Control, Command and S.
+
+To read a shortcut in words, rest the pointer on it. That works in this manual, and in **Help ▸ Keyboard Shortcuts** (⌘/).
 
 ## Coming from Finder
 <!-- find: differences, different, switch, habits, macOS -->
@@ -50,9 +52,8 @@ Most of what your hands know still works. These things differ on purpose:
 | Sorting by name | Folders before files | Mixed, unless you change it |
 | Replacing a file | The old one goes to the Trash | The old one is gone |
 
-If you want Return to rename, choose that in Settings (⌘,). F2 always renames, and ⌘O always opens.
-
-You can keep using Finder next to FXer. Both show the same files, and you can copy in one and paste in the other.
+- __You want Return to rename?__ Choose that in Settings (⌘,). F2 always renames, and ⌘O always opens.
+- __You still need Finder?__ Use both side by side. They show the same files, and you can copy in one and paste in the other.
 
 ## Ask FXer how to do something
 <!-- find: help, manual, search, question, support -->
@@ -63,9 +64,11 @@ There are three ways into this manual:
 - **⌥⌘/**, which opens it. Type in the search box, or press ⌘F to get there.
 - **Help ▸ FXer Manual**, if you prefer the mouse.
 
-It is part of the app, so it works without a connection and always describes the version you have.
+It is part of the app. So it __works without a connection__, and always describes the version you have.
 
 ## Why is something dimmed?
 <!-- find: greyed out, grayed, disabled, unavailable, can't click, not available -->
 
-A dimmed command can’t run right now. Press ⌘K and type its name: the reason is written next to it, such as “Nothing selected” or “Not in a project”.
+A dimmed command can’t run right now.
+
+__To see why, press ⌘K and type its name.__ The reason is written next to it, such as “Nothing selected” or “Not in a project”.

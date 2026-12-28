@@ -155,10 +155,10 @@ import Testing
 
     // MARK: Buttons and settings
 
-    /// Emphasis in the manual, and names of things that aren't FXer's.
-    private static let notOurs: Set = ["Archives", "Everything else", "before", "JS +1", "Reduce Motion", "Increase contrast", "Reduce transparency"]
+    /// An example, and names in macOS's settings.
+    private static let notOurs: Set = ["JS +1", "Reduce Motion", "Increase contrast", "Reduce transparency"]
 
-    /// A name in bold is one that somebody will look for on the screen.
+    /// `**Name**` is one that somebody will look for on the screen. What only matters is written `__so__`, which looks the same on the page.
     @Test func whatIsBoldIsOnTheScreen() {
         var known = Set(Self.commands.flatMap(\.path).map(Self.plain))
         for source in RuleTests.sources where !source.isTool {
@@ -167,12 +167,42 @@ import Testing
         }
         let wrong = Self.passages.flatMap { passage in
             passage.text.matches(of: /\*\*([^*]+)\*\*/).map { String($0.output.1) }.filter { name in
-                // Whole sentences, what a list begins with, menus and shortcuts are no names.
-                !name.hasSuffix(".") && !name.hasSuffix(":") && !name.contains(" ▸ ") && Self.shortcuts(in: name).isEmpty && !Self.notOurs.contains(name) && !known.contains(Self.plain(name))
+                // Menus and shortcuts are looked at above.
+                !name.contains(" ▸ ") && Self.shortcuts(in: name).isEmpty && !Self.notOurs.contains(name) && !known.contains(Self.plain(name))
             }.map { "\(passage.place): nothing in the app is called \($0)" }
         }
         #expect(wrong == [])
     }
+
+    /// Names that may stand in `__what matters__`, because they are no words on a button.
+    private static let known: Set = ["FXer", "Finder", "Mac", "Trash", "Command", "Control", "Option", "Shift", "Space", "Return", "Escape", "F2"]
+
+    /// `__What matters__` must not be a way around the rule for names: a command, or a word with a capital in the middle of a sentence, belongs in `**…**`.
+    static func emphasisProblems(_ passages: [Passage], _ commands: [Command]) -> [String] {
+        let names = Set(commands.map(\.name))
+        return passages.flatMap { passage in
+            passage.text.replacing(/`[^`]*`/, with: "code").matches(of: /__(.+?)__/).flatMap { match -> [String] in
+                let marked = String(match.output.1), words = marked.replacing(/\*\*[^*]+\*\*/, with: "")
+                let capitals = words.matches(of: /[a-z,] ([A-Z]\w+)/).map { String($0.output.1) }.filter { !known.contains($0) }
+                if names.contains(plain(marked)) || !capitals.isEmpty { return ["\(passage.place): write **\(capitals.first ?? marked)**, because it is a name on the screen: \(marked)"] }
+                return marked.count > 90 ? ["\(passage.place): too much is bold to stand out: \(marked)"] : []
+            }
+        }
+    }
+
+    @Test func whatMattersIsNoName() { #expect(Self.emphasisProblems(Self.passages, Self.commands) == []) }
+
+    /// Paragraphs, items of lists and cells of tables that are too long to take in at a glance.
+    static func lengthProblems(_ passages: [Passage]) -> [String] {
+        passages.flatMap { passage -> [String] in
+            let shown = passage.text.replacing(/\]\([^)]*\)|\*\*|__|\[|`/, with: ""), isTable = shown.hasPrefix("|")
+            return (isTable ? shown.split(separator: "|").map(String.init) : [shown]).filter { $0.count > (isTable ? 160 : 260) }.map {
+                "\(passage.place): \($0.count) letters without a break, make a list or a second row of it: \($0.trimmingCharacters(in: .whitespaces).prefix(60))"
+            }
+        }
+    }
+
+    @Test func pagesCanBeScanned() { #expect(Self.lengthProblems(Self.passages) == []) }
 
     /// Controls that explain themselves where they are. Everything else is in the manual.
     private static let plainEnough: Set = [
@@ -226,7 +256,7 @@ import Testing
         "returnRenames": "| Return key", "editor": "| Editor and terminal", "terminal": "| Editor and terminal", "scenery": "| Scenery: ", "theme": "| Theme: ", "tracksAgents": "| Track changes in a project",
         "agent": "| AI agent |", "ownAgents": "| Add Your Own…", "habits": "| Recent folders", "showsHidden": "| Hidden files", "quietFolders": "Quiet Folders in Projects", "showsPreview": "| Preview beside the list",
         "style": "| List |", "iconSize": "Larger Icons", "wrapsCode": "| Long lines", "previewWidth": "| Column widths", "favourites": "| Your own places", "order": "| Sort |", "session": "| Tabs and windows",
-        "comments": "| Comment |", "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
+        "comments": "| Comment |", "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "countsAsked": "Count Them Too", "foldersRead": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
     ]
 
     @Test func everySettingIsInTheManual() throws {
@@ -292,6 +322,10 @@ import Testing
         #expect(Self.missing(menus, in: say("| Review Changes | ⌥⌘G") + say("| What Changed | ⌘G") + say("⌘T opens a tab") + say("Scenery: Soft")).isEmpty)
         #expect(Self.missing(menus, in: say("| Review Changes | ⌘G") + say("| What Changed | ⌥⌘G") + say("New Tab") + say("Soft")).count == 4)
         #expect(Self.plain(#"Check \(asked.formatted()) Answers"#) == "Check Answers" && Self.plain("Copy 1 Comment") == "Copy Comment")
+        #expect(Self.emphasisProblems(say("__Press ⌘T__ in __the Finder__. __Not wanted?__ Take **New Tab**, and __only **New Tab** does it__. `a__b__c`"), menus).isEmpty)
+        #expect(Self.emphasisProblems(say("__New Tab__") + say("__click New Tabs__") + say("__\(String(repeating: "long ", count: 20))__"), menus).count == 3)
+        #expect(Self.lengthProblems(say(String(repeating: "word ", count: 50)) + say("| a | " + String(repeating: "word ", count: 25) + "|")).isEmpty)
+        #expect(Self.lengthProblems(say(String(repeating: "word ", count: 60)) + say("| a | " + String(repeating: "word ", count: 40) + "|")).count == 2)
         #expect(!Self.has("Xylophone") && !Self.has("rev") && Self.has("Keep All"))
     }
 }

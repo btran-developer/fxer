@@ -1,9 +1,9 @@
 edges-on-screen 395
-edges 1684
-sky 182
 pace 11
-pictures 59
-screen 680
-unit 352
-manual 65
-hidden 407
+pictures 61
+unit 394
+manual 68
+hidden 543
+edges 1780
+sky 185
+screen 780

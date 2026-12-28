@@ -47,6 +47,7 @@ F2 | File ▸ Rename
 ⌘1 | View ▸ As Icons | icons;icon view
 ⌘2 | View ▸ As List | list
 ⌘3 | View ▸ As Columns | columns
+⌘4 | View ▸ As Storage | storage;takes up the space
 ⌘+ | View ▸ Larger Icons | larger;size of the icons
 ⌘= | View ▸ Larger Icons | larger;size of the icons
 ⌘- | View ▸ Smaller Icons | smaller;size of the icons

@@ -39,13 +39,27 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
 - A release is `chore(release): 0.12.0`. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
+## Names of branches
+
+    feat/storage-view    fix/toolbar-divider    docs/manual-easy-to-scan    chore/release-0.12.0
+
+- `type/short-name`: a type from the list above, a slash, and two to four words that say what the branch is about, in small letters with hyphens. No thread id, no person's or agent's name.
+- One branch for each piece of work, made with `scripts/version.sh new fix/toolbar-divider`. Its folder is `fix-toolbar-divider`. Branches from before this rule keep their names.
+- **From a session on the Mac:** it works on the properly named branch too, and pushes that. Some of these sessions may push only to a `claude/project-thread-…` branch of their own. Then that one is only a way to GitHub:
+  the session says which commit it pushed, and the cloud thread that sent it brings the commit to the real branch at once, with
+  `git fetch origin claude/project-thread-ID && git push origin FETCH_HEAD:refs/heads/fix/toolbar-divider`.
+  Git refuses that if the real branch has something else by now: then merge, and never force it. A pull request always comes from the real branch.
+- **After merging** the branch goes, and so does a temporary one once `git merge-base --is-ancestor` says that all of it is in main. Claude Code's own proxy keeps cloud threads from deleting branches (403), so don't try another way:
+  name what can go in the last report, and the repository's owner deletes it on GitHub's page of branches. `scripts/version.sh done` puts only the folder on the Mac away.
+
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
   names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
 - `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
-  Install only when its owner says so: keep the app that was there as a backup, then tag the commit `vVERSION`.
+- `scripts/install.sh VERSION` installs that, only when its owner says so, and refuses while FXer is open. The app that was there stays as the one backup, `.build-release/previous-VERSION.app` in the main folder,
+  and older backups and staged builds go to the Trash. Then tag the commit `vVERSION`. Never install by hand.
 - `scripts/ship.sh` is the one command for a version that other people get: it raises the number, runs the checks, builds through `scripts/release.sh`, and saves a draft on GitHub. It publishes only after a yes: `docs/release.md`.
   Never run `--publish` without the owner's own yes for that version. What is about FXer alone is in `scripts/ship.conf`, so that Beaky and Puddle can use the same script.
 - With `FXER_UNSEEN=1` a debug or tools build shows none of its windows, so checks and flat pictures don't disturb anybody at the Mac. `check.sh` sets it.
@@ -65,6 +79,11 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `TreeCopy` copies to a temporary name, `Disk` holds the system calls, `Trash` is swappable for tests.
   `Compression` and `Extraction` run macOS's `tar` through `ToolRun`; `ArchiveFormat` recognises an archive by its bytes.
 - `Sources/FXCore/Info`: what Get Info shows: `ItemInfo` (at once), `FolderContents` (counted), `Checksum` (on request). `Preview/Thumbnails` is for the icon view.
+- `Sources/FXCore/Storage`: what takes up the room, by `design/storage/README.md`. `StorageCounter` counts with `StorageFolder` (`getattrlistbulk`), `StorageRules` says the kind on the way down, `StoragePlaces` has every place known by its path
+  and the one list of what is never opened. `StorageCount` is the result, which a view only shows; it also follows Move to Trash without a new count. `StorageLayout` (tested) says what gives way in a narrow window.
+- `StorageView` in the app shows a count: `StorageBar`, `StorageRows`. It counts nothing and says by closures what somebody does. `StorageCheck` has its pictures (`FXer --storage out.png --state tools`) and checks (`--storage-check`), with made-up counts.
+- `StoragePlace` is its turn in the window (⌘4): it counts, keeps the counts of where a tab has been, and follows the ledger of Undo. `Storing` has the window's actions. While it shows, the list behind it has no rows, so that no action can reach a hidden selection: always ask `list.selectedItems`.
+  It is never what a window, tab or restored session begins with. `SelfTestStorage` checks it in a window. With `Settings.isEphemeral` it never counts the real home or a folder around it.
 - `Sources/FXCore/Launch/Agent.swift`: coding agents as plain data, found by looking and never by starting them; `LoginPath` asks the login shell for its PATH.
   `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
@@ -80,8 +99,13 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
-  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
+  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
+- `FileListViewController` only says when each part has its turn. The parts don't know it: `TableRows` answers all tables (cells, sorting, dragging), `IconsPlace` has the icons, `ColumnBrowser` which columns there are
+  and the way between them, `FolderBars` the bars above, `FolderMessage` what an empty folder says. What a pane's rows are and how they are marked is in `PaneRows`.
+  Another way to show the same rows adopts `RowsView`, gets a part of its own and is named in `seen`, `setStyle` and `FolderStyle`. Put nothing into the others for it.
+- A view asks the window for something through `ReviewActions` or a closure, never by the window's name. `circlesStaySmall` in `RuleTests` measures which files all lead to each other:
+  a type that several files use has a file of its own.
 - `EdgeResizer` makes the window's edges easy to take, by `WindowEdges` (core, tested). `FXer --edges` checks it without showing a window; `--edges-on-screen` moves the real pointer.
   Run both before a release: only the second sees the pointer that macOS really shows. Cursor rectangles are applied anew only when the arrows are still on the screen.
   macOS doesn't always say that the pointer left, so while its arrows show, it looks for itself. Run `--edges` after changing anything that takes width: a bar that can't get narrower keeps the whole window wide, even when hidden.
@@ -103,7 +127,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `StorageCheck.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -162,7 +186,9 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Tests write only in temporary folders, with their own Trash and pasteboard. Screenshots show no personal names.
 - The manual is `docs/manual/*.md` and `docs/features.md`, copied into the app by `scripts/build.sh`. Change it with the app.
   `##` starts a topic, `<!-- find: … -->` below it holds words people may search for, and links go to `file.md#topic`.
-  How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two tables of limits.
+  How-to goes in a chapter, a line about each feature in `features.md`, and every limit only in its two topics about limits.
+  People scan it. Begin with the answer, keep a paragraph to two short sentences, and give several things a list, steps numbers, and choices a table.
+  `**Name**` is only for a name on the screen, letter by letter. `__what matters__` looks the same on the page and marks the few words to catch while scanning. `>` is for a warning. `ManualSyncTests` holds all of that, too.
   `docs/commands.txt` lists every command with its shortcut and the other words the manual has for it. `scripts/check-manual.sh` compares it with the real menus, and tries the links,
   the search and ⌘K; it needs no keyboard. `ManualSyncTests` then holds the manual, and the app's own tips and messages, against that list, and against the buttons, settings, limits and `scripts/fxer`.
   After changing a command or shortcut: `scripts/check-manual.sh --accept`, then mend every place that `scripts/test.sh` names. Say what a shortcut does wherever one is written.
@@ -177,5 +203,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Movement goes through `Motion`: everything is in its final place at once, and only the drawing catches up. Input never waits.
 - Respect Reduce Motion; give icon-only controls accessibility labels.
 - Scroll views are `QuietScrollView`: bars only while scrolling, and a fade where there is more.
+- The app's own checks change files only below the folder they are given (`Ground` in the core, `Guarding`): `OperationCenter` refuses every other `run`, `undo` and `redo` while they run, and no file opens in another app.
+  Never go around that, and add a menu command that changes or opens files to `Guarding`'s list of keys.
 - A check that hands a key straight to the app proves little about the keyboard. Use `press(…, queued: true)` and `dragCorner` for what people do with their hands.
 - Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.

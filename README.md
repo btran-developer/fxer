@@ -38,6 +38,9 @@ earlier columns fold into slim strips, so nothing scrolls sideways. ⌘2 is the 
 
 ![Icons](docs/screenshots/icons.png)
 
+**⌘4 shows what takes up the space**, in a folder or on the whole disk: by kind, and the largest places. What your tools can make again is
+one click away from the Trash, and ⌘Z brings it back.
+
 **⌘I is Get Info**: a small panel that follows what you select, with size, app, permissions and lock.
 
 ![Get Info](docs/screenshots/info.png)
@@ -92,7 +95,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | Undo, redo | ⌘Z ⇧⌘Z |
 | Enclosing folder | ⌘↑ |
 | Back, forward | ⌘[ ⌘] |
-| Icons, list, columns | ⌘1 ⌘2 ⌘3 |
+| Icons, list, columns, storage | ⌘1 ⌘2 ⌘3 ⌘4 |
 | Larger, smaller icons | ⌘+ ⌘− |
 | Get Info | ⌘I |
 | Preview, Quick Look | Space, ⌘Y |

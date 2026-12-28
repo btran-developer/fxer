@@ -8,7 +8,7 @@ import Testing
     struct Source {
         let name: String, isCore: Bool, lines: [String]
         /// Checks of the app itself, which are not in a release.
-        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded", "ClickCheck"].contains(name) }
+        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "ViewButtonsCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "SelfTestStorage", "StorageCheck", "StorageSample", "Guarding"].contains(name) }
     }
 
     static let sources: [Source] = {
@@ -106,17 +106,55 @@ import Testing
     @Test func fewKnowTheWindowAndTheApp() throws {
         #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController"]) == [])
         // Pieces of the window itself: extensions of it, one for each topic.
-        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere", "GoingToWorktrees"]
-        #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped, allowed: pieces.union(["AppDelegate", "FileListViewController", "MainMenu", "MenuCommands"])) == [])
+        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere", "GoingToWorktrees", "Storing"]
+        #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped, allowed: pieces.union(["AppDelegate", "MainMenu", "MenuCommands"])) == [])
         #expect(try Self.breaches(#"\bFileListViewController\b"#, in: shipped, allowed: ["FileListViewController", "BrowserWindowController"]) == [])
         // The state of a tab works without any view.
         #expect(try Self.breaches(#"\bimport (AppKit|SwiftUI)\b"#, in: shipped.filter { $0.name == "BrowserModel" }) == [])
     }
 
-    /// Long files are where unrelated things get tangled. The two that are long already may not grow further: take something out first.
+    /// Long files are where unrelated things get tangled. The one that is long already may not grow further: take something out first.
     @Test func filesStayShort() {
-        let most = ["BrowserWindowController": 810, "FileListViewController": 1150]
+        let most = ["BrowserWindowController": 810]
         let long = shipped.filter { $0.lines.count > most[$0.name, default: 700] }
         #expect(long.map { "\($0.name).swift: \($0.lines.count) lines" } == [])
+    }
+
+    /// Files that all lead to each other, by the types they name: a change in one can reach every other. There were 30 before the file list was taken apart, mostly because small
+    /// things lived in the file of a large one. When this fails, the new name is the one to look at: move a shared type into a file of its own, or hand in a closure or a protocol.
+    @Test func circlesStaySmall() {
+        let circles = Self.circles(in: app)
+        let largest = circles.first ?? []
+        #expect(largest.count > 1 && largest.count <= 7, "\(largest.count): \(largest)")
+        // The window and what belongs to it. Whatever only shows something has no place in there.
+        let window = circles.first { $0.contains("BrowserWindowController") } ?? []
+        #expect(Set(window).intersection(["FileListViewController", "BrowserModel", "Pane", "Palette", "PreviewView"]) == [])
+    }
+
+    @Test func aCircleIsSeen() {
+        func made(_ name: String, _ line: String) -> Source { Source(name: name, isCore: false, lines: ["final class \(name) {", line, "}"]) }
+        let three = [made("One", "let a: Two"), made("Two", "let b = Three()"), made("Three", "var c: One?"), made("Four", "let d: One")]
+        #expect(Self.circles(in: three) == [["One", "Three", "Two"]])
+        #expect(Self.circles(in: Array(three.dropLast(2)) + [made("Three", "// One")]) == [])
+    }
+
+    /// The largest first.
+    static func circles(in sources: [Source]) -> [[String]] {
+        let code = sources.map { source in source.lines.map { line in line.firstRange(of: /(^|\s)\/\/.*/).map { String(line[..<$0.lowerBound]) } ?? line } }
+        var owner: [String: String] = [:]
+        let made = /^(?:(?:final|nonisolated|indirect|@objc|@MainActor) )*(?:class|struct|enum|protocol|actor) (\w+)/
+        for (source, lines) in zip(sources, code) { for line in lines { if let found = line.firstMatch(of: made) { owner[String(found.1)] = source.name } } }
+        var leads: [String: Set<String>] = [:]
+        for (source, lines) in zip(sources, code) {
+            leads[source.name] = Set(lines.flatMap { $0.matches(of: /[A-Za-z_]\w*/).compactMap { owner[String($0.output)] } }).subtracting([source.name])
+        }
+        func reach(_ start: String) -> Set<String> {
+            var seen: Set<String> = [], next = Array(leads[start] ?? [])
+            while let name = next.popLast() { if seen.insert(name).inserted { next += leads[name] ?? [] } }
+            return seen
+        }
+        let all: [String: Set<String>] = leads.keys.reduce(into: [:]) { $0[$1] = reach($1) }
+        let circles: Set<[String]> = Set(all.compactMap { name, seen in seen.contains(name) ? seen.filter { all[$0]?.contains(name) == true }.sorted() : nil })
+        return circles.sorted { ($1.count, $0[0]) < ($0.count, $1[0]) }
     }
 }

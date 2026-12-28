@@ -47,6 +47,7 @@ import Testing
     @Test func namedKeys() {
         func keys(_ text: String) -> [String] { Manual.namedKeys(in: text).map { String(text[$0]) } }
         #expect(keys("Press Space, → or fn F. Hold Option to copy.") == ["Space", "→", "fn F", "Option"])
+        #expect(keys("Choose **Open in New Tab**, or press Tab. Show Next Tab.") == ["Tab"])
         #expect(keys("⌘↓ and (→) and Spaces and Commands").isEmpty)
         #expect(keys("⌃⇥ (Control and Tab)").isEmpty && keys("⇥\nTab\nAbove Caps Lock").isEmpty && keys("⌫ Delete and ⇥ Tab.").isEmpty && keys("⌘K\nReturn\nOpens") == ["Return"])
     }

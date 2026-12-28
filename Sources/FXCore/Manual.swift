@@ -156,6 +156,8 @@ public struct Manual: Sendable {
             let before = text[..<$0.lowerBound]
             if "→←↓".contains(text[$0.lowerBound]) { return before.last.map { !"(⌃⌥⇧⌘".contains($0) } ?? true }
             if let sign = before.last(where: { !$0.isWhitespace }), "⌘⇧⌃⌥⌫⇥".contains(sign) { return false }
+            // A tab of a window, as in Open in New Tab.
+            if text[$0] == "Tab", ["New ", "Next ", "Previous "].contains(where: before.hasSuffix) { return false }
             return text[$0.upperBound...].first != ")"
         }
     }

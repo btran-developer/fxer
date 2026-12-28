@@ -5,7 +5,7 @@ import FXCore
 ///
 /// The list's own table keeps the rows and the selection, also while it is hidden, and this shows them. So everything
 /// that works on the selected files works here too, and there is one truth about what is selected.
-final class IconGrid: NSCollectionView {
+final class IconGrid: NSCollectionView, RowsView {
     static let thumbnails = Thumbnails()
 
     let scroll = QuietScrollView()
@@ -65,6 +65,8 @@ final class IconGrid: NSCollectionView {
         return item(at: IndexPath(item: row, section: 0)) as? IconTile
     }
 
+    var keyboardView: NSView { self }
+    func renaming(ofRow row: Int) -> (any Renaming)? { tile(at: row)?.tile }
     func rect(ofRow row: Int) -> NSRect { layout.frame(row) }
     private var layout: IconLayout { tiles.made(count: rows.count) }
 

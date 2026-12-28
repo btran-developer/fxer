@@ -27,6 +27,7 @@ enum Markdown {
             let block = Block(parts)
             let isNew = lastBlock != block.id
             if isNew, result.length > 0 { result.append(NSAttributedString(string: "\n")) }
+            let isNextCell = block.table != nil && lastCell?.table == block.table?.id
             // Empty cells have no text and so no run. Without them the others would move over.
             if isNew, let table = block.table, let cell = block.cell {
                 let isSame = lastCell?.table == table.id
@@ -50,9 +51,11 @@ enum Markdown {
             if isNew { followsTable = wasTable && block.table == nil; wasTable = block.table != nil }
             if followsTable { style.paragraphSpacingBefore = 14 }
             // Items of a list stand close together, and what follows does not.
-            if isNew { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
+            // The headings of a table all move down together, or the first would stand lower than the others. The first can be an empty one, which never comes here.
+            let isNextHeading = block.isTableHeader && isNextCell
+            if isNew, !isNextHeading { followsList = wasList && block.marker == nil; wasList = block.marker != nil }
             if followsList { style.paragraphSpacingBefore += 6 }
-            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: block.isQuote || (look == .manual && block.isTableHeader) ? Theme.secondary : Theme.text]
+            var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style, .foregroundColor: (look == .manual ? block.isTableHeader : block.isQuote) ? Theme.secondary : Theme.text]
             let intent = run.inlinePresentationIntent ?? []
             attributes[.font] = font(block, intent)
             if intent.contains(.code), !block.isCode { attributes[.backgroundColor] = Theme.code }
@@ -70,6 +73,8 @@ enum Markdown {
                 plain[.link] = nil
                 plain[.backgroundColor] = nil
                 plain[.foregroundColor] = Theme.secondary
+                // Numbers look alike, also where a step begins with something bold.
+                if look == .manual { plain[.font] = font(block, []) }
                 // A second paragraph of the same item has no marker of its own.
                 result.append(NSAttributedString(string: "\t" + (lastItem == block.item ? "" : marker) + "\t", attributes: plain))
                 lastItem = block.item
@@ -184,7 +189,8 @@ enum Markdown {
             let quote = box(nil, padding: 0)
             quote.setWidth(12, type: .absoluteValueType, for: .padding, edge: .minX)
             quote.setWidth(3, type: .absoluteValueType, for: .border, edge: .minX)
-            quote.setBorderColor(Theme.line)
+            // In the manual it is what nobody should miss.
+            quote.setBorderColor(look == .manual ? Theme.orange : Theme.line)
             style.paragraphSpacing = 0
             style.textBlocks = [quote]
         } else if let place = block.table, let cell = block.cell {

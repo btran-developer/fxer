@@ -25,10 +25,28 @@ enum SelfTest {
         OperationCenter.shared.trash = FolderTrash { _ in bin }
         Launcher.shared.temporary = PathTools.parent(of: root) ?? root
         let browser = BrowserWindowController(path: root, style: .list)
+        keepTo(PathTools.parent(of: root) ?? root, browser.window)
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
         await newer(browser, root, bin)
         print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
+        return failures == 0
+    }
+
+    /// As in the run that shows its windows, for the clicks in those that it never shows.
+    static func asOnScreen(_ act: () -> Void) {
+        let before = isHidden
+        isHidden = false
+        act()
+        isHidden = before
+    }
+
+    /// The storage view needs no folder and no browser.
+    static func storageAlone() async -> Bool {
+        isHidden = true
+        NSApp.setActivationPolicy(.prohibited)
+        await storageView()
+        print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
     }
 
@@ -55,6 +73,7 @@ enum SelfTest {
         Launcher.shared.temporary = PathTools.parent(of: root) ?? root
 
         let browser = AppDelegate.shared.openWindow(at: root)
+        keepTo(PathTools.parent(of: root) ?? root, browser.window)
         NSApp.activate()
         let model = browser.model, table = browser.list.table
         func names() -> [String] { browser.list.selectedItems.map(\.name) }
@@ -158,6 +177,9 @@ enum SelfTest {
             NSApp.windows.count { $0.windowController is BrowserWindowController && $0.isVisible } == windows + 1
                 && (browser.window?.tabbedWindows?.count ?? 1) == 1
         }
+        // It shows the real home, where no key of a check may arrive. `flow` needs a second one, and closes it.
+        others(browser).forEach { $0.model.open(root) }
+        _ = await check("(the other window shows the checks’ folder)", quiet: true) { !others(browser).isEmpty && others(browser).allSatisfy { $0.model.path == root && $0.model.phase == .ready } }
 
         browser.window?.makeKeyAndOrderFront(nil)
         await operations(browser, root, bin)
@@ -172,6 +194,11 @@ enum SelfTest {
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
+    }
+
+    /// Closed ones can stay in the app's list for a while.
+    private static func others(_ browser: BrowserWindowController) -> [BrowserWindowController] {
+        NSApp.windows.compactMap { $0.windowController as? BrowserWindowController }.filter { $0 !== browser && $0.window?.isVisible == true }
     }
 
     // MARK: Changing files
@@ -344,13 +371,13 @@ enum SelfTest {
         func drag(_ names: [String], onto name: String?, _ mask: NSDragOperation) async -> NSDragOperation {
             let drag = StandInDrag(paths: names.map { work + "/" + $0 }, mask: mask)
             let row = name.flatMap { name in model.items.firstIndex { $0.name == name } } ?? -1
-            var answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+            var answer = browser.list.tables.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
             // The disks are looked up in the background, as during a real drag.
             for _ in 0..<5 {
                 try? await Task.sleep(for: .milliseconds(40))
-                answer = browser.list.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                answer = browser.list.tables.tableView(table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
             }
-            if answer != [] { _ = browser.list.tableView(table, acceptDrop: drag, row: row, dropOperation: .on) }
+            if answer != [] { _ = browser.list.tables.tableView(table, acceptDrop: drag, row: row, dropOperation: .on) }
             return answer
         }
         let everything: NSDragOperation = [.copy, .move, .link, .generic]
@@ -364,7 +391,7 @@ enum SelfTest {
         await check("a folder can’t be dropped on itself") { inside == [] && has("fresh/one.txt") }
         let hover = StandInDrag(paths: [work + "/one.txt"], mask: everything)
         if let row = model.items.firstIndex(where: { $0.name == "target" }) {
-            _ = browser.list.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
+            _ = browser.list.tables.tableView(table, validateDrop: hover, proposedRow: row, proposedDropOperation: .on)
         }
         await check("hovering over a folder opens it") { model.path == work + "/target" }
 
@@ -504,6 +531,8 @@ enum SelfTest {
         }
         await press("\u{1b}")
         await check("Escape closes it and the list has the keyboard") { !palette.isVisible && focused(table) }
+        // It was there for Open Tabs.
+        others(browser).forEach { $0.window?.close() }
 
         // As the first time after the start, when no names are known. A recent folder matches, but badly.
         palette.forgetNames()
@@ -940,10 +969,10 @@ enum SelfTest {
         if let target, let row = target.rows.firstIndex(where: { $0.item?.name == "a" }) {
             var answer: NSDragOperation = []
             for _ in 0..<5 {
-                answer = list.tableView(target.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
+                answer = list.tables.tableView(target.table, validateDrop: drag, proposedRow: row, proposedDropOperation: .on)
                 try? await Task.sleep(for: .milliseconds(40))
             }
-            if answer != [] { _ = list.tableView(target.table, acceptDrop: drag, row: row, dropOperation: .on) }
+            if answer != [] { _ = list.tables.tableView(target.table, acceptDrop: drag, row: row, dropOperation: .on) }
         }
         await check("dropping onto another column moves there") { files.fileExists(atPath: base + "/a/c.txt") && !files.fileExists(atPath: base + "/c.txt") && OperationCenter.shared.active.isEmpty }
         await press("f", .command)
@@ -1443,6 +1472,7 @@ enum SelfTest {
     static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
         if isHidden { return pressHidden(key, modifiers) }
         await keyboard()
+        if let objection = objection(to: key, modifiers, in: NSApp.keyWindow) { return onRefusal(objection) }
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
@@ -1456,13 +1486,8 @@ enum SelfTest {
         guard let window = hiddenWindow, let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return }
         made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
         guard let event = NSEvent(cgEvent: made) else { return }
-        func find(_ menu: NSMenu) -> NSMenuItem? {
-            for item in menu.items {
-                if let inside = item.submenu { if let found = find(inside) { return found } } else if item.keyEquivalent == (key == "F2" ? String(UnicodeScalar(NSF2FunctionKey)!) : key), item.keyEquivalentModifierMask == modifiers { return item }
-            }
-            return nil
-        }
-        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = NSApp.mainMenu.flatMap(find), let action = item.action {
+        if let objection = objection(to: key, modifiers, in: window) { return onRefusal(objection) }
+        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = menuItem(for: key, modifiers), let action = item.action {
             let editor = window.firstResponder as? NSTextView
             if editor?.responds(to: action) == true { editor?.tryToPerform(action, with: item); return }
             guard let browser = window.windowController as? BrowserWindowController, !browser.responds(to: action) || browser.validateMenuItem(item) else { return }
@@ -1475,7 +1500,7 @@ enum SelfTest {
         }
     }
 
-    private static var hiddenWindow: NSWindow? { NSApp.windows.first { $0.windowController is BrowserWindowController } }
+    private static var hiddenWindow: NSWindow? { own }
 
     static func type(_ text: String) {
         ((isHidden ? hiddenWindow : NSApp.keyWindow)?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))

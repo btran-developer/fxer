@@ -95,6 +95,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - On the blue of the day's sky, `onSkySecondary` is the palest that can be read (4.6 to 1). A quieter name there was 3.1. → **Do:** make it quieter by its weight, not by its colour. (`Theme.besideTitle`)
 - Room that a view in the toolbar is told only when something changes its size is missing in a window that opens and stays as it is: a long name folded the three views into a menu. → **Do:** tell it when it is made as well. (`WindowToolbar.makeRoom`)
 - `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
+- `NSSegmentedControl`, which `NSToolbarItemGroup` makes of a choice, draws a faint line between any two parts that aren't chosen, in every style. It stood in every picture beside Back and Forward, which have none, and a person had to say so.
+  → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and they draw the mark themselves. (0.12.0, `ViewButtonsCheck`)
+- A window that is never shown is never in use, and AppKit draws some controls differently there: the chosen one of those buttons was softly grey in 59 pictures and every check, and bright blue with a white symbol on the screen. Only one real picture showed it.
+  → **Do:** look at a new control in a window in use as well, with `--in-use`, and measure its colours there, not only whether something is drawn. (0.12.0, `SelfTest.drawnInUse`)
+- Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
+  (0.12.0, `ViewButton.hitTest`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
 - Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
 - Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.
@@ -121,6 +127,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
 - A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
   → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
+- `SelfTest.click` saw to that only in the run without the screen. In the other one, windows that belong to a check alone aren't shown either, so six checks of the storage view failed on the screen and nowhere else.
+  → **Do:** ask the window whether it is shown, not the run, and try new clicks with `asOnScreen`, too. (0.12.0, `StorageCheck`)
+- Mending that sent ⌘4, ⌘⌫ and ⌘Z to another window: ordering out a window that says it is in use hands the keyboard to the next one, and an early check had left a window open that showed the real home. Nothing was selected there, so nothing happened.
+  A later step then opened a file of the check in TextEdit. → **Do:** close what a check opens, give the keyboard back after a click in a hidden window, end a group of checks when what it stands on failed, and keep the checks in their folder below keys and clicks alike: `OperationCenter`
+  refuses every change outside it, no file opens in another app, and keys that could mean either don't arrive elsewhere. (0.12.0, `Guarding`, `Ground`)
+- Closing that window early failed the one check that needed it: “Open Tabs” in ⌘K has nothing to show with a single window, and only the run on the screen has two. → **Do:** before taking something away that a check left behind, look for what later checks see because of it, not only for what they do to it. (0.12.0, `SelfTest.flow`)
 - AppKit fits a window that is larger than the display to it when it is ordered in. On GitHub's Mac, with 1024 × 768, the clicks of a check then fell beside their places, measured before. → **Do:** try checks with a window larger than the display. (`SelfTestFolded`)
 - A Mac kept very busy showed two faults that no quiet run did. The word “loading” fell due just as the folder came, was told after it, and emptied the list for good. And macOS took up to 2.7 seconds to begin watching a folder, and never told what
   happened until then, so a new file stayed missing. → **Do:** when a timer's turn comes, ask whether what it was for is still so. When something begins to watch, look once more. And ask of a check that failed whether it was late or never: it now says so.
@@ -172,6 +184,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Just reading a file that is only in iCloud downloads it. → **Do:** check `SF_DATALESS` and set the thread's I/O policy, as `Disk` and `SmallFile` do.
 - Looking into Documents, Desktop or Downloads makes macOS ask for permission. → **Do:** leave them out where nobody asked, as `TreeWalker` does.
 - Swift joins an accent with the character before it, also a slash or a space. → **Do:** cut paths and git's output by bytes. (`PathTools`, `GitStatus`)
+- `/` and `/System/Volumes/Data` give the same `st_dev`, so staying on one disk by that number counts the startup disk's files twice. → **Do:** leave `/System/Volumes` out by name. (`StoragePlaces`)
+- `du` and `fts` without changing folders give up on paths beyond 1,024 bytes, and their sum is then too small. → **Do:** walk them in pieces with `openat`. (`StorageFolder`)
 - Disk events carry real paths: `/private/tmp`, never `/tmp`. → **Do:** compare by `PathTools.realPath`. (`FolderWatcher`, `Worktree`)
 
 ## Shell scripts and other programs
@@ -185,6 +199,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** `| grep … > /dev/null`, which reads to the end, and give the test more text than a pipe holds, so that it fails every time. (`ship.sh`, `version.sh`, `ship-test.sh`)
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
+- `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
 
 ## Building and testing
 
@@ -231,6 +246,15 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
 - The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts
   in the app's own tips. → **Do:** compare the name together with the shortcut (`docs/commands.txt`), and let a test fail for each new thing until the manual or a list with a reason names it. (`ManualSyncTests`)
+- macOS 26 put the icon on a grey plate at 16 and 32 points at 1x, with every margin, and whether stored as ARGB, as the older RGB with a mask, or as PNG, which also shows as coloured noise.
+  → **Do:** leave those two out of the icon file, so that macOS makes them from the larger ones, and look at `NSWorkspace.shared.icon(forFile:)` in every size, not at the drawing. (`make-icon.swift`)
+
+- **Faults put in on purpose hide each other when they are tried together.** 28 of them in five groups all looked noticed; three of a group had no failing
+  check of their own, and one was a real guard that nothing tested. → **Do:** group them to save time, but name the check that belongs to each, and try
+  alone what has none. (`SelfTestStorage`, a late count)
+
+- **A made-up home asks no questions, the real one asks many.** The storage view passed every check, and on the first real disk macOS asked about folder after folder, and one forgotten folder of 800,000 others kept
+  everything large waiting. → **Do:** let a test play the question (`StorageCounter.onRead`), and look at the 20 largest things of each kind on a real disk before calling a view of it done. (`StorageKindTests`)
 
 ## Working with the person
 
@@ -239,4 +263,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - The person doesn't code and tests by using the app. Give the cause in one sentence, what to try, and what wasn't tested.
 - Screen, real pointer, install: each needs a go-ahead for that version. Prepare everything first, then ask once for the whole run.
-- Save the replaced app, so that a bad release can be taken back at once.
+- Save the replaced app, so that a bad release can be taken back at once. Every release was saved by hand and none was ever cleared, until a person found FXer apps all over the disk.
+  → **Do:** install with `scripts/install.sh`, which keeps one, and put away trial builds with the work they were for. (0.12.0)
+- The first `install.sh` looked for an open FXer by its path in the list of programs, and would have replaced an open one: macOS wrote `/var` where git said `/private/var`. It was written where the tests could only run with stand-ins. → **Do:** ask `lsof` for the file itself,
+  and run a script's tests on a Mac before trusting it with the app in daily use. (`InstallScriptTests.whatIsWrongChangesNothing`)

@@ -119,6 +119,9 @@ scenes() { # app, where to
   shoot "$1" "$2" deep --folder "$s/src/components" --point-at-name
   shoot "$1" "$2" deep-dark --folder "$s/src/components" --dark
   shoot "$1" "$2" same-tabs --folder "$s/src" --tab "$DIR/projects/tide-api/src"
+  # New in 0.12.0. All others show a window that isn't in use, and some controls have another colour then.
+  shoot "$1" "$2" list-in-use --folder "$s" --select README.md --in-use
+  shoot "$1" "$2" list-in-use-dark --folder "$s" --select README.md --in-use --dark
 }
 
 rm -rf "$OUT/pictures"

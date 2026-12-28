@@ -28,10 +28,15 @@ Without anybody at the keyboard it stops at the draft. `scripts/ship.sh --publis
 
 It runs on Macs with Apple silicon only.
 
+## On the Mac where it is made
+
+`scripts/ship.sh` installs nothing. `scripts/install.sh VERSION` puts the same app into daily use, when its owner says so, and keeps the one before it as a backup.
+An app that was installed from there knows where to look, and gets the versions after it like everybody else's. One from `scripts/release.sh` alone doesn't.
+
 ## When the updater, the signing or Sparkle changed
 
 `scripts/rehearse.sh` updates a made-up old FXer for real, from this Mac, and offers it one from a stranger, which must be refused. It opens a window, so agree on a moment first.
 
 ## For another app
 
-Copy `scripts/ship.sh` and `scripts/first-open.txt` as they are, and write a `scripts/ship.conf`. The app has to bring Sparkle, and take its address and public key from there when it is built.
+Copy `scripts/ship.sh`, `scripts/ship-test.sh` and `scripts/first-open.txt` as they are, and write a `scripts/ship.conf`. The app has to bring Sparkle, and take its address and public key from there when it is built.

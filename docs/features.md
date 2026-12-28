@@ -1,8 +1,8 @@
 # Features and limits
 
-Everything FXer can do, and what it can’t do yet. This is a list to look things up in; the other pages explain how to use them.
+Everything FXer can do, and what it can’t do yet. __This is a list to look things up in__; the other pages explain how to use them.
 
-Every command is in the menus and in ⌘K. Help ▸ Keyboard Shortcuts (⌘/) lists their keys. Point at one there to read it in words.
+__Every command is in the menus and in ⌘K.__ Help ▸ Keyboard Shortcuts (⌘/) lists their keys. Point at one there to read it in words.
 
 The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and ⇥ Tab.
 
@@ -26,30 +26,66 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 ## Known limits
 <!-- find: restrictions, maximum, how many, 1 MB, network, icloud, external disk, undo limit -->
 
+### Looking at files
+
 | About | Limit |
 | --- | --- |
 | Sidebar | Holds folders, not files. They can’t be renamed or grouped there |
 | Columns | Widths you set last until the tab is closed. The preview’s width is kept |
 | List | In a narrow window it leaves out the kind, then the size, then the date. They come back with the room |
 | Preview beside the list | Takes its share of the window until you drag its edge. That width lasts until the window is closed |
+| Storage | Lists the 200 largest places, and the 200 largest things of each kind. The rest is one number |
+| Storage and the Trash | What you move there takes up space until you empty it. That can free less than it says: copies often share their space, and each is counted in full |
+| Storage, left out | The private data of other apps. Folders that macOS asks about, such as Desktop and Pictures, until Count Them Too or until you open them there |
+| Storage, when it counts | Only when you ask. Other changes show after a Refresh, ⌘R. New windows and tabs never begin with it |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
-| Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
-| Empty Trash | Finder does it, and macOS asks once whether FXer may control Finder. It can’t be undone. Something added in the very last moment, or to a folder already in the Trash, goes too |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
-| Not Committed | Up to 5,000 files |
-| Review Changes | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list. Goes back to what you last kept, not to steps in between. Leaves out git’s own files, other worktrees, empty folders and what tools make, such as `node_modules`. Files over 1 GB, and those that were only in iCloud, are listed but can’t be discarded. A name that only changed between small and capital letters isn’t listed. A change of permissions alone isn’t noticed |
-| Comments | On lines only in text, on a whole file always. Not on lines where FXer shows other lines than the file has, as in JSON formatted for reading; its differences take them. The last ones can be handed over once more until there are new ones |
-| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right. Lines that only moved count as not changed. Nearby means that at most one unchanged line is in between. Can’t tell for files that Review Changes leaves out or can’t copy, for text over 20 MB, and for lines that had changed already when your agent got the comments |
-| Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
-| `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
-| `fxer review` | Only while FXer is open, and in the folder of the project or below. An agent whose sandbox keeps it from writing to temporary folders is told to ask you to click **Copy Comments** |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
-| Worktrees | FXer lists them, up to 2,000, and takes you there. It doesn’t make or remove them |
+
+### Changing files
+
+| About | Limit |
+| --- | --- |
+| Undo | 100 steps, until the Mac restarts. Redo ends when you quit |
+| Get Info | Changes the item itself, not what is in a folder. Only for items that are yours. Owner and group stay as they are |
+| Empty Trash | It can’t be undone. Finder does it, and macOS asks once whether FXer may control Finder |
+| Empty Trash, last moment | Something added just then, or to a folder already in the Trash, goes too |
+
+### Git and worktrees
+
+| About | Limit |
+| --- | --- |
+| Not Committed | Up to 5,000 files |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
+| Worktrees | FXer lists them, up to 2,000, and takes you there. It doesn’t make or remove them |
+
+### Reviewing an agent’s work
+
+| About | Limit |
+| --- | --- |
+| Review Changes | Goes back to what you last kept, not to steps in between |
+| Its size | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list |
+| What it leaves out | Git’s own files, other worktrees, empty folders and what tools make, such as `node_modules` |
+| What it lists but can’t discard | Files over 1 GB, and those that were only in iCloud |
+| What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |
+| Comments | On lines only in text, on a whole file always |
+| Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
+| Comments, once more | The last ones can be handed over again until there are new ones |
+| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right |
+| What counts as changed | Not lines that only moved. Nearby means that at most one unchanged line is in between |
+| When it can’t tell | Files that Review Changes leaves out or can’t copy, text over 20 MB, and lines that had changed already when your agent got the comments |
+
+### Other apps and disks
+
+| About | Limit |
+| --- | --- |
+| `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
+| `fxer review` | Only while FXer is open, and in the folder of the project or below |
+| `fxer review` in a sandbox | An agent that may not write to temporary folders is told to ask you to click **Copy Comments** |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
-| iCloud Drive, network and external disks | Little tested so far. Keep a backup of what you move there |
+| iCloud Drive, network and external disks | Little tested so far. __Keep a backup of what you move there__ |
 
 ## Getting around, in short
 
@@ -64,7 +100,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
 | Filter | ⌘F, with Subfolders to look deeper |
-| Sidebar | Your folders, all disks and the Trash. ⌥⌘S or the button above it hides it, and brings it back. ⌃⌘S does too, unless macOS or another app uses it |
+| Sidebar | Your folders, all disks and the Trash |
+| Hide the sidebar | ⌥⌘S or the button above it, and again to bring it back. ⌃⌘S does the same, unless macOS or another app uses it |
 | Your own places | ⌃⌘T, or drag a folder into the sidebar. Right-click to move or remove one |
 | Places | ⇧⌘H Home, ⇧⌘D Desktop, ⇧⌘O Documents, ⇧⌘L Downloads, ⇧⌘A Applications |
 | Path at the bottom | Click any part. It also counts items and the selected size |
@@ -79,6 +116,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Icons | ⌘1. Pictures of your files. ⌘+ and ⌘- or the slider change their size: Larger Icons, Smaller Icons |
 | List | ⌘2. Name, date, size and kind |
 | Columns | ⌘3. Earlier folders shrink to strips, and the preview stays at the right |
+| Storage | ⌘4. What takes up the space in a folder or on a disk, by kind and by place. Move to Trash works there, and ⌘R, Refresh, counts again |
 | Column widths | Drag the line between columns or the edge of the preview. Double-click to fit |
 | Sort | Click a title, or ⌃⌘1 name, ⌃⌘2 date, ⌃⌘3 size, ⌃⌘4 kind |
 | Folders First | In the View menu. Keeps folders on top when you sort by date or size |
@@ -104,7 +142,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | New folder | ⇧⌘N |
 | New file or folder by path | ⌥⌘N |
 | Compress | File menu or right-click. Makes a zip beside the selection |
-| Extract | Return or double-click on a zip, tar, gz, bz2 or xz file. Unpacks beside it. Leaves out links that lead elsewhere, and refuses unsafe archives |
+| Extract | Return or double-click on a zip, tar, gz, bz2 or xz file. Unpacks beside it |
+| Unsafe archives | Links that lead elsewhere are left out, and an archive that writes elsewhere is refused |
 | Get Info | ⌘I. Size, dates, picture size, last commit. Follows the selection |
 | Change in Get Info | The app for one file, permissions, lock. ⌘Z takes it back |
 | Check a download | SHA-256 in Get Info |
@@ -119,13 +158,16 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 
 | Feature | How |
 | --- | --- |
-| Project’s name | Beside the toolbar’s arrows, with the folder you are in, such as “harbor / src”. Click it for the project’s folder, its worktrees and what it is made with |
+| Project’s name | Beside the toolbar’s arrows, with the folder you are in, such as “harbor / src” |
+| Menu on the name | Click it for the project’s folder, its worktrees and what it is made with |
 | Project bar | Branch, commits ahead or behind, number of changes, and Run |
 | Go to Project Root | ⇧⌘↑, or in the menu on the name |
 | Marks beside files | M changed, A added, U new, R renamed, D deleted, ! conflict, a drop of rain for changes inside a folder (a comet or a keyhole in another theme) |
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
-| Go to Another Worktree | In the menu on the project’s name: up to five, the ones used last. All of them, to search by typing, from there or from the Project menu. Shows each one’s branch, place, changes and when it was last used |
-| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers**. Opens one of the first two, whichever you used last, or the other when that one is empty |
+| Go to Another Worktree | In the menu on the project’s name: the five used last |
+| All worktrees | From that menu or the Project menu, to search by typing. Shows each one’s branch, place, changes and when it was last used |
+| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers** |
+| What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
@@ -210,8 +252,9 @@ The words in the project bar say the same as the picture, so you miss nothing wi
 ## Look and accessibility
 <!-- find: dark mode, light mode, theme, voiceover, reduce motion, contrast -->
 
-- Light and dark follow your Mac.
-- The sky doesn’t show while **Increase contrast** or **Reduce transparency** is on in System Settings. FXer’s Settings then say which one it is.
-- Rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
-- Everything you can use has a name for VoiceOver, and FXer’s own colours are measured for contrast. A full pass with VoiceOver itself is still to be done.
-- The font of the titles is Zen Maru Gothic, under the SIL Open Font License, which comes with the app.
+- __Light and dark__ follow your Mac.
+- __The sky__ doesn’t show while **Increase contrast** or **Reduce transparency** is on in System Settings. FXer’s Settings then say which one it is.
+- __Movement:__ rows glide when their order changes. **Reduce Motion** in System Settings turns that off.
+- __VoiceOver:__ everything you can use has a name for it. A full pass with VoiceOver itself is still to be done.
+- __Contrast:__ FXer’s own colours are measured for it.
+- __The font__ of the titles is Zen Maru Gothic, under the SIL Open Font License, which comes with the app.
