@@ -141,6 +141,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** give the real pointer whole points only, and note which displays a run on the screen had. (`EdgeCheck.dividersOnScreen`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
+- After a part of a split view came back, one `layoutIfNeeded` left the split view 7 points wider than the window, although all of it had room. `Sides` believed that and hid the sidebar and the preview both, in windows 876 to 882 wide.
+  Jumping from one width to another never showed it, only going there in steps of 3 points. → **Do:** before hiding something for want of room, ask for the layout once more (`Sides.settle`), and try every width on the way, not only the ends. (after 0.12.0, `SelfTest.halfScreen`)
+- The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
+  → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
@@ -214,6 +218,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** look at a bar with all there can be, in the narrowest window, and measure its buttons. (`SelfTestNewer.trackedAgent`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
+- Show Changes selects its first row, so the footer says “1 of 2 selected” and not “2 items”. A check written without a Mac expected the second, and the app was right. → **Do:** before mending the app, print what it said, and bring about what a check relies on. (`SelfTest.footer`)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
 - AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start
   them from `RunLoop.main.perform`. (`EdgeCheck.swift`)

@@ -56,13 +56,13 @@ extension SelfTest {
         widen(window, 735)
         await check("half a screen: with more room first the preview comes back, and shows the file") { shows(false, true, at: 735) && browser.sidePreview.title.stringValue == "tide.txt" }
         // Step by step, as somebody drags the edge: each change happens once on the way.
-        var changes = 0, last = (scene.places.isSidebarHidden, item.isCollapsed)
+        var changes: [String] = [], last = (scene.places.isSidebarHidden, item.isCollapsed)
         for width in Array(stride(from: CGFloat(735), through: 1100, by: 3)) + Array(stride(from: CGFloat(1100), through: 580, by: -3)) {
             widen(window, width)
             let now = (scene.places.isSidebarHidden, item.isCollapsed)
-            if now != last { changes += 1; last = now }
+            if now != last { changes.append("\(Int(width)): sidebar \(now.0 ? "away" : "there"), preview \(now.1 ? "away" : "there")"); last = now }
         }
-        await check("half a screen: dragged wide and narrow nothing flickers, \(changes) changes") { changes == 3 }
+        await check("half a screen: dragged wide and narrow nothing flickers (\(changes.joined(separator: "; ")))") { changes.count == 3 }
 
         // What somebody opens stays.
         widen(window, 1200)
@@ -153,6 +153,9 @@ extension SelfTest {
         model.open(base)
         await check("(footer: a project with changes)", quiet: true) { model.path == base && model.phase == .ready && model.status?.changes.count == 3 }
         model.showChanges(.sinceCommit)
+        // The first row is selected on arrival.
+        await check("footer: of a file with two rows, one selected is one of two") { model.changes?.isRunning == false && list.pathBar.countText.hasPrefix("1 of 2 selected") }
+        list.table.deselectAll(nil)
         await check("footer: a file that is staged and changed again has two rows, and counts once") {
             model.changes?.isRunning == false && model.items.count == 3 && list.pathBar.countText == "2 items" && list.projectBar.changes.title == "2 changes"
         }
@@ -165,6 +168,17 @@ extension SelfTest {
         await check("footer: all selected are as many as there are") { list.pathBar.countText == "2 of 2 selected · " + bytes(15) }
         model.setFilter("both", subfolders: false)
         await check("footer: the filter counts files, too") { model.items.count == 2 && model.unfilteredCount == 2 && list.pathBar.countText.hasPrefix("1 ") }
+        // The bars above the list need the most room then, and the preview must not go for them.
+        if !Settings.showsPreview { browser.toggleSidePreview(nil) }
+        if let window = browser.window {
+            list.filterBar.isHidden = false
+            widen(window, 704)
+            await check("half a screen: 704 wide, the preview also stays beside the bars for changes and the filter") {
+                !list.changesBar.isHidden && !list.filterBar.isHidden && !browser.scene.sheet.split.splitViewItems[1].isCollapsed && abs(browser.scene.places.view.frame.width - 704) < 0.5
+            }
+            list.filterBar.isHidden = true
+            widen(window, 1200)
+        }
         model.setFilter("", subfolders: false)
         model.endChanges()
         await check("(footer: back to the folder)", quiet: true) { model.changes == nil }

@@ -39,7 +39,7 @@ final class Sides {
         guard !isFitting, !scene.places.isSliding, let window = scene.view.window else { return }
         isFitting = true
         defer { isFitting = false }
-        window.layoutIfNeeded()
+        settle()
         var hasChanged = false
         // Two can go or come back, and a guess can be wrong once.
         for _ in 0..<4 {
@@ -48,9 +48,18 @@ final class Sides {
                 set(side, isShown: false)
             } else if let side = room.comesBack(in: total) { set(side, isShown: true) } else { break }
             hasChanged = true
-            window.layoutIfNeeded()
+            settle()
         }
         if hasChanged { onChange?() }
+    }
+
+    /// One pass isn't always enough: after one came back, the split view can keep a width that was only needed on the way, and both would go.
+    private func settle() {
+        guard let window = scene.view.window else { return }
+        window.layoutIfNeeded()
+        guard isTooNarrow else { return }
+        for view in [scene.view, scene.places.view] { view.needsLayout = true }
+        window.layoutIfNeeded()
     }
 
     private func set(_ side: RoomForSides.Side, isShown: Bool) {
@@ -101,10 +110,10 @@ final class Sides {
     /// In the very narrowest window not even one fits, and a command that does nothing would look broken. So the window grows as far as it takes.
     private func makeRoom(for side: RoomForSides.Side) {
         guard let window = scene.view.window, !window.styleMask.contains(.fullScreen) else { return }
-        window.layoutIfNeeded()
+        settle()
         if isTooNarrow, shown.count == 2, let other = room.tooNarrow(for: shown, need: taken) {
             set(other, isShown: false)
-            window.layoutIfNeeded()
+            settle()
         }
         guard isTooNarrow, shown == [side] else { return }
         var frame = window.frame
