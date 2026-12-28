@@ -256,6 +256,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** run what needs the screen under `caffeinate -d`, and end with STOPPED when nobody could see a window. When many failures begin at one moment, look into `pmset -g log` first. (`check.sh`, `SelfTest.darkness`)
 - A new check passed in a hidden window and failed on the screen: only there the sidebar slides, and a click during the slide turned it around. → **Do:** wait for `isSliding` to end. (`SelfTestSides`)
 - A window that was made narrow while the places slid in grew again when they were there. The change had passed on a locked Mac, where nothing slides. → **Do:** run `sky` and `screen` with the Mac awake after changing `Sides`. (`Sides.widthBefore`)
+- A check pulled at the borders of two columns that were hidden: an earlier part had dragged the preview wide, and that is remembered for every window now. It had passed only while those drags failed. → **Do:** let each part of a check set what it relies on, and check first that it is there. (`EdgeCheck.leftoversOnScreen`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.

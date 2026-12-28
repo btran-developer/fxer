@@ -611,6 +611,8 @@ enum EdgeCheck {
         try? "let words = 1\n".write(toFile: words + "/words.swift", atomically: true, encoding: .utf8)
         Settings.showsPreview = true
         Settings.style = .list
+        // The preview's edge was dragged before, and with that share there would be no room for the size and the kind.
+        Settings.previewShare = nil
         let browser = AppDelegate.shared.openWindow(at: words)
         guard let window = browser.window, let main = NSScreen.screens.first else { return check("words: opens", false) }
         // Wide enough for all four titles beside the preview.
@@ -638,6 +640,7 @@ enum EdgeCheck {
             check("\(name): gone 60, 150, 500 and 1500 ms later", !seen.contains(true))
             if seen.contains(true) { print("     \(seen.map { $0 ? "still" : "-" }.joined(separator: " ")), for FXer \(NSCursor.current.image.size), at \(NSEvent.mouseLocation)") }
         }
+        check("words: all four titles are there", table.tableColumns.count == 4 && !table.tableColumns.contains(where: \.isHidden))
         if let titles = table.headerView {
             for column in 0..<table.numberOfColumns {
                 for isDragged in [false, true] {
