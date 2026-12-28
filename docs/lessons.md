@@ -154,6 +154,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - Settings grew by a line or two with each new setting, to 906 points and a title bar, and could neither scroll nor be made smaller: on a display 900 points high the newest setting was below its edge. Every check passed, because each looked at one part in a window of its own,
   and the pictures have no display around them. → **Do:** a window that is as high as its content is a `FittedWindow`, and has a check with a pretend screen that is too short. The list of shortcuts was higher still, 928 points, and nobody had looked. (after 0.11.1, `SettingsCheck.shortScreen`)
+- That check of Settings passed once and failed twice on the same version: its pretend screen began at 0, and the window had opened on a second display, 970 points left of it. → **Do:** let a pretend screen decide only what is being checked, here the height. (after 0.12.0, `SettingsCheck.shortScreen`)
 - Tab does nothing in a window that isn't in use, not even in a plain one of SwiftUI's. → **Do:** compare with a plain window before looking for a fault, hand the keyboard to each view instead, and say that Tab itself is untried. (`SettingsCheck.shortScreen`)
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
