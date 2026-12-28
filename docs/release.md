@@ -7,6 +7,8 @@ One command, and a yes:
 It raises the version by what the commits say, runs the checks that are still missing, builds and signs the app, makes the download and the signed feed, and saves all of it as a draft on GitHub that only you can see.
 It downloads the draft again to compare it, shows what people will read, and asks. After a yes it brings the version to `main` with its tag, publishes, looks whether the feed is the new one, and tells Homebrew.
 
+What no test can try, such as a real mouse, an external disk or iCloud, is in the [checklist](daily-use-checklist.md). Before a release, go through what belongs to the changes.
+
 Without anybody at the keyboard it stops at the draft. `scripts/ship.sh --publish` goes on from there, and refuses when anything was committed since.
 `scripts/ship.sh --trial` makes everything with a throwaway key, sends nothing and changes nothing.
 

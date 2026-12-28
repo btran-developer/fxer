@@ -11,8 +11,13 @@ overwritten, and what gets replaced or removed goes to the Trash. [Install it](#
 and **Run** starts the project's own commands in your terminal, only when you pick one. Generated folders
 fold into one quiet row with their size. Small letters show what git thinks of each file.
 
-**The sky tells you how the project is.** It rains while there are changes to commit, and clears up when there are none. Two more themes tell it with a comet or a door.
-Conflicts bring a storm. Settings can soften the scenery or turn it off.
+**The window shows how the project is doing**, each of the three themes in its own way. Settings can soften the picture or turn it off.
+
+| Theme | Nothing to commit | Changes | Conflict |
+| --- | --- | --- | --- |
+| **After the rain**, the usual one | The sky is clear | It rains | A storm |
+| **Before nightfall** | A comet crosses | Clouds and a loose thread | The comet breaks apart |
+| **Beyond the door** | The door is shut | The door stands ajar | The door is wide open, with a red glow |
 
 **⌘G shows what changed**, and Space or the preview beside the list (⇧⌘P) shows the difference.
 Space also shows code in colour, Markdown as a page and JSON laid out.
@@ -55,7 +60,6 @@ GitHub link. **Open In** knows the editors and terminals on your Mac; choose you
 add an `fxer` command for the terminal: `fxer`, `fxer src`, `fxer src/main.ts`. Both are off until you choose them, and leave no trace when removed.
 
 [Everything FXer does](docs/features.md) is listed with its shortcut and limits.
-What a person still has to try by hand is in the [daily use checklist](docs/daily-use-checklist.md).
 
 ## Install
 

@@ -243,7 +243,7 @@ The choices for Return, editor and terminal are also on the screen under Help �
 
 | Feature | How |
 | --- | --- |
-| Sky | Behind the sidebar and the toolbar. Clear when there is nothing to commit, rain with changes, a storm with conflicts |
+| Sky | Behind the sidebar and the toolbar. In After the rain it is clear when there is nothing to commit, with rain for changes and a storm for conflicts. The other themes have pictures of their own for that |
 | Theme | View ▸ Theme, or Settings: After the rain, Before nightfall or Beyond the door. Each has its own picture and colours |
 | Scenery | View ▸ Scenery, or Settings: Full, Soft or Off |
 

@@ -27,6 +27,7 @@ for text in t ts; do shoot "filter-$text" --folder "$P" --filter "$text" --subfo
 shoot icons --folder "$P" --icons
 shoot storage --folder "$TOP/projects" --as-storage "?"
 shoot dark --folder "$P" --select src --dark
+for theme in dusk door; do shoot "$theme" --folder "$P" --select src --theme "$theme"; done
 shoot info --folder "$P" --info --select package.json
 # Everything committed and pushed: the sky clears up.
 git -C "$P" -c user.name=Sam -c user.email=sam@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qam "Spring tides"
@@ -35,4 +36,5 @@ git -C "$P" -c user.name=Sam -c user.email=sam@example.com -c commit.gpgsign=fal
 git -C "$P" -c core.hooksPath=/dev/null push -q origin HEAD:main
 git -C "$P" fetch -q
 shoot clear --folder "$P" --select src
+for theme in dusk door; do shoot "$theme-clear" --folder "$P" --select src --theme "$theme"; done
 ls "$OUT"
