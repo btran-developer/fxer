@@ -33,7 +33,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Sidebar | Holds folders, not files. They can’t be renamed or grouped there |
 | Columns | Widths you set last until the tab is closed. The preview’s share of the window is kept |
 | List | In a narrow window it leaves out the kind, then the size, then the date. They come back with the room |
-| Preview beside the list | In a narrow window, such as half a small screen, only this or the sidebar has room. The one opened last stays, and the other comes back with the room. The narrowest window shows only the list |
+| Preview beside the list | In half a small screen only this or the sidebar has room. The one opened last stays, and the other comes back with the room. The narrowest window has neither |
 | Storage | Lists the 200 largest places, and the 200 largest things of each kind. The rest is one number |
 | Storage and the Trash | What you move there takes up space until you empty it. That can free less than it says: copies often share their space, and each is counted in full |
 | Storage, left out | The private data of other apps. Folders that macOS asks about, such as Desktop and Pictures, until Count Them Too or until you open them there |
