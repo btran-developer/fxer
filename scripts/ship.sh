@@ -203,8 +203,9 @@ publish() {
   else echo "LOOK: the feed at $FEED isn't the new one yet. Updates arrive only once it is." >&2; fi
   if [[ -n "$TAP" ]]; then
     clone="$(mktemp -d)"
+    # By the name and address that belong to this repository: the Mac's usual ones could be private, and the tap is public.
     if gh repo clone "$TAP" "$clone/tap" -- -q 2>/dev/null && mkdir -p "$clone/tap/Casks" && cp "$out/$CASK.rb" "$clone/tap/Casks/" \
-      && git -C "$clone/tap" add Casks && git -C "$clone/tap" commit -qm "$CASK $version" && git -C "$clone/tap" push -q origin HEAD; then say "Homebrew has it, too"
+      && git -C "$clone/tap" add Casks && git -C "$clone/tap" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -qm "$CASK $version" && git -C "$clone/tap" push -q origin HEAD; then say "Homebrew has it, too"
     else echo "LOOK: Homebrew's entry was not changed. It is in $out/$CASK.rb and belongs into $TAP. The download and the updates don't need it." >&2; fi
     rm -rf "$clone"
   fi
