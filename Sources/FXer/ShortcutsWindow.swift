@@ -80,19 +80,20 @@ struct ShortcutsView: View {
 }
 
 enum ShortcutsWindow {
-    private(set) static var window: NSWindow?
+    private(set) static var window: FittedWindow?
+
+    static func make(_ sections: [ShortcutsView.Section]) -> FittedWindow {
+        let made = FittedWindow(showing: ShortcutsView(sections: sections))
+        made.title = "Keyboard Shortcuts"
+        return made
+    }
 
     /// `sections` are read before this window takes the keyboard, while the titles still speak of the files.
     static func toggle() {
         if let window, window.isVisible { return window.close() }
-        let made = window ?? NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
-        made.contentViewController = NSHostingController(rootView: ShortcutsView(sections: ShortcutsView.current()))
-        made.title = "Keyboard Shortcuts"
-        made.titlebarAppearsTransparent = true
-        made.backgroundColor = Theme.page
-        made.isReleasedWhenClosed = false
-        made.tabbingMode = .disallowed
-        if window == nil { made.center() }
+        let made = make(ShortcutsView.current())
+        // Where somebody left it.
+        if let last = window?.frame { made.move(topLeft: NSPoint(x: last.minX, y: last.maxY)) }
         window = made
         made.makeKeyAndOrderFront(nil)
     }

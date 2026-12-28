@@ -127,6 +127,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
 - A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
   → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
+- “39 of 45 places of a button belong to something else” came in four runs of fourteen, and never while the button's place was printed. The check had clicked the window's round corner, which AppKit resizes by, and now and then the window really grew by 60 points: every place measured before was then wrong.
+  → **Do:** never click where the window's frame itself is hit, and suspect the window's size before the control. (0.13.0, `SelfTest.everyButton`)
 - `SelfTest.click` saw to that only in the run without the screen. In the other one, windows that belong to a check alone aren't shown either, so six checks of the storage view failed on the screen and nowhere else.
   → **Do:** ask the window whether it is shown, not the run, and try new clicks with `asOnScreen`, too. (0.12.0, `StorageCheck`)
 - Mending that sent ⌘4, ⌘⌫ and ⌘Z to another window: ordering out a window that says it is in use hands the keyboard to the next one, and an early check had left a window open that showed the real home. Nothing was selected there, so nothing happened.
@@ -149,6 +151,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
+
+- Settings grew by a line or two with each new setting, to 906 points and a title bar, and could neither scroll nor be made smaller: on a display 900 points high the newest setting was below its edge. Every check passed, because each looked at one part in a window of its own,
+  and the pictures have no display around them. → **Do:** a window that is as high as its content is a `FittedWindow`, and has a check with a pretend screen that is too short. The list of shortcuts was higher still, 928 points, and nobody had looked. (after 0.11.1, `SettingsCheck.shortScreen`)
+- Tab does nothing in a window that isn't in use, not even in a plain one of SwiftUI's. → **Do:** compare with a plain window before looking for a fault, hand the keyboard to each view instead, and say that Tab itself is untried. (`SettingsCheck.shortScreen`)
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
   what it had hidden the last time, so a person beside a busy terminal never saw "Put Back". → **Do:** give a menu its window, and never ask the app who
@@ -196,6 +202,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - In POSIX `sh`, a failed redirection on `exec` ends the script at once, without a word. → **Do:** use `command exec` and check the result. (9fcafc1)
 - An app started from the Dock knows only macOS's own PATH. → **Do:** ask through `LoginPath`.
 - `tar` gets names with accents wrong without a UTF-8 `LC_ALL`. (`ToolRun`)
+- The rehearsal of updates offered a stranger's update to a second made-up app, which never looked: it had the preferences of the first one, and Sparkle notes there when it last looked, for a week. Only the line "it never looked, so this proves nothing" kept that from passing as a refusal.
+  → **Do:** clear the made-up preferences in between, and let every check of a refusal first prove that there was something to refuse. (`rehearse.sh`)
+- `git log … | grep -q` in a script with `pipefail` says "not found" for something it found: `grep -q` stops at the first match, and git, still writing, fails. A version with something new now and then got the number of a mere fix, and the test of it failed in 1 run of 4.
+  → **Do:** `| grep … > /dev/null`, which reads to the end, and give the test more text than a pipe holds, so that it fails every time. (`ship.sh`, `version.sh`, `ship-test.sh`)
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 - `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)

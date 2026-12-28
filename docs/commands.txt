@@ -4,6 +4,7 @@
 # After changing a command: scripts/check-manual.sh --accept, and then mend each place that the unit tests name. The last column is written by hand:
 # whatever mentions a shortcut must say what it does, by the command's name or by one of these words. * stands for keys that everybody knows.
 # "gone" is a name that a command once had, which the manual may no longer use.
+- | FXer ▸ Check for Updates… | Updates
 ⌘, | FXer ▸ Settings…
 ⌘N | File ▸ New Window | new window;Tabs and windows
 ⌘T | File ▸ New Tab | opens a tab;Tabs and windows

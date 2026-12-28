@@ -10,6 +10,18 @@ macOS asks before it lets an app see folders such as Desktop, Documents and Down
 
 macOS may want to quit FXer first. __Your tabs come back__ when you open it again.
 
+## FXer doesn’t update itself
+<!-- find: update, new version, upgrade, old version, check for updates, brew, homebrew -->
+
+FXer looks for a new version __once a week__, and puts it in __when you quit__. If you never quit, it asks you after a while.
+
+- __To look right away__, choose **FXer ▸ Check for Updates…**.
+- __If nothing ever comes__, see whether **Keep FXer up to date** is on in Settings (⌘,).
+- __If FXer isn’t in **Applications**__, move it there first. macOS doesn’t let an app change itself where it was only opened from a download.
+- __A copy that somebody built from the code__ never updates itself. The command is grey there.
+
+__Your tabs, settings and permissions__ stay as they are.
+
 ## A change doesn’t show up
 <!-- find: refresh, reload, network, smb, server, nas, stale, not updating, missing file -->
 
