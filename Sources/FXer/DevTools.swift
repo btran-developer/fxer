@@ -550,7 +550,10 @@ enum DevTools {
             (matches(view) ? [view] : []) + view.subviews.flatMap { all($0, matches) }
         }
         func place(_ view: NSView) {
-            draw(view).draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver,
+            var area = view.convert(view.bounds, to: frame)
+            // The picture counts from below, also where the view counts from above, as Get Info does.
+            if frame.isFlipped { area.origin.y = frame.bounds.height - area.maxY }
+            draw(view).draw(in: area, from: .zero, operation: .sourceOver,
                             fraction: 1, respectFlipped: true, hints: nil)
         }
         // A clear title bar has the window's colour, which is missing here.
