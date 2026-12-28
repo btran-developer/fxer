@@ -36,9 +36,18 @@ final class WindowScene: NSViewController {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 980, height: 600))
         for child in [sky, places.view] {
             child.frame = view.bounds
-            child.autoresizingMask = [.width, .height]
             view.addSubview(child)
         }
+        sky.autoresizingMask = [.width, .height]
+        // Its right edge yields to the least widths in it, and not the window (500), so that the window can get narrower first, and `Sides`
+        // then makes room. Above a divider that is dragged (490), which would otherwise push the preview out of the window.
+        let end = places.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        end.priority = .init(495)
+        places.view.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            places.view.leadingAnchor.constraint(equalTo: view.leadingAnchor), end,
+            places.view.topAnchor.constraint(equalTo: view.topAnchor), places.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
         // Behind the split view, which would cut its shadow off where the places begin.
         view.addSubview(shade, positioned: .below, relativeTo: places.view)
         sheet.onLayout = { [weak self] in self?.placeShade() }
@@ -53,7 +62,12 @@ final class WindowScene: NSViewController {
         super.viewDidLayout()
         placeShade()
         makeWay()
+        // Not during layout, which would go on with the old widths.
+        if places.view.frame.width > view.bounds.width + 0.5 { RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.onOverflow?() } } }
     }
+
+    /// What is in the window needs more width than it has.
+    var onOverflow: (() -> Void)?
 
     private func placeShade() {
         let frame = view.convert(sheet.clip.bounds, from: sheet.clip)
@@ -173,7 +187,8 @@ final class PlacesSplit: GripSplitViewController {
     /// AppKit's own only knows its own kind of sidebar.
     override func toggleSidebar(_ sender: Any?) {
         let isHidden = !(wanted ?? side.isCollapsed)
-        guard Motion.isOn, view.window?.isVisible == true else { side.isCollapsed = isHidden; return }
+        onToggle?(isHidden)
+        guard Motion.isOn, view.window?.isVisible == true else { side.isCollapsed = isHidden; onSettle?(); return }
         wanted = isHidden
         slides += 1
         NSAnimationContext.runAnimationGroup { _ in side.animator().isCollapsed = isHidden } completionHandler: { [weak self] in
@@ -187,7 +202,16 @@ final class PlacesSplit: GripSplitViewController {
         guard slides == 0, let last = wanted else { return }
         wanted = nil
         if side.isCollapsed != last { side.isCollapsed = last }
+        onSettle?()
     }
+
+    var isSliding: Bool { slides > 0 }
+    var sidebar: NSView { side.viewController.view }
+    /// For want of room, or because there is room again. At once.
+    func setSidebar(isHidden: Bool) { side.isCollapsed = isHidden }
+    /// Somebody hides the sidebar, or shows it: before it moves, and once it is there.
+    var onToggle: ((Bool) -> Void)?
+    var onSettle: (() -> Void)?
 
     /// Where the sidebar goes while it slides.
     private var wanted: Bool?

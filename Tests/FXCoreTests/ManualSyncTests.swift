@@ -255,7 +255,7 @@ import Testing
     private static let settings: [String: String?] = [
         "returnRenames": "| Return key", "editor": "| Editor and terminal", "terminal": "| Editor and terminal", "scenery": "| Scenery: ", "theme": "| Theme: ", "tracksAgents": "| Track changes in a project",
         "agent": "| AI agent |", "ownAgents": "| Add Your Own…", "habits": "| Recent folders", "showsHidden": "| Hidden files", "quietFolders": "Quiet Folders in Projects", "showsPreview": "| Preview beside the list",
-        "style": "| List |", "iconSize": "Larger Icons", "wrapsCode": "| Long lines", "previewWidth": "| Column widths", "favourites": "| Your own places", "order": "| Sort |", "session": "| Tabs and windows",
+        "style": "| List |", "iconSize": "Larger Icons", "wrapsCode": "| Long lines", "previewShare": "| Column widths", "favourites": "| Your own places", "order": "| Sort |", "session": "| Tabs and windows",
         "comments": "| Comment |", "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "countsAsked": "Count Them Too", "foldersRead": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
     ]
 

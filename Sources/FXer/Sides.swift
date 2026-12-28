@@ -1,0 +1,115 @@
+import AppKit
+import FXCore
+
+/// Lets a window get as narrow as half a small screen, although the places and the preview beside the list are both on: one of them goes, and
+/// comes back with the room. `RoomForSides` says which one. Settings don't change by that, only by what somebody does.
+///
+/// It goes by what the window really measures: `WindowScene` lets the split view be wider than the window for a moment, instead of holding
+/// the window wide.
+final class Sides {
+    private let scene: WindowScene, item: NSSplitViewItem, width: PreviewWidth
+    private(set) var room = RoomForSides()
+    private var isFitting = false
+    /// One is about to go, and may have the keyboard.
+    var onLeave: ((NSView) -> Void)?
+    /// One came or went.
+    var onChange: (() -> Void)?
+
+    /// - Parameter preview: the item of the preview beside the list.
+    init(_ scene: WindowScene, preview item: NSSplitViewItem, width: PreviewWidth) {
+        (self.scene, self.item, self.width) = (scene, item, width)
+        scene.onOverflow = { [weak self] in self?.fit() }
+        scene.places.onToggle = { [weak self] isHidden in self?.willToggle(isHidden) }
+        scene.places.onSettle = { [weak self] in self?.didToggle() }
+    }
+
+    private var shown: Set<RoomForSides.Side> {
+        var shown: Set<RoomForSides.Side> = []
+        if !scene.places.isSidebarHidden { shown.insert(.places) }
+        if !item.isCollapsed { shown.insert(.preview) }
+        return shown
+    }
+    private var total: CGFloat { scene.view.bounds.width }
+    private var taken: CGFloat { scene.places.view.frame.width }
+    private var isTooNarrow: Bool { taken > total + 0.5 }
+
+    /// The window has another size, or something in it needs more room than before.
+    func fit() {
+        // While the places slide, nothing has its width yet. They tell when they are there.
+        guard !isFitting, !scene.places.isSliding, let window = scene.view.window else { return }
+        isFitting = true
+        defer { isFitting = false }
+        window.layoutIfNeeded()
+        var hasChanged = false
+        // Two can go or come back, and a guess can be wrong once.
+        for _ in 0..<4 {
+            if isTooNarrow {
+                guard let side = room.tooNarrow(for: shown, need: taken) else { break }
+                set(side, isShown: false)
+            } else if let side = room.comesBack(in: total) { set(side, isShown: true) } else { break }
+            hasChanged = true
+            window.layoutIfNeeded()
+        }
+        if hasChanged { onChange?() }
+    }
+
+    private func set(_ side: RoomForSides.Side, isShown: Bool) {
+        if !isShown { onLeave?(side == .places ? scene.places.sidebar : item.viewController.view) }
+        switch side {
+        case .places: scene.places.setSidebar(isHidden: !isShown)
+        case .preview:
+            item.isCollapsed = !isShown
+            if isShown { width.appear() }
+        }
+    }
+
+    // MARK: Somebody opens or closes one
+
+    /// - Returns: whether it is wanted from now on.
+    func togglePreview() -> Bool {
+        let isWanted = item.isCollapsed
+        if isWanted {
+            room.open(.preview)
+            set(.preview, isShown: true)
+            makeRoom(for: .preview)
+        } else {
+            set(.preview, isShown: false)
+            room.close(.preview).forEach { set($0, isShown: true) }
+        }
+        fit()
+        return isWanted
+    }
+
+    private func willToggle(_ isHidden: Bool) {
+        guard !isHidden else { return }
+        room.open(.places)
+        // Before they slide in, so that nothing is pushed out of the window on the way.
+        guard !item.isCollapsed, total < room.both, let side = room.tooNarrow(for: [.places, .preview], need: room.both) else { return }
+        set(side, isShown: false)
+        onChange?()
+    }
+
+    private func didToggle() {
+        if scene.places.isSidebarHidden {
+            let back = room.close(.places)
+            back.forEach { set($0, isShown: true) }
+            if !back.isEmpty { onChange?() }
+        }
+        fit()
+    }
+
+    /// In the very narrowest window not even one fits, and a command that does nothing would look broken. So the window grows as far as it takes.
+    private func makeRoom(for side: RoomForSides.Side) {
+        guard let window = scene.view.window, !window.styleMask.contains(.fullScreen) else { return }
+        window.layoutIfNeeded()
+        if isTooNarrow, shown.count == 2, let other = room.tooNarrow(for: shown, need: taken) {
+            set(other, isShown: false)
+            window.layoutIfNeeded()
+        }
+        guard isTooNarrow, shown == [side] else { return }
+        var frame = window.frame
+        frame.size.width += (taken - total).rounded(.up)
+        if let screen = window.screen?.visibleFrame, frame.maxX > screen.maxX { frame.origin.x = max(screen.minX, screen.maxX - frame.width) }
+        window.setFrame(frame, display: true)
+    }
+}
