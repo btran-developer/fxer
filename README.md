@@ -5,7 +5,7 @@ A native macOS file manager for developers: the Finder that understands projects
 ![FXer in light mode](docs/screenshots/light.png)
 
 It browses, copies, moves, renames and creates. Every change can be undone, nothing is ever
-overwritten, and what gets replaced or removed goes to the Trash.
+overwritten, and what gets replaced or removed goes to the Trash. [Install it](#install).
 
 **It knows when you are in a project.** A slim bar shows what it is made with, the branch and what changed,
 and **Run** starts the project's own commands in your terminal, only when you pick one. Generated folders
@@ -57,7 +57,32 @@ add an `fxer` command for the terminal: `fxer`, `fxer src`, `fxer src/main.ts`. 
 [Everything FXer does](docs/features.md) is listed with its shortcut and limits.
 What a person still has to try by hand is in the [daily use checklist](docs/daily-use-checklist.md).
 
-## Build and run
+## Install
+
+Needs macOS 26 or later and a Mac with Apple silicon (M1 or newer). FXer is free.
+
+**With Homebrew**, in Terminal:
+
+```bash
+brew install --cask btran-developer/tap/fxer
+```
+
+That is all. It also takes off the mark that makes macOS stop apps Apple hasn't checked.
+
+**Without Homebrew:**
+
+1. Download the newest `.dmg` from [Releases](https://github.com/btran-developer/fxer/releases/latest), open it, and drag FXer onto Applications.
+2. Open FXer. macOS says it could not check it. Click **Done**, not Move to Trash.
+3. Open System Settings ▸ Privacy & Security, scroll down to Security, and click **Open Anyway** beside FXer.
+   The button is there for about an hour.
+4. Enter your password, and click **Open**.
+
+You do this once. macOS asks because Apple checks apps only for makers who pay a yearly fee, and FXer doesn't.
+
+**Updates** come by themselves: FXer looks once a week and puts a new version in when you quit. Settings can turn that off.
+FXer uses the internet for nothing else.
+
+## Build it yourself
 
 Needs macOS 26 and the Command Line Tools. Xcode is not required.
 
