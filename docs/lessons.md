@@ -143,6 +143,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
 - After a part of a split view came back, one `layoutIfNeeded` left the split view 7 points wider than the window, although all of it had room. `Sides` believed that and hid the sidebar and the preview both, in windows 876 to 882 wide.
   Jumping from one width to another never showed it, only going there in steps of 3 points. → **Do:** before hiding something for want of room, ask for the layout once more (`Sides.settle`), and try every width on the way, not only the ends. (after 0.12.0, `SelfTest.halfScreen`)
+- Behind a locked screen the sidebar's slide never ends. `Sides` waited for its end, so a window made narrow in the meantime kept content 38 points wider than itself, and the toolbar dropped the folder's name. Only the sky check, run on a locked Mac, showed it.
+  Breaking the slide off by setting `isCollapsed` back and forth left a broken sidebar. → **Do:** don't begin a movement where nobody can see it (`occlusionState`), instead of ending it early. (after 0.12.0, `PlacesSplit.toggleSidebar`)
+- Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)

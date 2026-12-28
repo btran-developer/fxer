@@ -188,7 +188,8 @@ final class PlacesSplit: GripSplitViewController {
     override func toggleSidebar(_ sender: Any?) {
         let isHidden = !(wanted ?? side.isCollapsed)
         onToggle?(isHidden)
-        guard Motion.isOn, view.window?.isVisible == true else { side.isCollapsed = isHidden; onSettle?(); return }
+        // Behind a locked screen a slide never ends, and until then `Sides` can't make room.
+        guard Motion.isOn, let window = view.window, window.isVisible, window.occlusionState.contains(.visible) else { side.isCollapsed = isHidden; onSettle?(); return }
         wanted = isHidden
         slides += 1
         NSAnimationContext.runAnimationGroup { _ in side.animator().isCollapsed = isHidden } completionHandler: { [weak self] in

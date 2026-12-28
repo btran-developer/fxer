@@ -36,7 +36,7 @@ final class Sides {
     /// The window has another size, or something in it needs more room than before.
     func fit() {
         // While the places slide, nothing has its width yet. They tell when they are there.
-        guard !isFitting, !scene.places.isSliding, let window = scene.view.window else { return }
+        guard !isFitting, !scene.places.isSliding, scene.view.window != nil else { return }
         isFitting = true
         defer { isFitting = false }
         settle()
@@ -103,7 +103,7 @@ final class Sides {
             let back = room.close(.places)
             back.forEach { set($0, isShown: true) }
             if !back.isEmpty { onChange?() }
-        }
+        } else { makeRoom(for: .places) }
         fit()
     }
 

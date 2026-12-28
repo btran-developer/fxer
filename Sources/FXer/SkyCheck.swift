@@ -27,6 +27,20 @@ enum SkyCheck {
         for _ in 0..<2 { browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil) }
         try? await Task.sleep(for: .seconds(1))
         await check("asked twice in a hurry, they stay") { places?.splitViewItems.first?.isCollapsed == false && browser.sidebar.view.convert(browser.sidebar.view.bounds, to: nil).minX == 0 && browser.sidebar.view.frame.width >= 184 }
+        // Tiled or dragged narrow right after that, when they may still slide.
+        if let window = browser.window {
+            let frame = window.frame
+            for isHidden in [true, false] {
+                browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
+                window.setFrame(NSRect(origin: frame.origin, size: NSSize(width: 580, height: 320)), display: true)
+                await check("made narrow while the places \(isHidden ? "go" : "come back"), everything fits and the name stays in the toolbar", { "\(browser.scene.places.view.frame.width) in \(window.frame.width)" }) {
+                    window.layoutIfNeeded()
+                    return window.frame.width == 580 && abs(browser.scene.places.view.frame.width - 580) < 0.5 && browser.scene.name.window === window && places?.splitViewItems.first?.isCollapsed == true
+                }
+                window.setFrame(frame, display: true)
+                await check("and wide again, the places are \(isHidden ? "gone" : "there")") { places?.splitViewItems.first?.isCollapsed == isHidden && abs(browser.scene.places.view.frame.width - frame.width) < 0.5 }
+            }
+        }
         let before = Settings.scenery, appearance = NSApp.appearance
         Settings.scenery = .full
         // All of them, as on a real Mac.

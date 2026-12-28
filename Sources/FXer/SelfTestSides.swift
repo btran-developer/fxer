@@ -86,6 +86,16 @@ extension SelfTest {
         await check("half a screen: opened in the narrowest window, the preview gets the room it needs, \(Int(window.frame.width)) wide") {
             shows(false, true, at: window.frame.width) && window.frame.width > 580 && window.frame.width <= 720
         }
+        browser.toggleSidePreview(nil)
+        browser.toggleSidebar(nil)
+        browser.toggleSidebar(nil)
+        widen(window, 580)
+        await check("(half a screen: narrow, and only the list)", quiet: true) { shows(false, false, at: 580) }
+        browser.toggleSidebar(nil)
+        await check("half a screen: opened in the narrowest window, the sidebar gets the room it needs, too, \(Int(window.frame.width)) wide") {
+            shows(true, false, at: window.frame.width) && window.frame.width > 580 && window.frame.width <= 640
+        }
+        browser.toggleSidePreview(nil)
         // A window that begins that narrow.
         let second = BrowserWindowController(path: base, style: .list)
         second.layOut(in: NSRect(x: window.frame.minX, y: window.frame.minY, width: 735, height: 640))
