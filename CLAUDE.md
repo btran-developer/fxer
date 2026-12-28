@@ -37,7 +37,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `!` before the colon marks what takes something away or changes a habit, such as another shortcut: `feat(review)!: open all changes with ⌘G`. The body says what people do instead.
 - `Backlog: 7` at the end names the item, if there is one. `[skip ci]` goes into the body, not the first line.
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
-- A release is `chore(release): 0.12.0`. A `feat` in it raises the middle number, and only `fix` and the like the last one.
+- A release is `chore(release): 0.12.0`. Its pull request stays a draft until nothing more is meant to change: GitHub's checks run once, when it stops being one, and they cost money. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
 ## Names of branches
 
@@ -56,7 +56,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
-  names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual`, `hidden` and `sky` for each pull request, on a Mac of its own with an older Swift.
+  names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual` and `hidden` once for each release, on a Mac of its own with an older Swift.
 - `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
 - `scripts/install.sh VERSION` installs that, only when its owner says so, and refuses while FXer is open. The app that was there stays as the one backup, `.build-release/previous-VERSION.app` in the main folder,
   and older backups and staged builds go to the Trash. Then tag the commit `vVERSION`. Never install by hand.
