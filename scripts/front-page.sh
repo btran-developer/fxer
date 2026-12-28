@@ -19,13 +19,25 @@ shoot() { # name, options
   rm "$out.log"
 }
 shoot list --folder "$P" --select src
+# "--palette" pretends that somebody has been in these. They are only there for it, or they would have blank icons, or be in the other pictures.
+mkdir -p "$TOP/projects/website/src" "$TOP/projects/design notes"
 for text in t ti tid tide; do shoot "palette-$text" --folder "$P" --palette "$text"; done
+rmdir "$TOP/projects/website/src" "$TOP/projects/website" "$TOP/projects/design notes"
 shoot code --folder "$P/src/lib" --side-preview --select tide.ts
 shoot changes --folder "$P" --changes --side-preview --select tide.ts
-shoot columns --folder "$P" --columns --side-preview --select README.md
+shoot columns --folder "$P/src/lib" --from "$TOP/projects" --columns --select tide.ts
 for text in t ts; do shoot "filter-$text" --folder "$P" --filter "$text" --subfolders; done
 shoot icons --folder "$P" --icons
-shoot storage --folder "$TOP/projects" --as-storage "?"
+# Somebody's whole home, a hundredth of its size.
+H="$TOP/sam"
+fill() { mkdir -p "$(dirname "$H/$1")"; dd if=/dev/zero of="$H/$1" bs=1m count="$2" 2> /dev/null; }
+fill Movies/harbour-at-dawn.mov 74; fill Movies/regatta.mov 38; fill Pictures/lighthouse.heic 21; fill Pictures/fog.jpg 9
+fill Documents/chart.pdf 17; fill Documents/logbook.pages 6; fill Downloads/buoys.zip 12; fill Downloads/tides.csv 5
+for name in lighthouse tide-table; do
+  fill "dev/$name/node_modules/preact/index.js" 29; fill "dev/$name/dist/main.js" 8; fill "dev/$name/src/main.ts" 7
+  echo '{ "name": "sample" }' > "$H/dev/$name/package.json"
+done
+shoot storage --folder "$H" --as-storage "?"
 shoot dark --folder "$P" --select src --dark
 for theme in dusk door; do shoot "$theme" --folder "$P" --select src --theme "$theme"; done
 shoot info --folder "$P" --info --select package.json

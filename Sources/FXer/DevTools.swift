@@ -215,6 +215,7 @@ enum DevTools {
             browser.list.filterBar.field.stringValue = text
             if arguments.contains("--subfolders") { browser.list.filterBar.subfolders.state = .on }
             browser.list.filterBar.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            browser.list.filterBar.field.currentEditor()?.moveToEndOfDocument(nil)
             try? await Task.sleep(for: .seconds(1.5))
         }
         if arguments.contains("--shortcuts") {
@@ -245,6 +246,8 @@ enum DevTools {
             browser.showPalette(nil)
             browser.palette.field.stringValue = text
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            // As after typing, and not all of it marked.
+            browser.palette.field.currentEditor()?.moveToEndOfDocument(nil)
             try? await Task.sleep(for: .seconds(1.5))
         }
         if let text = value("--say") { browser.list.pathBar.flash(text, isGood: true); try? await Task.sleep(for: .milliseconds(300)) }

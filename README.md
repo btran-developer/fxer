@@ -2,7 +2,7 @@
 
 A native macOS file manager for developers: the Finder that understands projects.
 
-![FXer in light mode](docs/screenshots/light.png)
+![A project in FXer, ⌘K, what changed, columns, storage and the three themes](docs/screenshots/film.webp)
 
 It browses, copies, moves, renames and creates. Every change can be undone, nothing is ever
 overwritten, and what gets replaced or removed goes to the Trash. [Install it](#install).
@@ -18,6 +18,10 @@ fold into one quiet row with their size. Small letters show what git thinks of e
 | **After the rain**, the usual one | The sky is clear | It rains | A storm |
 | **Before nightfall** | A comet crosses | Clouds and a loose thread | The comet breaks apart |
 | **Beyond the door** | The door is shut | The door stands ajar | The door is wide open, with a red glow |
+
+![Before nightfall, with changes](docs/screenshots/dusk.png)
+
+![Beyond the door, with changes](docs/screenshots/door.png)
 
 **⌘G shows what changed**, and Space or the preview beside the list (⇧⌘P) shows the difference.
 Space also shows code in colour, Markdown as a page and JSON laid out.
@@ -45,6 +49,8 @@ earlier columns fold into slim strips, so nothing scrolls sideways. ⌘2 is the 
 
 **⌘4 shows what takes up the space**, in a folder or on the whole disk: by kind, and the largest places. What your tools can make again is
 one click away from the Trash, and ⌘Z brings it back.
+
+![What takes up the space](docs/screenshots/storage.png)
 
 **⌘I is Get Info**: a small panel that follows what you select, with size, app, permissions and lock.
 
