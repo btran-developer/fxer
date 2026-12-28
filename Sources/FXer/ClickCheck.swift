@@ -238,7 +238,9 @@ extension SelfTest {
                     let hit = frame.hitTest(frame.convert(point, from: nil)), had = counter.count
                     // Another view is on top of it there.
                     if let hit, !hit.isDescendant(of: button), !button.isDescendant(of: hit) { covered += 1; return "-" }
-                    click(at: point, in: window)
+                    // The window's own edge or round corner: a click there begins to resize it, and now and then really does. Every later place would then be wrong.
+                    let isEdge = hit === frame || (window as? ResizingWindow)?.edges.edges(at: point).isEmpty == false
+                    if !isEdge { click(at: point, in: window) }
                     if counter.count == had + 1 { return "·" }
                     if hit !== button { if !beside.contains("\(Swift.type(of: hit!))") { beside.append("\(Swift.type(of: hit!))") }; covered += 1; return "-" }
                     dead += 1

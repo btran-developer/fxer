@@ -127,6 +127,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
 - A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
   → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
+- “39 of 45 places of a button belong to something else” came in four runs of fourteen, and never while the button's place was printed. The check had clicked the window's round corner, which AppKit resizes by, and now and then the window really grew by 60 points: every place measured before was then wrong.
+  → **Do:** never click where the window's frame itself is hit, and suspect the window's size before the control. (0.13.0, `SelfTest.everyButton`)
 - `SelfTest.click` saw to that only in the run without the screen. In the other one, windows that belong to a check alone aren't shown either, so six checks of the storage view failed on the screen and nowhere else.
   → **Do:** ask the window whether it is shown, not the run, and try new clicks with `asOnScreen`, too. (0.12.0, `StorageCheck`)
 - Mending that sent ⌘4, ⌘⌫ and ⌘Z to another window: ordering out a window that says it is in use hands the keyboard to the next one, and an early check had left a window open that showed the real home. Nothing was selected there, so nothing happened.
