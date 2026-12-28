@@ -71,7 +71,7 @@ final class FolderBars {
     /// How many match, beside the filter.
     func updateMatches(_ model: BrowserModel) {
         guard !filter.isHidden, model.isFiltering, model.phase == .ready else { return filter.show("", isBusy: false) }
-        let matches = model.items.count, count = matches.formatted()
+        let matches = model.changes == nil ? model.items.count : model.items.eachOnce.count, count = matches.formatted()
         guard let search = model.search else { return filter.show("\(count) of \(model.unfilteredCount.formatted())", isBusy: false) }
         var text = matches == 1 ? "1 match" : "\(count) matches"
         if search.isRunning { text = "Searching…" }

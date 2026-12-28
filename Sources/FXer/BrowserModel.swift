@@ -75,7 +75,7 @@ final class BrowserModel {
     /// The next row, once those that are about to leave the list have left.
     private var selectionAfterwards: (leaving: Set<String>, next: String)?
 
-    /// Rows there would be without a filter.
+    /// How many there would be without a filter. Among changes these are files, as in the footer.
     private(set) var unfilteredCount = 0
 
     private var allItems: [FileItem] = []
@@ -282,7 +282,7 @@ final class BrowserModel {
         if let changes {
             quiet = []
             hiddenCount = 0
-            unfilteredCount = changes.items.count
+            unfilteredCount = changes.items.eachOnce.count
             items = filter.isEmpty ? changes.items : changes.items.filter { filter.matches($0.name) }
             return
         }

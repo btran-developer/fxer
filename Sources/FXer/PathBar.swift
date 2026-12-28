@@ -14,7 +14,7 @@ final class PathBar: NSView {
     var showsSize = false { didSet { if showsSize != oldValue { size.isHidden = !showsSize; sizeEnd.isActive = false; plainEnd.isActive = false; (showsSize ? sizeEnd : plainEnd).isActive = true } } }
     private var plainEnd: NSLayoutConstraint!, sizeEnd: NSLayoutConstraint!
     private var messageTask: Task<Void, Never>?
-    private var countText = ""
+    private(set) var countText = ""
 
     init() {
         super.init(frame: .zero)

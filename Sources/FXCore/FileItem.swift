@@ -1,5 +1,13 @@
 import Foundation
 
+extension Sequence<FileItem> {
+    /// Each file once. Among what isn't committed, one that is staged and changed again since has two rows.
+    public var eachOnce: [FileItem] {
+        var seen: Set<String> = []
+        return filter { seen.insert($0.path).inserted }
+    }
+}
+
 /// One row in a folder. A plain value, so it can cross threads freely.
 public struct FileItem: Sendable, Hashable, Identifiable {
     public enum Link: Sendable, Hashable {
