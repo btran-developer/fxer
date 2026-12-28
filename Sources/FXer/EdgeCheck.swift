@@ -8,8 +8,16 @@ import FXCore
 /// not that macOS brings the pointer there. `--edges-on-screen` moves the real pointer, so nobody should be using the Mac.
 enum EdgeCheck {
     private static var failures = 0, count = 0
+    private static var isOnScreen = false
 
     private static func check(_ name: String, _ isRight: Bool) {
+        if isOnScreen {
+            SelfTest.stopInTheDark(after: count, failed: failures)
+            if !isRight, !NSApp.isActive {
+                print("STOPPED after \(count) checks, \(failures) failed: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "another app") came to the front. Run it again without using the Mac.")
+                exit(2)
+            }
+        }
         count += 1
         if !isRight { failures += 1 }
         print("\(isRight ? "ok  " : "FAIL") \(name)")
@@ -759,6 +767,8 @@ enum EdgeCheck {
     /// Needs a Mac that nobody is using. Without the permission to post events, which this never asks for, it moves the pointer
     /// itself and tells the window where it came in, but not that it left. Drags are then handed to the window as well.
     static func onScreen(_ folder: String) async -> Never {
+        isOnScreen = true
+        SelfTest.stopInTheDark(after: 0, failed: 0)
         let browser = AppDelegate.shared.openWindow(at: folder)
         guard let window = browser.window as? BrowserWindow, let main = NSScreen.screens.first else { exit(1) }
         NSApp.activate()

@@ -253,7 +253,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The pictures of work done after 0.8.0 were compared with 0.7.3, because the version number is only raised at the next release. Nine differences that were
   nothing new could have hidden a real one. → **Do:** ask git which release came before, not `Info.plist`. (`pictures.sh`)
 - The display went to sleep in the middle of the check with the real pointer, and 85 of 395 failed: a pointer that a check moves doesn't count as somebody at the Mac.
-  → **Do:** run what needs the screen under `caffeinate -d`. When many failures begin at one moment, look into `pmset -g log` first. (`check.sh`, `ui-test.sh`)
+  → **Do:** run what needs the screen under `caffeinate -d`, and end with STOPPED when nobody could see a window. When many failures begin at one moment, look into `pmset -g log` first. (`check.sh`, `SelfTest.darkness`)
 - A new check passed in a hidden window and failed on the screen: only there the sidebar slides, and a click during the slide turned it around. → **Do:** wait for `isSliding` to end. (`SelfTestSides`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.

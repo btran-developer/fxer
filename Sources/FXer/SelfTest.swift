@@ -12,10 +12,9 @@ enum SelfTest {
 
     private static func runHidden(_ root: String) async -> Bool {
         // Nothing slides while the Mac is locked or its display is off, and whoever waits for the end of a slide waits for ever.
-        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
-        if session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0 {
+        if let why = darkness {
             Motion.isStill = true
-            print("      the Mac is locked or its display is off, so this run is without movement")
+            print("      \(why), so this run is without movement")
         }
         isHidden = true
         NSApp.setActivationPolicy(.prohibited)
@@ -1506,10 +1505,24 @@ enum SelfTest {
         ((isHidden ? hiddenWindow : NSApp.keyWindow)?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
     }
 
+    /// Why nobody could see a window now, as macOS says it. `FXER_PRETEND_DARK` is for trying what follows from it.
+    static var darkness: String? {
+        if CGDisplayIsAsleep(CGMainDisplayID()) != 0 || ProcessInfo.processInfo.environment["FXER_PRETEND_DARK"] != nil { return "the display is asleep" }
+        return (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true ? "the Mac is locked" : nil
+    }
+
+    /// Nothing is in front then, and every later check on the screen would fail for no fault of FXer's.
+    static func stopInTheDark(after checks: Int, failed: Int) {
+        guard let why = darkness else { return }
+        print("STOPPED after \(checks) checks, \(failed) failed: \(why). Run it again with the Mac awake and unlocked.")
+        exit(2)
+    }
+
     /// Key events sent while another app is in front go nowhere, and every later check would then fail for no fault of
     /// FXer's. So wait for the keyboard, ask for it once, and if someone else keeps it, end the run and say why.
     static func keyboard() async {
         if isHidden { return }
+        stopInTheDark(after: checks, failed: failures)
         func isOurs() -> Bool { NSApp.isActive && NSApp.keyWindow != nil }
         guard !isOurs() else { return }
         let begin = ContinuousClock.now
