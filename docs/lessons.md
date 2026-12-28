@@ -11,20 +11,20 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **Fix the class of a bug, not the reported place.** 0.7.1 cured the stuck pointer at the window's edges only; the same cause was live at the sidebar,
   the columns, the headings and text, and the person found it the same day. → **Do:** name the cause, search for everything else it reaches,
-  and test each of those before saying "fixed". (780afcd, 3803798, 12d87de)
+  and test each of those before saying "fixed". (6c1c8c2, 1a99717, 85564a0)
 - **A passing test proves only what it asks.** 0.7.0 and 0.7.1 passed every check that was run, and the person saw a fault in each the same day. → **Do:** make the new check fail
-  on the old code first, and say in the report what was not tested, by name. (cb15630, 7ed5692)
+  on the old code first, and say in the report what was not tested, by name. (9ce13de, 7cbe4fe)
 - **A run with a missing section looks like a pass.** One part of the self-test left without a word after the window was built differently.
-  → **Do:** fail when something needed is not found, and compare the number of checks with the last run. (f13a391)
+  → **Do:** fail when something needed is not found, and compare the number of checks with the last run. (b4fe3d1)
 - **Checks that aren't in the release list don't get run.** 0.7.0 went out with a window that couldn't get narrow, because `--edges` was not run.
-  → **Do:** run `scripts/check.sh`, which has them all, and build with `scripts/release.sh`, which refuses without it. Add a new check there. (7ed5692)
+  → **Do:** run `scripts/check.sh`, which has them all, and build with `scripts/release.sh`, which refuses without it. Add a new check there. (7cbe4fe)
 - **An on-screen test that fails sometimes is a real fault until shown otherwise.** A lost arrow key showed in 1 run of 4, a wrong ⌘K match in 1 of 2;
-  both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (00bf1f9, 3b2bed9)
+  both could have hit the wrong file. → **Do:** find the timing behind it. Never rerun until green. (90a166d, f30d4f7)
 - **A test that writes into the folder it was given is another test the second time.** `--edges` failed 24 checks in a new empty folder and none on the
   next run, which looked like timing: the first run had left a file there. The faults were real, over the words shown in an empty folder.
   → **Do:** put what a test needs in a place of its own, and try full, empty and missing folders by name in every run. (0.7.3, `EdgeCheck.hidden`)
 - **Read what a passing test prints.** The hidden test said that the manual's grip was 5.5 points wide where 9 were meant, and passed; only the
-  on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (12d87de)
+  on-screen test noticed. → **Do:** compare the printed numbers with what you intended, and assert them. (85564a0)
 - **Look at the whole picture, not only at what you took it for.** The sidebar button was grey in the README's pictures and in every release, and
   nobody saw it, because the tests pressed the keys. → **Do:** test each control by a click on itself, and ask of every grey one why. (0.7.3, `ToolbarCheck`)
   The next look found "Toggle Sidebar: Not available now" in a picture of ⌘K: a command that only a part of the window knows is lost when nothing has the keyboard.
@@ -45,24 +45,24 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 ## The pointer (cursors)
 
 - `NSCursor.current` is what the app asked for, not what is on the screen. The two can differ after a drag. → **Do:** judge by `NSCursor.currentSystem`,
-  which needs the real screen; hidden tests can't show this. (cb15630, 33389e4)
+  which needs the real screen; hidden tests can't show this. (9ce13de, 12b9f93)
 - A tracking area with `.cursorUpdate` over the whole window receives the message that would have restored the arrow, so every leftover pointer
-  stays. → **Do:** whoever owns such an area must restore the arrow for all pointers, not only its own. (12d87de, `EdgeResizer.clearLeftover`)
+  stays. → **Do:** whoever owns such an area must restore the arrow for all pointers, not only its own. (85564a0, `EdgeResizer.clearLeftover`)
 - `invalidateCursorRects` can bring the resize arrows back. `resetCursorRects` cures them when they are stuck, and brings them back at the upper
-  corners when they aren't. → **Do:** call it only after `currentSystem` says they are still there. (cb15630, a2336b7)
+  corners when they aren't. → **Do:** call it only after `currentSystem` says they are still there. (9ce13de, 41c48a7)
 - `mouseExited` doesn't always come: not when the pointer jumps, nor when another window or app comes in front. → **Do:** look again for as long as a
-  special pointer shows. (780afcd)
+  special pointer shows. (6c1c8c2)
 - The area that shows a pointer and the area that takes the click drift apart when two pieces of code decide. → **Do:** decide both by `hitTest`.
-  (3803798, `Dividing`)
+  (1a99717, `Dividing`)
 - A made-up `mouseMoved` event given to a text view's `cursorUpdate(with:)` throws. Inside a Swift task the crash comes only later, when a window
-  closes, and points elsewhere. → **Do:** make it with `NSEvent.enterExitEvent(with: .cursorUpdate, …)`. (3803798)
+  closes, and points elsewhere. → **Do:** make it with `NSEvent.enterExitEvent(with: .cursorUpdate, …)`. (1a99717)
 - A text view has a tracking area of its own over all that shows of it, and sets the text pointer over a neighbour's grip after everybody else.
   → **Do:** begin its scroll view beside the grip (`ClearingTextView`), instead of setting the arrows once more. In a hidden window it ignores
   `mouseMoved`: call `updateTrackingAreas()`, then its `cursorUpdate` after your own handler. (0.7.2, `EdgeCheck.dividers`)
 
 ## Windows, split views and layout (AppKit)
 
-- A bar that can't get narrower keeps the whole window wide, even while hidden. → **Do:** let its parts give way, and run `--edges`. (7ed5692)
+- A bar that can't get narrower keeps the whole window wide, even while hidden. → **Do:** let its parts give way, and run `--edges`. (7cbe4fe)
 - Beside AppKit's own kind of sidebar a divider's drawn line has a place but no width, and `isEmpty` is then true. → **Do:** go by its place, and
   test how wide the grip really is. (0.7.2, `GripSplitView`)
 - `textContainerInset` is one number for both sides, and AppKit rounds the origin it makes of it: half points move the text. (`ClearingTextView`)
@@ -70,19 +70,19 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Setting one `column.width` in code after a drag can make a table wider than its view, because AppKit already gave the space to the last column.
   → **Do:** put all widths back. (0.7.2, `EdgeCheck`)
 - `NSSplitViewController` denies `toggleSidebar` unless the sidebar is AppKit's own kind, so menu and keys go dead without an error.
-  → **Do:** override `responds(to:)` and the validation, as `PlacesSplit` does. (ff827d0) That doesn't reach the toolbar: AppKit's `.toggleSidebar`
+  → **Do:** override `responds(to:)` and the validation, as `PlacesSplit` does. (637659d) That doesn't reach the toolbar: AppKit's `.toggleSidebar`
   item only looks for a sidebar of AppKit's kind and asks nobody. → **Do:** an item of our own, whose target is the window. (0.7.3, `sidebarTool`)
 - SwiftUI's `onChange` runs after `body`. Whatever `body` reads from `Settings` is then still the old choice, and nothing draws it again: the
   Scenery sentence was always one choice behind. → **Do:** let `body` read only its own state, and test by using the control. (0.7.3, `SceneryPicker`)
-- Hiding a view that has the keyboard hands it to the neighbour, which here opened the neighbour's folder. → **Do:** move the keyboard first. (cbdd5fa)
+- Hiding a view that has the keyboard hands it to the neighbour, which here opened the neighbour's folder. → **Do:** move the keyboard first. (2f2e618)
 - AppKit's Tab order runs through its own passing views; when one goes, the rest can't be reached. → **Do:** see `recalculateKeyViewLoop` in
-  `BrowserWindow`. (de9d01d)
+  `BrowserWindow`. (738cd2e)
 - A collection view can't be its own delegate: AppKit hands the question back to it for ever. (`IconGrid.swift`)
 - `NSTrackingSeparatorToolbarItem` draws a line on the sky as soon as there are tabs, and in full screen; `titlebarSeparatorStyle` doesn't reach it. It stood in our own pictures of tabs and of
   full screen since 0.5, and a person had to say so. → **Do:** use `PlacesGap`. (0.10.0, `ToolbarCheck.besideTheSidebar`)
 - A toolbar measures a view of ours only when it hears of a new size outside of layout, and never makes an item narrower than a button. → **Do:** invalidate from the run loop, and hide the item where
   it should be gone. (`PlacesGap`)
-- In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (60308eb, de9d01d) We knew that and left it plain, and a person asked where
+- In full screen the toolbar is a window of its own, on a plain background: colours that work on the sky can fail there. (3e5a931, 738cd2e) We knew that and left it plain, and a person asked where
   the sky had gone. → **Do:** find that window by a view of ours in it (`FullScreenSky`), and never by its class.
   Its content grows when a tab is opened there, and doesn't resize what is in it: the row of tabs was black, but only for tabs that came later. → **Do:** follow its frame yourself, and let a stand-in be as unhelpful as the real one.
   In 0.10.0 the title bar was made plain on the way there and see-through again on arrival. That was a blink, and a tab opened there kept AppKit's plain layer above our sky, although the window said it was see-through. Our check
@@ -167,14 +167,14 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 ## Keyboard and timing
 
 - Keys arrive faster than the disk answers. A key that acts on "what is selected" may then act one folder higher, and ⌘⌫ trashes the wrong thing.
-  → **Do:** queue the step until the rows are there, and select nothing in between. Test with queued keys and a slow reader. (00bf1f9, 3de0673)
+  → **Do:** queue the step until the rows are there, and select nothing in between. Test with queued keys and a slow reader. (90a166d, f3e492e)
 - In a search with late results, Return may open a row that only just took the place of another. → **Do:** tie Return to what was shown when it was
-  pressed. (c48072b, a466123)
+  pressed. (ead9bfa, 6291545)
 - After a discard nothing was selected, once, on a slow Mac: the folder was read after the list of changes, and looked for a name where rows have other keys.
   It had been so since 0.7.0. → **Do:** when two loads end in the same list, try both orders. (`BrowserModel.wantedSelection`)
-- Letters strewn over a long path beat a real name. → **Do:** rank by the name itself, and test with long temporary paths. (3b2bed9)
+- Letters strewn over a long path beat a real name. → **Do:** rank by the name itself, and test with long temporary paths. (f30d4f7)
 - macOS keeps ⌘? for the Help menu and takes it from any menu item that has it, silently. → **Do:** press new shortcuts through the queue
-  (`queued: true`) in the self-test. (ee3e610)
+  (`queued: true`) in the self-test. (e576fe9)
 - `--edges` failed one of 1639 checks in 1 of 8 runs, just as a display woke up: 0.12 s was too short a wait for a look every 0.04 s. Not proven to be that.
   → **Do:** wait longer for what must happen and print how late it was. A `late` line in many runs is a fault to look for, not noise. (`EdgeCheck`)
 - Ten checks of `--edges` failed because one drag back had missed: it pressed on the toolbar's gap before that had followed the sidebar, and every width after it was 40 points off.
@@ -187,10 +187,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 ## Files
 
-- A name that only changes its case is the same file for the disk, a different one for a string comparison. (f868f84)
+- A name that only changes its case is the same file for the disk, a different one for a string comparison. (da9cb0d)
 - A file can keep changing while it is copied, and a folder can take a file's place. → **Do:** compare fingerprints before and after, and report
-  what couldn't be done. (f868f84, 832167b)
-- An unreadable or half-read list must never pass for an empty one: something is then "deleted" or overwritten. (f868f84, `Disk`)
+  what couldn't be done. (da9cb0d, e14e3f2)
+- An unreadable or half-read list must never pass for an empty one: something is then "deleted" or overwritten. (da9cb0d, `Disk`)
 - Just reading a file that is only in iCloud downloads it. → **Do:** check `SF_DATALESS` and set the thread's I/O policy, as `Disk` and `SmallFile` do.
 - Looking into Documents, Desktop or Downloads makes macOS ask for permission. → **Do:** leave them out where nobody asked, as `TreeWalker` does.
 - Swift joins an accent with the character before it, also a slash or a space. → **Do:** cut paths and git's output by bytes. (`PathTools`, `GitStatus`)
@@ -200,14 +200,14 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 ## Shell scripts and other programs
 
-- In POSIX `sh`, a failed redirection on `exec` ends the script at once, without a word. → **Do:** use `command exec` and check the result. (9fcafc1)
+- In POSIX `sh`, a failed redirection on `exec` ends the script at once, without a word. → **Do:** use `command exec` and check the result. (2380927)
 - An app started from the Dock knows only macOS's own PATH. → **Do:** ask through `LoginPath`.
 - `tar` gets names with accents wrong without a UTF-8 `LC_ALL`. (`ToolRun`)
 - The rehearsal of updates offered a stranger's update to a second made-up app, which never looked: it had the preferences of the first one, and Sparkle notes there when it last looked, for a week. Only the line "it never looked, so this proves nothing" kept that from passing as a refusal.
   → **Do:** clear the made-up preferences in between, and let every check of a refusal first prove that there was something to refuse. (`rehearse.sh`)
 - `git log … | grep -q` in a script with `pipefail` says "not found" for something it found: `grep -q` stops at the first match, and git, still writing, fails. A version with something new now and then got the number of a mere fix, and the test of it failed in 1 run of 4.
   → **Do:** `| grep … > /dev/null`, which reads to the end, and give the test more text than a pipe holds, so that it fails every time. (`ship.sh`, `version.sh`, `ship-test.sh`)
-- A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (9fcafc1)
+- A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (2380927)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 - `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
 
@@ -215,7 +215,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - Compiling needs macOS: Linux containers have no Swift for this, so a change made there is unbuilt until a Mac has built it. Say so.
 - Merging two green branches can give code that doesn't build, or lose half of a change in the window's code. → **Do:** build and run every check on
-  the merge itself. (1b7393e, f13a391)
+  the merge itself. (50b8977, b4fe3d1)
 - `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
   its own. (`AgentSkillTests`)
 - `cancellingMidwayLeavesNothing` failed once on GitHub's Mac: the task that should cancel got its turn only after 300 MB were moved, because other tests filled the pool. → **Do:** let a test that must act in the middle of something do it from a `Thread` of its own.
@@ -231,9 +231,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The bar of changes looked right in every picture, and turned its buttons into empty pills once there were comments and kept changes as well. `--edges` had shown that very bar, but measured only the window.
   → **Do:** look at a bar with all there can be, in the narrowest window, and measure its buttons. (`SelfTestNewer.trackedAgent`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
-- `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
+- `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (e21479a)
 - Show Changes selects its first row, so the footer says “1 of 2 selected” and not “2 items”. A check written without a Mac expected the second, and the app was right. → **Do:** before mending the app, print what it said, and bring about what a check relies on. (`SelfTest.footer`)
-- `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
+- `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (e14e3f2)
 - AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start
   them from `RunLoop.main.perform`. (`EdgeCheck.swift`)
 - A window that was never shown has no number, ignores `sendEvent` and has no real pointer. → **Do:** hand events to the view or `EdgeResizer`
