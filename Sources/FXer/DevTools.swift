@@ -215,6 +215,7 @@ enum DevTools {
             browser.list.filterBar.field.stringValue = text
             if arguments.contains("--subfolders") { browser.list.filterBar.subfolders.state = .on }
             browser.list.filterBar.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            browser.list.filterBar.field.currentEditor()?.moveToEndOfDocument(nil)
             try? await Task.sleep(for: .seconds(1.5))
         }
         if arguments.contains("--shortcuts") {
@@ -245,6 +246,8 @@ enum DevTools {
             browser.showPalette(nil)
             browser.palette.field.stringValue = text
             browser.palette.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            // As after typing, and not all of it marked.
+            browser.palette.field.currentEditor()?.moveToEndOfDocument(nil)
             try? await Task.sleep(for: .seconds(1.5))
         }
         if let text = value("--say") { browser.list.pathBar.flash(text, isGood: true); try? await Task.sleep(for: .milliseconds(300)) }
@@ -550,7 +553,10 @@ enum DevTools {
             (matches(view) ? [view] : []) + view.subviews.flatMap { all($0, matches) }
         }
         func place(_ view: NSView) {
-            draw(view).draw(in: view.convert(view.bounds, to: frame), from: .zero, operation: .sourceOver,
+            var area = view.convert(view.bounds, to: frame)
+            // The picture counts from below, also where the view counts from above, as Get Info does.
+            if frame.isFlipped { area.origin.y = frame.bounds.height - area.maxY }
+            draw(view).draw(in: area, from: .zero, operation: .sourceOver,
                             fraction: 1, respectFlipped: true, hints: nil)
         }
         // A clear title bar has the window's colour, which is missing here.

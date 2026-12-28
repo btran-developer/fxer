@@ -37,6 +37,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `!` before the colon marks what takes something away or changes a habit, such as another shortcut: `feat(review)!: open all changes with ⌘G`. The body says what people do instead.
 - `Backlog: 7` at the end names the item, if there is one. `[skip ci]` goes into the body, not the first line.
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
+- A pull request that changes what somebody sees shows a picture of before and one of after, taken of the same thing: `scripts/pictures.sh` makes such pairs, `scripts/snapshot.sh` single ones.
 - A release is `chore(release): 0.12.0`. Its pull request stays a draft until nothing more is meant to change: GitHub's checks run once, when it stops being one, and they cost money. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
 ## Names of branches
