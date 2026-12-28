@@ -131,7 +131,12 @@ extension SelfTest {
                 scroll?.contentView.scroll(to: NSPoint(x: 0, y: y))
                 scroll.map { $0.reflectScrolledClipView($0.contentView) }
             }
-            func isShown(_ view: NSView?) -> Bool { view.map { $0.visibleRect.height >= $0.bounds.height && room.contains(window.convertToScreen($0.convert($0.bounds, to: nil))) } ?? false }
+            // By height only: the window opens on whichever display is in use, and that can lie left or right of the pretended screen.
+            func isShown(_ view: NSView?) -> Bool {
+                guard let view else { return false }
+                let place = window.convertToScreen(view.convert(view.bounds, to: nil))
+                return view.visibleRect.height >= view.bounds.height && place.minY >= room.minY && place.maxY <= room.maxY
+            }
             let box = all(content).compactMap { $0 as? NSButton }.last, first = all(content).first { $0 is ThemeButton }
             await check("settings: the last one is further down") { box != nil && !isShown(box) }
             scrollTo(page - shown)
