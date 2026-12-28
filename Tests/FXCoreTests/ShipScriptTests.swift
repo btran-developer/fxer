@@ -13,6 +13,6 @@ import Testing
         try process.run()
         let said = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        #expect(process.terminationStatus == 0 && said.contains("20 checks, 0 failed"), "\(said)")
+        #expect(process.terminationStatus == 0 && said.contains("21 checks, 0 failed"), "\(said)")
     }
 }

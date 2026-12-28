@@ -89,14 +89,15 @@ FAKE_LEAK=1 ship; ok "the name of the home folder in the app stops it" '[[ $stat
 FAKE_BAD=1 ship; ok "a draft that came back changed can't be published" '[[ $status -ne 0 && ! -f .build-ship/ready ]]'
 ship; ok "then it makes a draft, over the one that is there, and raises nothing twice" '[[ $status -eq 0 && -d "$HUB/draft" && "$(version)" == 0.1.1 ]]'
 ok "and stops, because nobody said yes" '[[ ! -d "$HUB/public" && "$(there main)" == "$first" ]] && ! there v0.1.1 && says "Nothing is published"'
-ok "what people read is in words, without the type" 'says "**Mended**" && says "- Keep the row"'
+ok "what people read is in words, without the type" 'says "**Mended**" && says "- List: keep the row"'
 ship --publish; ok "published: main, the tag, the download and Homebrew" '[[ $status -eq 0 && "$(there main)" == "$(git rev-parse HEAD)" && "$(there v0.1.1)" == "$(git rev-parse HEAD)" && -d "$HUB/public" ]] && git -C "$HUB/tap.git" show main:Casks/made.rb | grep "version \"0.1.1\"" > /dev/null'
 ok "the entry has the sum of the download" 'git -C "$HUB/tap.git" show main:Casks/made.rb | grep "$(cut -d" " -f1 "$HUB/public/Made.dmg.sha256")" > /dev/null'
 ship --publish; ok "not twice" '[[ $status -ne 0 ]]'
-commit "fix: one"; commit "feat(view): show more"; commit "docs: a page"
+commit "fix: one"; commit "feat(view): show more"; commit "docs: a page"; commit "fix(release): sweep up"
 # More than fits into a pipe, after the word that decides: whoever stops reading there makes git fail.
 commit "docs: $(printf 'x%.0s' {1..200000})"
-ship; ok "something new raises the middle number" '[[ $status -eq 0 && "$(version)" == 0.2.0 ]] && says "- Show more" && ! says "a page"'
+ship; ok "something new raises the middle number" '[[ $status -eq 0 && "$(version)" == 0.2.0 ]] && says "- View: show more" && says "- One" && ! says "a page"'
+ok "and nobody reads what was done to the release itself" '! says "weep up"'
 commit "fix: late"
 ship --publish; ok "a commit after the draft stops it" '[[ $status -ne 0 ]] && says "after the draft" && ! there v0.2.0'
 ship; echo x >> .build-ship/0.2.0/files/Made.dmg
