@@ -5,5 +5,5 @@ manual 68
 hidden 583
 edges 1780
 sky 189
-screen 780
 pictures 62
+screen 820
