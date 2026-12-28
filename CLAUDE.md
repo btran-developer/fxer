@@ -39,6 +39,19 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
 - A release is `chore(release): 0.12.0`. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
+## Names of branches
+
+    feat/storage-view    fix/toolbar-divider    docs/manual-easy-to-scan    chore/release-0.12.0
+
+- `type/short-name`: a type from the list above, a slash, and two to four words that say what the branch is about, in small letters with hyphens. No thread id, no person's or agent's name.
+- One branch for each piece of work, made with `scripts/version.sh new fix/toolbar-divider`. Its folder is `fix-toolbar-divider`. Branches from before this rule keep their names.
+- **From a session on the Mac:** it works on the properly named branch too, and pushes that. Some of these sessions may push only to a `claude/project-thread-…` branch of their own. Then that one is only a way to GitHub:
+  the session says which commit it pushed, and the cloud thread that sent it brings the commit to the real branch at once, with
+  `git fetch origin claude/project-thread-ID && git push origin FETCH_HEAD:refs/heads/fix/toolbar-divider`.
+  Git refuses that if the real branch has something else by now: then merge, and never force it. A pull request always comes from the real branch.
+- **After merging** the branch goes, and so does a temporary one once `git merge-base --is-ancestor` says that all of it is in main. Claude Code's own proxy keeps cloud threads from deleting branches (403), so don't try another way:
+  name what can go in the last report, and the repository's owner deletes it on GitHub's page of branches. `scripts/version.sh done` puts only the folder on the Mac away.
+
 ## Commands
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
