@@ -102,6 +102,8 @@ private struct SettingsView: View {
             KeptList()
             Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
             RecentFolders()
+            Rectangle().fill(Theme.paint(Theme.line)).frame(height: 1)
+            UpdateToggle()
         }
         .padding(24)
         .frame(width: 500)
@@ -111,21 +113,17 @@ private struct SettingsView: View {
 }
 
 enum SettingsWindow {
-    private(set) static var window: NSWindow?
+    private(set) static var window: FittedWindow?
+
+    static func make() -> FittedWindow {
+        let made = FittedWindow(showing: SettingsView())
+        made.title = "Settings"
+        return made
+    }
 
     static func show() {
         // Made anew each time, to show the apps installed now.
-        if window?.isVisible != true {
-            let made = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-            made.title = "Settings"
-            made.styleMask = [.titled, .closable]
-            made.titlebarAppearsTransparent = true
-            made.backgroundColor = Theme.page
-            made.isReleasedWhenClosed = false
-            made.tabbingMode = .disallowed
-            made.center()
-            window = made
-        }
+        if window?.isVisible != true { window = make() } else { window?.fit() }
         window?.makeKeyAndOrderFront(nil)
     }
 }

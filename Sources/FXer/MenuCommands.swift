@@ -30,6 +30,7 @@ enum MenuCommands {
             _ = browser.validateMenuItem(item) // Brings the title up to date: “Undo Move of 3 items”.
             return browser.obstacle(to: action)
         }
+        if let app = target as? AppDelegate, let reason = app.obstacle(to: action) { return reason }
         let isValid = (target as? NSMenuItemValidation)?.validateMenuItem(item)
             ?? (target as? NSUserInterfaceValidations)?.validateUserInterfaceItem(item) ?? true
         return isValid ? nil : "Not available now"

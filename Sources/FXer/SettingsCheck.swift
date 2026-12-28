@@ -63,6 +63,108 @@ extension SelfTest {
         await scenery()
         await choices(browser)
         await recentFolders()
+        await updates()
+        await shortScreen()
+        await shortcutsOnAShortScreen()
+    }
+
+    /// Nothing in this list takes the keyboard, so the keys have to scroll it.
+    private static func shortcutsOnAShortScreen() async {
+        let real = FittedWindow.room
+        defer { FittedWindow.room = real }
+        var whole: CGFloat = 0
+        for height in [CGFloat(2000), 700] {
+            let room = NSRect(x: 0, y: 60, width: 1400, height: height)
+            FittedWindow.room = { _ in room }
+            let window = ShortcutsWindow.make(ShortcutsView.current())
+            await pause()
+            let clip = window.scroll.contentView, page = window.scroll.documentView?.frame.height ?? 0, end = page - clip.bounds.height
+            if height == 2000 {
+                whole = page
+                await check("shortcuts: with room for them, all \(page) points show, and nothing scrolls") { page > 700 && end == 0 && window.frame.height < height }
+                window.close()
+                continue
+            }
+            await check("shortcuts: on a short screen the window is \(window.frame.height) points high, of \(height), and its title bar can be reached") {
+                window.frame.height <= height && window.frame.maxY <= room.maxY && window.frame.minY >= room.minY && page == whole && end > 0
+            }
+            func type(_ key: NSEvent.SpecialKey, _ flags: NSEvent.ModifierFlags = []) {
+                let text = String(key.unicodeScalar)
+                if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: 0) { window.sendEvent(event) }
+            }
+            var places: [CGFloat] = []
+            for key in [NSEvent.SpecialKey.downArrow, .upArrow, .pageDown, .end, .home] {
+                type(key, .function)
+                places.append(clip.bounds.minY)
+            }
+            await check("shortcuts: the keys scroll to the last line and back: \(places), of \(end)") { places.count == 5 && places[0] > 0 && places[1] == 0 && places[2] > places[0] && places[3] == end && places[4] == 0 }
+            window.close()
+        }
+    }
+
+    /// The window as it is, with room for all of it and then with less.
+    private static func shortScreen() async {
+        let real = FittedWindow.room
+        defer { (FittedWindow.room, Updates.pretended) = (real, nil) }
+        Updates.pretended = false
+        var whole: CGFloat = 0
+        for height in [CGFloat(2000), 700] {
+            let room = NSRect(x: 0, y: 60, width: 1400, height: height)
+            FittedWindow.room = { _ in room }
+            let window = SettingsWindow.make()
+            await pause()
+            guard let content = window.contentView else { continue }
+            func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+            let scroll = all(content).compactMap { $0 as? NSScrollView }.first
+            let page = scroll?.documentView?.frame.height ?? content.frame.height, shown = scroll?.contentView.bounds.height ?? content.frame.height
+            if height == 2000 {
+                whole = page
+                await check("settings: with room for them, all \(page) points show, and nothing scrolls") { page > 700 && shown == page && window.frame.height < height }
+                window.close()
+                continue
+            }
+            await check("settings: on a short screen the window is \(window.frame.height) points high, of \(height), and its title bar can be reached") {
+                window.frame.height <= height && window.frame.maxY <= room.maxY && window.frame.minY >= room.minY
+            }
+            await check("settings: and what is in it is as high as before: \(page)") { page == whole }
+            func scrollTo(_ y: CGFloat) {
+                scroll?.contentView.scroll(to: NSPoint(x: 0, y: y))
+                scroll.map { $0.reflectScrolledClipView($0.contentView) }
+            }
+            func isShown(_ view: NSView?) -> Bool { view.map { $0.visibleRect.height >= $0.bounds.height && room.contains(window.convertToScreen($0.convert($0.bounds, to: nil))) } ?? false }
+            let box = all(content).compactMap { $0 as? NSButton }.last, first = all(content).first { $0 is ThemeButton }
+            await check("settings: the last one is further down") { box != nil && !isShown(box) }
+            scrollTo(page - shown)
+            await check("settings: and can be scrolled to") { isShown(box) && !isShown(first) }
+            click(box)
+            await check("settings: a click there switches it on") { Updates.pretended == true }
+            // Whatever takes the keyboard, from the far end of the page each time. Tab itself does nothing in a window that isn't in use, also in a plain one.
+            let users = all(content).filter { $0.acceptsFirstResponder && $0.bounds.height < shown }
+            var unseen: [String] = []
+            for user in users {
+                let y = scroll.map { user.convert(user.bounds, to: $0.documentView).midY } ?? 0
+                window.makeFirstResponder(nil)
+                scrollTo(y < page / 2 ? page - shown : 0)
+                window.makeFirstResponder(user)
+                if !isShown(user) { unseen.append("\(Swift.type(of: user)) at \(Int(y))") }
+            }
+            await check("settings: where the keyboard goes, the page follows, to each of \(users.count); not to \(unseen)") { users.count > 6 && unseen.isEmpty }
+            // SwiftUI's own buttons and boxes take it only when the Mac lets Tab stop at everything. Then this is asked for them, too.
+            scrollTo(0)
+            if let box { window.reveal(box) }
+            await check("settings: and to the last one") { isShown(box) }
+            window.close()
+        }
+    }
+
+    /// In a copy that was built here. What a shared one does is tried by scripts/rehearse.sh.
+    private static func updates() async {
+        let page = Page(UpdateToggle())
+        await pause()
+        let words = page.said()
+        await check("updates: Settings says why a copy built here has none: \(words)") { words.contains("Keep FXer up to date") && words.contains("doesn't update itself") }
+        let command = MenuCommands.all().first { $0.item.action == #selector(AppDelegate.checkForUpdates) }
+        await check("updates: and so does the command: \(command?.obstacle ?? "nothing")") { command?.obstacle?.contains("built on a Mac") == true }
     }
 
     /// By a click on each picture, and from the menu while Settings is open.

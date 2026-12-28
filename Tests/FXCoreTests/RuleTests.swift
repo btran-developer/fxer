@@ -77,6 +77,8 @@ import Testing
 
     @Test func nothingUsesTheNetwork() throws {
         #expect(try Self.breaches(#"URLSession|NWConnection|import Network\b|CFSocket"#, in: shipped) == [])
+        // The one exception, which somebody can switch off: the weekly look for a new version.
+        #expect(try Self.breaches(#"\bimport Sparkle\b|\bSPU\w+"#, in: shipped, allowed: ["Updates"]) == [])
     }
 
     @Test func settingsHaveOnePlace() throws {
