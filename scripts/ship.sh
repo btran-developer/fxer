@@ -35,7 +35,11 @@ fi
 # --- What changed, by the types of the commits. The person's own words count: what only developers notice is left out.
 since() { git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true; }
 subjects() { local last; last="$(since)"; git log --no-merges --reverse --format=%s ${last:+"$last..HEAD"}; }
-of_type() { subjects | sed -nE "s/^($1)(\([^)]*\))?!?: +(.*)/\3/p" | awk 'NF && !seen[$0]++ { print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'; }
+# "fix(settings): fit short screens" reads "Settings: fit short screens". What was done to these scripts and checks concerns nobody else.
+of_type() {
+  subjects | sed -nE -e '/^[a-z]+\((release|build|ci|test)\)/d' -e "s/^($1)\(([^)]+)\)!?: +(.*)/\2: \3/p" -e "s/^($1)!?: +(.*)/\2/p" \
+    | awk 'NF && !seen[$0]++ { print "- " toupper(substr($0, 1, 1)) substr($0, 2) }'
+}
 notes() {
   local none=yes title kind found
   while IFS='|' read -r kind title; do
