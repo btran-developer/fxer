@@ -114,3 +114,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | All shortcuts | ⌘/ |
 
 Prefer Finder's Return-renames? Choose it in Settings (⌘,).
+
+## License
+
+[MIT](LICENSE). The font of the titles, Zen Maru Gothic, has [a license of its own](Resources/Fonts/OFL.txt).
