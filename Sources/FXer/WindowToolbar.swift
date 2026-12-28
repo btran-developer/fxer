@@ -165,7 +165,8 @@ final class ViewButton: NSButton {
         self.image = image
         imagePosition = .imageOnly
         bezelStyle = .toolbar
-        setButtonType(.pushOnPushOff)
+        // AppKit marks a chosen button in bright blue while its window is in use. This kind shows no mark at all, and `draw` makes the soft one.
+        setButtonType(.toggle)
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
         widthAnchor.constraint(equalToConstant: Theme.viewButton).isActive = true
@@ -173,6 +174,19 @@ final class ViewButton: NSButton {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override var state: NSControl.StateValue { didSet { needsDisplay = true } }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if state == .on {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                Theme.viewMark.setFill()
+                let size = Theme.viewMarkSize, area = NSRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+                NSBezierPath(roundedRect: area, xRadius: size.height / 2, yRadius: size.height / 2).fill()
+            }
+        }
+        super.draw(dirtyRect)
+    }
 
     /// AppKit leaves one point between the second and the third, whatever their width, where a click did nothing.
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) ?? (!isHidden && frame.insetBy(dx: -1, dy: 0).contains(point) ? self : nil) }

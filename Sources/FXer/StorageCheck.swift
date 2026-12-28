@@ -199,6 +199,9 @@ extension SelfTest {
         func spot(_ table: NSTableView, _ row: Int) -> NSPoint { let area = table.rect(ofRow: row); return table.convert(NSPoint(x: area.minX + 60, y: area.midY), to: nil) }
         func settle() { page.window.contentView?.layoutSubtreeIfNeeded() }
 
+        asOnScreen { click(at: part(.madeByTools), in: page.window) }
+        await check("storage: a click reaches this window while others are on the screen") { view.kind == .madeByTools }
+        view.choose(nil); settle()
         click(at: part(.madeByTools), in: page.window); settle()
         await check("storage: a click on the bar chooses the kind") { view.kind == .madeByTools && view.kinds.selectedRow == 1 && view.rows.first?.path == tidewatch && !view.sentence.isHidden && view.placesTitle.stringValue == "Made by tools, largest first" }
         await check("storage: with nothing chosen, Move to Trash is grey and says why") { !view.trash.isHidden && !view.trash.isEnabled && view.trash.toolTip == "Choose in the list what should go" }

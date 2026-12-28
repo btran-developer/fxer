@@ -27,6 +27,14 @@ extension SelfTest {
         }
     }
 
+    /// Has a window draw what is in it as in one that is in use, which for some controls is another colour.
+    static func drawnInUse(_ window: NSWindow, _ isInUse: Bool) {
+        for name in ["hasKeyAppearance", "_hasActiveAppearance", "_hasKeyAppearance", "_hasMainAppearance", "isKeyWindow", "isMainWindow"] { pretend(NSSelectorFromString(name), Swift.type(of: window)) }
+        pretends = isInUse
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        for view in all(window.contentView?.superview ?? NSView()) { view.needsDisplay = true }
+    }
+
     private static var keepsFrame = false
 
     /// AppKit fits a window that is larger than the display to it when it is ordered in, and the place to click was measured before.
@@ -61,9 +69,10 @@ extension SelfTest {
     ///   - look: while a control waits for that.
     static func click(at point: NSPoint, in window: NSWindow, to end: NSPoint? = nil, count: Int = 1, whileDown look: (() -> Void)? = nil) {
         // Afterwards it is as before: what the other checks do depends on whether it is ordered in.
-        let wasVisible = window.isVisible
-        if isHidden { prepare(window, point) }
-        pretends = isHidden
+        // While the checks use the screen, some of their windows are never shown all the same.
+        let wasVisible = window.isVisible, isUnseen = isHidden || !wasVisible
+        if isUnseen { prepare(window, point) }
+        pretends = isUnseen
         defer {
             pretends = false
             if !wasVisible { window.orderOut(nil) }

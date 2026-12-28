@@ -318,6 +318,9 @@ enum Theme {
     static let sheetMargin: CGFloat = 8
     /// Each of the four for the view, so that the mark is the same on all: the four are as wide as macOS's own control for them would be.
     static let viewButton: CGFloat = 40
+    /// On the chosen one, as macOS marks a part of its own control for a choice.
+    static let viewMarkSize = NSSize(width: 34, height: 28)
+    static let viewMark = NSColor.quaternaryLabelColor
     static let rowCorner: CGFloat = 7
     static let rowInset: CGFloat = 6
     static let buttonHeight: CGFloat = 24

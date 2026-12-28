@@ -18,6 +18,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder [--theme dusk | door] [--scenery soft | off] [--no-sidebar] [--tabs] [--height 400]
 ///     FXer --snapshot out.png --folder /some/folder --real --active --full-screen [--tab-there [--stay]]     in real full screen, also with a tab opened there
 ///     FXer --snapshot out.png --folder /some/folder [--tab /other/folder] [--point-at-name]     beside another tab; with the pointer on the name in the header
+///     FXer --snapshot out.png --folder /some/folder --in-use     with the colours of a window in use, unseen
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
@@ -296,6 +297,7 @@ enum DevTools {
             frame = view
         }
         guard let frame else { fail("nothing to draw") }
+        if arguments.contains("--in-use"), let window = frame.window { SelfTest.drawnInUse(window, true) }
         let bitmap = draw(frame)
         let context = NSGraphicsContext(bitmapImageRep: bitmap)!
         NSGraphicsContext.saveGraphicsState()

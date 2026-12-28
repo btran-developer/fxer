@@ -13,6 +13,11 @@ extension SelfTest {
 
     /// How much is drawn at a point, from 0 to 1, without the glass, which only the window server can draw.
     private static func ink(_ drawn: [NSView]) -> (NSPoint) -> CGFloat {
+        let colour = colour(drawn)
+        return { colour($0)?.alphaComponent ?? 0 }
+    }
+
+    private static func colour(_ drawn: [NSView]) -> (NSPoint) -> NSColor? {
         let pictures = drawn.compactMap { view -> (NSRect, NSBitmapImageRep)? in
             guard let picture = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
             view.cacheDisplay(in: view.bounds, to: picture)
@@ -22,8 +27,8 @@ extension SelfTest {
             pictures.compactMap { place, picture in
                 guard place.contains(point) else { return nil }
                 let x = (point.x - place.minX) / place.width * CGFloat(picture.pixelsWide), y = (place.maxY - point.y) / place.height * CGFloat(picture.pixelsHigh)
-                return picture.colorAt(x: Int(x), y: Int(y))?.alphaComponent
-            }.max() ?? 0
+                return picture.colorAt(x: Int(x), y: Int(y))?.usingColorSpace(.deviceRGB)
+            }.max { $0.alphaComponent < $1.alphaComponent }
         }
     }
 
@@ -80,11 +85,12 @@ extension SelfTest {
         defer {
             (Settings.theme, NSApp.appearance) = (before.0, before.1)
             browser.setStyle(before.2)
+            drawnInUse(window, false)
         }
         for theme in WindowTheme.allCases {
             for look in [NSAppearance.Name.aqua, .darkAqua] {
                 (Settings.theme, NSApp.appearance) = (theme, NSAppearance(named: look))
-                var lines: [String] = [], unmarked: [String] = [], blank: [String] = []
+                var lines: [String] = [], unmarked: [String] = [], blank: [String] = [], loud: [String] = []
                 for (chosen, style) in FolderStyle.allCases.enumerated() {
                     browser.setStyle(style)
                     try? await Task.sleep(for: .milliseconds(80))
@@ -92,6 +98,16 @@ extension SelfTest {
                     let (places, drawn) = drawing(of: viewButtons(window))
                     guard places.count == 4 else { return _ = await check("view buttons: there are four", { false }) }
                     let area = places.reduce(places[0]) { $0.union($1) }, ink = ink(drawn)
+                    // In a window in use AppKit's own mark is bright blue with a white symbol, which no other picture of these buttons showed.
+                    drawnInUse(window, true)
+                    let live = colour(drawn)
+                    func symbol(_ place: NSRect) -> NSColor? { stride(from: place.midX - 9, to: place.midX + 9, by: 0.5).flatMap { x in stride(from: place.midY - 8, to: place.midY + 8, by: 0.5).compactMap { live(NSPoint(x: x, y: $0)) } }.max { $0.alphaComponent < $1.alphaComponent } }
+                    let mark = live(NSPoint(x: places[chosen].midX, y: places[chosen].midY + 11.5)), ours = symbol(places[chosen]), others = symbol(places[chosen == 0 ? 1 : 0])
+                    if let mark, let ours, let others {
+                        if mark.saturationComponent > 0.1 || mark.alphaComponent > 0.4 || mark.alphaComponent < 0.02 { loud.append("the mark of \(chosen) is \(mark)") }
+                        if abs(ours.brightnessComponent - others.brightnessComponent) > 0.15 || ours.alphaComponent < 0.5 { loud.append("the symbol of \(chosen) is \(ours), and another \(others)") }
+                    } else { loud.append("nothing drawn with \(chosen) chosen") }
+                    drawnInUse(window, false)
                     let heights = Array(stride(from: area.minY + 1, to: area.maxY, by: 0.5))
                     for (index, place) in places.enumerated() {
                         // Two points above the symbol, only the mark reaches.
@@ -109,6 +125,7 @@ extension SelfTest {
                 let name = "view buttons: \(theme), \(look == .aqua ? "light" : "dark")"
                 await check("\(name): each has its symbol\(blank.isEmpty ? "" : ", but not \(blank)")") { blank.isEmpty }
                 await check("\(name): the chosen one has the mark, and only that\(unmarked.isEmpty ? "" : ", but \(unmarked)")") { unmarked.isEmpty }
+                await check("\(name): in a window in use the mark is as soft, and the symbol as dark or light as the others\(loud.isEmpty ? "" : ", but \(loud)")") { loud.isEmpty }
                 await check("\(name): nothing is drawn between two of them\(lines.isEmpty ? "" : ", but \(lines)")") { lines.isEmpty }
             }
         }

@@ -96,7 +96,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Room that a view in the toolbar is told only when something changes its size is missing in a window that opens and stays as it is: a long name folded the three views into a menu. → **Do:** tell it when it is made as well. (`WindowToolbar.makeRoom`)
 - `width > room` was true for a sum that had been made to fit, by the last digit, and the project's name was gone with half of the toolbar free. → **Do:** compare sums of widths with a hundredth to spare, and test with widths that real letters have. (`HeaderLayout`)
 - `NSSegmentedControl`, which `NSToolbarItemGroup` makes of a choice, draws a faint line between any two parts that aren't chosen, in every style. It stood in every picture beside Back and Forward, which have none, and a person had to say so.
-  → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and marks and hovers them like its own buttons. (0.12.0, `ViewButtonsCheck`)
+  → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and they draw the mark themselves. (0.12.0, `ViewButtonsCheck`)
+- A window that is never shown is never in use, and AppKit draws some controls differently there: the chosen one of those buttons was softly grey in 59 pictures and every check, and bright blue with a white symbol on the screen. Only one real picture showed it.
+  → **Do:** look at a new control in a window in use as well, with `--in-use`, and measure its colours there, not only whether something is drawn. (0.12.0, `SelfTest.drawnInUse`)
 - Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
   (0.12.0, `ViewButton.hitTest`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
@@ -125,6 +127,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   `SelfTest.click`, at places all over the control. (after 0.11.0, `ThemeButton`, `ClickCheck`)
 - A hidden window takes no clicks: AppKit wants it ordered in and in use, and some views want more. Half of what looked dead was that. Events out of the queue are measured by the zoom with which macOS opens a window, which never ends with the display off. And a window left ordered in made 96 later checks go away without a word.
   → **Do:** use `SelfTest.click`, which sees to it and puts the window back, and try a place that is known to work before believing one that doesn't. (`ClickCheck`)
+- `SelfTest.click` saw to that only in the run without the screen. In the other one, windows that belong to a check alone aren't shown either, so six checks of the storage view failed on the screen and nowhere else.
+  → **Do:** ask the window whether it is shown, not the run, and try new clicks with `asOnScreen`, too. (0.12.0, `StorageCheck`)
 - AppKit fits a window that is larger than the display to it when it is ordered in. On GitHub's Mac, with 1024 × 768, the clicks of a check then fell beside their places, measured before. → **Do:** try checks with a window larger than the display. (`SelfTestFolded`)
 - A Mac kept very busy showed two faults that no quiet run did. The word “loading” fell due just as the folder came, was told after it, and emptied the list for good. And macOS took up to 2.7 seconds to begin watching a folder, and never told what
   happened until then, so a new file stayed missing. → **Do:** when a timer's turn comes, ask whether what it was for is still so. When something begins to watch, look once more. And ask of a check that failed whether it was late or never: it now says so.

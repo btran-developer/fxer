@@ -32,6 +32,14 @@ enum SelfTest {
         return failures == 0
     }
 
+    /// As in the run that shows its windows, for the clicks in those that it never shows.
+    static func asOnScreen(_ act: () -> Void) {
+        let before = isHidden
+        isHidden = false
+        act()
+        isHidden = before
+    }
+
     /// The storage view needs no folder and no browser.
     static func storageAlone() async -> Bool {
         isHidden = true
