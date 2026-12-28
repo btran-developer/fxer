@@ -115,7 +115,7 @@ import Testing
     @Test func aFileInTwoSectionsIsOneFile() {
         func item(_ path: String, _ section: ChangeSection) -> FileItem {
             var made = FileItem(path: path, name: PathTools.name(of: path), size: 10)
-            made.change = ChangedFile(path: path, kind: .modified, section: section)
+            made.change = ChangedFile(path: path, original: nil, kind: .modified, section: section)
             return made
         }
         let rows = [item("/a/one.ts", .staged), item("/a/two.ts", .staged), item("/a/one.ts", .notStaged)]

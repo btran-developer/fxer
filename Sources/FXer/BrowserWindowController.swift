@@ -105,7 +105,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             self?.window?.makeKey()
             NSApp.sendAction(action, to: item.target, from: item)
         }
-        sides.onLeave = { [weak self] in if let self, ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true { window?.makeFirstResponder(list.keyboardView) } }
+        sides.onLeave = { [weak self] in if let self, ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true { self.window?.makeFirstResponder(list.keyboardView) } }
         sides.onChange = { [weak self] in self?.previewDidChange() }
         list.onProject = { [weak self] in self?.nameFolder() }
         scene.name.makeMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
