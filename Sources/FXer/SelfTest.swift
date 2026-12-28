@@ -25,6 +25,7 @@ enum SelfTest {
         OperationCenter.shared.trash = FolderTrash { _ in bin }
         Launcher.shared.temporary = PathTools.parent(of: root) ?? root
         let browser = BrowserWindowController(path: root, style: .list)
+        keepTo(PathTools.parent(of: root) ?? root, browser.window)
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
         await newer(browser, root, bin)
@@ -55,7 +56,6 @@ enum SelfTest {
             return false
         }
         let root = PathTools.realPath(root) ?? root
-        ground = PathTools.parent(of: root)
         let files = FileManager.default
         func write(_ name: String) { files.createFile(atPath: root + "/" + name, contents: Data("x".utf8)) }
         if CommandLine.arguments.contains("--without-keyboard") { return await runHidden(root) }
@@ -73,6 +73,7 @@ enum SelfTest {
         Launcher.shared.temporary = PathTools.parent(of: root) ?? root
 
         let browser = AppDelegate.shared.openWindow(at: root)
+        keepTo(PathTools.parent(of: root) ?? root, browser.window)
         NSApp.activate()
         let model = browser.model, table = browser.list.table
         func names() -> [String] { browser.list.selectedItems.map(\.name) }
@@ -1463,11 +1464,7 @@ enum SelfTest {
     static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
         if isHidden { return pressHidden(key, modifiers) }
         await keyboard()
-        if let other = strangeWindow {
-            print("FAIL  a key was on its way to another window, which shows \(other)")
-            print("STOPPED: the checks work only in their own folder")
-            exit(1)
-        }
+        if let objection = objection(to: key, modifiers, in: NSApp.keyWindow) { return onRefusal(objection) }
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
@@ -1481,13 +1478,8 @@ enum SelfTest {
         guard let window = hiddenWindow, let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return }
         made.flags = CGEventFlags(rawValue: UInt64((key == "F2" ? modifiers.union(.function) : modifiers).rawValue))
         guard let event = NSEvent(cgEvent: made) else { return }
-        func find(_ menu: NSMenu) -> NSMenuItem? {
-            for item in menu.items {
-                if let inside = item.submenu { if let found = find(inside) { return found } } else if item.keyEquivalent == (key == "F2" ? String(UnicodeScalar(NSF2FunctionKey)!) : key), item.keyEquivalentModifierMask == modifiers { return item }
-            }
-            return nil
-        }
-        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = NSApp.mainMenu.flatMap(find), let action = item.action {
+        if let objection = objection(to: key, modifiers, in: window) { return onRefusal(objection) }
+        if key == "F2" || !modifiers.isDisjoint(with: [.command, .control]), let item = menuItem(for: key, modifiers), let action = item.action {
             let editor = window.firstResponder as? NSTextView
             if editor?.responds(to: action) == true { editor?.tryToPerform(action, with: item); return }
             guard let browser = window.windowController as? BrowserWindowController, !browser.responds(to: action) || browser.validateMenuItem(item) else { return }
@@ -1500,15 +1492,7 @@ enum SelfTest {
         }
     }
 
-    /// Around the folder of the checks. In a window that shows anything else, ⌘⌫ would mean somebody's own files.
-    private static var ground: String?
-
-    private static var strangeWindow: String? {
-        guard let ground, let browser = NSApp.keyWindow?.windowController as? BrowserWindowController, browser.window !== hiddenWindow, !browser.model.path.hasPrefix(ground + "/") else { return nil }
-        return browser.model.path
-    }
-
-    private static var hiddenWindow: NSWindow? { NSApp.windows.first { $0.windowController is BrowserWindowController } }
+    private static var hiddenWindow: NSWindow? { own }
 
     static func type(_ text: String) {
         ((isHidden ? hiddenWindow : NSApp.keyWindow)?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))

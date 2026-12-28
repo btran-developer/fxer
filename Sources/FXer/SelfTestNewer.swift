@@ -30,6 +30,7 @@ extension SelfTest {
         }
         func still() -> Bool { center.active.isEmpty }
 
+        await guards(browser, root)
         await storageView()
         await storageInWindow(browser, root, bin)
 

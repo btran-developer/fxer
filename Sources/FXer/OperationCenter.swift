@@ -21,6 +21,17 @@ final class OperationCenter {
     var scriptedAnswer: ((Conflict) -> Decision)?
     var scriptedReport: ((String) -> Void)?
 
+    #if DEBUG || FXER_TOOLS
+    /// While the checks run: what is outside of it stays as it is, whoever asks.
+    var ground: Ground?
+
+    private func isRefused(_ outside: [String]?, _ what: String) -> Bool {
+        guard let outside, !outside.isEmpty else { return false }
+        SelfTest.onRefusal("\(what) was about to change \(outside.prefix(3).joined(separator: ", "))")
+        return true
+    }
+    #endif
+
     /// Right after files were changed, before whoever asked for it is told. The app has every window look again.
     var onFilesChanged: () -> Void = {}
 
@@ -72,6 +83,9 @@ final class OperationCenter {
     // MARK: Running
 
     func run(_ request: Request, in window: NSWindow?, reportsFailures: Bool = true, done: ((FileOperations.Outcome) -> Void)? = nil) {
+        #if DEBUG || FXER_TOOLS
+        if isRefused(ground?.outside(request), Self.title(of: request)) { return }
+        #endif
         let operation = begin(Self.title(of: request))
         let operations = FileOperations(trash: trash)
         let resolve = resolver(for: window)
@@ -97,6 +111,9 @@ final class OperationCenter {
 
     func undo(in window: NSWindow?) {
         guard let next = ledger.undo.last, !isReverting else { return }
+        #if DEBUG || FXER_TOOLS
+        if isRefused(ground?.outside(next), "Undo") { return }
+        #endif
         guard next.isEarlier else { return revert(ledger.takeUndo(), wasUndo: true, in: window) }
         isReverting = true
         Task {
@@ -107,7 +124,12 @@ final class OperationCenter {
         }
     }
 
-    func redo(in window: NSWindow?) { revert(ledger.takeRedo(), wasUndo: false, in: window) }
+    func redo(in window: NSWindow?) {
+        #if DEBUG || FXER_TOOLS
+        if let next = ledger.redo.last, isRefused(ground?.outside(next), "Redo") { return }
+        #endif
+        revert(ledger.takeRedo(), wasUndo: false, in: window)
+    }
 
     private func revert(_ record: OperationRecord?, wasUndo: Bool, in window: NSWindow?) {
         guard let record, !isReverting else { return }

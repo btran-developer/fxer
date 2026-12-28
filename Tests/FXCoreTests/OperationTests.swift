@@ -800,3 +800,36 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
         #expect(action([], "/a", same: true) == nil)
     }
 }
+
+/// What the app's own checks may change.
+@Suite struct GroundTests {
+    @Test func onlyWhatIsBelowIsInside() throws {
+        let temp = try TempFolder(), own = temp.path + "/own", other = temp.path + "/other"
+        for folder in [own + "/deep", temp.path + "/own-not", other] { try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) }
+        for file in [own + "/a", temp.path + "/own-not/a", other + "/a"] { try Data().write(to: URL(filePath: file)) }
+        try FileManager.default.createSymbolicLink(atPath: own + "/link", withDestinationPath: other)
+        let ground = Ground(own)
+
+        let inside: [Request] = [
+            .trash([own + "/a"]), .trash([own + "/link"]), .rename(own + "/a", to: "b"), .newFolder(in: own), .newFolder(in: own + "/deep"), .copy([other + "/a"], to: own),
+            .create("x/y.txt", in: own), .extract([own + "/a.zip"]), .duplicate([own + "/gone/later"]),
+        ]
+        for request in inside { #expect(ground.outside(request) == [], "\(request)") }
+        let outside: [Request] = [
+            .trash([other + "/a"]), .trash([own + "/a", other + "/a"]), .trash([own]), .trash([temp.path + "/own-not/a"]), .trash([own + "/link/a"]), .trash([own + "/../other/a"]),
+            .rename(own + "/a", to: "../other/b"), .newFolder(in: other), .newFolder(in: own + "/link"), .copy([own + "/a"], to: other), .move([other + "/a"], to: own),
+            .create("../other/x", in: own), .extract([own + "/a.zip"], to: other), .setLocked([other + "/a"], true), .setPermissions(["/"], 0o644), .setOpener(other + "/a", nil),
+            .compress([other + "/a"]), .duplicate([other + "/gone/later"]),
+        ]
+        for request in outside { #expect(ground.outside(request) != [], "\(request)") }
+    }
+
+    @Test func undoingIsAChange() throws {
+        let temp = try TempFolder(), own = temp.path + "/own", other = temp.path + "/other", bin = own + "/bin"
+        for folder in [bin, other] { try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true) }
+        let operations = FileOperations(trash: FolderTrash { _ in bin }), ground = Ground(own)
+        #expect(ground.outside(operations.perform(.newFolder(in: own)).record) == [])
+        #expect(ground.outside(operations.perform(.newFolder(in: other)).record).count == 1)
+    }
+}
+

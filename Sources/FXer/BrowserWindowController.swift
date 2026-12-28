@@ -184,6 +184,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         Task {
             // A Finder alias to a folder should open here, not in Finder.
             if let folder = await Self.folderBehindAlias(item.url) { return go(to: folder) }
+            #if DEBUG || FXER_TOOLS
+            guard SelfTest.mayOpen(item.path) else { return }
+            #endif
             do {
                 _ = try await NSWorkspace.shared.open(item.url, configuration: NSWorkspace.OpenConfiguration())
             } catch {
