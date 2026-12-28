@@ -11,11 +11,14 @@ protocol Dividing: NSView {}
 class GripSplitView: NSSplitView, Dividing {
     /// Somebody moved a divider. AppKit's notification can't tell that from a window that changed its size.
     var onDrag: (() -> Void)?
+    /// A double click on a divider, where that puts back the usual width.
+    var onFit: (() -> Void)?
 
     override func resetCursorRects() {}
 
     /// AppKit follows the mouse in there, until it is let go.
     override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, let onFit { return onFit() }
         let before = arrangedSubviews.map(\.frame.width)
         super.mouseDown(with: event)
         if arrangedSubviews.map(\.frame.width) != before { onDrag?() }

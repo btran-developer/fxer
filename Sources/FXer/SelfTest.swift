@@ -1114,9 +1114,9 @@ enum SelfTest {
         await check("a wider window gives the preview more") { model.path.hasSuffix("/seven") && view.preview!.frame.width > max(300, wide * 0.8) && sideways(view).isEmpty }
         let held = view.preview!.frame.width
         view.panes.last?.divider.onDrag?(60)
-        await check("its edge can be moved") { abs(view.preview!.frame.width - (held - 60)) < 2 && Settings.previewWidth != nil }
+        await check("its edge can be moved") { abs(view.preview!.frame.width - (held - 60)) < 2 && Settings.previewShare != nil }
         view.panes.last?.divider.onFit?()
-        await check("and a double click puts it back") { Settings.previewWidth == nil && abs(view.preview!.frame.width - held) < 2 }
+        await check("and a double click puts it back") { Settings.previewShare == nil && abs(view.preview!.frame.width - held) < 2 }
         list.setStyle(.list)
 
         // Scroll bars.

@@ -118,8 +118,10 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `TabNaming` gives a window its title, by `TabNames` (core, tested): two tabs with the same name also say what differs. Never set a browser window's title elsewhere.
 - `ProjectBar` shows only what is needed all the time, beginning with the branch, placed by `ProjectBarLayout` (core, tested). The rest is in the menu on the name, made in `GoingToWorktrees`; `WorktreeChoice` (core, tested) says which worktrees it shows and what each
   is called, `WorktreeList` is the list of all, and `WorktreeCounts` asks git, three at a time and only for those on show.
+- `Sides` hides the sidebar or the preview where a window is too narrow for both, and brings it back, by `RoomForSides` (core, tested). It measures: the split view may be wider than the window until something gave way.
+  So never hold the window wide with a least width; what doesn't fit is found by `places.view` being wider than the window.
 - In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
-- `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share until somebody drags it, `PreviewHeading` its line of words.
+- `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share, the usual one or what somebody chose by dragging (`PreviewShare` in the core, for the columns, too), `PreviewHeading` its line of words.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
 - `FittedWindow` is a window as high as its content, or as the screen allows, and then it scrolls, also by keys: Settings and the list of shortcuts. `WindowFit` (core, tested) says how high and where.
 - `InfoPanel` is one for all windows and follows the one in front. `Agents` finds coding agents; `Agent` in FXCore says how each is started.
@@ -128,7 +130,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `StorageCheck.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `StorageCheck.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

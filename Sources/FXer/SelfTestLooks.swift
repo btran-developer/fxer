@@ -182,8 +182,8 @@ extension SelfTest {
             for width in [580, 980, 1800] as [CGFloat] {
                 window.setFrame(NSRect(x: before.minX, y: before.minY, width: width, height: width == 580 ? 320 : 700), display: true)
                 let name = "long names, \(Int(width)) wide\(isPreviewed ? " with the preview" : "")"
-                // The preview and the sidebar have a least width, so the narrowest window is a little wider with them.
-                await check("\(name): the window keeps its width") { window.layoutIfNeeded(); return window.frame.width <= max(width, isPreviewed ? 900 : 620) }
+                // Where the preview and the sidebar don't both have room, they give way, and not the window.
+                await check("\(name): the window keeps its width") { window.layoutIfNeeded(); return window.frame.width <= max(width, 620) && abs(browser.scene.places.view.frame.width - window.frame.width) < 0.5 }
                 await check("\(name): the toolbar keeps its title and every button") {
                     let shown = toolbar.visibleItems?.map(\.itemIdentifier.rawValue) ?? []
                     return ["sidebar", "back", "forward", "up", "title", "view.icons", "view.list", "view.columns", "view.storage"].allSatisfy(shown.contains)
@@ -208,7 +208,7 @@ extension SelfTest {
                 let found = window.contentView.map(cut) ?? []
                 if !found.isEmpty { print("      cut off: \(found)") }
                 await check("\(name): nothing is cut off without an ellipsis") { found.isEmpty }
-                if isPreviewed {
+                if isPreviewed, width > 620 {
                     let heading = browser.sidePreview.heading
                     await check("\(name): the preview says how many lines, beside the name") { heading.facts.count > 1 && !heading.detail.isHidden && heading.detail.stringValue.contains("lines") && fit([heading.title, heading.detail], in: heading) }
                 }
@@ -218,20 +218,14 @@ extension SelfTest {
             }
         }
 
-        // The preview beside the list takes its share of a window that grows, until somebody chose a width.
+        // The preview beside the list takes its share of a window that grows. What somebody chose is in `sides`.
         let split = browser.scene.sheet.split.splitView, preview = split.arrangedSubviews[1]
         // A file that is too long came before. Its notice keeps its words when it goes, and they held the preview wide.
         browser.sidePreview.notice.show("Only the first 1 MB of 48.2 MB, and only the first 2,000 letters of long lines")
         browser.sidePreview.notice.show(nil)
-        await check("the preview takes its share of a wide window") { abs(preview.frame.width - PreviewWidth.share(of: split.bounds.width)) < 3 && preview.frame.width > 550 }
+        await check("the preview takes its share of a wide window") { abs(preview.frame.width - PreviewShare.besideList(nil, in: split.bounds.width)) < 3 && preview.frame.width > 550 }
         window.setFrame(NSRect(x: before.minX, y: before.minY, width: 1000, height: 700), display: true)
-        await check("and gives it back") { window.layoutIfNeeded(); return abs(preview.frame.width - PreviewWidth.share(of: split.bounds.width)) < 3 && preview.frame.width < 400 }
-        split.setPosition(split.bounds.width - 340, ofDividerAt: 0)
-        (split as? GripSplitView)?.onDrag?()
-        await check("(dragged)", quiet: true) { browser.previewWidth.isChosen && abs(preview.frame.width - 340) < 3 }
-        window.setFrame(NSRect(x: before.minX, y: before.minY, width: 1700, height: 700), display: true)
-        try? await Task.sleep(for: .milliseconds(100))
-        await check("a width that somebody chose stays") { window.layoutIfNeeded(); return abs(preview.frame.width - 340) < 3 }
+        await check("and gives it back") { window.layoutIfNeeded(); return abs(preview.frame.width - PreviewShare.besideList(nil, in: split.bounds.width)) < 3 && preview.frame.width < 400 }
         browser.toggleSidePreview(nil)
         window.setFrame(before, display: true)
         await check("(as before)", quiet: true) { window.frame.width == before.width }

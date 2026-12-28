@@ -96,7 +96,7 @@ enum DevTools {
         Settings.theme = WindowTheme(saved: value("--theme"))
         CloudPictures.atLaunch()
         Settings.wrapsCode = !arguments.contains("--no-wrap")
-        Settings.previewWidth = nil
+        Settings.previewShare = nil
         Settings.agent = nil
         Settings.ownAgents = []
         Settings.knownAgentNotes = []

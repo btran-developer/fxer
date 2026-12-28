@@ -67,6 +67,8 @@ enum EdgeCheck {
             }
             await dividers(kind, window)
             await leftovers(kind, browser)
+            // The preview's edge was dragged, and that holds for every window.
+            Settings.previewShare = nil
             withExtendedLifetime(browser) {}
         }
         // Rows, no rows and no folder: whatever `folder` holds, each is tried in each view. Something else is under the pointer every time.

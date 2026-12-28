@@ -15,6 +15,9 @@ The arrow keys move to the next file while the preview stays open.
 
 __To keep the preview open beside the list__, press ⇧⌘P.
 
+- __To make it wider or narrower__, drag its left edge. FXer __remembers the share of the window__ for every window and tab. Double-click the edge to go back to the usual width.
+- __In a narrow window__, such as half a small screen, the sidebar hides while the preview is open. It comes back when there is room. Press ⌥⌘S (Option, Command and S) to have the sidebar instead.
+
 ## Previews of very large files
 <!-- find: 1 MB, big file, truncated, cut off, partial, log file, iCloud -->
 

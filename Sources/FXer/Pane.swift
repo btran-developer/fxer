@@ -291,7 +291,11 @@ final class ColumnsView: NSView {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         setAccessibilityLabel("Columns")
+        NotificationCenter.default.addObserver(self, selector: #selector(shareDidChange), name: Settings.previewShareDidChange, object: nil)
     }
+
+    /// Dragged here, in another tab, or beside the list.
+    @objc private func shareDidChange() { needsLayout = true }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
@@ -317,7 +321,7 @@ final class ColumnsView: NSView {
                 guard let self, let pane else { return }
                 chosen[pane.path] = nil
                 pane.chosenWidth = nil
-                if isLast(pane) { Settings.previewWidth = nil }
+                if isLast(pane) { Settings.previewShare = nil }
                 arrange()
             }
             addSubview(pane)
@@ -333,7 +337,7 @@ final class ColumnsView: NSView {
     private func drag(_ pane: Pane, by moved: CGFloat) {
         guard isLast(pane), let preview else { return set(pane, to: pane.frame.width + moved) }
         // This edge belongs to the preview too, and it follows the pointer: what one gives, the other gets.
-        Settings.previewWidth = max(ColumnLayout.previewLimit, preview.frame.width - moved)
+        Settings.previewShare = PreviewShare.share(of: max(ColumnLayout.previewLimit, preview.frame.width - moved), in: bounds.width)
         set(pane, to: pane.frame.width + moved)
     }
 
@@ -360,7 +364,7 @@ final class ColumnsView: NSView {
         defer { isArranging = wasArranging }
         let index = panes.firstIndex { $0 === active } ?? panes.count - 1
         let made = ColumnLayout(panes.map { $0.chosenWidth ?? $0.fittingWidth }, active: index,
-                                preview: showsPreview ? Settings.previewWidth.map { CGFloat($0) } ?? ColumnLayout.previewWidth(in: total) : nil, total: total)
+                                preview: showsPreview ? PreviewShare.besideColumns(Settings.previewShare, in: total) : nil, total: total)
         arrangement = made
         for (pane, width) in zip(panes, made.columns) where width > ColumnLayout.strip {
             pane.isHidden = false

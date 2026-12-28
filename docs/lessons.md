@@ -143,10 +143,18 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** give the real pointer whole points only, and note which displays a run on the screen had. (`EdgeCheck.dividersOnScreen`)
 - `CALayer.render(in:)` puts a flipped view upside down into a picture. → **Do:** count places in the coordinates of the view whose layer it is, not in the window's. (`ThemeCheck.amount`)
 - `NSSplitView.didResizeSubviewsNotification` names a divider also when nobody dragged one. → **Do:** compare the widths before and after `mouseDown`. (`GripSplitView.onDrag`)
+- After a part of a split view came back, one `layoutIfNeeded` left the split view 7 points wider than the window, although all of it had room. `Sides` believed that and hid the sidebar and the preview both, in windows 876 to 882 wide.
+  Jumping from one width to another never showed it, only going there in steps of 3 points. → **Do:** before hiding something for want of room, ask for the layout once more (`Sides.settle`), and try every width on the way, not only the ends. (after 0.12.0, `SelfTest.halfScreen`)
+- Behind a locked screen the sidebar's slide never ends. `Sides` waited for its end, so a window made narrow in the meantime kept content 38 points wider than itself, and the toolbar dropped the folder's name. Only the sky check, run on a locked Mac, showed it.
+  Breaking the slide off by setting `isCollapsed` back and forth left a broken sidebar. → **Do:** don't begin a movement where nobody can see it (`occlusionState`), instead of ending it early. (after 0.12.0, `PlacesSplit.toggleSidebar`)
+- Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
+- The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
+  → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
 - Settings grew by a line or two with each new setting, to 906 points and a title bar, and could neither scroll nor be made smaller: on a display 900 points high the newest setting was below its edge. Every check passed, because each looked at one part in a window of its own,
   and the pictures have no display around them. → **Do:** a window that is as high as its content is a `FittedWindow`, and has a check with a pretend screen that is too short. The list of shortcuts was higher still, 928 points, and nobody had looked. (after 0.11.1, `SettingsCheck.shortScreen`)
+- That check of Settings passed once and failed twice on the same version: its pretend screen began at 0, and the window had opened on a second display, 970 points left of it. → **Do:** let a pretend screen decide only what is being checked, here the height. (after 0.12.0, `SettingsCheck.shortScreen`)
 - Tab does nothing in a window that isn't in use, not even in a plain one of SwiftUI's. → **Do:** compare with a plain window before looking for a fault, hand the keyboard to each view instead, and say that Tab itself is untried. (`SettingsCheck.shortScreen`)
 
 - `NSApp.target(forAction:)` finds no window while another app is in front, and a right-click works there all the same. The context menu then kept
@@ -224,6 +232,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** look at a bar with all there can be, in the narrowest window, and measure its buttons. (`SelfTestNewer.trackedAgent`)
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (3355b94)
+- Show Changes selects its first row, so the footer says “1 of 2 selected” and not “2 items”. A check written without a Mac expected the second, and the app was right. → **Do:** before mending the app, print what it said, and bring about what a check relies on. (`SelfTest.footer`)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (832167b)
 - AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start
   them from `RunLoop.main.perform`. (`EdgeCheck.swift`)

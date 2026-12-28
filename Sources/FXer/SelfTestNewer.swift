@@ -493,6 +493,7 @@ extension SelfTest {
         looking.scriptedAnswer = nil
         await trackedAgent(browser, work)
         await looks(browser, work)
+        await sides(browser, work + "/sides")
         looking.close()
         func still() -> Bool { center.active.isEmpty }
         /// As a right-click does, just before the menu shows.

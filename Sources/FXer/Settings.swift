@@ -88,10 +88,19 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(wrapsCode, forKey: "wrapsCode") } }
     }
 
-    /// Of the preview beside the columns, once somebody dragged its edge.
-    static var previewWidth: Double? = UserDefaults.standard.object(forKey: "previewWidth") as? Double {
-        didSet { if !isEphemeral { UserDefaults.standard.set(previewWidth, forKey: "previewWidth") } }
+    /// How much of the list's or the columns' room the preview takes, once somebody dragged its edge. Up to 0.12 the columns kept a width in points,
+    /// which becomes about the same in a window as FXer opens it.
+    static var previewShare: Double? = UserDefaults.standard.object(forKey: "previewShare") as? Double ?? (UserDefaults.standard.object(forKey: "previewWidth") as? Double).map { min($0 / 780, 0.6) } {
+        didSet {
+            guard previewShare != oldValue else { return }
+            if !isEphemeral {
+                UserDefaults.standard.set(previewShare, forKey: "previewShare")
+                UserDefaults.standard.removeObject(forKey: "previewWidth")
+            }
+            NotificationCenter.default.post(name: previewShareDidChange, object: nil)
+        }
     }
+    static let previewShareDidChange = Notification.Name("Settings.previewShareDidChange")
 
     /// Paths in the sidebar, in order. Nil until they were first set up.
     static var favourites: [String]? = UserDefaults.standard.stringArray(forKey: "favourites") {

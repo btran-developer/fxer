@@ -502,11 +502,13 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     private func updateCounts() {
         if storage.isShown { return pathBar.show(counts: storage.view.footer) }
         guard model.phase == .ready else { return pathBar.show(counts: "") }
-        let selected = selectedItems.count
-        // Rows, when some are selected: a file can have several, and each can be selected.
-        let total = model.changes == nil ? model.items.count + model.quiet.count : selected > 0 ? model.items.count : Set(model.items.map(\.path)).count
+        // Files, not rows: one that is staged and changed again has two. In Check the Answers each comment is a row of its own, and those are what
+        // somebody selects there.
+        let files = model.changes == nil ? selectedItems : selectedItems.eachOnce, isAnswers = model.changes?.scope == .answers
+        let selected = isAnswers ? selectedItems.count : files.count
+        let total = model.changes == nil ? model.items.count + model.quiet.count : isAnswers && selected > 0 ? model.items.count : model.items.eachOnce.count
         if selected > 0 {
-            let size = selectedItems.compactMap(\.size).reduce(0, +)
+            let size = files.compactMap(\.size).reduce(0, +)
             let suffix = size > 0 ? " · " + size.formatted(.byteCount(style: .file)) : ""
             pathBar.show(counts: "\(selected.formatted()) of \(total.formatted()) selected" + suffix)
         } else {

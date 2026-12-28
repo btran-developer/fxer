@@ -16,6 +16,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     let sidePreview = PreviewView()
     private let sidePreviewItem: NSSplitViewItem
     private(set) lazy var previewWidth = PreviewWidth(sidePreviewItem, in: scene.sheet.split.splitView)
+    private(set) lazy var sides = Sides(scene, preview: sidePreviewItem, width: previewWidth)
     let previewPanel = PreviewPanel()
     let scene: WindowScene
     private var tools: WindowToolbar?
@@ -32,8 +33,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         holder.view = sidePreview
         sidePreviewItem = NSSplitViewItem(viewController: holder)
         let content = NSSplitViewItem(viewController: list)
-        content.minimumThickness = 380
-        sidePreviewItem.minimumThickness = 280
+        content.minimumThickness = PreviewShare.leastForList
+        sidePreviewItem.minimumThickness = PreviewShare.least
         sidePreviewItem.preferredThicknessFraction = 0.4
         sidePreviewItem.canCollapse = true
         sidePreviewItem.holdingPriority = .init(260)
@@ -104,7 +105,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             self?.window?.makeKey()
             NSApp.sendAction(action, to: item.target, from: item)
         }
-        _ = previewWidth
+        sides.onLeave = { [weak self] in if let self, ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true { self.window?.makeFirstResponder(list.keyboardView) } }
+        sides.onChange = { [weak self] in self?.previewDidChange() }
         list.onProject = { [weak self] in self?.nameFolder() }
         scene.name.makeMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
@@ -395,7 +397,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// What is selected, or else the folder on show.
     var subjects: [FileItem] {
         let selected = list.selectedItems
-        return selected.isEmpty ? [FileItem(path: model.path, name: PathTools.name(of: model.path), isFolder: true)] : selected
+        return selected.isEmpty ? [FileItem(path: model.path, name: PathTools.name(of: model.path), isFolder: true)] : selected.eachOnce
     }
 
     /// For `fxer selection`.
@@ -428,11 +430,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// A file can be listed twice among the changes.
-    private var selectedPaths: [String] {
-        var seen: Set<String> = []
-        return list.selectedItems.map(\.path).filter { seen.insert($0).inserted }
-    }
+    private var selectedPaths: [String] { list.selectedItems.eachOnce.map(\.path) }
 
     @objc func newFolder(_ sender: Any?) {
         // It would hide the new folder.
@@ -526,7 +524,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(showAsStorage): item.state = list.style == .storage ? .on : .off
         case #selector(copyGitHubLink), #selector(copyProjectPath): item.subtitle = reason ?? ""
         case #selector(compressSelection):
-            let selected = list.selectedItems
+            let selected = selectedPaths
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "Show Changes"
         case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Review Changes"
@@ -663,7 +661,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowDidExitFullScreen(_ notification: Notification) { scene.followToolbar() }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { scene.followToolbar() }
 
-    func windowDidResize(_ notification: Notification) { rememberFrame() }
+    func windowDidResize(_ notification: Notification) { sides.fit(); rememberFrame() }
     func windowDidMove(_ notification: Notification) { rememberFrame() }
 
     private func rememberFrame() {
@@ -701,9 +699,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func toggleSidePreview(_ sender: Any?) {
-        sidePreviewItem.isCollapsed.toggle()
-        Settings.showsPreview = !sidePreviewItem.isCollapsed
-        if !sidePreviewItem.isCollapsed { previewWidth.appear() }
+        Settings.showsPreview = sides.togglePreview()
+        previewDidChange()
+    }
+
+    private func previewDidChange() {
         if sidePreviewItem.isCollapsed { sidePreview.stop() }
         updatePreviews()
         window?.recalculateKeyViewLoop()
@@ -743,8 +743,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private func updateInfo() {
         guard let panel = InfoPanel.current, panel.follows === self else { return }
         panel.model.run = { [weak self] in self?.run($0) }
-        var seen: Set<String> = []
-        panel.model.show(subjects.filter { seen.insert($0.path).inserted }, repository: model.project.flatMap { $0.isRepository ? $0.root : nil })
+        panel.model.show(subjects, repository: model.project.flatMap { $0.isRepository ? $0.root : nil })
     }
 
     // MARK: Quick Look
