@@ -122,6 +122,8 @@ scenes() { # app, where to
   # New in 0.12.0. All others show a window that isn't in use, and some controls have another colour then.
   shoot "$1" "$2" list-in-use --folder "$s" --select README.md --in-use
   shoot "$1" "$2" list-in-use-dark --folder "$s" --select README.md --in-use --dark
+  # New after 0.12.0: half of a 1,440 points wide screen. Until then the window stayed wider than that.
+  shoot "$1" "$2" half-screen --folder "$s" --side-preview --select README.md --width 720 --height 780
 }
 
 rm -rf "$OUT/pictures"
