@@ -55,6 +55,7 @@ enum SelfTest {
             return false
         }
         let root = PathTools.realPath(root) ?? root
+        ground = PathTools.parent(of: root)
         let files = FileManager.default
         func write(_ name: String) { files.createFile(atPath: root + "/" + name, contents: Data("x".utf8)) }
         if CommandLine.arguments.contains("--without-keyboard") { return await runHidden(root) }
@@ -175,6 +176,8 @@ enum SelfTest {
             NSApp.windows.count { $0.windowController is BrowserWindowController && $0.isVisible } == windows + 1
                 && (browser.window?.tabbedWindows?.count ?? 1) == 1
         }
+        // It shows the real home, where no key of a check may arrive.
+        NSApp.windows.filter { $0.windowController is BrowserWindowController && $0 !== browser.window }.forEach { $0.close() }
 
         browser.window?.makeKeyAndOrderFront(nil)
         await operations(browser, root, bin)
@@ -1460,6 +1463,11 @@ enum SelfTest {
     static func press(_ key: String, _ modifiers: NSEvent.ModifierFlags = [], queued: Bool = false) async {
         if isHidden { return pressHidden(key, modifiers) }
         await keyboard()
+        if let other = strangeWindow {
+            print("FAIL  a key was on its way to another window, which shows \(other)")
+            print("STOPPED: the checks work only in their own folder")
+            exit(1)
+        }
         // Made from hardware key codes (US layout), so AppKit translates them as it does real typing.
         for isDown in [true, false] {
             guard let code = codes[key], let made = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
@@ -1490,6 +1498,14 @@ enum SelfTest {
         } else {
             window.sendEvent(event)
         }
+    }
+
+    /// Around the folder of the checks. In a window that shows anything else, ⌘⌫ would mean somebody's own files.
+    private static var ground: String?
+
+    private static var strangeWindow: String? {
+        guard let ground, let browser = NSApp.keyWindow?.windowController as? BrowserWindowController, browser.window !== hiddenWindow, !browser.model.path.hasPrefix(ground + "/") else { return nil }
+        return browser.model.path
     }
 
     private static var hiddenWindow: NSWindow? { NSApp.windows.first { $0.windowController is BrowserWindowController } }

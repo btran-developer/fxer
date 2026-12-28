@@ -63,7 +63,8 @@ extension SelfTest {
         await check("as storage: nothing is made or counted before somebody asks") { view() == nil && list.selectedItems.map(\.name) == ["wreck.txt"] }
         window.makeFirstResponder(list.keyboardView)
         await press("4", .command)
-        await check("as storage: ⌘4 shows it, and counts") { isCounted(home) && list.style == .storage && view()?.isHidden == false && list.whole.isHidden }
+        // Without it, everything below would mean the files of the list, and open one in another app.
+        guard await check("as storage: ⌘4 shows it, and counts", { isCounted(home) && list.style == .storage && view()?.isHidden == false && list.whole.isHidden }) else { return }
         await check("as storage: what macOS asks about is left out, and one row says so") { view()?.rows.map(\.name) == ["harbor", "tide", "wreck.txt", "anchor.txt"] && view()?.notice.isHidden == false && view()?.notice.folders == [home + "/Pictures"] }
         window.layoutIfNeeded()
         click(view()?.notice.button)

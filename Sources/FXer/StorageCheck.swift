@@ -199,7 +199,9 @@ extension SelfTest {
         func spot(_ table: NSTableView, _ row: Int) -> NSPoint { let area = table.rect(ofRow: row); return table.convert(NSPoint(x: area.minX + 60, y: area.midY), to: nil) }
         func settle() { page.window.contentView?.layoutSubtreeIfNeeded() }
 
+        let inUse = NSApp.keyWindow
         asOnScreen { click(at: part(.madeByTools), in: page.window) }
+        await check("storage: and leaves the keyboard with the window that had it") { NSApp.keyWindow === inUse }
         await check("storage: a click reaches this window while others are on the screen") { view.kind == .madeByTools }
         view.choose(nil); settle()
         click(at: part(.madeByTools), in: page.window); settle()

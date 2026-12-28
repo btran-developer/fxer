@@ -4,6 +4,6 @@ pictures 61
 screen 680
 unit 389
 manual 66
-hidden 519
+hidden 520
 edges 1780
 sky 185

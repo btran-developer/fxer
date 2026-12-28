@@ -71,11 +71,16 @@ extension SelfTest {
         // Afterwards it is as before: what the other checks do depends on whether it is ordered in.
         // While the checks use the screen, some of their windows are never shown all the same.
         let wasVisible = window.isVisible, isUnseen = isHidden || !wasVisible
+        let looks = (window.alphaValue, window.ignoresMouseEvents)
         if isUnseen { prepare(window, point) }
         pretends = isUnseen
+        let inUse = NSApp.keyWindow
         defer {
             pretends = false
             if !wasVisible { window.orderOut(nil) }
+            if !isHidden { (window.alphaValue, window.ignoresMouseEvents) = looks }
+            // Ordering out one that says it is in use, macOS hands the keyboard to whichever window comes next.
+            if !isHidden, isUnseen, let inUse, inUse !== window, inUse.isVisible, NSApp.keyWindow !== inUse { inUse.makeKey() }
         }
         clicksSoFar += 1
         // Controls wait for the button to come up in a loop of their own, so that has to be on its way before.
