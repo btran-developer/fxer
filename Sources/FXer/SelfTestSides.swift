@@ -89,6 +89,8 @@ extension SelfTest {
         browser.toggleSidePreview(nil)
         browser.toggleSidebar(nil)
         browser.toggleSidebar(nil)
+        // Where the window can be seen, they slide. Until that ends, the next click would turn it around instead of opening them.
+        await check("(half a screen: the sidebar has come to rest)", quiet: true) { !scene.places.isSliding && shows(true, false, at: window.frame.width) }
         widen(window, 580)
         await check("(half a screen: narrow, and only the list)", quiet: true) { shows(false, false, at: 580) }
         browser.toggleSidebar(nil)

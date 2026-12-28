@@ -73,7 +73,8 @@ run() {
     edges-on-screen)
       scripts/build.sh --debug --out .build-ui
       # Through `open`, because macOS lets only apps started that way come to the front. How it ended is then known by its last line alone.
-      open -n -W --stdout "$DIR/pointer" --stderr "$DIR/pointer" ".build-ui/$APP_NAME.app" --args --edges-on-screen --folder "$(edges_folder screen)" -ApplePersistenceIgnoreState YES
+      # And the display must stay awake: a pointer that a check moves doesn't count as somebody at the Mac.
+      caffeinate -d open -n -W --stdout "$DIR/pointer" --stderr "$DIR/pointer" ".build-ui/$APP_NAME.app" --args --edges-on-screen --folder "$(edges_folder screen)" -ApplePersistenceIgnoreState YES
       cat "$DIR/pointer"
       tail -1 "$DIR/pointer" | awk '$1 != $3 || !/right, with the real pointer/ { exit 1 }' ;;
   esac
