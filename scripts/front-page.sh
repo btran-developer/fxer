@@ -38,7 +38,6 @@ for name in lighthouse tide-table; do
   echo '{ "name": "sample" }' > "$H/dev/$name/package.json"
 done
 shoot storage --folder "$H" --as-storage "?"
-shoot dark --folder "$P" --select src --dark
 for theme in dusk door; do shoot "$theme" --folder "$P" --select src --theme "$theme"; done
 shoot info --folder "$P" --info --select package.json
 # Everything committed and pushed: the sky clears up.

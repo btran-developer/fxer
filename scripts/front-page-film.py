@@ -68,8 +68,8 @@ film = OUT / "film.webp"
 frames[0].save(film, save_all=True, append_images=frames[1:], duration=times, loop=0, quality=82, method=4)
 print(f"{film.name}: {sum(times) / 1000:.1f} s, {film.stat().st_size // 1024} KB")
 
-for name, shown in {"list": "light", "palette-tide": "palette", "filter-ts": "filter", "changes": "changes", "columns": "columns",
-                    "icons": "icons", "storage": "storage", "dusk": "dusk", "door": "door", "dark": "dark", "info": "info"}.items():
+for name, shown in {"palette-tide": "palette", "filter-ts": "filter", "changes": "changes", "columns": "columns",
+                    "icons": "icons", "storage": "storage", "dusk": "dusk", "door": "door", "info": "info"}.items():
     image = picture(name)
     image = image.resize((310, image.height * 310 // image.width) if name == "info" else (1080, 660), Image.LANCZOS)
     path = OUT / f"{shown}.png"
