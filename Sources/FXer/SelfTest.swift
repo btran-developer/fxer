@@ -177,8 +177,9 @@ enum SelfTest {
             NSApp.windows.count { $0.windowController is BrowserWindowController && $0.isVisible } == windows + 1
                 && (browser.window?.tabbedWindows?.count ?? 1) == 1
         }
-        // It shows the real home, where no key of a check may arrive.
-        NSApp.windows.filter { $0.windowController is BrowserWindowController && $0 !== browser.window }.forEach { $0.close() }
+        // It shows the real home, where no key of a check may arrive. `flow` needs a second one, and closes it.
+        others(browser).forEach { $0.model.open(root) }
+        _ = await check("(the other window shows the checks’ folder)", quiet: true) { !others(browser).isEmpty && others(browser).allSatisfy { $0.model.path == root && $0.model.phase == .ready } }
 
         browser.window?.makeKeyAndOrderFront(nil)
         await operations(browser, root, bin)
@@ -193,6 +194,11 @@ enum SelfTest {
 
         print("\(checks - failures) of \(checks) checks passed")
         return failures == 0
+    }
+
+    /// Closed ones can stay in the app's list for a while.
+    private static func others(_ browser: BrowserWindowController) -> [BrowserWindowController] {
+        NSApp.windows.compactMap { $0.windowController as? BrowserWindowController }.filter { $0 !== browser && $0.window?.isVisible == true }
     }
 
     // MARK: Changing files
@@ -525,6 +531,8 @@ enum SelfTest {
         }
         await press("\u{1b}")
         await check("Escape closes it and the list has the keyboard") { !palette.isVisible && focused(table) }
+        // It was there for Open Tabs.
+        others(browser).forEach { $0.window?.close() }
 
         // As the first time after the start, when no names are known. A recent folder matches, but badly.
         palette.forgetNames()
