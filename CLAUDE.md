@@ -71,6 +71,9 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Look at the app without screen recording: `scripts/snapshot.sh out.png --folder DIR [--dark] [--select NAME] [--hidden] [--real]`.
   See `DevTools.swift` for the others, such as `--soak`. An unknown option is refused, so that no test starts with the real preferences.
   Glass surfaces are painted flat there, because only the window server can draw them. `--real` asks it for our own window; the Mac must not be locked.
+- **After changing `fxer review`, comments, Check the Answers or the words for agents** (`AgentSkill`), and before a release: `scripts/build.sh --debug --out .build-agent`, then `node ../agent-test-runner/run.ts scenarios/review-comments`, with the path as it is
+  from your folder. A real Claude Code works through three made-up comments, three times, and FXer (`ReviewStage.swift`, unseen) says what became of each. It uses about $1 of the plan at most for each run. Never beside `check.sh` or a test of Puddle or Beaky.
+  Put the result in the pull request, such as "review comments: 3 of 3". The runner isn't public. A change to it is agreed with Puddle first, whose scenarios use it too.
 - `scripts/sky-check.sh`: weather, scenery setting and contrast on the actual picture. Needs no keyboard.
 
 ## Layout
@@ -130,7 +133,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `StorageCheck.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `StorageCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
