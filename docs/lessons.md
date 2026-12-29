@@ -101,6 +101,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** look at a new control in a window in use as well, with `--in-use`, and measure its colours there, not only whether something is drawn. (0.12.0, `SelfTest.drawnInUse`)
 - Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
   (0.12.0, `ViewButton.hitTest`)
+- Chosen rows showed only the two ends of their bar, or in Storage none of it, once they had scrolled away and back; so did a folder with files over it. A row that draws nothing by `wantsUpdateLayer` gets a layer in the table's colour
+  from AppKit when it is used again, above what it draws later. It had been so since 0.5.2, and a person found it: no check looked at a bar after scrolling. → **Do:** keep `backgroundColor` of such a row clear, because the table paints the page itself,
+  and try a new look of a row on one that scrolled back in, by the colour in its middle. A check that only wants the whole bar to have one colour passes when all of it is covered. (after 0.13.0, `SkyCheck.bars`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
 - Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
 - Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.

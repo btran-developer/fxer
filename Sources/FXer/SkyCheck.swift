@@ -60,6 +60,10 @@ enum SkyCheck {
             if theme == .rain { await inTwoPieces(browser) }
         }
         await themes(browser, in: root)
+        for theme in WindowTheme.allCases {
+            Settings.theme = theme
+            await bars(browser, in: root)
+        }
         Settings.theme = usual
         report("lists and files fade into the sheet, the palette into its own colour, and the places into the sky",
                scrolls(in: browser.scene.sheet.view).allSatisfy { !$0.fadesByMask && $0.fadeColour == Theme.page } && scrolls(in: browser.palette.contentView).allSatisfy { $0.fadeColour == Theme.palette }
