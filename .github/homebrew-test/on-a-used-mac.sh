@@ -27,8 +27,9 @@ terminal() {
 }
 entry() { echo "$base/brew/Library/Taps/btran-developer/homebrew-tap/Casks/fxer.rb"; }
 change() {  # what to put in place of the block
-  perl -0pi -e 'BEGIN { $n = shift } s/  postflight do.*?\n  end\n/$n/s; s/  uninstall quit:.*\n//' "$1" "$(entry)"; sed -n '/postflight/,/^  end/p' "$(entry)"
+  perl -0pi -e 'BEGIN { $n = shift } s/  postflight do.*?\n  end\n/$n/s; s/  uninstall quit:.*\n//' "$1" "$(entry)"; keep_open; sed -n '/postflight/,/^  end/p' "$(entry)"
 }
+keep_open() { perl -0pi -e 's/  uninstall quit:.*\n//' "$(entry)"; if grep -q quit: "$(entry)"; then echo "It would quit FXer"; exit 1; fi; }
 new='  postflight_steps do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/FXer.app"]
   end
@@ -36,7 +37,8 @@ new='  postflight_steps do
 sw_vers -productVersion
 for v in 7.0.23 7.0.24; do
   title "A. One command, new user, in a terminal: $v"; newcomer $v; terminal brew install --cask $name; state
-  title "B. From the old block to the new one: $v"; change "$new"; run brew reinstall --cask $name; state
+  # Homebrew keeps the entry it installed with, and a reinstall quits what that names: so without "quit" from the beginning.
+  title "B. From the old block to the new one: $v"; newcomer $v; run brew tap btran-developer/tap; keep_open; run brew install --cask $name; change "$new"; run brew reinstall --cask $name; state
   title "C. Fresh with the new block: $v"; newcomer $v; run brew tap btran-developer/tap; change "$new"; run brew install --cask $name; state
 done
 title "D. One command, new user, in a script: 7.0.23"; newcomer 7.0.23; run brew install --cask $name < /dev/null; state
