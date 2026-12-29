@@ -9,6 +9,8 @@ public struct Git: Sendable {
     public struct Output: Sendable, Equatable {
         public let status: Int32
         public let text: String
+        /// The same, byte for byte.
+        public var data = Data()
         /// There was more than asked for, and git was stopped.
         public var isTruncated = false
     }
@@ -122,7 +124,8 @@ public struct Git: Sendable {
             if process.isRunning { kill(process.processIdentifier, SIGKILL) }
             return nil
         }
-        return Output(status: process.terminationStatus, text: String(decoding: sink.data.withLock { $0 }, as: UTF8.self),
+        let data = sink.data.withLock { $0 }
+        return Output(status: process.terminationStatus, text: String(decoding: data, as: UTF8.self), data: data,
                       isTruncated: sink.isFull.withLock { $0 })
     }
 

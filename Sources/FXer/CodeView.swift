@@ -27,6 +27,10 @@ final class CodeView: NSView {
     /// Those whose comment an agent has already.
     var asked: Set<Int> = [] { didSet { gutter.needsDisplay = true } }
     var numbers: NSView { gutter }
+    let arrows = DiscardArrows()
+    /// Lines that changed together, each with an arrow while they can be discarded.
+    private var changes: [ClosedRange<Int>] = []
+    private(set) var onDiscard: ((ClosedRange<Int>) -> Void)?
     /// Where each line begins in the text.
     private var starts: [Int] = []
     private(set) var wraps = false
@@ -51,16 +55,21 @@ final class CodeView: NSView {
         scroll.automaticallyAdjustsContentInsets = false
         gutter.code = self
         gutter.clipsToBounds = true
-        for view in [scroll, gutter] {
+        arrows.onPoint = { [weak self] in self?.gutter.pointed = $0 }
+        arrows.onPick = { [weak self] in self?.onDiscard?($0) }
+        for view in [scroll, gutter, arrows] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        scroll.addSubview(arrows.ground, positioned: .above, relativeTo: scroll.contentView)
         gutterWidth = gutter.widthAnchor.constraint(equalToConstant: 40)
         NSLayoutConstraint.activate([
             gutterWidth,
             gutter.leadingAnchor.constraint(equalTo: leadingAnchor), gutter.topAnchor.constraint(equalTo: topAnchor), gutter.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor), scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.topAnchor.constraint(equalTo: topAnchor), scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            arrows.leadingAnchor.constraint(equalTo: scroll.leadingAnchor), arrows.trailingAnchor.constraint(equalTo: trailingAnchor),
+            arrows.topAnchor.constraint(equalTo: topAnchor), arrows.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         scroll.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
@@ -77,6 +86,7 @@ final class CodeView: NSView {
         let width = scroll.frame.width, top = scroll.contentView.bounds.minY
         let first = wraps && top > 0 ? rows(in: NSRect(x: 0, y: top, width: 1, height: 1)).first : nil
         super.layout()
+        defer { placeArrows() }
         guard wraps, scroll.frame.width != width else { return }
         let line = first.flatMap { $0.y > 0 && starts.indices.contains($0.line) ? starts[$0.line] : nil } ?? 0
         guard line > 0, let manager = text.layoutManager, line < manager.numberOfGlyphs else { return scroll.contentView.scroll(to: .zero) }
@@ -84,7 +94,26 @@ final class CodeView: NSView {
         scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, place + top - (first?.y ?? top))))
     }
 
-    @objc private func scrolled() { gutter.needsDisplay = true }
+    @objc private func scrolled() {
+        gutter.needsDisplay = true
+        placeArrows()
+    }
+
+    private func placeArrows() {
+        // Wrapped lines end before the arrows.
+        arrows.ground.isHidden = wraps
+        if arrows.ground.frame != scroll.contentView.frame { arrows.ground.frame = scroll.contentView.frame }
+        guard onDiscard != nil, !changes.isEmpty else { return arrows.show([]) }
+        let area = scroll.contentView.bounds, rows = rows(in: area)
+        guard let first = rows.first, let last = rows.last else { return arrows.show([]) }
+        arrows.show(changes.filter { $0.overlaps(first.line...last.line) }.compactMap { lines in
+            let own = rows[max(0, lines.lowerBound - first.line)...min(rows.count - 1, lines.upperBound - first.line)]
+            return own.isEmpty ? nil : .init(lines: lines, rows: own.map { .init(top: $0.y - area.minY, bottom: $0.y + $0.height - area.minY, tint: text.lines[$0.line].tint ?? Theme.page) })
+        })
+    }
+
+    /// While one is under way, what is on show is about to be another difference.
+    func holdArrows(_ isHeld: Bool) { arrows.isHidden = isHeld }
 
     /// The lines with selected text. Nil when nothing is selected.
     var selectedLines: ClosedRange<Int>? {
@@ -140,8 +169,12 @@ final class CodeView: NSView {
         return found
     }
 
-    /// - Parameter keepsPlace: for the same file with news, which should not jump to its top.
-    func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool) {
+    /// - Parameters:
+    ///   - keepsPlace: for the same file with news, which should not jump to its top.
+    ///   - changes: lines that stand together, for `onDiscard`, which gets those whose arrow was clicked.
+    func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool, changes: [ClosedRange<Int>] = [], onDiscard: ((ClosedRange<Int>) -> Void)? = nil) {
+        (self.changes, self.onDiscard) = (changes, onDiscard)
+        gutter.pointed = nil
         let style = NSMutableParagraphStyle()
         style.minimumLineHeight = Self.lineHeight
         style.maximumLineHeight = Self.lineHeight
@@ -149,6 +182,7 @@ final class CodeView: NSView {
         style.lineBreakMode = wraps ? .byWordWrapping : .byClipping
         // What goes on below is set in a little.
         style.headIndent = wraps ? 16 : 0
+        style.tailIndent = wraps && onDiscard != nil ? -Theme.arrowRoom : 0
         let styled = NSMutableAttributedString(string: source, attributes: [
             .font: Self.font, .foregroundColor: Theme.text, .paragraphStyle: style, .baselineOffset: 2,
         ])
@@ -170,6 +204,10 @@ final class CodeView: NSView {
         if !keepsPlace { scroll.contentView.scroll(to: .zero) }
         gutter.needsDisplay = true
         text.needsDisplay = true
+        holdArrows(false)
+        // From the start, or one of another file that had the same lines would stay where it was.
+        arrows.show([])
+        placeArrows()
     }
 
     private final class Gutter: NSView {
@@ -192,6 +230,8 @@ final class CodeView: NSView {
         private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
         private var chosen: ClosedRange<Int>? { didSet { needsDisplay = true } }
         private var pressed: Int?
+        /// The change whose arrow the pointer is on.
+        var pointed: ClosedRange<Int>? { didSet { if pointed != oldValue { needsDisplay = true } } }
 
         func updateHint() { toolTip = code?.onLines == nil ? code?.whyNotOnLines : "Click a line number to comment for your agent, or drag over several" }
 
@@ -254,6 +294,7 @@ final class CodeView: NSView {
                 if hasOld, bubble == nil { put(line.old, endingAt: column, attributes) }
                 if hasOld || bubble == nil { put(line.number, endingAt: hasOld ? column * 2 : column, attributes) }
                 if chosen?.contains(row.line) == true { Theme.accentLine.withAlphaComponent(0.25).setFill(); NSRect(x: 0, y: y, width: bounds.width, height: row.height).fill(using: .sourceOver) }
+                if pointed?.contains(row.line) == true { Theme.accentLine.setFill(); NSRect(x: 0, y: y, width: 3, height: row.height).fill() }
                 if let bubble {
                     let place = NSRect(x: 3, y: y + (CodeView.lineHeight - bubble.size.height) / 2, width: bubble.size.width, height: bubble.size.height)
                     bubble.draw(in: place, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)

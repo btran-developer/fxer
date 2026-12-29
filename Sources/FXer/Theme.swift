@@ -336,6 +336,10 @@ enum Theme {
     static let roomForPreview: CGFloat = 700
     /// How far content fades at an edge with more behind it.
     static let fade: CGFloat = 22
+    /// The arrows beside changed lines: from the edge, and the room that lines leave for them.
+    static let arrowMargin: CGFloat = 8, arrowRoom: CGFloat = 26
+    /// A bar below or above something that says what just happened there.
+    static let noticeBar: CGFloat = 38
     /// How far into the window its edges can be taken to resize it.
     static let edgeGrip: CGFloat = 5
     static let cornerGrip: CGFloat = 16
@@ -415,6 +419,7 @@ enum Theme {
         static let menu = "chevron.down"
         static let worktree = "square.on.square"
         static let tab = "macwindow"
+        static let discard = "arrow.uturn.backward"
         static let dot = "circle.fill"
         static let downloads = "arrow.down.circle"
         static let empty = "leaf"

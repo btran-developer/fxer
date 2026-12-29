@@ -95,6 +95,32 @@ extension BrowserWindowController: ReviewActions {
         }
     }
 
+    // MARK: Only some lines
+
+    @objc func discardLines(_ sender: Any?) { commentingPreview.discardSelected() }
+
+    /// From an arrow or a bubble in one of the previews.
+    func discard(_ wish: LineDiscard.Wish, from preview: PreviewView) {
+        let kept = model.kept, leaving = Set(list.selectedItems.map(\.key))
+        Task { [self] in
+            switch await Looking.inBackground({ LineDiscard.make(wish) }) {
+            case .failure(let problem): preview.couldNotDiscard(wish, problem == .changed ? "The file changed just now. Nothing was discarded" : "FXer can’t discard single lines of this file")
+            case .success(let lines):
+                // Without any change the file leaves the list, and the next one takes its turn.
+                if wish.isAll, model.changes != nil { model.selectNext(after: leaving) }
+                run(.discardLines(lines)) { [weak self] outcome in
+                    kept?.refresh()
+                    guard outcome.failures.isEmpty, !outcome.wasCancelled else {
+                        self?.model.selectNext(after: [])
+                        return preview.couldNotDiscard(wish, nil)
+                    }
+                    let center = OperationCenter.shared
+                    preview.didDiscard(wish, isLast: { center.ledger.undo.last == outcome.record }, onUndo: { center.undo(in: self?.window) })
+                }
+            }
+        }
+    }
+
     // MARK: Comments for an agent
 
     /// On the lines in the preview, or else on the whole file. So one shortcut does for both.

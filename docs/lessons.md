@@ -153,6 +153,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
+- The arrows beside changed lines covered the code below them with a background of their own. In every picture with wrapped lines that couldn't be seen, and with wrapping off it stood as a tile in the fade at the edge, with half a letter behind it.
+  → **Do:** put what covers content in a `QuietScrollView` right above its `contentView`, below the fades, and take the picture with `--no-wrap`, too. (`DiscardArrows.Ground`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
 - Settings grew by a line or two with each new setting, to 906 points and a title bar, and could neither scroll nor be made smaller: on a display 900 points high the newest setting was below its edge. Every check passed, because each looked at one part in a window of its own,
@@ -240,6 +242,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A Swift for Linux from Docker's `swift` image can try single pieces of code that need no macOS. It can't build FXer.
 - `#expect(a && try b)` doesn't compile. → **Do:** write two expectations. (e21479a)
 - Show Changes selects its first row, so the footer says “1 of 2 selected” and not “2 items”. A check written without a Mac expected the second, and the app was right. → **Do:** before mending the app, print what it said, and bring about what a check relies on. (`SelfTest.footer`)
+- A check gave the preview lines of its own while a file was still being read, which then took their place. Two arrows were left behind the words “Nothing selected”, counted as there, and the click on one hit the words. It showed only when the check before had failed and taken its time.
+  → **Do:** `stop()` a view before giving it something made up, and count only what `isHiddenOrHasHiddenAncestor` lets be seen. (`SelfTestLines`)
 - `press` in the self-test sends only keys listed in `codes`; a missing one is not sent and looks like a fault of the app. (e14e3f2)
 - AppKit's mouse loops (split views, titles) return only when the drag is over. → **Do:** put the rest of the drag in the queue first, and start
   them from `RunLoop.main.perform`. (`EdgeCheck.swift`)

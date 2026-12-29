@@ -491,6 +491,7 @@ extension SelfTest {
         browser.stopKeepingTrack(nil)
         await check("and leaves the files alone") { looking.folders.isEmpty && model.kept == nil && read("plan.md") == "one\n2\n" && looking.store?.all().isEmpty == true }
         looking.scriptedAnswer = nil
+        await discardingLines(browser, work + "/lines")
         await trackedAgent(browser, work)
         await commentsApart(browser, work + "/apart")
         await looks(browser, work)

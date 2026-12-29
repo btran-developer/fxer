@@ -46,6 +46,13 @@ final class PreviewView: NSView {
     /// For comments: the lines on show, the folder they count from, and the file in it.
     private var lines: [ReviewComment.Line] = []
     private var subject: (root: String, path: String)?
+    /// Discards some of the lines on show. The window does it, and tells `didDiscard` or `couldNotDiscard`.
+    var onDiscard: ((LineDiscard.Wish) -> Void)?
+    /// The change on show, its file, and the folder it counts from.
+    private var source: (change: ChangedFile, path: String, root: String)?
+    let discarded = DiscardedBar()
+    /// The file that the bar below is about. It stays for one more, when that file has left the list.
+    private var discardedPath: String?, bridgesNext = false
     /// In Check the Answers: the comment that this is about, and the rows to look at.
     private var answer: Answer?
     private var answerRows: AnswerRows?
@@ -107,7 +114,7 @@ final class PreviewView: NSView {
         messageBox.spacing = 10
         messageBox.setViews([symbol, message], in: .center)
 
-        for view in [bar, line, notice, answerCard, body] {
+        for view in [bar, line, notice, answerCard, body, discarded] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -124,7 +131,8 @@ final class PreviewView: NSView {
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             answerCard.topAnchor.constraint(equalTo: notice.bottomAnchor), answerCard.leadingAnchor.constraint(equalTo: leadingAnchor), answerCard.trailingAnchor.constraint(equalTo: trailingAnchor),
             body.topAnchor.constraint(equalTo: answerCard.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
-            body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
+            body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: discarded.topAnchor),
+            discarded.leadingAnchor.constraint(equalTo: leadingAnchor), discarded.trailingAnchor.constraint(equalTo: trailingAnchor), discarded.bottomAnchor.constraint(equalTo: bottomAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
         ])
         NotificationCenter.default.addObserver(self, selector: #selector(markComments), name: Comments.didChange, object: nil)
@@ -159,8 +167,10 @@ final class PreviewView: NSView {
         var subject: (root: String, path: String)?
         if let item, let reviewed, let path = PathFormats.relative(item.path, to: reviewed) { subject = (reviewed, path) }
         if subject?.root != self.subject?.root || subject?.path != self.subject?.path { self.subject = nil }
+        leaveDiscarded(for: item?.path)
         guard let item, count == 1 else {
             shownKey = nil
+            source = nil
             title.stringValue = ""
             fileComment.isHidden = true
             show(nil, nil)
@@ -197,6 +207,7 @@ final class PreviewView: NSView {
             title.toolTip = item.path
             self.subject = subject
             isNew = item.change?.isWhollyNew == true
+            source = item.change.flatMap { change in (change.kept == nil ? root : reviewed).map { (change, item.path, $0) } }
             fileComment.isHidden = subject == nil || item.isFolder
             show(answer, rows)
             display(content, keepsPlace: isSame)
@@ -213,6 +224,8 @@ final class PreviewView: NSView {
         quickLook = nil
         shownKey = nil
         subject = nil
+        source = nil
+        discarded.hide()
         show(nil, nil)
         code.onLines = nil
         code.whyNotOnLines = nil
@@ -275,7 +288,7 @@ final class PreviewView: NSView {
                 )
             }
             self.lines = diff.lines.map { .init(old: $0.old, new: $0.new, text: $0.text) }
-            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace)
+            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
@@ -358,7 +371,57 @@ final class PreviewView: NSView {
         let about = Array(lines[chosen]), there = comments.first { self.place(of: $0).map(chosen.contains) == true }
         guard let sample = there ?? ReviewComment(path: subject.path, lines: about, text: "x") else { return NSSound.beep() }
         let words = (sample.isAboutRemoved ? "Removed line" : "Line") + (sample.first == sample.last ? " \(sample.first)" : "s \(sample.first)–\(sample.last)")
-        CommentEditor.show(there, about: words, at: place, of: code.numbers) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
+        CommentEditor.show(there, about: words, at: place, of: code.numbers, discard: discarding(chosen)) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
+    }
+
+    // MARK: Discarding lines
+
+    private func canDiscard(_ diff: Diff) -> Bool { onDiscard != nil && source.map { LineDiscard.isPossible($0.change, diff) } == true }
+
+    /// For the bubble, when some of these lines changed.
+    private func discarding(_ chosen: ClosedRange<Int>) -> (title: String, run: () -> Void)? {
+        guard case .diff(let diff, _, _)? = content, canDiscard(diff) else { return nil }
+        let count = diff.changedLines(in: chosen)
+        return count == 0 ? nil : (count == 1 ? "Discard Line" : "Discard Lines", { [weak self] in self?.discard(chosen) })
+    }
+
+    /// Why the selected lines can't be discarded, or nil when they can.
+    var discardObstacle: String? {
+        if isNew, !code.isHidden { return "The whole file is new. Use Discard Change instead" }
+        guard !code.isHidden, case .diff(let diff, _, _)? = content, let source else { return "Show the difference of a changed file first" }
+        if source.change.section == .staged { return "It is staged in git, which FXer doesn’t change" }
+        guard canDiscard(diff), !code.arrows.isHidden else { return "Not line by line here" }
+        guard let chosen = code.selectedLines else { return "Select some lines in the preview first" }
+        return diff.changedLines(in: chosen) == 0 ? "None of the selected lines changed" : nil
+    }
+
+    func discardSelected() { if discardObstacle == nil, let chosen = code.selectedLines { discard(chosen) } }
+
+    private func discard(_ rows: ClosedRange<Int>) {
+        guard case .diff(let diff, _, _)? = content, let source, canDiscard(diff), !code.arrows.isHidden else { return }
+        // A second click would be about lines that are gone.
+        code.holdArrows(true)
+        onDiscard?(LineDiscard.Wish(source.change, at: source.path, in: source.root, diff, rows: rows))
+    }
+
+    func didDiscard(_ wish: LineDiscard.Wish, isLast: @escaping () -> Bool, onUndo: @escaping () -> Void) {
+        (discardedPath, bridgesNext) = (wish.path, wish.isAll)
+        let count = wish.diff.changedLines(in: wish.rows)
+        discarded.show(wish.diff.changes.contains(wish.rows) ? "Change discarded" : count == 1 ? "1 line discarded" : "\(count) lines discarded", isLast: isLast, onUndo: onUndo)
+    }
+
+    /// - Parameter why: nil when it was said elsewhere.
+    func couldNotDiscard(_ wish: LineDiscard.Wish, _ why: String?) {
+        code.holdArrows(false)
+        guard let why else { return }
+        (discardedPath, bridgesNext) = (wish.path, false)
+        discarded.show(why)
+    }
+
+    /// The bar goes with its file, unless that left because nothing was left to discard.
+    private func leaveDiscarded(for path: String?) {
+        guard let path, let old = discardedPath, path != old else { return }
+        if bridgesNext { (discardedPath, bridgesNext) = (path, false) } else { discardedPath = nil; discarded.hide() }
     }
 
     private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
@@ -370,6 +433,12 @@ final class PreviewView: NSView {
     #if DEBUG || FXER_TOOLS
     /// As if typed into the bubble, which a hidden window can't show.
     func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), subject, instead: nil) } }
+    /// The button in that bubble: what it says. Presses it, too.
+    func discardForTest(_ chosen: ClosedRange<Int>, presses: Bool = true) -> String? {
+        let button = discarding(chosen)
+        if presses { button?.run() }
+        return button?.title
+    }
     #endif
 
     // MARK: Loading

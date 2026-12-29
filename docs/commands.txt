@@ -86,6 +86,7 @@ F2 | File ▸ Rename
 - | Project ▸ Keep All Changes
 - | Project ▸ Review Kept Changes Again
 - | Project ▸ Discard Change
+- | Project ▸ Discard Selected Lines
 ⌃⌘C | Project ▸ Comment…
 - | Project ▸ Comment on File… | whole file
 - | Project ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
