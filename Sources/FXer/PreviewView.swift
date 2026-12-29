@@ -41,6 +41,8 @@ final class PreviewView: NSView {
     private var shownKey: String?
     private var work: Task<Void, Never>?
     private var showsSource = false
+    /// Then all its lines look added, as they would in a difference.
+    private var isNew = false
     /// For comments: the lines on show, the folder they count from, and the file in it.
     private var lines: [ReviewComment.Line] = []
     private var subject: (root: String, path: String)?
@@ -194,6 +196,7 @@ final class PreviewView: NSView {
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
             self.subject = subject
+            isNew = item.change?.isWhollyNew == true
             fileComment.isHidden = subject == nil || item.isFolder
             show(answer, rows)
             display(content, keepsPlace: isSame)
@@ -251,7 +254,7 @@ final class PreviewView: NSView {
             case .markdown(_, let text): (source, isConflicted) = (text, false)
             default: return
             }
-            var lines = (1...source.lineCount).map { CodeView.Line(number: "\($0)") }
+            var lines = (1...source.lineCount).map { CodeView.Line(number: "\($0)", tint: isNew ? Theme.added : nil, sign: isNew ? "+" : nil) }
             if isConflicted {
                 for (index, line) in source.text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
                 where ["<<<<<<< ", "=======", ">>>>>>> ", "||||||| "].contains(where: line.hasPrefix) { lines[index].tint = Theme.red.withAlphaComponent(0.16) }
@@ -259,7 +262,7 @@ final class PreviewView: NSView {
             // A comment names lines of the file, and the agent looks for them there.
             if source.hasOwnLines { self.lines = ReviewComment.Line.all(in: source.text) } else { whyNot = "These aren’t the line numbers of the file. Use Comment on File instead (⌃⌘C)" }
             code.show(source.text, spans: source.spans, lines: lines, keepsPlace: keepsPlace)
-            facts = [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
+            facts = isNew ? ["New", "+\(source.lineCount.formatted())"] + source.notes : [source.language.name, source.lineCount == 1 ? "1 line" : "\(source.lineCount.formatted()) lines"] + source.notes
             cut = source.part.map { "Only the first \($0.shown.formatted(.byteCount(style: .file))) of \($0.of.formatted(.byteCount(style: .file))) is shown" }
             shown = code
         case .diff(let diff, let spans, let kind):
@@ -420,7 +423,8 @@ final class PreviewView: NSView {
         let url = URL(filePath: path)
         if kind == S_IFREG, ArchiveFormat.looksLikeOne(item.name), let listing = ArchiveListing.read(path) { return .archive(listing) }
         guard kind == S_IFREG, isText(item.name) else { return .quickLook(url) }
-        switch PreviewText.load(path) {
+        // As it is in the file, so that each line can be commented on.
+        switch PreviewText.load(path, laysOut: item.change?.isWhollyNew != true) {
         case .success(let text):
             if text.language.name == "Markdown", text.notes.isEmpty, text.part == nil, let parsed = Markdown.parse(text.text) { return .markdown(parsed, text) }
             return .text(text, isConflicted: item.change?.kind == .conflicted)

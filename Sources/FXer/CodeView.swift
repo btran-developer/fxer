@@ -119,7 +119,10 @@ final class CodeView: NSView {
             let first = max(0, Int((rect.minY - Self.inset) / Self.lineHeight)), last = min(count, Int((rect.maxY - Self.inset) / Self.lineHeight) + 1)
             return (first..<max(first, last)).map { ($0, Self.inset + CGFloat($0) * Self.lineHeight, Self.lineHeight) }
         }
-        let glyphs = manager.glyphRange(forBoundingRect: rect.offsetBy(dx: 0, dy: -Self.inset), in: container)
+        // Else macOS guesses, also far off, wherever a new width left the lines to be laid out anew.
+        let area = rect.offsetBy(dx: 0, dy: -Self.inset)
+        manager.ensureLayout(forBoundingRect: area, in: container)
+        let glyphs = manager.glyphRange(forBoundingRect: area, in: container)
         let first = manager.characterIndexForGlyph(at: glyphs.location)
         // The last line that begins at or before that letter.
         var low = 0, high = starts.count
@@ -163,7 +166,7 @@ final class CodeView: NSView {
         let digits = max(2, lines.lazy.compactMap { $0.number?.count }.max() ?? 0)
         gutter.hasOld = hasOld
         gutter.column = CGFloat(digits) * 7 + 8
-        gutterWidth.constant = gutter.column * (hasOld ? 2 : 1) + (hasOld ? 20 : 8)
+        gutterWidth.constant = gutter.column * (hasOld ? 2 : 1) + (hasOld || lines.contains { $0.sign != nil } ? 20 : 8)
         if !keepsPlace { scroll.contentView.scroll(to: .zero) }
         gutter.needsDisplay = true
         text.needsDisplay = true

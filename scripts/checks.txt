@@ -1,5 +1,5 @@
 pace 11
-hidden 598
+hidden 601
 edges 1780
 sky 189
 pictures 62
