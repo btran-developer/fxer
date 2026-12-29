@@ -362,8 +362,11 @@ import Testing
 
         // New ones: the script waits until FXer has noted how the files are.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])
+        // One for all that follows: a second one beside it would take some of the requests, now and then.
+        let heard = Heard()
         let bell = FolderBell(shared.requests) {
-            if shared.takeRequests() == [.init(root: root)] { shared.write([.init(root: root, isNew: false, message: "After\n")]) }
+            let requests = shared.takeRequests()
+            if requests == [.init(root: root)] { shared.write([.init(root: root, isNew: false, message: "After\n")]) } else { heard.add(requests) }
         }
         #expect(bell != nil)
         #expect(try run("app") == (0, "After\n" + also))
@@ -373,8 +376,6 @@ import Testing
         func say(_ folder: String, _ arguments: String..., piping text: String = "") throws -> (status: Int32, output: String) {
             try shell(["/bin/sh", "-c", #"cd "$1" && HOME="$2" && export HOME && said="$3" && shift 3 && printf '%s' "$said" | "$@" 2>&1"#, "sh", work + "/" + folder, temp.path, text, link, "answer"] + arguments)
         }
-        let heard = Heard()
-        let ear = FolderBell(shared.requests) { heard.add(shared.takeRequests()) }
         shared.write([.init(root: root, isNew: false, message: message, waiting: [2, 12]), .init(root: root + "/inner", isNew: false, message: "", waiting: [1]), .init(root: night, isNew: true, message: "night\n")])
         #expect(try say("app/src", "2", "It’s `done` $(now)", "\\n") == (0, "FXer shows your answer with comment 2\n"))
         #expect(try say("app", "12", piping: "First\nanswer 2\n") == (0, "FXer shows your answer with comment 12\n"))
@@ -386,7 +387,7 @@ import Testing
         #expect(try say("app", "2", String(repeating: "x", count: 1_001)).output.hasPrefix("fxer: the answer is too long") && heard.all.count == 2)
         // Settled but for an older one: nothing to read, though that can still be answered.
         #expect(try run("app/inner") == (1, "fxer: there are no comments in FXer about the files in \(root)/inner\n") && say("app/inner", "1", "x").status == 0)
-        withExtendedLifetime(ear) {}
+        withExtendedLifetime(bell) {}
 
         // An agent that may not write there gets them all the same, and hears what is missing.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])

@@ -1,9 +1,9 @@
 pace 11
-hidden 601
 edges 1780
-sky 231
 pictures 62
 edges-on-screen 396
 screen 820
-manual 68
 unit 407
+manual 68
+hidden 607
+sky 231
