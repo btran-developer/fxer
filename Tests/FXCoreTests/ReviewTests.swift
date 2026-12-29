@@ -95,6 +95,28 @@ import Testing
         #expect(third?.comments.map { $0.given?.number } == [1])
     }
 
+    /// An agent may speak, and decides nothing.
+    @Test func whatAnAgentSays() throws {
+        var comments = ReviewComments()
+        for path in ["a", "b"] { comments.add(try #require(ReviewComment(path: path, text: "x"))) }
+        comments.say("Too early.", about: 1)
+        #expect(comments.all.allSatisfy { $0.said == nil } && !comments.isAllSaid)
+        _ = comments.handOver()
+        comments.say("  Done.\u{1b}[201~\r\n\n\tAnd\u{202E} tried. \n", about: 2)
+        comments.say("Nobody has this one.", about: 7)
+        comments.say(" \n", about: 2)
+        #expect(comments.all.map(\.said) == [nil, "Done.\u{FFFD}[201~\nAnd\u{FFFD} tried."] && comments.asked.count == 2 && !comments.isAllSaid)
+        comments.say(String(repeating: "y", count: 5_000), about: 1)
+        #expect(comments.all[0].said?.count == ReviewComment.answerLimit && comments.isAllSaid)
+        #expect(Answer.rows(comments.asked, nil, in: "/w").map { $0.answer?.state } == [.unknown, .unknown])
+        #expect(comments.message(in: "/w")?.text.contains("tried") == false)
+        #expect(try JSONDecoder().decode(ReviewComments.self, from: JSONEncoder().encode(comments)) == comments)
+        // Asked once more, the old words say nothing about it.
+        comments.askAgain(comments.all[1].id)
+        comments.change(comments.all[0].id, to: "y")
+        #expect(comments.all.allSatisfy { $0.said == nil && $0.given == nil })
+    }
+
     /// It is pasted into a terminal.
     @Test func nothingInItActsAsAKey() throws {
         let hostile = try #require(ReviewComment(path: "a\u{1b}[201~\nrm.ts", lines: [.init(old: nil, new: 1, text: "x\u{1b}[201~\r\u{3}y\u{202E}")], text: "ok\u{7}"))

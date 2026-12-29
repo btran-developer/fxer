@@ -84,6 +84,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | `fxer review` | Only while FXer is open, and in the folder of the project or below |
 | `fxer review` in a sandbox | An agent that may not write to temporary folders is told to ask you to click **Copy Comments** |
+| `fxer answer` | Only while FXer is open, up to 1,000 characters, and in the folder of the project or below. Your agent’s last words count |
 | `fxer manual` | Finds words as the manual writes them, in English. Works while FXer is closed, too |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
@@ -182,6 +183,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
+| Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment, Ask Again | ⌃⌘M when it is fine, ⌃⌘R when it isn’t |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |

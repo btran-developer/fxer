@@ -42,7 +42,11 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
         public let round: UUID
         public let number: Int
     }
+    /// What the agent says that it did, in its own words. It changes nothing else: neither what FXer found by comparing, nor whether this is settled.
+    public internal(set) var said: String?
 
+    /// As `scripts/fxer` tells it, too.
+    static let answerLimit = 1_000
     static let quoted = 12
 
     /// Nil when none of the lines has a number, as between two parts of a difference, or when there is nothing to say.
@@ -145,14 +149,25 @@ public struct ReviewComments: Codable, Sendable, Equatable {
         if text.isEmpty { all.remove(at: index); return }
         if instead == nil, text == old.text, isQuestion == old.isQuestion { return }
         var new = instead ?? old
-        (new.text, new.isQuestion, new.isRepeated, new.given) = (text, isQuestion, old.isRepeated || old.given != nil, nil)
+        (new.text, new.isQuestion, new.isRepeated, new.given, new.said) = (text, isQuestion, old.isRepeated || old.given != nil, nil, nil)
         all[index] = new
     }
 
     public mutating func askAgain(_ id: UUID) {
         guard let index = all.firstIndex(where: { $0.id == id && $0.given != nil }) else { return }
-        (all[index].isRepeated, all[index].given) = (true, nil)
+        (all[index].isRepeated, all[index].given, all[index].said) = (true, nil, nil)
     }
+
+    /// An agent speaks about the comment with this number. The last words count. Without any, or without such a comment, nothing changes.
+    public mutating func say(_ text: String, about number: Int) {
+        guard let index = all.firstIndex(where: { $0.given?.number == number }) else { return }
+        let lines = String(text.prefix(ReviewComment.answerLimit)).split(whereSeparator: \.isNewline)
+        let said = lines.map { SmallFile.displayable(String($0), limit: ReviewComment.answerLimit).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: "\n")
+        if !said.isEmpty { all[index].said = said }
+    }
+
+    /// Whether there is something to read about each that an agent has.
+    public var isAllSaid: Bool { !asked.isEmpty && asked.allSatisfy { $0.said != nil } }
 
     public mutating func settle(_ ids: Set<UUID>) { all.removeAll { ids.contains($0.id) && $0.given != nil } }
 

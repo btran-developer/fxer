@@ -169,6 +169,11 @@ enum DevTools {
             print("copied")
             fflush(stdout)
             try? await Task.sleep(for: .seconds(seconds))
+            // By their numbers: the whole file, the two lines, and the question, about which it says nothing.
+            Comments.shared.change(folder) { comments in
+                comments.say("Shorter now: I took out what nobody called.", about: 1)
+                comments.say("Uses the harbour’s own range again, from its settings. Without one there, it stays at the usual value.", about: 2)
+            }
         }
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))

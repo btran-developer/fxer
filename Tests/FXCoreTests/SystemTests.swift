@@ -316,6 +316,13 @@ import Testing
         for nothing in ["bananas", "the", #"$(qqq) \ " ' .*["#] { #expect(try run(nothing).status == 1 && run(nothing).output.hasPrefix("fxer: the manual has no page"), "\(nothing)") }
     }
 
+    private final class Heard: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [SharedComments.Request] = []
+        var all: [SharedComments.Request] { lock.withLock { list } }
+        func add(_ new: [SharedComments.Request]) { lock.withLock { list += new } }
+    }
+
     /// `fxer review`, with a stand-in for FXer that hands the comments over.
     @Test func theComments() throws {
         let (temp, command, _) = try place(), link = temp.path + "/bin/fxer", contents = temp.path + "/app/FXer.app/Contents"
@@ -330,12 +337,13 @@ import Testing
         let shared = SharedComments(in: temp.path + "/Library/Application Support/FXer", requests: temp.path + "/requests"), root = work + "/app"
         let isMade = shared.makeFolder(), isMadeTwice = shared.makeFolder()
         #expect(isMade && !isMadeTwice)
+        let also = "\nGive each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'\n"
         let message = "1. a.ts, line 3\n   > =x\\n|\n\n   Größer.\n"
         shared.write([.init(root: root, isNew: false, message: message), .init(root: root + "/inner", isNew: false, message: "inner\n")])
         #expect(Stamp.mode(shared.path) == 0o600)
-        #expect(try run("app/src") == (0, message))
-        #expect(try run("app/inner") == (0, "inner\n"))
-        #expect(try run("apple", "../app") == (0, message))
+        #expect(try run("app/src") == (0, message + also))
+        #expect(try run("app/inner") == (0, "inner\n" + also))
+        #expect(try run("apple", "../app") == (0, message + also))
         // Its name only begins the same.
         #expect(try run("apple") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
         #expect(try run("app", "nowhere") == (1, "fxer: no folder at nowhere\n"))
@@ -347,18 +355,37 @@ import Testing
         }
         let night = root + "/.claude/worktrees/night"
         #expect(try run("app/.claude/worktrees/night/src") == (1, "fxer: there are no comments in FXer about the files in \(night)/src\n"))
-        #expect(try run("app/.claude/worktrees/part/src") == (0, message))
+        #expect(try run("app/.claude/worktrees/part/src") == (0, message + also))
         shared.write([.init(root: root, isNew: false, message: message), .init(root: night, isNew: false, message: "night\n")])
-        #expect(try run("app/.claude/worktrees/night/src") == (0, "night\n") && run("app/src") == (0, message))
+        #expect(try run("app/.claude/worktrees/night/src") == (0, "night\n" + also) && run("app/src") == (0, message + also))
 
         // New ones: the script waits until FXer has noted how the files are.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])
         let bell = FolderBell(shared.requests) {
-            if shared.takeRequests() == [root] { shared.write([.init(root: root, isNew: false, message: "After\n")]) }
+            if shared.takeRequests() == [.init(root: root)] { shared.write([.init(root: root, isNew: false, message: "After\n")]) }
         }
         #expect(bell != nil)
-        #expect(try run("app") == (0, "After\n"))
+        #expect(try run("app") == (0, "After\n" + also))
         #expect(try Disk.children(of: shared.requests).isEmpty)
+
+        // What an agent says about one of them. FXer gets it as it is, whatever is in it.
+        func say(_ folder: String, _ arguments: String..., piping text: String = "") throws -> (status: Int32, output: String) {
+            try shell(["/bin/sh", "-c", #"cd "$1" && HOME="$2" && export HOME && said="$3" && shift 3 && printf '%s' "$said" | "$@" 2>&1"#, "sh", work + "/" + folder, temp.path, text, link, "answer"] + arguments)
+        }
+        let heard = Heard()
+        let ear = FolderBell(shared.requests) { heard.add(shared.takeRequests()) }
+        shared.write([.init(root: root, isNew: false, message: message, waiting: [2, 12]), .init(root: root + "/inner", isNew: false, message: "", waiting: [1]), .init(root: night, isNew: true, message: "night\n")])
+        #expect(try say("app/src", "2", "It’s `done` $(now)", "\\n") == (0, "FXer shows your answer with comment 2\n"))
+        #expect(try say("app", "12", piping: "First\nanswer 2\n") == (0, "FXer shows your answer with comment 12\n"))
+        #expect(heard.all == [.init(root: root, answer: .init(number: 2, text: "It’s `done` $(now) \\n\n")), .init(root: root, answer: .init(number: 12, text: "First\nanswer 2\n"))])
+        #expect(try say("app", "1", "x") == (1, "fxer: no comment here has the number 1. These wait for an answer: 2 12\n"))
+        #expect(try say("app/.claude/worktrees/night", "2", "x") == (1, "fxer: no comment here waits for an answer\n"))
+        #expect(try say("apple", "2", "x") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
+        #expect(try say("app", "src").output.hasPrefix("fxer: which comment?") && say("app", "2", piping: " \n").output.hasPrefix("fxer: what is your answer?"))
+        #expect(try say("app", "2", String(repeating: "x", count: 1_001)).output.hasPrefix("fxer: the answer is too long") && heard.all.count == 2)
+        // Settled but for an older one: nothing to read, though that can still be answered.
+        #expect(try run("app/inner") == (1, "fxer: there are no comments in FXer about the files in \(root)/inner\n") && say("app/inner", "1", "x").status == 0)
+        withExtendedLifetime(ear) {}
 
         // An agent that may not write there gets them all the same, and hears what is missing.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])
@@ -375,7 +402,7 @@ import Testing
         #expect(own.makeFolder())
         func leave(_ name: String) throws { try Data("\(root)\n".utf8).write(to: URL(filePath: own.requests + "/" + name)) }
         try leave(me)
-        #expect(own.takeRequests() == [root] && own.takeRequests() == [])
+        #expect(own.takeRequests() == [.init(root: root)] && own.takeRequests() == [])
         try leave("notes")
         try leave("0" + me)
         // No process has this number.
@@ -387,6 +414,11 @@ import Testing
         #expect(own.takeRequests() == [] && Stamp(request) == nil)
         symlink(own.requests + "/notes", request)
         #expect(own.takeRequests() == [] && Stamp(request) == nil && Stamp(own.requests + "/notes") != nil)
+        // Something else is no wish to read them.
+        for text in ["", "\n", "\(root)\nsettle 1\n", "\(root)\nanswer x\ny\n", "\(root)\nanswer 1"] {
+            try Data(text.utf8).write(to: URL(filePath: request))
+            #expect(own.takeRequests() == [] && Stamp(request) == nil, "\(text)")
+        }
         let linked = SharedComments(in: temp.path, requests: temp.path + "/linked")
         try leave(me)
         symlink(own.requests, linked.requests)

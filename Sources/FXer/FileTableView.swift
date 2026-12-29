@@ -233,7 +233,7 @@ final class NameCell: NSTableCellView, Renaming, Repaintable {
         targetColour = item.location == nil ? Theme.tertiary : Theme.secondary
         target.isHidden = target.stringValue.isEmpty
         target.setAccessibilityElement(false)
-        toolTip = answer.map { "\($0.comment.path)\n\($0.comment.text)" } ?? (item.change == nil ? item.key : item.change?.path)
+        toolTip = answer.map { "\($0.comment.path)\n\($0.comment.text)" + ($0.comment.said.map { "\n\nYour agent: \($0)" } ?? "") } ?? (item.change == nil ? item.key : item.change?.path)
         let isCut = FileClipboard.shared.isCut(item.path)
         alphaValue = isCut ? 0.45 : 1
         icon.alphaValue = item.isBrokenLink || item.isDeleted ? 0.4 : decoration.isIgnored || (item.isHidden && !QuietFolders.isUsefulHidden(item.name)) ? 0.55 : 1
@@ -244,7 +244,7 @@ final class NameCell: NSTableCellView, Renaming, Repaintable {
         if let location = item.location { spoken += ", in \(location)" }
         if item.isHidden { spoken += ", hidden" }
         if isCut { spoken += ", cut" }
-        if let answer { spoken += ", \(answer.comment.placeName), \(answer.comment.text), \(answer.word)" } else if let change = decoration.change { spoken += ", " + change.word }
+        if let answer { spoken += ", \(answer.comment.placeName), \(answer.comment.text), \(answer.word)" + (answer.comment.said.map { ", your agent: \($0)" } ?? "") } else if let change = decoration.change { spoken += ", " + change.word }
         if decoration.hasChangesInside { spoken += ", something inside has changed" }
         if decoration.isIgnored { spoken += ", ignored by git" }
         title.setAccessibilityLabel(spoken)

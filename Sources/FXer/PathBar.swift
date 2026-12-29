@@ -15,6 +15,8 @@ final class PathBar: NSView {
     private var plainEnd: NSLayoutConstraint!, sizeEnd: NSLayoutConstraint!
     private var messageTask: Task<Void, Never>?
     private(set) var countText = ""
+    /// What stands there now, which can be a message for a moment.
+    var shownText: String { status.stringValue }
 
     init() {
         super.init(frame: .zero)

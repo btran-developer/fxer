@@ -650,8 +650,17 @@ extension SelfTest {
         write("first line\nsecond line\nTHIRD\n")
         browser.toggleAnswers(nil)
         await check("and its answer can be checked") { model.items.first?.change?.answer?.state == .nearby }
+        // As `scripts/fxer answer` does.
+        ask("\(real)\nanswer 7\nNobody has this one.\n")
+        await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/\(getpid())") }
+        ask("\(real)\nanswer 1\nIt says more now.\n")
+        await check("the agent's own words come to the comment, which still waits for a person") {
+            model.items.first?.change?.answer?.comment.said == "It says more now." && model.items.first?.change?.answer?.state == .nearby && Comments.shared.of(root).asked.count == 1
+        }
+        await check("and FXer says that there is something to read") { browser.list.pathBar.shownText.hasPrefix("Your agent answered your comment.") }
         let view = PreviewView()
         view.show(model.items.first, in: nil, reviewed: root)
+        await check("they stand below the comment, by whom they are") { !view.answerCard.said.isHidden && view.answerCard.said.stringValue == "Your agent:  It says more now." }
         await check("where only something beside it changed, the bubble stays at its own line") {
             guard case .diff(let diff, _, _) = view.content else { return false }
             return view.code.asked == Set([diff.lines.firstIndex { $0.new == 1 }].compactMap(\.self))
