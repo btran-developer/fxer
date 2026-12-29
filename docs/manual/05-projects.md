@@ -88,10 +88,24 @@ __To see the lines that differ:__
 
 - Press Space on a file. You see the lines that were added and removed. A new file is shown whole.
 - With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
+- For more room, press ⌘E, [**Focused Layout**](#give-the-code-more-room).
 
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked.
 
 __Without git__, the switch says **Recent** instead, and lists recent files. Choose **Last Hour** or **Last Day** below it. **Done** takes you back to the folder here, too.
+
+## Give the code more room
+<!-- find: focus, focused, focused layout, full width, wide, bigger, larger, expand, maximize, zoom, pop out, side by side, code review, distraction, hide sidebar -->
+
+__Press ⌘E__ in any list of changes, or click the arrows at the right end above the code. That is **Focused Layout**: the code gets nearly all of the window.
+
+- The sidebar hides, and the list becomes a narrow column of file names.
+- The arrow keys still go from file to file. **Keep**, **Copy Comments** and **Done** stay above the list.
+- To make the list wider, drag the line between it and the code. Double-click the line to go back.
+
+__To leave it__, press Escape. ⌘E for **Focused Layout** and the same button do that, too. Everything is as it was before. A second Escape takes you back to the folder.
+
+It also works with the preview off, and ends by itself when you leave the list of changes.
 
 ## Start an AI agent
 <!-- find: claude code, codex, cursor, amp, gemini, grok, copilot, opencode, aider, ai, agent, assistant, open agent, add agent -->
@@ -132,7 +146,7 @@ It works with every agent, and without git, too.
 
 1. __Start your agent__ in a project with ⌃⌘A. FXer tracks the project from then on. That is all there is to set up.
 2. When the agent is done, press ⌥⌘G, **Review Changes**. You see each file that is new, changed or deleted.
-3. Turn on the preview with ⇧⌘P, and go through them with ↓. You see the lines that differ.
+3. Turn on the preview with ⇧⌘P, or give the code nearly all of the window with ⌘E, [Focused Layout](#give-the-code-more-room). Go through the files with ↓. You see the lines that differ.
 4. __Fine as it is?__ Press ⇧⌘M, **Keep Change**. The file leaves the list, and returns only when it changes again. **Keep All** takes the whole list at once.
 5. __Not what you wanted?__ Right-click it and choose **Discard Change**. That file is again as it was before the agent, and all others stay. ⌘Z takes that back.
 

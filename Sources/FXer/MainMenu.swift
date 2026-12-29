@@ -123,6 +123,7 @@ enum MainMenu {
             item("Refresh", #selector(Browser.refreshFolder), "r"),
             .separator(),
             item("Show Preview Beside the List", #selector(Browser.toggleSidePreview), "p", [.command, .shift]),
+            item("Focused Layout", #selector(Browser.toggleFocus), "e"),
             item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
             // macOS lists this one among its own, so it may not arrive everywhere.
             twin(item("Toggle Sidebar", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .control])),

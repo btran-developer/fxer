@@ -81,8 +81,8 @@ final class BarButton: NSButton, Repaintable {
 
 /// Shows nothing where there is only room for half a letter.
 final class YieldingLabel: NSTextField {
-    override func setFrameSize(_ size: NSSize) {
-        super.setFrameSize(size)
-        alphaValue = size.width < min(60, intrinsicContentSize.width) ? 0 : 1
-    }
+    override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); yield() }
+    /// A row that is used again can keep its width and get other words.
+    override var stringValue: String { didSet { yield() } }
+    private func yield() { alphaValue = frame.width < min(60, intrinsicContentSize.width) ? 0 : 1 }
 }

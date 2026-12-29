@@ -74,6 +74,8 @@ scenes() { # app, where to
   shoot "$1" "$2" preview --folder "$s" --side-preview --select README.md --width 1200
   shoot "$1" "$2" preview-code-dark --folder "$s/src/lib" --side-preview --select tide.ts --width 1200 --dark
   shoot "$1" "$2" changes --folder "$s" --changes
+  shoot "$1" "$2" changes-focused --folder "$s" --changes --focus --select tide.ts --width 1200
+  shoot "$1" "$2" changes-focused-half-dark --folder "$s" --changes --focus --select tide.ts --width 720 --height 780 --dark
   shoot "$1" "$2" info --folder "$s" --info --select package.json
   shoot "$1" "$2" palette --folder "$s" --palette tide
   shoot "$1" "$2" filter --folder "$s" --filter ts --subfolders

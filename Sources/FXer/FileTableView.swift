@@ -108,7 +108,7 @@ final class NameCell: NSTableCellView, Renaming, Repaintable {
     static let id = NSUserInterfaceItemIdentifier("name")
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
-    private let target = NSTextField(labelWithString: "")
+    private let target = YieldingLabel(labelWithString: "")
     /// Made for the few rows that need it.
     private lazy var stack: StackPill = {
         let made = StackPill()

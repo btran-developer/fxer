@@ -28,10 +28,12 @@ final class HeadingCell: NSTableCellView {
     init() {
         super.init(frame: .zero)
         identifier = Self.id
+        label.lineBreakMode = .byTruncatingMiddle
+        label.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4), label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
             label.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 2),
         ])
     }
@@ -42,7 +44,12 @@ final class HeadingCell: NSTableCellView {
     func show(_ title: String, count: Int) {
         let text = NSMutableAttributedString(string: title, attributes: [.font: Theme.font(11, .semibold), .foregroundColor: Theme.secondary])
         text.append(NSAttributedString(string: "  \(count.formatted())", attributes: [.font: Theme.digits(11), .foregroundColor: Theme.secondary]))
+        // What a label is told about cutting doesn't hold for text with attributes.
+        let cut = NSMutableParagraphStyle()
+        cut.lineBreakMode = .byTruncatingMiddle
+        text.addAttribute(.paragraphStyle, value: cut, range: NSRange(location: 0, length: text.length))
         label.attributedStringValue = text
+        toolTip = title
     }
 }
 

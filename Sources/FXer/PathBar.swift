@@ -13,6 +13,24 @@ final class PathBar: NSView {
     let size = NSSlider(value: Settings.iconSize, minValue: IconLayout.sizes.lowerBound, maxValue: IconLayout.sizes.upperBound, target: nil, action: nil)
     var showsSize = false { didSet { if showsSize != oldValue { size.isHidden = !showsSize; sizeEnd.isActive = false; plainEnd.isActive = false; (showsSize ? sizeEnd : plainEnd).isActive = true } } }
     private var plainEnd: NSLayoutConstraint!, sizeEnd: NSLayoutConstraint!
+    private var wide: [NSLayoutConstraint] = [], narrow: [NSLayoutConstraint] = [], textStart: NSLayoutConstraint!
+    /// In the focused layout: without the path, and what it says may take several lines.
+    var isNarrow = false {
+        didSet {
+            guard isNarrow != oldValue else { return }
+            NSLayoutConstraint.deactivate(isNarrow ? wide : narrow)
+            NSLayoutConstraint.activate(isNarrow ? narrow : wide)
+            steps.isHidden = isNarrow
+            status.cell?.wraps = isNarrow
+            status.cell?.truncatesLastVisibleLine = isNarrow
+            status.lineBreakMode = isNarrow ? .byWordWrapping : .byTruncatingMiddle
+            status.maximumNumberOfLines = isNarrow ? 5 : 1
+            status.preferredMaxLayoutWidth = 0
+            status.setContentCompressionResistancePriority(.init(isNarrow ? 200 : 480), for: .horizontal)
+            status.setContentHuggingPriority(isNarrow ? .init(1) : .required, for: .horizontal)
+            needsLayout = true
+        }
+    }
     private var messageTask: Task<Void, Never>?
     private(set) var countText = ""
 
@@ -48,21 +66,37 @@ final class PathBar: NSView {
         sizeEnd = status.trailingAnchor.constraint(equalTo: size.leadingAnchor, constant: -12)
         NSLayoutConstraint.activate([
             plainEnd, size.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14), size.centerYAnchor.constraint(equalTo: centerYAnchor), size.widthAnchor.constraint(equalToConstant: 88),
-            heightAnchor.constraint(equalToConstant: 30),
             line.topAnchor.constraint(equalTo: topAnchor),
             line.leadingAnchor.constraint(equalTo: leadingAnchor),
             line.trailingAnchor.constraint(equalTo: trailingAnchor),
             steps.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             steps.topAnchor.constraint(equalTo: topAnchor), steps.bottomAnchor.constraint(equalTo: bottomAnchor),
-            steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
             sun.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -5),
             sun.centerYAnchor.constraint(equalTo: centerYAnchor),
-            status.centerYAnchor.constraint(equalTo: centerYAnchor), status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.6),
+            status.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
+        wide = [
+            heightAnchor.constraint(equalToConstant: 30), steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
+            status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.6),
+        ]
+        textStart = status.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14)
+        // As high as ever, unless the words need more.
+        let usual = heightAnchor.constraint(equalToConstant: 30)
+        usual.priority = .init(700)
+        narrow = [usual, textStart, heightAnchor.constraint(greaterThanOrEqualToConstant: 30), status.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 8)]
+        NSLayoutConstraint.activate(wide)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        // How high the words are depends on how wide they may be.
+        guard isNarrow, status.preferredMaxLayoutWidth != status.frame.width else { return }
+        status.preferredMaxLayoutWidth = status.frame.width
+        super.layout()
+    }
 
     @objc private func sizePicked() { Settings.iconSize = size.doubleValue }
     @objc private func sizeDidChange() { if size.doubleValue != Settings.iconSize { size.doubleValue = Settings.iconSize } }
@@ -80,6 +114,7 @@ final class PathBar: NSView {
         Motion.fadeText(of: status)
         status.stringValue = message
         sun.isHidden = !isGood
+        textStart.constant = isGood ? 31 : 14
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         messageTask?.cancel()
@@ -89,6 +124,7 @@ final class PathBar: NSView {
             messageTask = nil
             Motion.fadeText(of: status)
             sun.isHidden = true
+            textStart.constant = 14
             status.stringValue = countText
         }
     }

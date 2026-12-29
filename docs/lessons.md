@@ -150,6 +150,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
+- Three things looked right in the code of the focused layout and wrong in its first pictures. Without a header the table's own cover still lay over the first group. Bars that were only hidden went on holding the narrow list wide.
+  And a footer with two wishes for its height took half of the window, in one width only. → **Do:** take a bar out of the hierarchy instead of hiding it, give each height one winner, and look at every new layout in two widths before writing its checks.
+  (after 0.13.0, `QuietScrollView.cover`, `FolderBars.isNarrow`, `PathBar.isNarrow`)
+- “The same line at the top” failed although the code was right: long text is laid out only where somebody looks, so the height above is a guess, and the same 3,000 points were another line a moment later.
+  → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
 
 - Settings grew by a line or two with each new setting, to 906 points and a title bar, and could neither scroll nor be made smaller: on a display 900 points high the newest setting was below its edge. Every check passed, because each looked at one part in a window of its own,

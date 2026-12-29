@@ -103,7 +103,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
-  with a file of its own for each topic that can stand alone: `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
+  with a file of its own for each topic that can stand alone: `Previewing`, `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.
 - `FileListViewController` only says when each part has its turn. The parts don't know it: `TableRows` answers all tables (cells, sorting, dragging), `IconsPlace` has the icons, `ColumnBrowser` which columns there are
   and the way between them, `FolderBars` the bars above, `FolderMessage` what an empty folder says. What a pane's rows are and how they are marked is in `PaneRows`.
@@ -123,6 +123,8 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   is called, `WorktreeList` is the list of all, and `WorktreeCounts` asks git, three at a time and only for those on show.
 - `Sides` hides the sidebar or the preview where a window is too narrow for both, and brings it back, by `RoomForSides` (core, tested). It measures: the split view may be wider than the window until something gave way.
   So never hold the window wide with a least width; what doesn't fit is found by `places.view` being wider than the window.
+  It also holds the focused layout of a list of changes (⌘E): what was there before is kept in `Sides.Before` and in `PreviewWidth`, never in the settings. The window's part is in `Previewing`; `isNarrow` of the list, its bars and the footer is their form for it.
+  Whatever ends a list of changes ends it, by `changesDidChange`. `SelfTestFocus` checks it.
 - In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
 - `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share, the usual one or what somebody chose by dragging (`PreviewShare` in the core, for the columns, too), `PreviewHeading` its line of words.
 - `IconGrid` shows the same rows as the hidden table behind it, which keeps the selection: ask `list.hasKeyboard` and `list.keyboardView`, never the table. `IconLayout` (core, tested) places the tiles.
@@ -133,7 +135,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `StorageCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `StorageCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

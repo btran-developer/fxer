@@ -25,6 +25,7 @@ FXer shows the first 1 MB of a text file. __The file itself is never changed.__
 
 - A coloured bar above the text says how much you see, with a button to open the whole file in your editor.
 - Very long lines are cut too, which is also noted.
+- A list of [changes](05-projects.md#see-what-changed) shows __the first 2 MB of what differs__. A new file has nothing to differ from, so there it is the first 1 MB.
 - A file that is __only in iCloud__ is not downloaded for a preview. Open it to download it.
 
 ## Icons, list or columns
