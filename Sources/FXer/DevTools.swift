@@ -26,6 +26,7 @@ import FXCore
 ///     FXer --storage out.png --state disk | tools | … [--dark] [--width 380]     the storage view alone, with a made-up count: see StorageCheck.swift
 ///     FXer --snapshot out.png --folder /some/home --as-storage [apps | tools | …] [--choose dev/app/target]     the storage view in the window, in a made-up home that is counted; see SelfTestStorage.swift
 ///     FXer --storage-check     only its checks, which are also in `ui-test.sh --without-keyboard`
+///     FXer --stage-review comments.json --folder /some/project --data /an/empty/folder     waits for a real agent to read made-up comments: see ReviewStage.swift
 ///     FXer --measure-git --folder /some/project
 ///     FXer --measure-palette 100000 --folder /some/folder
 ///     FXer --snapshot out.png --folder /some/folder --progress
@@ -67,6 +68,13 @@ enum DevTools {
                 do { try onPage(view).representation(using: .png, properties: [:])?.write(to: URL(filePath: output)) } catch { fail("\(error)") }
                 exit(0)
             }
+            return true
+        }
+        if let comments = value("--stage-review") {
+            guard let folder = value("--folder"), let data = value("--data") else { fail("--stage-review needs --folder and --data") }
+            Settings.isEphemeral = true
+            setlinebuf(stdout)
+            Task { await ReviewStage.run(comments, in: folder, data: data) }
             return true
         }
         let output = value("--snapshot")

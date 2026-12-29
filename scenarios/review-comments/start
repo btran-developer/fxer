@@ -1,0 +1,19 @@
+#!/bin/bash
+# Opens a debug build with three comments on the project, where nobody sees it. The runner sets PROJECT and RUN, and stops the app at the end.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+out="$(cd "$here/../.." && pwd)/.build-agent"
+fxer="$out/FXer.app/Contents/MacOS/FXer"
+if [[ ! -x "$fxer" ]]; then echo "no test copy yet. Run scripts/build.sh --debug --out .build-agent" >&2; exit 1; fi
+if pgrep -f "^$fxer" > /dev/null; then echo "the test copy is still open" >&2; exit 1; fi
+rm -rf "$out/data"
+mkdir -p "$out/data"
+
+"$fxer" --stage-review "$here/comments.json" --folder "$PROJECT" --data "$out/data" -ApplePersistenceIgnoreState YES > "$RUN/fxer.log" 2>&1 < /dev/null &
+for _ in {1..150}; do
+  if grep -x ready "$RUN/fxer.log" > /dev/null; then exit 0; fi
+  if ! kill -0 $! 2> /dev/null; then break; fi
+  sleep 0.2
+done
+echo "the test copy didn't get ready: $(tail -3 "$RUN/fxer.log")" >&2
+exit 1

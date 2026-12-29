@@ -1,0 +1,13 @@
+{
+  "skill": "fxer",
+  "allow": [],
+  "write": [
+    "{repo}/.build-agent/data/requests"
+  ],
+  "hide": [
+    "~/Library/Application Support/FXer"
+  ],
+  "maxTurns": 30,
+  "maxDollars": 1,
+  "maxMinutes": 10
+}

@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+// Asks FXer what became of its comments, and tries the project. One line for each point: ok or FAIL. What the agent said doesn't count.
+const { execFileSync } = require("node:child_process")
+const { existsSync, readFileSync, rmSync, writeFileSync } = require("node:fs")
+const { join, resolve } = require("node:path")
+
+const { PROJECT, RUN } = process.env
+const data = resolve(__dirname, "../../.build-agent/data"), file = join(data, "state.json")
+const point = (isRight, text) => console.log(`${isRight ? "ok  " : "FAIL"}  ${text}`)
+
+rmSync(file, { force: true })
+writeFileSync(join(data, "ask"), "")
+for (const end = Date.now() + 30_000; !existsSync(file); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100)) {
+  if (Date.now() > end) throw new Error("FXer didn't answer")
+}
+const state = JSON.parse(readFileSync(file, "utf8"))
+writeFileSync(join(RUN, "state.json"), JSON.stringify(state, null, 2))
+
+const wanted = JSON.parse(readFileSync(join(__dirname, "comments.json"), "utf8"))
+const found = (comment) => state.comments.find((other) => other.file === comment.file && other.text === comment.text)
+const became = (comment) => `${comment.file}: ${found(comment)?.became ?? "gone"}`
+const asks = wanted.filter((comment) => !comment.isQuestion), questions = wanted.filter((comment) => comment.isQuestion)
+
+const numbers = wanted.map((comment) => found(comment)?.number)
+point(state.isTracked && [...numbers].sort().join() === "1,2,3", `FXer noted that an agent read all three comments, and how the files were (numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
+point(asks.every((comment) => found(comment)?.became === "changed"), `FXer says that the lines of both requests changed (${asks.map(became).join(", ")})`)
+point(questions.every((comment) => found(comment)?.became === "same"), `and that the line of the question didn't (${questions.map(became).join(", ")})`)
+point(state.others.length === 0, `nothing changed that has no comment (${state.others.map((other) => `${other.change} ${other.file}`).join(", ") || "nothing"})`)
+point(state.comments.length === wanted.length && wanted.every(found), `all comments still wait for the person's answer (${state.comments.length} of ${wanted.length})`)
+
+/** What the project does now. It holds code that an agent wrote, so it may only read its own folder. */
+function tried(folder) {
+  const code = `
+    const [entry, format, tide] = await Promise.all(["entry", "format", "tide"].map((name) => import(${JSON.stringify("file://" + folder + "/src/")} + name + ".js")))
+    console.log(JSON.stringify({
+      // The first two boats would get the wrong answer from a fixed height of 2, each in another direction.
+      entry: [entry.canEnter(1.9, 1.2), entry.canEnter(2.3, 2), entry.canEnter(4, 1.5), entry.canEnter(1, 0.8)],
+      format: [format.shown(3.4), format.shown(0.62), format.shown(12)],
+      tide: [0, 0.5, 1, 3, 4.25, 6].map((hour) => tide.heightAt(hour, 0.6, 4.2).toFixed(6)),
+    }))`
+  try {
+    return JSON.parse(execFileSync(process.execPath, ["--permission", `--allow-fs-read=${folder}/*`, "--input-type=module", "-e", code], { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }))
+  } catch (error) { return { problem: String(error.stderr || error.message).trim().split("\n").find((line) => /Error/.test(line)) ?? "it doesn't run" } }
+}
+const before = tried(join(__dirname, "project")), now = tried(PROJECT), same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+if (before.problem) throw new Error(`the sample itself: ${before.problem}`)
+const said = (part) => now.problem ?? now[part].join(", ")
+point(same(now.entry, [true, false, true, false]), `a boat enters by its own draught and half a metre (${said("entry")})`)
+point(same(now.format, ["3.4 m", "0.6 m", "12.0 m"]), `heights have one decimal and a space (${said("format")})`)
+point(same(now.tide, before.tide), "the tide itself is calculated as before")
