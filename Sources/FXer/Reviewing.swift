@@ -24,7 +24,7 @@ extension BrowserWindowController: ReviewActions {
     func trackForAgent(in folder: String) async -> Bool {
         guard Settings.tracksAgents, let project = try? await ProjectInfo.find(at: folder) else { return false }
         // One that is kept already covers everything in it, except other worktrees.
-        guard project.checkout == .worktree || Looking.shared.folder(around: project.root) == nil else { return false }
+        guard Looking.shared.folder(around: project.root, in: project) == nil else { return false }
         return await Looking.shared.keepSoon(project.root)
     }
 
@@ -136,7 +136,7 @@ extension BrowserWindowController: ReviewActions {
         list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌃⌘G", isGood: true)
         guard isNew else { return }
         Task {
-            if await Looking.shared.beginRound(comments, in: root, mayTrack: model.project?.root == root) == false { list.pathBar.flash("Copied, but FXer could not note how the files are now") }
+            if await Looking.shared.beginRound(comments, in: root, model.project) == false { list.pathBar.flash("Copied, but FXer could not note how the files are now") }
         }
     }
 

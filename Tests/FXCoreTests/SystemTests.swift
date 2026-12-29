@@ -340,6 +340,18 @@ import Testing
         #expect(try run("apple") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
         #expect(try run("app", "nowhere") == (1, "fxer: no folder at nowhere\n"))
 
+        // A worktree inside the project, as Claude Code makes them: what is said about the project isn't about the work there. A submodule has such a file, too, but belongs to it.
+        for (folder, target) in [("night", "/x/.git/worktrees/night"), ("part", "/x/.git/modules/part")] {
+            try temp.folder("work/app/.claude/worktrees/\(folder)/src")
+            try Data("gitdir: \(target)\n".utf8).write(to: URL(filePath: root + "/.claude/worktrees/\(folder)/.git"))
+        }
+        let night = root + "/.claude/worktrees/night"
+        #expect(try run("app/.claude/worktrees/night/src") == (1, "fxer: there are no comments in FXer about the files in \(night)/src\n"))
+        #expect(try run("app/.claude/worktrees/part/src") == (0, message))
+        shared.write([.init(root: root, isNew: false, message: message), .init(root: night, isNew: false, message: "night\n")])
+        #expect(try run("app/.claude/worktrees/night/src") == (0, "night\n"))
+        #expect(try run("app/src") == (0, message))
+
         // New ones: the script waits until FXer has noted how the files are.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])
         let bell = FolderBell(shared.requests) {

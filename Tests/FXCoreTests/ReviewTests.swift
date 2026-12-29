@@ -56,7 +56,44 @@ import Testing
 
                Keep this.
 
+            When you are done, answer each comment in a line of its own that begins with its number, its place and a few words of mine, such as:
+            1. src/a.ts, lines 8–9 (“…”): what you did.
+
             """)
+    }
+
+    /// An agent on another branch of the same folder can tell that it is about other work.
+    @Test func whichBranchItWasWrittenOn() throws {
+        var comments = ReviewComments()
+        comments.add(try #require(ReviewComment(path: "a", text: "Before there was git.")))
+        let old = Set(comments.all.map(\.id))
+        comments.add(try #require(ReviewComment(path: "b", text: "x")))
+        comments.note("fog-horn", forAllBut: old)
+        // It stays what it was when another is checked out.
+        comments.note("main", forAllBut: old)
+        #expect(comments.all.map(\.branch) == [nil, "fog-horn"])
+        let mixed = ReviewComment.prompt(comments.all, in: "/w")
+        #expect(mixed.hasPrefix("I reviewed the files in /w. Please") && mixed.contains("2. b, whole file\n\n   x\n\n   (I wrote this on the branch fog-horn.)\n") && mixed.components(separatedBy: "I wrote this").count == 2)
+        #expect(ReviewComment.prompt([comments.all[1]], in: "/w").hasPrefix("I reviewed the files in /w, on the branch fog-horn. Please address this comment:\n"))
+        // Those that an earlier version kept have none.
+        let kept = try JSONEncoder().encode(comments.all[0])
+        #expect(!String(decoding: kept, as: UTF8.self).contains("branch"))
+        #expect(try JSONDecoder().decode(ReviewComment.self, from: kept) == comments.all[0])
+    }
+
+    /// No two on the list have the same number, or "comment 1" would mean both.
+    @Test func numbersGoOnWhileOthersWait() throws {
+        var comments = ReviewComments()
+        for path in ["a", "b"] { comments.add(try #require(ReviewComment(path: path, text: "x"))) }
+        _ = comments.handOver()
+        comments.add(try #require(ReviewComment(path: "Z", text: "x")))
+        let second = comments.handOver()
+        #expect(second?.comments.map { $0.given?.number } == [3])
+        #expect(Answer.rows(comments.asked, nil, in: "/w").map(\.path) == ["a", "b", "Z"])
+        comments.settle(Set(comments.all.map(\.id)))
+        comments.add(try #require(ReviewComment(path: "c", text: "x")))
+        let third = comments.handOver()
+        #expect(third?.comments.map { $0.given?.number } == [1])
     }
 
     /// It is pasted into a terminal.

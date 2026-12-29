@@ -35,7 +35,7 @@ public struct Answer: Sendable, Hashable {
 
     /// Blocking. Rows for all comments that wait for an answer, in the order of the message.
     public static func rows(_ comments: [ReviewComment], _ look: KeptCopies.Look?, in root: String) -> [ChangedFile] {
-        comments.sorted { ($0.path, $0.first, $0.text) < ($1.path, $1.first, $1.text) }.map { comment in
+        comments.sorted { ($0.given?.number ?? 0, $0.path, $0.first, $0.text) < ($1.given?.number ?? 0, $1.path, $1.first, $1.text) }.map { comment in
             let asked = look?.asked[comment.id]
             var kept: KeptState?, isGone = Stamp(Disk.join(root, comment.path)) == nil
             if case .changed(let change) = asked { kept = change.kept; isGone = change.kind == .deleted }

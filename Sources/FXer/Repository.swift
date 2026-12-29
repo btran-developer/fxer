@@ -16,6 +16,9 @@ final class Repository {
         return new
     }
 
+    /// What is checked out there, as far as git was asked already.
+    static func branch(in root: String) -> String? { known[root]?.status?.branch }
+
     let root: String
     private let project: ProjectInfo
     /// The last answer. Nil until git has spoken, or when it can't.

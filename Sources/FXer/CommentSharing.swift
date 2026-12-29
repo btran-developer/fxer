@@ -51,8 +51,8 @@ final class CommentSharing {
             handing[root] = (message.text, false)
             Task {
                 guard let given = Comments.shared.handOver(root) else { handing[root] = nil; return }
-                let isProject = await Looking.inBackground { ProjectInfo.detect(at: root)?.root == root }
-                _ = await Looking.shared.beginRound(given.comments, in: root, mayTrack: isProject)
+                let project = await Looking.inBackground { ProjectInfo.detect(at: root) }
+                _ = await Looking.shared.beginRound(given.comments, in: root, project)
                 handing[root]?.isDone = true
                 NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "read": given.comments.count])
                 // The script looks ten times a second.

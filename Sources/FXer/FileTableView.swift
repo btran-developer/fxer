@@ -200,7 +200,7 @@ final class NameCell: NSTableCellView, Renaming, Repaintable {
     func show(_ item: FileItem, _ decoration: Decoration) {
         shownPath = item.path
         let answer = item.change?.answer
-        title.stringValue = item.name + (answer.map { ", " + $0.comment.placeName } ?? "")
+        title.stringValue = (answer?.number ?? "") + item.name + (answer.map { ", " + $0.comment.placeName } ?? "")
         titleColour = item.isBrokenLink || decoration.isIgnored || item.isDeleted ? Theme.secondary : Theme.text
         isStruck = item.isDeleted
         mark.stringValue = answer?.word ?? decoration.change?.letter ?? ""
@@ -238,7 +238,7 @@ final class NameCell: NSTableCellView, Renaming, Repaintable {
         alphaValue = isCut ? 0.45 : 1
         icon.alphaValue = item.isBrokenLink || item.isDeleted ? 0.4 : decoration.isIgnored || (item.isHidden && !QuietFolders.isUsefulHidden(item.name)) ? 0.55 : 1
 
-        var spoken = item.name
+        var spoken = (answer?.number ?? "") + item.name
         if item.isBrokenLink { spoken += ", broken link to \(item.linkTarget!)" }
         else if let target = item.linkTarget { spoken += ", link to \(target)" }
         if let location = item.location { spoken += ", in \(location)" }

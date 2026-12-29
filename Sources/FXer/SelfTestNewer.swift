@@ -493,6 +493,7 @@ extension SelfTest {
         looking.scriptedAnswer = nil
         await discardingLines(browser, work + "/lines")
         await trackedAgent(browser, work)
+        await commentsApart(browser, work + "/apart")
         await looks(browser, work)
         await sides(browser, work + "/sides")
         looking.close()
@@ -585,7 +586,7 @@ extension SelfTest {
         view.show(list.selectedItems.first, in: nil, reviewed: root)
         await check("with the words above the difference") {
             guard case .diff(let diff, _, _) = view.content else { return false }
-            return !view.answerCard.isHidden && view.answerCard.words.stringValue == "“Say it in words.”" && diff.lines.contains { $0.kind == .added && $0.text == "zwei" }
+            return !view.answerCard.isHidden && view.answerCard.words.stringValue == "1. “Say it in words.”" && diff.lines.contains { $0.kind == .added && $0.text == "zwei" }
         }
         view.stop()
         await check("the commands fit the row") {

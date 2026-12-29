@@ -33,6 +33,8 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
     public var isQuestion: Bool
     /// Asked once more, because the last answer wasn't right.
     public internal(set) var isRepeated = false
+    /// What was checked out when it was written. Another branch can take its place in the same folder before an agent gets it.
+    public internal(set) var branch: String?
     /// In which round it was given to an agent, and its number in that message, which stays the same. Nil while it waits to be copied.
     /// What became of it is never stored: that is found by comparing files, so nobody can claim it.
     public internal(set) var given: Given?
@@ -86,13 +88,19 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
         return a == b || isBeginning(a, of: b) || isBeginning(b, of: a)
     }
 
+    /// `src/a.ts, line 12`. In the message, and so in the agent's answer.
+    private var heading: String { "\(Self.shown(path)), \(placeName)" }
+
     /// As in the message.
     static func isBefore(_ a: ReviewComment, _ b: ReviewComment) -> Bool { (a.path, a.first) < (b.path, b.first) }
 
     /// All of them as one message, which any agent understands. In the order of the files, so that it can work through them.
     public static func prompt(_ comments: [ReviewComment], in root: String) -> String {
         let sorted = comments.sorted { ($0.given?.number ?? 0, $0.path, $0.first) < ($1.given?.number ?? 0, $1.path, $1.first) }
-        let intro = "I reviewed the files in \(shown(root)). Please address \(sorted.count == 1 ? "this comment" : "these \(sorted.count) comments"):"
+        let branches = Set(sorted.map(\.branch)), common = branches.count == 1 ? branches.first ?? nil : nil
+        let intro = "I reviewed the files in \(shown(root))\(common.map { ", on the branch \(shown($0))" } ?? ""). Please address \(sorted.count == 1 ? "this comment" : "these \(sorted.count) comments"):"
+        // Without this, an agent sums up what it did, and nobody can tell which part answers which comment.
+        let end = sorted.count < 2 ? [] : ["When you are done, answer each comment in a line of its own that begins with its number, its place and a few words of mine, such as:\n\(sorted[0].given?.number ?? 1). \(sorted[0].heading) (“…”): what you did."]
         return ([intro] + sorted.enumerated().map { index, comment in
             let left = comment.last - comment.first + 1 - comment.quote.count
             let quote = comment.quote.map { "   > " + shown($0, limit: 300) } + (left > 0 && comment.quote.count == quoted ? ["   > …"] : [])
@@ -100,8 +108,9 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
             var notes: [String] = []
             if comment.isQuestion { notes += ["", "   (This is only a question. Please answer it, and change nothing for it.)"] }
             if comment.isRepeated { notes += ["", "   (I asked about this before, and it isn’t right yet.)"] }
-            return (["\(comment.given?.number ?? index + 1). \(shown(comment.path)), \(comment.placeName)" + (comment.isAboutRemoved ? ", numbered as before the change" : "")] + quote + [""] + text + notes).joined(separator: "\n")
-        }).joined(separator: "\n\n") + "\n"
+            if common == nil, let branch = comment.branch { notes += ["", "   (I wrote this on the branch \(shown(branch)).)"] }
+            return (["\(comment.given?.number ?? index + 1). \(comment.heading)" + (comment.isAboutRemoved ? ", numbered as before the change" : "")] + quote + [""] + text + notes).joined(separator: "\n")
+        } + end).joined(separator: "\n\n") + "\n"
     }
 
     /// Pasted into a terminal, so nothing in a file's name or text may act as a key. A tab would complete a word there.
@@ -122,6 +131,11 @@ public struct ReviewComments: Codable, Sendable, Equatable {
     public var asked: [ReviewComment] { all.filter { $0.given != nil } }
 
     public mutating func add(_ comment: ReviewComment) { all.append(comment) }
+
+    /// Of those that were just written.
+    public mutating func note(_ branch: String, forAllBut old: Set<UUID>) {
+        for index in all.indices where all[index].branch == nil && !old.contains(all[index].id) { all[index].branch = branch }
+    }
 
     /// Without words, it goes. One that an agent has already is asked again, unless nothing about it is new.
     /// - Parameter instead: the same about the lines as they are now.
@@ -155,9 +169,10 @@ public struct ReviewComments: Codable, Sendable, Equatable {
             let again = all.filter { $0.given != nil && $0.given?.round == last }
             return again.isEmpty ? nil : (again, false)
         }
-        let round = UUID()
+        // Going on from those that still wait, so that no two in Check the Answers have the same number.
+        let round = UUID(), taken = asked.compactMap(\.given?.number).max() ?? 0
         for (index, comment) in new.enumerated() {
-            if let place = all.firstIndex(where: { $0.id == comment.id }) { all[place].given = .init(round: round, number: index + 1) }
+            if let place = all.firstIndex(where: { $0.id == comment.id }) { all[place].given = .init(round: round, number: taken + index + 1) }
         }
         last = round
         return (all.filter { $0.given?.round == round }, true)

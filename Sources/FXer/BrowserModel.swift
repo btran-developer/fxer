@@ -241,7 +241,7 @@ final class BrowserModel {
             patience?.cancel()
             loadTask = nil
             if case .success = result { setProject(found) } else { setProject(nil) }
-            setKept(Looking.shared.folder(around: path))
+            setKept(Looking.shared.folder(around: path, in: project))
             finish(result, arriving: arriving, view: view)
         }
     }
@@ -325,7 +325,7 @@ final class BrowserModel {
 
     @objc private func keptFoldersDidChange() {
         guard phase == .ready else { return }
-        setKept(Looking.shared.folder(around: path))
+        setKept(Looking.shared.folder(around: path, in: project))
         keptChanged()
     }
 
