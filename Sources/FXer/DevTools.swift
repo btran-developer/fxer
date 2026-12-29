@@ -326,7 +326,8 @@ enum DevTools {
             if bubble != nil || arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
-                draw(frame).draw(in: frame.bounds)
+                // Over the fill, and not instead of it: the bubble has no ground of its own.
+                draw(frame).draw(in: frame.bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             } else {
                 drawGlass(in: frame)
             }
