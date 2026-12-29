@@ -127,6 +127,8 @@ scenes() { # app, where to
   # The arrows that discard one change: at rest, with the pointer on one, and after a click, in a copy of its own because that changes the file.
   shoot "$1" "$2" lines --folder "$s" --changes --side-preview --select tide.ts --width 1200
   shoot "$1" "$2" lines-pointed-dark --folder "$s" --changes --side-preview --select tide.ts --width 1200 --point-at-arrow 0 --dark
+  shoot "$1" "$2" lines-narrow --folder "$s" --changes --side-preview --select tide.ts --width 720 --height 780
+  shoot "$1" "$2" lines-no-wrap --folder "$s" --changes --side-preview --select tide.ts --width 1000 --no-wrap
   local own="$DIR/discarding-$(basename "$2")"
   mkdir "$own" && cp -Rp "$s" "$own/"
   shoot "$1" "$2" lines-discarded --folder "$own/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0

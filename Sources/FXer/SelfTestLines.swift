@@ -30,7 +30,7 @@ extension SelfTest {
         window.isReleasedWhenClosed = false
         window.contentView = view
         view.onDiscard = { [weak browser, weak view] in if let view { browser?.discard($0, from: view) } }
-        func arrows() -> [DiscardArrow] { view.layoutSubtreeIfNeeded(); return view.code.arrows.isHidden ? [] : view.code.arrows.arrows }
+        func arrows() -> [DiscardArrow] { view.layoutSubtreeIfNeeded(); return view.code.arrows.isHiddenOrHasHiddenAncestor ? [] : view.code.arrows.arrows }
         /// The window's own does this by itself.
         func look(_ name: String, _ count: Int) async {
             if let item = model.items.first(where: { $0.name == name }) { list.selectForTest(item.key) }
@@ -56,8 +56,36 @@ extension SelfTest {
         await check("with the pointer on it, it says what it does, inside the window") { first.title == "Discard" && first.frame.width > 40 && view.code.arrows.bounds.contains(first.frame) }
         first.point(false)
         await everyButton("a difference", window, atLeast: 2)
+        let wrapped = Settings.wrapsCode, ground = view.code.arrows.ground
+        // Or the file that is still being read takes the place of these lines.
+        view.stop()
+        // One line goes on below its arrow, and has its colour there and none of its words.
+        for wraps in [true, false] {
+            Settings.wrapsCode = wraps
+            view.code.show("short\n" + String(repeating: "W", count: 300) + "\nshort", spans: [], lines: [.init(number: "1"), .init(number: "2", tint: Theme.added), .init(number: "3")], keepsPlace: false, changes: [1...1], onDiscard: { _ in })
+            await check(wraps ? "wrapped lines end before the arrows" : "a line that isn't wrapped ends before its arrow, too") {
+                // By the numbers, which count from the top as a picture does.
+                guard let arrow = arrows().first, ground.isHidden == wraps, let picture = view.code.bitmapImageRepForCachingDisplay(in: view.code.bounds) else { return false }
+                view.code.cacheDisplay(in: view.code.bounds, to: picture)
+                let place = view.code.numbers.convert(arrow.convert(arrow.bounds, to: nil), from: nil), scale = CGFloat(picture.pixelsWide) / view.code.bounds.width
+                guard let plain = picture.colorAt(x: Int((place.minX - 2) * scale), y: Int((place.maxY - 1) * scale))?.usingColorSpace(.sRGB)?.brightnessComponent else { return false }
+                func isClear(_ range: ClosedRange<CGFloat>) -> Bool {
+                    stride(from: range.lowerBound, through: range.upperBound, by: 0.5).allSatisfy { x in
+                        stride(from: place.minY + 3, through: place.maxY - 3, by: 0.5).allSatisfy { y in
+                            guard let seen = picture.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB) else { return false }
+                            // By day and by night: only words are far from the line's own colour.
+                            return abs(seen.brightnessComponent - plain) < 0.12
+                        }
+                    }
+                }
+                // The words begin at the left, so the picture has them.
+                return isClear(place.maxX + 1...view.code.bounds.maxX - 1) && isClear(place.minX + 1...place.minX + 3) && !isClear(place.minX - 80...place.minX - 40)
+            }
+        }
+        Settings.wrapsCode = wrapped
+        await look("a.txt", 2)
 
-        click(first)
+        click(arrows().first)
         await check("a click on an arrow puts back that change only") { still() && read("a.txt") == new.replacingOccurrences(of: "THREE\nand more\n", with: "line 3\n") }
         await check("and says so below, with the way back") { !view.discarded.isHidden && view.discarded.words.stringValue == "Change discarded" && !view.discarded.undo.isHidden && view.discarded.frame.height == Theme.noticeBar }
         await look("a.txt", 1)

@@ -4,17 +4,21 @@ import FXCore
 /// A small arrow at the end of each change in a difference, always there, because nobody looks for what can't be seen.
 /// It lies over the code and lets everything through but the arrows.
 final class DiscardArrows: NSView {
-    /// A change, where it shows, and what it lies on.
+    /// A change, and its lines on show.
     struct Change {
+        struct Row { let top: CGFloat, bottom: CGFloat, tint: NSColor }
         let lines: ClosedRange<Int>
-        let top: CGFloat, bottom: CGFloat
-        let tint: NSColor
+        let rows: [Row]
+        var top: CGFloat { rows.first?.top ?? 0 }
+        var bottom: CGFloat { rows.last?.bottom ?? 0 }
     }
 
     var onPick: ((ClosedRange<Int>) -> Void)?
     /// The change whose arrow the pointer is on.
     var onPoint: ((ClosedRange<Int>?) -> Void)?
     private(set) var arrows: [DiscardArrow] = []
+    /// Keeps code from going on below the arrows. It belongs right above the code and below its fades, or it would show as a tile there.
+    let ground = Ground()
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -27,9 +31,11 @@ final class DiscardArrows: NSView {
         var known = Dictionary(arrows.map { ($0.lines, $0) }) { $1 }
         arrows = changes.map { change in
             let arrow = known.removeValue(forKey: change.lines) ?? make(change.lines)
-            arrow.lie(on: change.tint)
             place(arrow, change)
             return arrow
+        }
+        ground.rows = zip(arrows, changes).flatMap { arrow, change in
+            change.rows.filter { $0.top < arrow.middle + CodeView.lineHeight / 2 && $0.bottom > arrow.middle - CodeView.lineHeight / 2 }
         }
         for arrow in known.values {
             if arrow.isPointed { onPoint?(nil) }
@@ -59,6 +65,23 @@ final class DiscardArrows: NSView {
         let size = arrow.fittingSize, new = NSRect(x: bounds.width - Theme.arrowMargin - size.width, y: (arrow.middle - size.height / 2).rounded(), width: size.width, height: size.height)
         if arrow.frame != new { arrow.frame = new }
     }
+
+    /// The end of a line without its words, in its own colour. They end softly.
+    final class Ground: NSView {
+        fileprivate(set) var rows: [Change.Row] = [] { didSet { if !rows.isEmpty || !oldValue.isEmpty { needsDisplay = true } } }
+
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func draw(_ dirtyRect: NSRect) {
+            let start = bounds.width - Theme.arrowMargin - DiscardArrow.restingWidth, soft: CGFloat = 12
+            for row in rows {
+                let height = row.bottom - row.top
+                row.tint.setFill()
+                NSRect(x: start, y: row.top, width: bounds.width - start, height: height).fill()
+                NSGradient(starting: row.tint.withAlphaComponent(0), ending: row.tint)?.draw(in: NSRect(x: start - soft, y: row.top, width: soft, height: height), angle: 0)
+            }
+        }
+    }
 }
 
 /// Says what it does as soon as the pointer is on it.
@@ -66,7 +89,6 @@ final class DiscardArrow: NSButton, Repaintable {
     let lines: ClosedRange<Int>
     var onPick: (() -> Void)?, onPoint: (() -> Void)?
     fileprivate var middle: CGFloat = 0
-    private var tint = Theme.page
     private(set) var isPointed = false
 
     init(_ lines: ClosedRange<Int>) {
@@ -94,12 +116,6 @@ final class DiscardArrow: NSButton, Repaintable {
     override var mouseDownCanMoveWindow: Bool { false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .arrow) }
 
-    func lie(on colour: NSColor) {
-        guard colour !== tint else { return }
-        tint = colour
-        repaint()
-    }
-
     private func write() {
         image = NSImage(systemSymbolName: Theme.Icon.discard, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 9.5, weight: .bold))
         contentTintColor = isPointed ? Theme.text : Theme.secondary
@@ -108,15 +124,17 @@ final class DiscardArrow: NSButton, Repaintable {
         repaint()
     }
 
+    static let restingWidth: CGFloat = 20
+
     override var fittingSize: NSSize {
-        guard isPointed else { return NSSize(width: 20, height: CodeView.lineHeight) }
+        guard isPointed else { return NSSize(width: Self.restingWidth, height: CodeView.lineHeight) }
         return NSSize(width: ceil(attributedTitle.size().width) + 32, height: CodeView.lineHeight + 2)
     }
 
-    /// The code can go on below it, so it is never see-through.
+    /// While it says more, it can lie over code, and is not see-through then.
     func repaint() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (isPointed ? Theme.page : tint).cgColor
+            layer?.backgroundColor = (isPointed ? Theme.page : .clear).cgColor
             layer?.borderWidth = isPointed ? 1 : 0
             layer?.borderColor = Theme.line.cgColor
         }

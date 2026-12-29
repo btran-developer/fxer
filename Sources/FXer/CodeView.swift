@@ -61,6 +61,7 @@ final class CodeView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        scroll.addSubview(arrows.ground, positioned: .above, relativeTo: scroll.contentView)
         gutterWidth = gutter.widthAnchor.constraint(equalToConstant: 40)
         NSLayoutConstraint.activate([
             gutterWidth,
@@ -99,13 +100,15 @@ final class CodeView: NSView {
     }
 
     private func placeArrows() {
+        // Wrapped lines end before the arrows.
+        arrows.ground.isHidden = wraps
+        if arrows.ground.frame != scroll.contentView.frame { arrows.ground.frame = scroll.contentView.frame }
         guard onDiscard != nil, !changes.isEmpty else { return arrows.show([]) }
         let area = scroll.contentView.bounds, rows = rows(in: area)
         guard let first = rows.first, let last = rows.last else { return arrows.show([]) }
         arrows.show(changes.filter { $0.overlaps(first.line...last.line) }.compactMap { lines in
             let own = rows[max(0, lines.lowerBound - first.line)...min(rows.count - 1, lines.upperBound - first.line)]
-            guard let top = own.first, let bottom = own.last, let tint = text.lines[top.line].tint else { return nil }
-            return .init(lines: lines, top: top.y - area.minY, bottom: bottom.y + bottom.height - area.minY, tint: tint)
+            return own.isEmpty ? nil : .init(lines: lines, rows: own.map { .init(top: $0.y - area.minY, bottom: $0.y + $0.height - area.minY, tint: text.lines[$0.line].tint ?? Theme.page) })
         })
     }
 

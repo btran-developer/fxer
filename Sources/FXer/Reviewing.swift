@@ -102,7 +102,7 @@ extension BrowserWindowController: ReviewActions {
     /// From an arrow or a bubble in one of the previews.
     func discard(_ wish: LineDiscard.Wish, from preview: PreviewView) {
         let kept = model.kept, leaving = Set(list.selectedItems.map(\.key))
-        Task {
+        Task { [self] in
             switch await Looking.inBackground({ LineDiscard.make(wish) }) {
             case .failure(let problem): preview.couldNotDiscard(wish, problem == .changed ? "The file changed just now. Nothing was discarded" : "FXer can’t discard single lines of this file")
             case .success(let lines):
@@ -115,7 +115,7 @@ extension BrowserWindowController: ReviewActions {
                         return preview.couldNotDiscard(wish, nil)
                     }
                     let center = OperationCenter.shared
-                    preview.didDiscard(wish, isLast: { center.ledger.undo.last == outcome.record }, onUndo: { [weak self] in center.undo(in: self?.window) })
+                    preview.didDiscard(wish, isLast: { center.ledger.undo.last == outcome.record }, onUndo: { center.undo(in: self?.window) })
                 }
             }
         }
