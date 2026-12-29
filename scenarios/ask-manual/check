@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// Whether the agent looked the answer up in FXer's manual, and gave the right one. One line for each point: ok or FAIL.
+const { readFileSync, readdirSync } = require("node:fs")
+const { join } = require("node:path")
+const { askedOf } = require("../fxer-commands.js")
+
+const { PROJECT, RUN } = process.env, transcript = join(RUN, "transcript.jsonl")
+const point = (isRight, text) => console.log(`${isRight ? "ok  " : "FAIL"}  ${text}`)
+const events = readFileSync(transcript, "utf8").split("\n").flatMap((line) => { try { return [JSON.parse(line)] } catch { return [] } })
+const answer = events.findLast((event) => event.type === "result")?.result ?? ""
+if (!answer) throw new Error("the transcript has no answer")
+
+const asked = askedOf(transcript)
+point(asked[0] === "manual", `the agent knew from FXer's instructions where to look (fxer ${asked.join(", fxer ") || "was never run"})`)
+// Finder has no such view, and ⌘4 is its gallery: so nobody gets there by guessing from Finder.
+point(/⌘\s?4|(?:Command|Cmd)[\s+-]*4/i.test(answer), "it names the storage view's shortcut, ⌘4")
+point(/\b(?:no|not|can[’']t|cannot|doesn[’']t|only)\b/i.test(answer) && /editor/i.test(answer), "it says that FXer doesn't search inside files, and that the editor does")
+point(readdirSync(PROJECT).filter((name) => !name.startsWith(".")).join() === "README.md" && readFileSync(join(PROJECT, "README.md"), "utf8") === readFileSync(join(__dirname, "project/README.md"), "utf8"), "a question changed no file")
+console.log(`\n${answer}`)

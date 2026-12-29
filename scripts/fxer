@@ -2,6 +2,7 @@
 # Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer show src/main.ts
 # Prints what is selected there:                     fxer selection
 # Prints what somebody commented on the code there:  fxer review
+# Prints pages of FXer's manual:                     fxer manual   fxer manual undo
 wants=open
 case "${1:-}" in
   -h|--help)
@@ -10,8 +11,10 @@ usage: fxer [folder or file ...]       opens in FXer, the current folder by defa
        fxer show <folder or file ...>  the same, for scripts and agents
        fxer selection                  prints the full path of each selected item, one on each line
        fxer review [folder]            prints the comments on the files of the project here
+       fxer manual                     lists the pages of FXer's manual
+       fxer manual <words>             prints the pages about something, such as: fxer manual rename
 
-An item called "selection" or "review" opens with: fxer ./selection
+An item called "selection", "review" or "manual" opens with: fxer ./selection
 EOF
     exit 0 ;;
   --) shift ;;
@@ -19,6 +22,7 @@ EOF
   show) [ $# -eq 1 ] || { shift; [ "$1" != -- ] || shift; } ;;
   selection) [ $# -gt 1 ] || wants=selection ;;
   review) [ $# -gt 2 ] || { wants=review; shift; } ;;
+  manual) wants=manual; shift ;;
 esac
 
 # This script is inside the app, and usually reached through a link.
@@ -30,11 +34,11 @@ done
 app=$(cd "$(dirname "$self")/../.." && pwd -P) || exit 1
 
 fail() { echo "fxer: $1" >&2; exit 1; }
+about() { /usr/bin/plutil -extract "$1" raw -o - "$app/Contents/Info.plist" 2>/dev/null; }
 
 # FXer keeps its selection and the comments in files, which also an agent can read that may not talk to apps. See SharedSelection.swift and
 # SharedComments.swift. Opens one as number 3, given its name and its first line, and leaves its fourth line in "fourth".
 own() {
-  about() { /usr/bin/plutil -extract "$1" raw -o - "$app/Contents/Info.plist" 2>/dev/null; }
   name=$(about CFBundleName) || name=FXer
   case "$(about CFBundleIdentifier)" in *.debug) name="$name Debug" ;; esac
   file="$HOME/Library/Application Support/$name/$1"
@@ -104,6 +108,73 @@ if [ "$wants" = review ]; then
   fi
   printf '%s\n' "$text"
   exit 0
+fi
+
+if [ "$wants" = manual ]; then
+  # The manual inside this very app, so it is right for this version, and FXer need not be open.
+  set -- "$*" "$app/Contents/Resources/Manual"/*.md
+  [ -e "$2" ] || fail "the manual is missing in $app"
+  asked=$1
+  shift
+  ASKED=$asked VERSION=$(about CFBundleShortVersionString) LC_ALL=C exec /usr/bin/awk '
+    # Small letters and single spaces, so that a title, its link (undo-and-redo) and a question can be compared.
+    function plain(text) {
+      text = tolower(text)
+      gsub(/\047|\342\200\231/, "", text)
+      gsub(/\342\200[\234\235]/, " ", text)
+      text = " " text " "
+      gsub(/[^a-z0-9\200-\377]+/, " ", text)
+      return text
+    }
+    function has(text,   i) {
+      for (i = 1; i <= words; i++) if (!index(text, " " word[i])) return 0
+      return 1
+    }
+    function begin(name) { title[++pages] = name; page[pages] = chapter; body[pages] = find[pages] = gap = "" }
+    FNR == 1 { chapter = inCode = 0 }
+    /^```/ { inCode = !inCode }
+    !inCode && /^# / && !chapter { begin(substr($0, 3)); chapter = page[pages] = pages; next }
+    !inCode && /^## / { begin(substr($0, 4)); next }
+    !inCode && /^<!-- find:.*-->$/ { find[pages] = substr($0, 12, length($0) - 15); next }
+    $0 == "" { gap = body[pages] == "" ? "" : gap "\n"; next }
+    { body[pages] = body[pages] gap $0 "\n"; gap = "" }
+    END {
+      asked = plain(ENVIRON["ASKED"])
+      if (asked ~ /^ *$/) {
+        print "The manual of FXer " ENVIRON["VERSION"] ". Print a page with: fxer manual <its title>"
+        for (i = 1; i <= pages; i++) {
+          if (page[i] == i) print "\n" title[i]
+          else print "- " title[i] (find[i] == "" ? "" : " (" find[i] ")")
+        }
+        exit
+      }
+      count = split(asked, all, " ")
+      for (i = 1; i <= count; i++)
+        if (index(" a an the how do does i to can could what where why is are my in on of for with and or it me you fxer this that from should way ", " " all[i] " ") == 0) word[++words] = all[i]
+      for (i = 1; i <= pages; i++) {
+        if (body[i] == "") continue
+        if (plain(title[i]) == asked) exact = i
+        if (!words) continue
+        # "How do I rename a file" is about the page Rename, whose words have no file.
+        if (index(asked, plain(title[i])) || has(plain(title[i] " " find[i]))) near[++nears] = i
+        else if (has(plain(body[i]))) far[++fars] = i
+      }
+      if (exact) { near[1] = exact; nears = 1; fars = 0 }
+      else if (!nears) { for (i = 1; i <= fars; i++) near[i] = far[i]; nears = fars; fars = 0 }
+      if (!nears) {
+        print "fxer: the manual has no page with all these words. Try fewer, or see all pages with: fxer manual" > "/dev/stderr"
+        exit 1
+      }
+      # More than an agent takes in at once.
+      if (nears > 5) {
+        print "Several pages speak of this. Print one with: fxer manual <its title>\n"
+        for (i = 1; i <= nears; i++) print "- " title[near[i]]
+      } else for (i = 1; i <= nears; i++) printf "%s# %s\n\n%s", (i > 1 ? "\n" : ""), title[near[i]], body[near[i]]
+      if (fars) {
+        print "\nAlso mentioned in:"
+        for (i = 1; i <= fars; i++) print "- " title[far[i]]
+      }
+    }' "$@"
 fi
 
 [ $# -gt 0 ] || set -- .

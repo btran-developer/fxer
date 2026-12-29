@@ -280,6 +280,42 @@ import Testing
         #expect(Stamp(debug.path) == nil)
     }
 
+    /// `fxer manual`, with the real pages, and without FXer.
+    @Test func theManual() throws {
+        let (temp, command, _) = try place(), link = temp.path + "/bin/fxer", contents = temp.path + "/app/FXer.app/Contents"
+        _ = command.install(at: link)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString": "1.2.3"], format: .xml, options: 0).write(to: URL(filePath: contents + "/Info.plist"))
+        func run(_ arguments: String...) throws -> (status: Int32, output: String) {
+            let answer = try shell(["/bin/sh", "-c", #"cd "$1" && shift && exec "$@" 2>&1"#, "sh", temp.path, link, "manual"] + arguments)
+            return (answer.status, answer.output)
+        }
+        func pages(_ arguments: String...) throws -> [String] {
+            try shell([link, "manual"] + arguments).output.split(separator: "\n").filter { $0.hasPrefix("# ") }.map { String($0.dropFirst(2)) }
+        }
+        #expect(try run().status == 1 && run().output.hasPrefix("fxer: the manual is missing"))
+        let docs = #filePath.replacing("Tests/FXCoreTests/SystemTests.swift", with: "docs"), folder = contents + "/Resources/Manual"
+        try FileManager.default.copyItem(atPath: docs + "/manual", toPath: folder)
+        try FileManager.default.copyItem(atPath: docs + "/features.md", toPath: folder + "/features.md")
+
+        let list = try run(), manual = Manual.load(from: folder)
+        #expect(list.status == 0 && list.output.hasPrefix("The manual of FXer 1.2.3.") && manual.topics.count > 50)
+        // An agent gets no more than about 30,000 letters of a command to see.
+        #expect(list.output.count < 15_000)
+        for topic in manual.topics {
+            #expect(list.output.contains("\n- \(topic.title)"), "\(topic.title) is not in the list")
+            // By its title and as links write it: this page alone, and all of it.
+            for name in [topic.title, topic.anchor] { #expect(try run(name) == (0, "# \(topic.title)\n\n\(topic.text)\n"), "\(name)") }
+        }
+        #expect(try pages("What FXer can't do yet") == ["What FXer can’t do yet"])
+        #expect(try pages("how", "do", "I", "rename", "a", "file?").contains("Rename") && pages("bring back").contains("Undo and redo"))
+        // Only in the text, and the search words are never shown.
+        #expect(try pages("fingerprint") == ["Get Info"] && !run("fingerprint").output.contains("<!--"))
+        #expect(try run("undo").output.contains("Also mentioned in:"))
+        let many = try run("files")
+        #expect(many.output.hasPrefix("Several pages") && many.output.count < 3_000)
+        for nothing in ["bananas", "the", #"$(qqq) \ " ' .*["#] { #expect(try run(nothing).status == 1 && run(nothing).output.hasPrefix("fxer: the manual has no page"), "\(nothing)") }
+    }
+
     /// `fxer review`, with a stand-in for FXer that hands the comments over.
     @Test func theComments() throws {
         let (temp, command, _) = try place(), link = temp.path + "/bin/fxer", contents = temp.path + "/app/FXer.app/Contents"

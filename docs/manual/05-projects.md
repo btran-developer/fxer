@@ -226,6 +226,7 @@ __What your agent can do then:__
 | `fxer selection` | Get the full path of each selected file |
 | `fxer review` | Read [your comments](#comment-on-lines-for-your-agent) |
 | `fxer show report.md` | Bring a file up in FXer for you |
+| `fxer manual rename` | Look something up in this manual, when you [ask how FXer works](01-start.md#ask-fxer-how-to-do-something) |
 
 Some agents ask you before they run a command for the first time.
 
