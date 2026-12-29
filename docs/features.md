@@ -84,6 +84,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | `fxer review` | Only while FXer is open, and in the folder of the project or below |
 | `fxer review` in a sandbox | An agent that may not write to temporary folders is told to ask you to click **Copy Comments** |
+| `fxer manual` | Finds words as the manual writes them, in English. Works while FXer is closed, too |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
 | iCloud Drive, network and external disks | Little tested so far. __Keep a backup of what you move there__ |
@@ -198,6 +199,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Open In Agent | File menu or right-click: every known agent on this Mac |
 | Add Your Own… | Settings: another agent, by name and command |
 | Let an agent see your selection | Say “look at what I selected in FXer”. The agent runs `fxer selection` |
+| Ask your agent about FXer | Say “how do I … in FXer?” The agent runs `fxer manual` and answers from this manual |
 | Let an agent show you a file | It runs `fxer show report.md` |
 | Connect AI Agents | Settings ▸ Connect. Adds the command and a skill, both outside your projects |
 | Copy Note for Agents | Project menu. The same as a text, for an agent without skills |

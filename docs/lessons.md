@@ -245,6 +245,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Hidden windows have no text input: Return and Escape reach a field only through `doCommand`. (`SelfTestNewer`)
 - The first test with a real agent still passed without the words about `fxer review` in the agents' instructions: the agent found the command in `fxer --help`. → **Do:** break what a scenario should catch and see it fail,
   and look at what the agent did first, not only at what came of it. The first check for that passed as well, because the agent had put the command into a variable: try such a check on the saved transcripts. (`scenarios/review-comments/check`)
+- With the Mac locked and the display asleep, `hidden` fails two checks of 583, also on main: a theme is pressed, the pointer is dragged off it and let go, and the theme is chosen all the same. Plain clicks pass. The cause isn't proven;
+  it may be the zoom by which macOS measures events out of the queue. → **Do:** before looking for a fault in a branch, run the step on main in the same state of the Mac, and try once more with the display on. (`ClickCheck.themeClicks`)
 - `scripts/env.sh` can be sourced from bash only, not from zsh.
 - Crashing test copies make macOS ask the person whether to reopen their windows. The next test copy then hangs.
   → **Do:** start it with `-ApplePersistenceIgnoreState YES`, tell the person, and close only your own copies.
