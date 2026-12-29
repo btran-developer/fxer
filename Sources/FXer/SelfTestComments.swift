@@ -113,8 +113,9 @@ extension SelfTest {
         write("quay.ts", "let one = 1\nlet two = 2\n")
         write("added.ts", "let one = 1\nlet two = 2\n")
         write("notes.md", "# One\n\ntwo\n")
-        write("wide.json", #"{"a":1,"b":2}"#)
+        write("wide.json", "{\"a\":1,\n\"b\":2}")
         write("Dockerfile", "FROM a\nRUN b\n")
+        write("clock.ts", "// Formats a time of day on a 24-hour clock, like \"14:12\".\nexport function formatTime(time: Date): string {\n  const hours = String(time.getHours()).padStart(2, \"0\")\n  const minutes = String(time.getMinutes()).padStart(2, \"0\")\n  return `${hours}:${minutes}`\n}\n")
         git("add", "added.ts")
         let names = ["quay.ts", "added.ts", "notes.md", "wide.json", "Dockerfile"]
 
@@ -142,7 +143,9 @@ extension SelfTest {
         let wanted = ["takes it", "takes it", "takes it", "takes it", "takes it"]
         for scope in [BrowserModel.ChangeScope.sinceCommit, .sinceLooked] {
             model.showChanges(scope)
-            await check("(new files: listed)", quiet: true) { model.changes?.scope == scope && names.allSatisfy { name in model.items.contains { $0.name == name && $0.change != nil } } }
+            await check("(new files: listed)", quiet: true) { model.changes?.scope == scope && names.allSatisfy { name in model.items.contains { $0.name == name && $0.change != nil } }
+                // Git may have been asked before the file was staged. Then its row moves to the other group a moment later, and is selected no more.
+                && (scope != .sinceCommit || model.items.first { $0.name == "added.ts" }?.change?.section == .staged) }
             _ = await clicked(browser.sidePreview, "quay.ts")
             await check("all lines of a new file look added, beside \(scope.title)") {
                 browser.sidePreview.code.text.lines.map(\.sign) == ["+", "+"] && browser.sidePreview.code.text.lines.allSatisfy { $0.tint == Theme.added } && browser.sidePreview.heading.facts == ["New", "+2"]
@@ -156,6 +159,28 @@ extension SelfTest {
         mode.selectedSegment = 0
         mode.sendAction(mode.action, to: mode.target)
         await check("and is a page again with one click") { browser.sidePreview.code.isHidden && !mode.isHidden }
+
+        // Where long lines wrap, macOS only guesses the places of those that it didn't lay out since. So no line is looked up again before a click.
+        _ = await clicked(browser.sidePreview, "clock.ts")
+        var clicks = 0, lost: [String] = []
+        for width in [900, 1000, 900, 860] as [CGFloat] {
+            window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: width, height: 700)), display: true)
+            try? await Task.sleep(for: .milliseconds(700))
+            let code = browser.sidePreview.code, usual = code.onLines
+            for line in 0..<6 {
+                let place = code.reveal(line)
+                for _ in 0..<3 {
+                    var asked: ClosedRange<Int>?
+                    code.onLines = { lines, _ in asked = lines }
+                    click(at: code.numbers.convert(NSPoint(x: place.midX, y: place.minY + 9), to: nil), in: window)
+                    clicks += 1
+                    if asked != line...line { lost.append("\(Int(width)): line \(line + 1), \(asked.map { "\($0)" } ?? "nothing")") }
+                }
+            }
+            code.onLines = usual
+        }
+        await check("every click on the number of a line that wraps counts\(lost.isEmpty ? "" : ", but not \(lost.count) of \(clicks): \(lost.prefix(4).joined(separator: "; "))")") { clicks == 72 && lost.isEmpty }
+        window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: 1200, height: 700)), display: true)
 
         model.endChanges()
         browser.toggleSidePreview(nil)

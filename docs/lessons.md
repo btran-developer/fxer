@@ -299,3 +299,6 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **A person said that a new file takes no comments on its lines, and by the code it did.** Its lines had no colour, no sign and narrower numbers, so it looked like something only to read, and nobody tries a click there. New Markdown even opened as a page without lines.
   → **Do:** give a new file the look of a changed one, and when somebody says that something can't be done, compare what they see with the place where they can do it. (`isWhollyNew`)
+
+- **In a narrow preview, a click on the number of a line that wraps sometimes did nothing.** With `allowsNonContiguousLayout`, macOS answers which letters are at a place by a guess, until those lines are laid out, and the guess was a line far below. The next question got the right answer, so every look into it hid the fault.
+  → **Do:** `ensureLayout` for an area before asking what is in it. A check that first asks where the line is lays it out by that, so click several times after asking once. (`SelfTestComments`, lines that wrap)

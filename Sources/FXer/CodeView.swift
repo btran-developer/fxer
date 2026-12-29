@@ -119,7 +119,10 @@ final class CodeView: NSView {
             let first = max(0, Int((rect.minY - Self.inset) / Self.lineHeight)), last = min(count, Int((rect.maxY - Self.inset) / Self.lineHeight) + 1)
             return (first..<max(first, last)).map { ($0, Self.inset + CGFloat($0) * Self.lineHeight, Self.lineHeight) }
         }
-        let glyphs = manager.glyphRange(forBoundingRect: rect.offsetBy(dx: 0, dy: -Self.inset), in: container)
+        // Else macOS guesses, also far off, wherever a new width left the lines to be laid out anew.
+        let area = rect.offsetBy(dx: 0, dy: -Self.inset)
+        manager.ensureLayout(forBoundingRect: area, in: container)
+        let glyphs = manager.glyphRange(forBoundingRect: area, in: container)
         let first = manager.characterIndexForGlyph(at: glyphs.location)
         // The last line that begins at or before that letter.
         var low = 0, high = starts.count
