@@ -25,7 +25,9 @@ extension SelfTest {
         await stage.withoutPreview()
         await stage.sidebarAndPreview()
         await stage.narrow()
+        await stage.newFiles(base)
         await stage.review(work + "/kept")
+        await stage.answers(work + "/answers")
 
         await check("focus: nothing of it stays in the settings") { Settings.showsPreview && Settings.previewShare == 0.4 }
         Settings.previewShare = share
@@ -405,6 +407,135 @@ private struct FocusStage {
         await check("focus: a name of \(long.name.count) letters widens nothing, and the button stays") { fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 && button.visibleRect.contains(button.bounds) && button.bounds.width > 20 }
         browser.endFocus()
         model.endChanges()
+    }
+
+    // MARK: New files, and what an agent answered
+
+    /// Clicks the number of the line that is at this height of the code, and says which line asked for a comment.
+    func clickNumber(_ height: CGFloat) -> ClosedRange<Int>? {
+        window.layoutIfNeeded()
+        let code = browser.sidePreview.code, usual = code.onLines, numbers = code.numbers.convert(code.numbers.bounds, to: nil)
+        var asked: ClosedRange<Int>?
+        // The bubble itself needs a window on the screen.
+        if usual != nil { code.onLines = { lines, _ in asked = lines } }
+        SelfTest.click(at: NSPoint(x: numbers.midX, y: numbers.maxY - height), in: window)
+        code.onLines = usual
+        return asked
+    }
+
+    func newFiles(_ base: String) async {
+        let files = FileManager.default, view = browser.sidePreview
+        let long = (1...300).map { "let quay\($0) = \"" + String(repeating: "word ", count: $0 % 4 * 18) + "\"\n" }.joined()
+        files.createFile(atPath: base + "/src/quay.ts", contents: Data(long.utf8))
+        files.createFile(atPath: base + "/src/quay.md", contents: Data(("# One\n\n" + long).utf8))
+        func looksNew(_ lines: Int) -> Bool {
+            view.code.text.lines.count == lines && view.code.text.lines.allSatisfy { $0.sign == "+" && $0.tint == Theme.added } && view.heading.facts == ["New", "+\(lines)"] && view.canComment && !view.code.isHidden
+        }
+        await begin("quay.ts")
+        scrollCode(2500)
+        let first = place
+        browser.toggleFocus(nil)
+        await check("focus: a new file has all of its lines as added, at the same line, and no arrows to discard some of them") {
+            isFocused && looksNew(300) && line(first) != nil && line(place) == line(first) && (view.code.arrows.isHidden || view.code.arrows.arrows.isEmpty) && fits
+        }
+        for height in [120, 260, 400] as [CGFloat] {
+            let wanted = view.code.text.string as NSString
+            // Which line is there, by its letters.
+            let text = view.code.text, spot = text.convert(NSPoint(x: 0, y: view.code.numbers.convert(view.code.numbers.bounds, to: nil).maxY - height), from: nil)
+            let expected = wanted.substring(to: text.characterIndexForInsertion(at: NSPoint(x: 8, y: spot.y))).split(separator: "\n", omittingEmptySubsequences: false).count - 1
+            let asked = clickNumber(height)
+            await check("focus: a click on a number there asks about line \(expected + 1)\(asked == expected...expected ? "" : ", not \(String(describing: asked))")") { asked == expected...expected }
+        }
+        select("quay.md")
+        await check("focus: new Markdown begins with its lines, too") { isFocused && view.title.stringValue == "quay.md" && view.mode.selectedSegment == 1 && looksNew(302) }
+        await check("focus: with Read, Source and the button beside each other") {
+            window.layoutIfNeeded()
+            return !view.mode.isHiddenOrHasHiddenAncestor && !button.isHiddenOrHasHiddenAncestor && !view.mode.frame.intersects(button.frame) && view.mode.visibleRect.contains(view.mode.bounds) && button.visibleRect.contains(button.bounds)
+        }
+        view.mode.selectedSegment = 0
+        view.mode.sendAction(view.mode.action, to: view.mode.target)
+        await check("focus: Read makes it a page there, and the button stays") { isFocused && view.code.isHidden && !button.isHiddenOrHasHiddenAncestor }
+        await SelfTest.press("\u{1b}")
+        await check("focus: Escape leaves the layout from the page, which stays one") { !isFocused && model.changes != nil && view.title.stringValue == "quay.md" && view.code.isHidden }
+        select("quay.ts")
+        await check("(focus: back at the new file)", quiet: true) { view.title.stringValue == "quay.ts" && looksNew(300) }
+        scrollCode(2500)
+        let third = place
+        browser.toggleFocus(nil)
+        await check("(focus: a new file once more)", quiet: true) { isFocused }
+        browser.toggleFocus(nil)
+        await check("focus: there and back, a new file is at exactly the same place (\(String(describing: place)), \(String(describing: third)))") { !isFocused && third != nil && place == third }
+        for name in ["quay.ts", "quay.md"] { try? files.removeItem(atPath: base + "/src/" + name) }
+        model.endChanges()
+        await check("(focus: without the new files)", quiet: true) { model.changes == nil }
+    }
+
+    func answers(_ base: String) async {
+        let files = FileManager.default, view = browser.sidePreview, card = view.answerCard, bar = list.changesBar
+        func write(_ text: String) { files.createFile(atPath: base + "/tide.ts", contents: Data(text.utf8)) }
+        try? files.createDirectory(atPath: base, withIntermediateDirectories: true)
+        write(Self.old)
+        model.open(base)
+        await check("(focus: a folder with comments)", quiet: true) { model.path == base && model.phase == .ready }
+        model.showChanges(.sinceLooked)
+        browser.keepTrack(nil)
+        await check("(focus: tracked for comments)", quiet: true) { model.kept?.look != nil && list.shownState == .allSeen }
+        let lines = ReviewComment.Line.all(in: Self.old)
+        Comments.shared.change(base) { comments in
+            for new in [ReviewComment(path: "tide.ts", lines: [lines[104]], text: "Say it in words."), ReviewComment(path: "tide.ts", lines: [lines[149]], text: "Why is this here?", isQuestion: true)] { if let new { comments.add(new) } }
+        }
+        browser.copyComments(nil)
+        await check("(focus: an agent has them)", quiet: true) { Comments.shared.of(base).asked.count == 2 && model.kept?.look?.asked.count == 2 }
+        write(Self.new)
+        model.showChanges(.answers)
+        browser.toggleFocus(nil)
+        await check("(focus: the answers)", quiet: true) { isFocused && model.items.contains { $0.change?.answer?.comment.given?.number == 1 && $0.change?.answer?.state == .changed } }
+        list.selectForTest(model.items.first { $0.change?.answer?.comment.given?.number == 1 }?.key ?? "")
+        let words = "Uses the harbour’s own range again, from its settings. Without one there, it stays at the usual value, which is what the other places do as well."
+        // Without messages, which can be higher than the counts.
+        await check("(focus: the counts)", quiet: true) { list.pathBar.shownText == list.pathBar.countText }
+        window.layoutIfNeeded()
+        let height = list.pathBar.frame.height
+        Comments.shared.change(base) { comments in for number in [1, 2] { comments.say(words, about: number) } }
+        /// Every line of the card, one below the other, none cut and none outside.
+        func isWhole() -> Bool {
+            window.layoutIfNeeded()
+            let texts = [card.words, card.said, card.story], inCard = card.convert(card.bounds, to: nil)
+            return !card.isHiddenOrHasHiddenAncestor && texts.allSatisfy { text in
+                let own = text.convert(text.bounds, to: nil)
+                return !text.isHiddenOrHasHiddenAncestor && inCard.insetBy(dx: -1, dy: -1).contains(own) && (text.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: own.width, height: 10_000)).height ?? 0) <= own.height + 1
+            } && card.said.frame.maxY <= card.words.frame.minY && card.story.frame.maxY <= card.said.frame.minY && [card.settled, card.again].allSatisfy { $0.visibleRect.contains($0.bounds) && $0.bounds.width > 20 }
+        }
+        await check("focus: an agent’s own words come to the comment, whole, above the code") { card.words.stringValue == "1. “Say it in words.”" && card.said.stringValue == "Your agent:  " + words && isWhole() && view.code.frame.height > 200 && fits }
+        NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": base, "said": 2])
+        await check("focus: the message about it takes more lines of the narrow list, and moves no edge") {
+            list.pathBar.shownText.hasPrefix("Your agent answered all 2 comments.") && fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 && list.pathBar.frame.height > height && list.pathBar.frame.height < 100
+        }
+        await check("focus: and goes again", quiet: true) { list.pathBar.shownText == list.pathBar.countText && list.pathBar.frame.height == height }
+        await check("focus: Your Comments and its number are there, with Done") { [bar.choice, bar.done].allSatisfy { !$0.isHiddenOrHasHiddenAncestor && bar.bounds.contains($0.frame) } && bar.choice.selectedSegment == bar.choice.segmentCount - 1 }
+
+        // The card is as high as its words need, which is another height in another width.
+        scrollCode(900)
+        let first = place
+        browser.toggleFocus(nil)
+        await check("focus: leaving with an answer on show keeps the line at the top") { !isFocused && isWhole() && line(first) != nil && line(place) == line(first) }
+        let second = place
+        browser.toggleFocus(nil)
+        await check("focus: and so does going back into it") { isFocused && isWhole() && line(second) != nil && line(place) == line(second) }
+        widen(580)
+        await check("focus: in the narrowest window the answer is whole, too, and leaves room for the code") { isFocused && fits && isWhole() && view.code.frame.height > 150 }
+        widen(1300)
+        let next = Set(list.selectedItems.map(\.key))
+        // Its button asks whichever window is in use, and here none is.
+        browser.settleComments(nil)
+        await check("focus: settling it goes on to the next answer, and the layout stays") { isFocused && Comments.shared.of(base).asked.count == 1 && list.selectedItems.count == 1 && Set(list.selectedItems.map(\.key)) != next }
+        Comments.shared.change(base) { comments in for comment in comments.all { comments.change(comment.id, to: "") } }
+        browser.endFocus()
+        model.endChanges()
+        Looking.shared.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("(focus: comments no longer tracked)", quiet: true) { model.kept == nil && Comments.shared.of(base).isEmpty }
+        Looking.shared.scriptedAnswer = nil
     }
 
     // MARK: Finishing a review
