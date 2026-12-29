@@ -387,6 +387,7 @@ final class PreviewView: NSView {
 
     /// Why the selected lines can't be discarded, or nil when they can.
     var discardObstacle: String? {
+        if isNew, !code.isHidden { return "The whole file is new. Use Discard Change instead" }
         guard !code.isHidden, case .diff(let diff, _, _)? = content, let source else { return "Show the difference of a changed file first" }
         if source.change.section == .staged { return "It is staged in git, which FXer doesn’t change" }
         guard canDiscard(diff), !code.arrows.isHidden else { return "Not line by line here" }
