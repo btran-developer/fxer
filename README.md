@@ -77,7 +77,7 @@ Needs macOS 26 or later and a Mac with Apple silicon (M1 or newer). FXer is free
 brew install --cask btran-developer/tap/fxer
 ```
 
-That is all. It also takes off the mark that makes macOS stop apps Apple hasn't checked.
+Homebrew asks once whether you trust it: press **y**. That is all. It also takes off the mark that makes macOS stop apps Apple hasn't checked.
 
 **Without Homebrew:**
 
