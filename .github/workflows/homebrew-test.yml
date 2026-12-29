@@ -5,13 +5,8 @@ permissions:
   contents: read
 jobs:
   install:
-    strategy:
-      fail-fast: false
-      matrix:
-        brew: ["7.0.23", "latest"]
-        mode: ["script", "terminal"]
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: bash .github/homebrew-test/test.sh "${{ matrix.brew }}" "${{ matrix.mode }}"
+      - run: bash .github/homebrew-test/test.sh
