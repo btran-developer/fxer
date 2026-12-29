@@ -6,6 +6,11 @@ public struct KeptFolders: Sendable {
         public let id: String
         public let root: String
         public let since: Date
+        /// Since when FXer knows that the folder is gone, and the disk it was on.
+        var missing: Date?
+        var disk: String?
+        /// When its copies go, for a folder that is gone.
+        public var goes: Date? { missing?.addingTimeInterval(FolderPresence.patience) }
     }
 
     /// Only what is in a folder of this name can be deleted with `Disk.removeKept`.
@@ -44,11 +49,36 @@ public struct KeptFolders: Sendable {
         }
     }
 
+    /// Notes which folders are gone, and since when. Nothing is deleted here.
+    /// - Returns: all of them, and those that have been gone for too long.
+    public func look(now: Date = .now) -> (all: [Entry], overdue: [Entry]) { look(now: now) { FolderPresence.of($0.root, disk: $0.disk) } }
+
+    func look(now: Date, presence: (Entry) -> FolderPresence) -> (all: [Entry], overdue: [Entry]) {
+        Self.lock.withLock {
+            // Without a list that can be read there is nothing to go by.
+            guard let old = read() else { return ([], []) }
+            var known: Set<String> = []
+            let new = old.map { entry in
+                var entry = entry
+                let presence = presence(entry)
+                switch presence {
+                case .here: (entry.missing, entry.disk) = (nil, FolderPresence.disk(of: entry.root) ?? entry.disk)
+                case .gone: entry.missing = entry.missing ?? now
+                case .unknown: break
+                }
+                if presence == .gone { known.insert(entry.id) }
+                return entry
+            }
+            if new != old, let data = try? JSONEncoder().encode(new) { Disk.writeOwn(data, to: file) }
+            return (new, new.filter { entry in known.contains(entry.id) && entry.missing.map { now.timeIntervalSince($0) >= FolderPresence.patience } == true })
+        }
+    }
+
     public func copies(of entry: Entry) -> KeptCopies { KeptCopies(of: entry.root, in: Disk.join(folder, entry.id)) }
 
     /// Returns only when everything is copied. If that fails, nothing is left behind.
     public func add(_ root: String, home: String = NSHomeDirectory(), isCancelled: () -> Bool = { false }, progress: (Int, Int) -> Void = { _, _ in }) throws -> Entry {
-        let entry = Entry(id: UUID().uuidString, root: root, since: .now)
+        let entry = Entry(id: UUID().uuidString, root: root, since: .now, disk: FolderPresence.disk(of: root))
         guard read() != nil else { throw KeptCopies.Problem.listUnreadable }
         do {
             try copies(of: entry).begin(home: home, isCancelled: isCancelled, progress: progress)

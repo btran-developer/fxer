@@ -154,6 +154,7 @@ __About the copies FXer keeps for this:__
 - They stay __inside your Mac only__, where no other user can read them. This includes files with secrets, such as `.env`.
 - They take almost no space at first, because they share it with your files until those change.
 - **Project ▸ Stop Tracking Changes…** deletes the copies and leaves your files alone.
+- __If a tracked folder is gone for 30 days__, its copies go, too. Settings shows the day. A folder on a disk that isn’t connected doesn’t count as gone.
 - Settings (⌘,) lists all tracked folders. There you can also turn off that tracking starts with an agent.
 - __They don’t replace a backup__: they are on the same disk as your files.
 

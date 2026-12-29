@@ -67,6 +67,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Review Changes | Goes back to what you last kept, not to steps in between |
 | Its size | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list |
 | What it leaves out | Git’s own files, other worktrees, empty folders and what tools make, such as `node_modules` |
+| How long copies stay | Until you choose Stop Tracking Changes, or 30 days after the folder is gone |
 | What it lists but can’t discard | Files over 1 GB, and those that were only in iCloud |
 | Discarding lines | Only in changed text files. Not in new, deleted or staged ones, over 20 MB, or where only the beginning of the difference is shown |
 | What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |

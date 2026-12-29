@@ -101,11 +101,11 @@ import Testing
 
     @Test func aDiskThatIsUnplugged() throws {
         let temp = try TempFolder()
-        func presence(_ root: String, disk: String?) throws -> CommentStore.Presence { CommentStore.presence(.init(root: root, comments: try comments("x"), disk: disk)) }
+        func presence(_ root: String, disk: String?) -> FolderPresence { .of(root, disk: disk) }
         let own = try #require(URL(filePath: temp.path).resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString)
-        #expect(try presence("/Volumes/fxer-no-such-disk/work", disk: "A DISK") == .unknown && presence("/Volumes/fxer-no-such-disk/work", disk: nil) == .unknown)
+        #expect(presence("/Volumes/fxer-no-such-disk/work", disk: "A DISK") == .unknown && presence("/Volumes/fxer-no-such-disk/work", disk: nil) == .unknown)
         // Where it was put in place elsewhere, only an empty folder is left.
-        #expect(try presence(temp.path + "/work", disk: "A DISK") == .unknown)
-        #expect(try presence(temp.path + "/deep/work", disk: own) == .gone && presence(temp.path + "/work", disk: nil) == .gone && presence(temp.path, disk: "A DISK") == .here)
+        #expect(presence(temp.path + "/work", disk: "A DISK") == .unknown)
+        #expect(presence(temp.path + "/deep/work", disk: own) == .gone && presence(temp.path + "/work", disk: nil) == .gone && presence(temp.path, disk: "A DISK") == .here)
     }
 }

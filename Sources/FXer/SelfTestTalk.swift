@@ -234,6 +234,20 @@ extension SelfTest {
         comments.close()
         await check("and the last one takes the file along") { kept().isEmpty && comments.of(base).isEmpty }
 
+        // A tracked folder that is gone.
+        let lost = base + "-lost"
+        try? files.createDirectory(atPath: lost, withIntermediateDirectories: true)
+        files.createFile(atPath: lost + "/a.txt", contents: Data("a".utf8))
+        _ = await looking.keep(lost)
+        await looking.tidy()
+        try? files.moveItem(atPath: lost, toPath: lost + "-elsewhere")
+        await looking.tidy()
+        await check("a tracked folder that is gone says when its copies go") { (looking.folders.first { $0.root == lost }?.entry?.goes ?? .now) > .now + 29 * day && looking.folders.first { $0.root == base }?.entry?.goes == nil }
+        await looking.tidy(now: .now + 29 * day)
+        await check("after 29 days they are there") { looking.folders.contains { $0.root == lost } }
+        await looking.tidy(now: .now + 31 * day)
+        await check("after 31 they aren’t, and other folders stay tracked") { !looking.folders.contains { $0.root == lost } && looking.folders.contains { $0.root == base } && looking.store?.all().contains { $0.root == lost } == false }
+
         model.endChanges()
         browser.stopKeepingTrack(nil)
         await check("(talk: no longer tracked)", quiet: true) { !looking.folders.contains { $0.root == base } }

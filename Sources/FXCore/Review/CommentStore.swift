@@ -16,8 +16,6 @@ public struct CommentStore: Sendable {
         var disk: String?
     }
 
-    /// How long the comments on a folder that is gone are kept. Somebody may bring it back from the Trash or a backup.
-    public static let patience: TimeInterval = 30 * 24 * 3_600
     static let name = "Comments"
     private let folder: String
 
@@ -71,7 +69,7 @@ public struct CommentStore: Sendable {
             if path != beside, case .note = read(beside) { unlink(beside) }
             return true
         }
-        guard let data = try? JSONEncoder().encode(Note(root: root, comments: comments, missing: old?.missing, disk: Self.disk(of: root) ?? old?.disk)), Disk.writeOwn(data, to: path) else { return false }
+        guard let data = try? JSONEncoder().encode(Note(root: root, comments: comments, missing: old?.missing, disk: FolderPresence.disk(of: root) ?? old?.disk)), Disk.writeOwn(data, to: path) else { return false }
         if path != beside, case .note = read(beside) { unlink(beside) }
         return true
     }
@@ -100,42 +98,22 @@ public struct CommentStore: Sendable {
 
     // MARK: Folders that are gone
 
-    enum Presence { case here, gone, unknown }
-
     /// Notes which folders are gone, and since when.
     /// - Returns: those that have been for too long. Their comments are still there.
-    public func overdue(now: Date = .now) -> [String] { overdue(now: now, presence: Self.presence) }
+    public func overdue(now: Date = .now) -> [String] { overdue(now: now) { FolderPresence.of($0.root, disk: $0.disk) } }
 
-    func overdue(now: Date, presence: (Note) -> Presence) -> [String] {
+    func overdue(now: Date, presence: (Note) -> FolderPresence) -> [String] {
         var overdue: Set<String> = []
         for (path, old) in notes() {
             var note = old
             switch presence(old) {
-            case .here: (note.missing, note.disk) = (nil, Self.disk(of: old.root) ?? old.disk)
+            case .here: (note.missing, note.disk) = (nil, FolderPresence.disk(of: old.root) ?? old.disk)
             case .gone: note.missing = old.missing ?? now
             case .unknown: continue
             }
             if note != old, let data = try? JSONEncoder().encode(note) { Disk.writeOwn(data, to: path) }
-            if let missing = note.missing, now.timeIntervalSince(missing) >= Self.patience { overdue.insert(note.root) }
+            if let missing = note.missing, now.timeIntervalSince(missing) >= FolderPresence.patience { overdue.insert(note.root) }
         }
         return overdue.sorted()
     }
-
-    /// Gone is only what the disk itself says is not there.
-    static func presence(_ note: Note) -> Presence {
-        var info = stat()
-        if lstat(note.root, &info) == 0 { return .here }
-        guard errno == ENOENT || errno == ENOTDIR else { return .unknown }
-        var folder = note.root
-        while let above = PathTools.parent(of: folder) {
-            folder = above
-            if lstat(folder, &info) == 0 { break }
-            if errno != ENOENT, errno != ENOTDIR { return .unknown }
-        }
-        // Without its disk, what is left of the path is on another one.
-        guard let disk = note.disk else { return note.root.hasPrefix("/Volumes/") ? .unknown : .gone }
-        return Self.disk(of: folder) == disk ? .gone : .unknown
-    }
-
-    private static func disk(of path: String) -> String? { (try? URL(filePath: path).resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString }
 }

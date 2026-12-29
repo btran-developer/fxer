@@ -81,6 +81,7 @@ final class Comments {
     func tidyDaily() async {
         while !Task.isCancelled {
             await tidy()
+            await Looking.shared.tidy()
             try? await Task.sleep(for: .seconds(24 * 3_600))
         }
     }
