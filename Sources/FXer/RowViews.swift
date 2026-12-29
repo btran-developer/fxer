@@ -18,6 +18,11 @@ final class SelectedRowView: NSTableRowView {
     /// Most rows are not chosen. Those have nothing to draw, which scrolling notices.
     override var wantsUpdateLayer: Bool { !isSelected && !isTargetForDropOperation }
     override func updateLayer() { layer?.contents = nil }
+    /// When a row is used again, AppKit lays this colour over what it draws. The table paints the page itself.
+    override var backgroundColor: NSColor {
+        get { .clear }
+        set { super.backgroundColor = .clear }
+    }
     override var isSelected: Bool { didSet { if isSelected != oldValue { needsDisplay = true } } }
     override var isTargetForDropOperation: Bool { didSet { if isTargetForDropOperation != oldValue { needsDisplay = true } } }
 

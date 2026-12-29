@@ -3,7 +3,7 @@ import Foundation
 
 extension StorageCount {
     /// Made up, for pictures and checks of the view. Not in a release.
-    package enum Sample: String, CaseIterable { case disk, asks, counting, folder, empty, single, long }
+    package enum Sample: String, CaseIterable { case disk, asks, counting, folder, empty, single, long, many }
 
     package static func sample(_ which: Sample, home: String = "/Users/me") -> StorageCount {
         func bytes(_ gigabytes: Double) -> Int64 { Int64((gigabytes * 1000).rounded()) * 1_000_000 }
@@ -60,6 +60,10 @@ extension StorageCount {
             count.things[StorageKind.madeByTools.rawValue] = Listing(kept: [thing(dev + "/tidewatch/target", .madeByTools, 21.4), thing(dev + "/lighthouse/node_modules", .madeByTools, 9.7)], rest: Smaller(count: 9, sizes: sizes([(.madeByTools, 22.5)])))
             count.tally.notOpened = 2
             return count
+        // More than a window shows.
+        case .many:
+            let places = (1...40).map { place(dev + "/boat-\($0)", (.code, Double(50 - $0) / 10)) }
+            return made(dev, [(.code, 118)], places, 0, [])
         case .empty: return made(home + "/new", [], [], 0, [])
         case .single:
             return made(home + "/Movies", [(.photosAndVideos, 25.2)], [
