@@ -183,12 +183,12 @@ extension SkyCheck {
         }
     }
 
-    private static func parts(_ colour: NSColor) -> [Int] {
+    static func parts(_ colour: NSColor) -> [Int] {
         guard let made = colour.usingColorSpace(.sRGB) else { return [] }
         return [made.redComponent, made.greenComponent, made.blueComponent].map { Int(($0 * 255).rounded()) }
     }
 
-    private static func isNear(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 2 } }
+    static func isNear(_ a: [Int], _ b: [Int]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) <= 2 } }
 
     private static func themeButtons(in view: NSView) -> [ThemeButton] { view.subviews.flatMap { ($0 as? ThemeButton).map { [$0] } ?? themeButtons(in: $0) } }
 
