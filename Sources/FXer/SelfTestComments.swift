@@ -81,6 +81,91 @@ extension SelfTest {
             await check("(no longer tracked)", quiet: true) { !looking.folders.contains { $0.root == root } }
         }
         looking.scriptedAnswer = nil
+        await newFiles(browser, base + "/pier")
+    }
+
+    /// The same in the window's own previews, with git's own files, and with the kinds of files that show something else than their lines.
+    private static func newFiles(_ browser: BrowserWindowController, _ base: String) async {
+        guard let window = browser.window, let tool = Git.executable else { return _ = await check("new files: a window, and git") { false } }
+        let files = FileManager.default, model = browser.model, list = browser.list, looking = Looking.shared
+        let before = (style: list.style, preview: Settings.showsPreview, frame: window.frame)
+        func git(_ arguments: String...) {
+            let process = Process()
+            process.executableURL = URL(filePath: tool)
+            process.arguments = ["-C", base, "-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"] + arguments
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try? process.run()
+            process.waitUntilExit()
+        }
+        func write(_ name: String, _ text: String) { files.createFile(atPath: base + "/" + name, contents: Data(text.utf8)) }
+        try? files.createDirectory(atPath: base, withIntermediateDirectories: true)
+        write("old.ts", "let a = 1\n")
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-qm", "x")
+        window.setFrame(NSRect(x: before.frame.minX, y: before.frame.minY, width: 1200, height: 700), display: true)
+        list.setStyle(.list)
+        if !Settings.showsPreview { browser.toggleSidePreview(nil) }
+        model.open(base)
+        await check("(new files: a repository)", quiet: true) { model.path == base && model.phase == .ready && model.project?.root == base }
+        _ = await looking.keep(base)
+        write("quay.ts", "let one = 1\nlet two = 2\n")
+        write("added.ts", "let one = 1\nlet two = 2\n")
+        write("notes.md", "# One\n\ntwo\n")
+        write("wide.json", #"{"a":1,"b":2}"#)
+        write("Dockerfile", "FROM a\nRUN b\n")
+        git("add", "added.ts")
+        let names = ["quay.ts", "added.ts", "notes.md", "wide.json", "Dockerfile"]
+
+        /// What a click on the second number does, once the file is on show there.
+        func clicked(_ view: PreviewView, _ name: String) async -> String {
+            await check("(new files: \(name) in the list)", quiet: true) { list.rowKeys.contains(model.items.first { $0.name == name }?.key ?? "") }
+            list.selectForTest(model.items.first { $0.name == name }?.key ?? "")
+            await check("(new files: \(name) on show)", quiet: true) { view.window === window && !view.isHiddenOrHasHiddenAncestor && view.title.stringValue == name && view.fileComment.isHidden == false }
+            window.layoutIfNeeded()
+            if case .markdown = view.content, view.code.isHidden { return "read" }
+            guard !view.code.isHidden else { return "no lines" }
+            var asked: ClosedRange<Int>?
+            let usual = view.code.onLines, place = view.code.reveal(1)
+            // The bubble itself needs a window on the screen.
+            if usual != nil { view.code.onLines = { lines, _ in asked = lines } }
+            click(at: view.code.numbers.convert(NSPoint(x: place.midX, y: place.midY), to: nil), in: window)
+            view.code.onLines = usual
+            return asked == 1...1 ? "takes it" : view.code.numbers.toolTip?.contains("Comment on File") == true ? "says why not" : "nothing"
+        }
+        func all(_ view: PreviewView) async -> [String] {
+            var said: [String] = []
+            for name in names { said.append(await clicked(view, name)) }
+            return said
+        }
+        let wanted = ["takes it", "takes it", "read", "says why not", "takes it"]
+        for scope in [BrowserModel.ChangeScope.sinceCommit, .sinceLooked] {
+            model.showChanges(scope)
+            await check("(new files: listed)", quiet: true) { model.changes?.scope == scope && names.allSatisfy { name in model.items.contains { $0.name == name && $0.change != nil } } }
+            let said = await all(browser.sidePreview)
+            await check("a click on a line of a new file, beside \(scope.title): \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == wanted }
+        }
+        _ = await clicked(browser.sidePreview, "notes.md")
+        let mode = browser.sidePreview.mode
+        mode.selectedSegment = 1
+        mode.sendAction(mode.action, to: mode.target)
+        await check("the source of new Markdown takes comments on its lines") { browser.sidePreview.canComment && !browser.sidePreview.code.isHidden }
+
+        model.endChanges()
+        browser.toggleSidePreview(nil)
+        list.setStyle(.columns)
+        await check("(new files: columns)", quiet: true) { model.changes == nil && model.phase == .ready && !list.columns.isHidden && list.columns.panes.contains { $0.path == base } }
+        let said = await all(list.columnPreview)
+        await check("and beside the columns: \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == wanted }
+
+        list.setStyle(before.style)
+        if Settings.showsPreview != before.preview { browser.toggleSidePreview(nil) }
+        window.setFrame(before.frame, display: true)
+        looking.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("(new files: no longer tracked)", quiet: true) { !looking.folders.contains { $0.root == base } }
+        looking.scriptedAnswer = nil
     }
 }
 #endif
