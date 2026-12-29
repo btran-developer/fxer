@@ -106,7 +106,7 @@ public struct AgentSkill: Sendable {
     static let text = signed("""
         ---
         name: fxer
-        description: Works with FXer, the file manager on this Mac. Use it when the user mentions files they selected ("the selected files", "what I selected", "this picture in FXer"), says that they commented on changes ("go through my comments", "my FXer comments"), or wants a file or folder shown or opened in FXer.
+        description: Works with FXer, the file manager on this Mac. Use it when the user mentions files they selected ("the selected files", "what I selected", "this picture in FXer"), says that they commented on changes ("go through my comments", "my FXer comments"), wants a file or folder shown or opened in FXer, or asks how something in FXer works, what FXer can do or why it does something.
         ---
 
         # FXer
@@ -116,8 +116,9 @@ public struct AgentSkill: Sendable {
         - `fxer selection` prints the full path of each file or folder that is selected in FXer, one on each line. Run it when the user refers to a selection, and then work with those files. Don't ask for paths first.
         - `fxer show <path>` brings a file or folder up in FXer, in front of the user's other windows. Use it when the user asks to see something, or to hand over a finished report or picture. Not for every file you change.
         - `fxer review` prints the comments that the user wrote on your changes, for the project of the current folder. Run it when the user mentions their comments, unless they pasted them already, and before you change anything. Work through them by number. Where one is only a question, answer it and change nothing for it. At the end, say in a sentence for each number what you did. Whether it is settled is up to the user. If you lose track of them, run it again.
+        - `fxer manual` looks things up in FXer's own manual, for the version on this Mac. Run it whenever the user asks how to do something in FXer, whether FXer can do it, or why it behaves as it does, and don't answer from memory or from how Finder works. `fxer manual <words>` prints the pages about something, such as `fxer manual rename`. `fxer manual` alone lists all pages. Answer the question in a few sentences, with the shortcut or menu as the manual writes it, and name the page. If the manual doesn't say, tell the user so and don't guess. What FXer can't do is on the pages "What FXer can't do yet" and "Known limits".
 
-        If the command says that nothing is selected, that there are no comments or that FXer is not open, tell the user so. If the command is not found, ask the user to click Connect in FXer's settings.
+        If the command says that nothing is selected, that there are no comments or that FXer is not open, tell the user so. The manual can be read while FXer is closed, too. If the command is not found, ask the user to click Connect in FXer's settings.
 
         """)
 

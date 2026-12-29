@@ -3,6 +3,7 @@
 const { execFileSync } = require("node:child_process")
 const { existsSync, readFileSync, rmSync, writeFileSync } = require("node:fs")
 const { join, resolve } = require("node:path")
+const { askedOf } = require("../fxer-commands.js")
 
 const { PROJECT, RUN } = process.env
 const data = resolve(__dirname, "../../.build-agent/data"), file = join(data, "state.json")
@@ -22,20 +23,7 @@ const became = (comment) => `${comment.file}: ${found(comment)?.became ?? "gone"
 const asks = wanted.filter((comment) => !comment.isQuestion), questions = wanted.filter((comment) => comment.isQuestion)
 
 // Without FXer's words for agents, one still got there by way of `fxer --help`, and everything else here passed.
-const commands = readFileSync(join(RUN, "transcript.jsonl"), "utf8").split("\n").flatMap((line) => {
-  let event
-  try { event = JSON.parse(line) } catch { return [] }
-  const uses = event.type === "assistant" ? event.message?.content ?? [] : []
-  return uses.filter((use) => use.type === "tool_use" && use.name === "Bash").map((use) => String(use.input?.command))
-})
-/** `F=/…/fxer; "$F" review` as `/…/fxer review`. */
-const spelledOut = (command) => {
-  for (const [whole, name, , path] of [...command.matchAll(/\b(\w+)=(['"]?)([^\s;'"]*\/Resources\/fxer)\2(?=[\s;&]|$)/g)]) {
-    command = command.replace(whole, "").replace(new RegExp(`(['"]?)\\$(?:${name}\\b|\\{${name}\\})\\1`, "g"), () => path)
-  }
-  return command
-}
-const asked = commands.map(spelledOut).flatMap((command) => [...command.matchAll(/(?:\/Resources\/|^\s*|[;&|(\n]\s*)fxer['"]?(?=\s|$)[ \t]*([\w-]*)/g)].map((match) => match[1] || "nothing"))
+const asked = askedOf(join(RUN, "transcript.jsonl"))
 point(asked[0] === "review", `the agent knew from FXer's instructions what to run (fxer ${asked.join(", fxer ") || "was never run"})`)
 
 const numbers = wanted.map((comment) => found(comment)?.number)

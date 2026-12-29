@@ -56,13 +56,15 @@ Most of what your hands know still works. These things differ on purpose:
 - __You still need Finder?__ Use both side by side. They show the same files, and you can copy in one and paste in the other.
 
 ## Ask FXer how to do something
-<!-- find: help, manual, search, question, support -->
+<!-- find: help, manual, search, question, support, ask, agent, ai, chat, claude code, codex, cursor, amp, fxer manual -->
 
 There are three ways into this manual:
 
 - **⌘K**, then a few words. Start with `?` to search only the manual, as in `? undo`.
 - **⌥⌘/**, which opens it. Type in the search box, or press ⌘F to get there.
 - **Help ▸ FXer Manual**, if you prefer the mouse.
+
+__Or let your AI agent look it up.__ Ask it in your own words, such as “How do I bring back a file in FXer?” It reads the pages for you and answers. This works once you [connected it](05-projects.md#let-an-agent-see-what-you-selected).
 
 It is part of the app. So it __works without a connection__, and always describes the version you have.
 

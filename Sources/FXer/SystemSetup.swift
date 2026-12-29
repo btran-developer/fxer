@@ -173,10 +173,10 @@ struct AgentConnector: View {
 
     private var text: String {
         if SystemSetup.isTrial { return SystemSetup.trialNote }
-        let offer = "Agents can then see what you selected in FXer, read your comments and show you files. This adds the command fxer, and a skill for your agents in your home folder. Nothing goes into your projects."
-        if case .incomplete = state?.skill { return "Click Connect once more. FXer has news for your agents, such as how to read your comments, or you have an agent that doesn’t know FXer yet." }
+        let offer = "Agents can then see what you selected in FXer, read your comments, show you files and answer questions about FXer. This adds the command fxer, and a skill for your agents in your home folder. Nothing goes into your projects."
+        if case .incomplete = state?.skill { return "Click Connect once more. FXer has news for your agents, such as how to look something up in the manual, or you have an agent that doesn’t know FXer yet." }
         guard let state, state.isComplete, case .installed(let link) = state.command, case .installed(let skills) = state.skill else { return offer }
-        return "Connected. Start your agents anew, and say “look at what I selected in FXer” or “go through my FXer comments”. The command is at \(PathFormats.tilde(link)), the skill in \(skills.map { PathFormats.tilde($0) }.joined(separator: " and "))."
+        return "Connected. Start your agents anew, and say “look at what I selected in FXer” or “go through my FXer comments”, or ask how something in FXer works. The command is at \(PathFormats.tilde(link)), the skill in \(skills.map { PathFormats.tilde($0) }.joined(separator: " and "))."
     }
 
     private func look() async {
