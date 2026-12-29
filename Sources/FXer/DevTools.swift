@@ -11,7 +11,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/project --project-menu | --worktrees     what the menu on the name says, or the list of all worktrees
 ///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
-///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers
+///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers, with --comment 2 the second one
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
@@ -160,10 +160,10 @@ enum DevTools {
         }
         if let seconds = CommandLine.arguments.firstIndex(of: "--answers").flatMap({ $0 + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[$0 + 1]) : nil }), let select {
             let lines = ReviewComment.Line.all(in: (try? String(contentsOfFile: folder + "/" + select, encoding: .utf8)) ?? "")
-            guard lines.count >= 8 else { fail("--answers needs a --select file with eight lines or more") }
+            guard lines.count >= 10 else { fail("--answers needs a --select file with ten lines or more") }
             Comments.shared.change(folder) { comments in
                 for new in [ReviewComment(path: select, lines: Array(lines[2...3]), text: "Use the harbour’s own range here, as before. This number is only right for one of them."),
-                            ReviewComment(path: select, lines: [lines[7]], text: "Why is this here?", isQuestion: true), ReviewComment(path: select, text: "Shorter, please.")] { if let new { comments.add(new) } }
+                            ReviewComment(path: select, lines: [lines[9]], text: "Why is this here?", isQuestion: true), ReviewComment(path: select, text: "Shorter, please.")] { if let new { comments.add(new) } }
             }
             guard let given = Comments.shared.handOver(folder), let kept = Looking.shared.folder(around: folder), await kept.beginRound(given.comments) else { fail("--answers goes with --keep") }
             print("copied")
@@ -214,6 +214,7 @@ enum DevTools {
             browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
+            if let number = value("--comment").flatMap({ Int($0) }), let item = browser.model.items.first(where: { $0.change?.answer?.comment.given?.number == number }) { browser.list.selectForTest(item.key) }
         }
         if arguments.contains("--info") {
             browser.getInfo(nil)

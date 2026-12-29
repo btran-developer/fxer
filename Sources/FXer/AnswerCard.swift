@@ -106,7 +106,7 @@ final class AnswerCard: NSView {
         said.isHidden = answer.comment.said == nil
         if let text = answer.comment.said {
             // Whose words these are must be plain: they are not what FXer found.
-            let whole = NSMutableAttributedString(string: "Your agent:  ", attributes: [.font: Theme.font(13, .semibold), .foregroundColor: Theme.accent])
+            let whole = NSMutableAttributedString(string: "Your agent:  ", attributes: [.font: Theme.font(13, .semibold), .foregroundColor: Theme.accentLine])
             whole.append(NSAttributedString(string: text, attributes: [.font: Theme.font(13), .foregroundColor: Theme.text]))
             said.attributedStringValue = whole
             said.toolTip = text
