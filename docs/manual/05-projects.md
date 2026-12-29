@@ -86,7 +86,7 @@ So __a commit empties the first list__, and __only **Keep Change** empties the s
 
 __To see the lines that differ:__
 
-- Press Space on a file. You see the lines that were added and removed. A new file is shown whole.
+- Press Space on a file. You see the lines that were added and removed. A new file is shown whole, with every line as added.
 - With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
 
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked.
@@ -172,7 +172,7 @@ __Other ways to comment:__
 - __From the keyboard__, ⌃⌘C comments on the text you selected, or on the first changed line. Without lines on show, it comments on the whole file.
 - __On a whole file__, such as “Remove this”: right-click it and choose **Comment on File…** This also works for pictures and for deleted files.
 - __Only to ask__ why something is there: turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
-- __On a new file:__ click its line numbers, as in a changed one. New Markdown shows its lines in a list of changes, and **Read** above the text makes it a page.
+- __On a new file:__ click its line numbers, as in a changed one. New Markdown begins with its lines there, and **Read** above the text makes it a page.
 - __On files that didn’t change:__ any text file in the preview takes comments. For Markdown in a folder, choose **Source** above the text first.
 
 __What your agent gets:__ the file and line, the line itself, what you wrote, and the branch you wrote it on. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them.

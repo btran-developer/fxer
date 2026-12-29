@@ -139,10 +139,14 @@ extension SelfTest {
             for name in names { said.append(await clicked(view, name)) }
             return said
         }
-        let wanted = ["takes it", "takes it", "takes it", "says why not", "takes it"]
+        let wanted = ["takes it", "takes it", "takes it", "takes it", "takes it"]
         for scope in [BrowserModel.ChangeScope.sinceCommit, .sinceLooked] {
             model.showChanges(scope)
             await check("(new files: listed)", quiet: true) { model.changes?.scope == scope && names.allSatisfy { name in model.items.contains { $0.name == name && $0.change != nil } } }
+            _ = await clicked(browser.sidePreview, "quay.ts")
+            await check("all lines of a new file look added, beside \(scope.title)") {
+                browser.sidePreview.code.text.lines.map(\.sign) == ["+", "+"] && browser.sidePreview.code.text.lines.allSatisfy { $0.tint == Theme.added } && browser.sidePreview.heading.facts == ["New", "+2"]
+            }
             let said = await all(browser.sidePreview)
             await check("a click on a line of a new file, beside \(scope.title): \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == wanted }
         }
@@ -158,6 +162,7 @@ extension SelfTest {
         list.setStyle(.columns)
         await check("(new files: columns)", quiet: true) { model.changes == nil && model.phase == .ready && !list.columns.isHidden && list.columns.panes.contains { $0.path == base } }
         let said = await all(list.columnPreview)
+        await check("(new files: no colours in a folder)", quiet: true) { list.columnPreview.code.text.lines.allSatisfy { $0.sign == nil } }
         await check("and beside the columns: \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == ["takes it", "takes it", "read", "says why not", "takes it"] }
 
         list.setStyle(before.style)

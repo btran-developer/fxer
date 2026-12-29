@@ -297,5 +297,5 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The first `install.sh` looked for an open FXer by its path in the list of programs, and would have replaced an open one: macOS wrote `/var` where git said `/private/var`. It was written where the tests could only run with stand-ins. → **Do:** ask `lsof` for the file itself,
   and run a script's tests on a Mac before trusting it with the app in daily use. (`InstallScriptTests.whatIsWrongChangesNothing`)
 
-- **A person said that new files take no comments on their lines, and by the code they did.** They did for code. But new Markdown opened as a page without lines, which is most of what agents add, while changed Markdown showed them. → **Do:** try such a report with each kind of file in the window
-  itself before answering that it works. (`SelfTestComments`, new files)
+- **A person said that a new file takes no comments on its lines, and by the code it did.** Its lines had no colour, no sign and narrower numbers, so it looked like something only to read, and nobody tries a click there. New Markdown even opened as a page without lines.
+  → **Do:** give a new file the look of a changed one, and when somebody says that something can't be done, compare what they see with the place where they can do it. (`isWhollyNew`)

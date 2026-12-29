@@ -163,7 +163,7 @@ final class CodeView: NSView {
         let digits = max(2, lines.lazy.compactMap { $0.number?.count }.max() ?? 0)
         gutter.hasOld = hasOld
         gutter.column = CGFloat(digits) * 7 + 8
-        gutterWidth.constant = gutter.column * (hasOld ? 2 : 1) + (hasOld ? 20 : 8)
+        gutterWidth.constant = gutter.column * (hasOld ? 2 : 1) + (hasOld || lines.contains { $0.sign != nil } ? 20 : 8)
         if !keepsPlace { scroll.contentView.scroll(to: .zero) }
         gutter.needsDisplay = true
         text.needsDisplay = true
