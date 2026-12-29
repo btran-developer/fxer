@@ -251,7 +251,9 @@ extension SelfTest {
             let name = "\(Swift.type(of: button)) “\(button.title.isEmpty ? button.accessibilityLabel() ?? "" : button.title)”"
             tried.append(name + (covered > 0 ? " (\(covered) of 45 belong to something else)" : ""))
             // At its very edge AppKit may count it as beside it, but not in the middle.
-            if dead > 0 || map[2].dropFirst().first == "-" && !beside.isEmpty { wrong.append(name); print("      \(what): \(name) \(button.frame.size)\n        " + map.joined(separator: "\n        ")) }
+            // The outermost half point at the top and bottom of macOS's own check boxes is dead, too. What draws itself has no such excuse.
+            let edge = Swift.type(of: button) == NSButton.self ? [map[0], map[4]].joined().count { $0 == "X" } : 0
+            if dead > edge || map[2].dropFirst().first == "-" && !beside.isEmpty { wrong.append(name); print("      \(what): \(name) \(button.frame.size)\n        " + map.joined(separator: "\n        ")) }
         }
         await check("clicks: \(what): \(buttons.count) buttons take a click wherever they are: \(tried.joined(separator: ", "))\(wrong.isEmpty ? "" : ", but not " + wrong.joined(separator: ", "))") { wrong.isEmpty && buttons.count >= atLeast }
     }
