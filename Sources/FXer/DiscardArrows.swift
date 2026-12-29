@@ -34,8 +34,9 @@ final class DiscardArrows: NSView {
             place(arrow, change)
             return arrow
         }
-        ground.rows = zip(arrows, changes).flatMap { arrow, change in
-            change.rows.filter { $0.top < arrow.middle + CodeView.lineHeight / 2 && $0.bottom > arrow.middle - CodeView.lineHeight / 2 }
+        ground.rows = zip(arrows, changes).flatMap { arrow, change -> [Change.Row] in
+            let top: CGFloat = arrow.middle - CodeView.lineHeight / 2, bottom: CGFloat = arrow.middle + CodeView.lineHeight / 2
+            return change.rows.filter { $0.top < bottom && $0.bottom > top }
         }
         for arrow in known.values {
             if arrow.isPointed { onPoint?(nil) }
