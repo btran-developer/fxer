@@ -8,7 +8,7 @@ __Press Space__ to look inside the selected file. Space or Escape closes it.
 The arrow keys move to the next file while the preview stays open.
 
 - __Code__ is shown in colour. Long lines wrap, unless you turn that off with the button above the code.
-- __Markdown__ is shown as a page. Switch to **Source** at the top to see it as written.
+- __Markdown__ is shown as a page. Switch to **Source** at the top to see it as written. In a list of [changes](05-projects.md#see-what-changed) it begins with the source.
 - __JSON__ is laid out so that you can read it.
 - __Archives__, such as zip files, show a list of what is in them. Nothing is unpacked.
 - __Everything else__, such as pictures and PDFs, uses Apple’s **Quick Look**. ⌘Y uses it for any file.

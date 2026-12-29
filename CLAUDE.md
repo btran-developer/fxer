@@ -101,8 +101,8 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `AgentSkill` (what tells agents about it), `RevealPlan`,
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
-  `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
-  An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
+  `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins. `fxer answer` leaves one with an agent's words about a comment (`ReviewComments.say`), which are shown and change nothing else.
+  An agent can ask for comments and speak about each, and nothing else. It never settles, keeps or discards: that is for a person.
   `fxer manual` reads the pages inside the app by itself, without FXer, so it finds words more simply than `Manual.search` does. `theManual` in `SystemTests` prints every page by its title and by its link.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
   with a file of its own for each topic that can stand alone: `Previewing`, `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
@@ -137,7 +137,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestComments.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

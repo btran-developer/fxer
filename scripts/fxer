@@ -2,6 +2,7 @@
 # Opens folders in FXer, or shows files in theirs:   fxer   fxer .   fxer src   fxer show src/main.ts
 # Prints what is selected there:                     fxer selection
 # Prints what somebody commented on the code there:  fxer review
+# Says what an agent did about one of them:          fxer answer 2 'rounds up now'
 # Prints pages of FXer's manual:                     fxer manual   fxer manual undo
 wants=open
 case "${1:-}" in
@@ -11,10 +12,11 @@ usage: fxer [folder or file ...]       opens in FXer, the current folder by defa
        fxer show <folder or file ...>  the same, for scripts and agents
        fxer selection                  prints the full path of each selected item, one on each line
        fxer review [folder]            prints the comments on the files of the project here
+       fxer answer <number> <words>    shows in FXer what you did about the comment with that number
        fxer manual                     lists the pages of FXer's manual
        fxer manual <words>             prints the pages about something, such as: fxer manual rename
 
-An item called "selection", "review" or "manual" opens with: fxer ./selection
+An item called "selection", "review", "answer" or "manual" opens with: fxer ./selection
 EOF
     exit 0 ;;
   --) shift ;;
@@ -22,6 +24,7 @@ EOF
   show) [ $# -eq 1 ] || { shift; [ "$1" != -- ] || shift; } ;;
   selection) [ $# -gt 1 ] || wants=selection ;;
   review) [ $# -gt 2 ] || { wants=review; shift; } ;;
+  answer) [ $# -eq 1 ] || { wants=answer; shift; } ;;
   manual) wants=manual; shift ;;
 esac
 
@@ -65,36 +68,49 @@ if [ "$wants" = selection ]; then
   exec cat <&3
 fi
 
-if [ "$wants" = review ]; then
-  here=$(CDPATH='' cd -- "${1:-.}" 2>/dev/null && pwd -P) || fail "no folder at $1"
-  own comments "fxer comments 1"
+# Finds what FXer says about the closest project around a folder: whether its comments are new, the numbers of those that an agent has, its folder, and the message.
+comments() {
+  here=$(CDPATH='' cd -- "$1" 2>/dev/null && pwd -P) || fail "no folder at $1"
+  own comments "fxer comments 2"
   requests=$fourth
-  line='
+  # A worktree has comments of its own. When it is inside its repository's folder, where some agents keep them, those of the folder around it are about other work.
+  edge=${here%/}
+  while [ -n "$edge" ] && ! { [ -f "$edge/.git" ] && /usr/bin/grep -q /worktrees/ "$edge/.git" 2>/dev/null; }; do edge=${edge%/*}; done
+  look
+}
+line='
 '
-  # Of the closest project around: whether its comments are new, its folder, and then the message.
-  look() {
-    found=$(HERE="${here%/}/" LC_ALL=C /usr/bin/awk '
-      NR <= 4 { next }
-      /^=/ {
-        root = substr($0, 2)
-        is = index(ENVIRON["HERE"], root "/") == 1 && length(root) > length(best)
-        if (is) { best = root; state = ""; text = "" }
-        next
-      }
-      !is { next }
-      state == "" { state = $0; next }
-      { text = text substr($0, 2) "\n" }
-      END { if (best != "") printf "%s\n%s\n%s", state, best, text }' "$file" 2>/dev/null)
-    [ -n "$found" ] || return 1
-    state=${found%%"$line"*} found=${found#*"$line"}
-    root=${found%%"$line"*} text=${found#*"$line"}
-  }
-  look || fail "there are no comments in FXer about the files in $here"
+look() {
+  found=$(HERE="${here%/}/" EDGE="$edge" LC_ALL=C /usr/bin/awk '
+    NR <= 4 { next }
+    /^=/ {
+      root = substr($0, 2)
+      is = index(ENVIRON["HERE"], root "/") == 1 && length(root) > length(best) && length(root) >= length(ENVIRON["EDGE"])
+      if (is) { best = root; state = text = ""; begins = NR }
+      next
+    }
+    !is { next }
+    NR == begins + 1 { state = $0; next }
+    NR == begins + 2 { numbers = $0; next }
+    { text = text substr($0, 2) "\n" }
+    END { if (best != "") printf "%s\n%s\n%s\n%s", state, numbers, best, text }' "$file" 2>/dev/null)
+  [ -n "$found" ] || return 1
+  state=${found%%"$line"*} found=${found#*"$line"}
+  numbers=${found%%"$line"*} found=${found#*"$line"}
+  root=${found%%"$line"*} text=${found#*"$line"}
+}
+# Leaves a request for FXer, which takes it away.
+# Others can write there, too: "set -C" writes to nothing that is there already, also not through a link.
+request() {
+  [ ! -L "$requests" ] && [ ! -e "$requests/$$" ] && [ ! -L "$requests/$$" ] &&
+    (set -C; printf '%s\n' "$1" > "$requests/.$$" && mv "$requests/.$$" "$requests/$$") 2>/dev/null
+}
+
+if [ "$wants" = review ]; then
+  comments "${1:-.}" && [ "$state" != none ] || fail "there are no comments in FXer about the files in $here"
   if [ "$state" = new ]; then
-    # FXer notes how the files are now, before the agent goes on, so that it can show what came of each comment. It takes the request away, and says when it is done.
-    # Others can write there, too: "set -C" writes to nothing that is there already, also not through a link.
-    if [ ! -L "$requests" ] && [ ! -e "$requests/$$" ] && [ ! -L "$requests/$$" ] &&
-      (set -C; printf '%s\n' "$root" > "$requests/.$$" && mv "$requests/.$$" "$requests/$$") 2>/dev/null; then
+    # FXer notes how the files are now, before the agent goes on, so that it can show what came of each comment. Then it says that they are given.
+    if request "$root"; then
       tries=0
       while [ "$state" = new ] && [ "$tries" -lt 150 ]; do
         # Nobody has taken it for three seconds.
@@ -107,6 +123,33 @@ if [ "$wants" = review ]; then
     [ "$state" = given ] || echo "fxer: FXer could not note that you read these comments. Before you change anything, ask the user to click Copy Comments in FXer, so that it can show what you change." >&2
   fi
   printf '%s\n' "$text"
+  # Only somebody with this command can do it, so it isn't part of the message.
+  [ "$state" != given ] || printf '\n%s\n' "Give each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'"
+  exit 0
+fi
+
+if [ "$wants" = answer ]; then
+  number=$1
+  shift
+  case "$number" in *[!0-9]*) fail "which comment? Its number comes first: fxer answer 1 'what you did'" ;; esac
+  # What is piped in needs no quotes, so nothing in it can act in a shell.
+  if [ $# -gt 0 ]; then said=$*; elif [ -t 0 ]; then said=; else said=$(cat); fi
+  case "$said" in *[![:space:]]*) ;; *) fail "what is your answer? fxer answer $number 'what you did'" ;; esac
+  [ "${#said}" -le 1000 ] || fail "the answer is too long. Say it in a sentence or two, and the rest to the user"
+  comments . || fail "there are no comments in FXer about the files in $here"
+  case " $numbers " in
+    *" $number "*) ;;
+    "  ") fail "no comment here waits for an answer" ;;
+    *) fail "no comment here has the number $number. These wait for an answer: $numbers" ;;
+  esac
+  request "$root${line}answer $number$line$said" || fail "FXer could not take the answer. Say it to the user instead"
+  tries=0
+  while [ -e "$requests/$$" ] && [ "$tries" -lt 30 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  [ ! -e "$requests/$$" ] || fail "FXer did not take the answer. Say it to the user instead"
+  echo "FXer shows your answer with comment $number"
   exit 0
 fi
 

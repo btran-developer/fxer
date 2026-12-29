@@ -1,7 +1,8 @@
 import Foundation
 import FXCore
 
-/// Keeps the file that `fxer review` reads up to date, and hands the comments over when an agent asks for them. Nothing else can be asked for.
+/// Keeps the file that `fxer review` reads up to date, and hands the comments over when an agent asks for them.
+/// It can also say something about each, which is shown with the comment. Nothing else can be asked for.
 final class CommentSharing {
     static let shared = CommentSharing()
 
@@ -24,8 +25,10 @@ final class CommentSharing {
     @objc private func update() {
         guard let store else { return }
         let entries = Comments.shared.roots.sorted().compactMap { root -> SharedComments.Entry? in
-            if let now = handing[root] { return SharedComments.Entry(root: root, isNew: !now.isDone, message: now.text) }
-            return Comments.shared.of(root).message(in: root).map { SharedComments.Entry(root: root, isNew: $0.isNew, message: $0.text) }
+            let comments = Comments.shared.of(root), waiting = comments.asked.compactMap(\.given?.number).sorted()
+            if let now = handing[root] { return SharedComments.Entry(root: root, isNew: !now.isDone, message: now.text, waiting: waiting) }
+            let message = comments.message(in: root)
+            return message == nil && waiting.isEmpty ? nil : SharedComments.Entry(root: root, isNew: message?.isNew == true, message: message?.text ?? "", waiting: waiting)
         }
         queue.async {
             let isNew = store.makeFolder()
@@ -42,17 +45,26 @@ final class CommentSharing {
     private func answer() async {
         guard let store else { return }
         let roots = Comments.shared.roots
-        let wanted = await Looking.inBackground {
-            let asked = Set(store.takeRequests())
-            return asked.isEmpty ? [] : roots.filter { asked.contains(PathTools.realPath($0) ?? $0) }
+        let (wanted, said) = await Looking.inBackground {
+            let requests = store.takeRequests()
+            guard !requests.isEmpty else { return ([String](), [(root: String, words: SharedComments.Request.Words)]()) }
+            let real = Dictionary(roots.map { (PathTools.realPath($0) ?? $0, $0) }, uniquingKeysWith: { first, _ in first })
+            return (Set(requests.filter { $0.answer == nil }.map(\.root)).compactMap { real[$0] },
+                    requests.compactMap { request in request.answer.flatMap { words in real[request.root].map { (root: $0, words: words) } } })
+        }
+        for (root, words) in said {
+            let wasAll = Comments.shared.of(root).isAllSaid
+            Comments.shared.change(root) { $0.say(words.text, about: words.number) }
+            let comments = Comments.shared.of(root)
+            if !wasAll, comments.isAllSaid { NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "said": comments.asked.count]) }
         }
         for root in wanted where handing[root] == nil {
             guard let message = Comments.shared.of(root).message(in: root), message.isNew else { continue }
             handing[root] = (message.text, false)
             Task {
                 guard let given = Comments.shared.handOver(root) else { handing[root] = nil; return }
-                let isProject = await Looking.inBackground { ProjectInfo.detect(at: root)?.root == root }
-                _ = await Looking.shared.beginRound(given.comments, in: root, mayTrack: isProject)
+                let project = await Looking.inBackground { ProjectInfo.detect(at: root) }
+                _ = await Looking.shared.beginRound(given.comments, in: root, project)
                 handing[root]?.isDone = true
                 NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "read": given.comments.count])
                 // The script looks ten times a second.

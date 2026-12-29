@@ -73,6 +73,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |
 | Comments | On lines only in text, on a whole file always |
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
+| Comments and branches | They belong to the folder and stay when you switch its branch. Your agent is told on which one you wrote them |
 | Comments, once more | The last ones can be handed over again until there are new ones |
 | Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right |
 | What counts as changed | Not lines that only moved. Nearby means that at most one unchanged line is in between |
@@ -85,6 +86,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | `fxer review` | Only while FXer is open, and in the folder of the project or below |
 | `fxer review` in a sandbox | An agent that may not write to temporary folders is told to ask you to click **Copy Comments** |
+| `fxer answer` | Only while FXer is open, up to 1,000 characters, and in the folder of the project or below. Your agent’s last words count |
 | `fxer manual` | Finds words as the manual writes them, in English. Works while FXer is closed, too |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
@@ -186,6 +188,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
+| Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment, Ask Again | ⌃⌘M when it is fine, ⌃⌘R when it isn’t |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |

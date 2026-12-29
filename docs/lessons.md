@@ -158,6 +158,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   (after 0.13.0, `QuietScrollView.cover`, `FolderBars.isNarrow`, `PathBar.isNarrow`)
 - “The same line at the top” failed although the code was right: long text is laid out only where somebody looks, so the height above is a guess, and the same 3,000 points were another line a moment later.
   → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
+  Going to a letter had the same fault: the code landed some rows off, and only "exactly the same place" in a second file showed it, because the first check allowed for the whole wrapped line.
+  → **Do:** lay out everything above a letter before scrolling to it. That took a sixth of a second at most, 470,000 letters down.
 - The arrows beside changed lines covered the code below them with a background of their own. In every picture with wrapped lines that couldn't be seen, and with wrapping off it stood as a tile in the fade at the edge, with half a letter behind it.
   → **Do:** put what covers content in a `QuietScrollView` right above its `contentView`, below the fades, and take the picture with `--no-wrap`, too. (`DiscardArrows.Ground`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
@@ -238,6 +240,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
 - A check failed once in several runs because the random name of its folder, `oNwsyR`, matched the "one" that it typed. → **Do:** no random letters in the folder of a test. (`scripts/ui-test.sh`)
 - Ask Again named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
+- An agent in `.claude/worktrees/x` got the comments on the main folder, and what somebody wrote in such a worktree went to the main folder's list: both looked for the closest folder around a path, and a worktree can be inside its repository. A person with several agents asked.
+  → **Do:** ask `Looking.folder(around:in:)` with the project, and try a worktree beside the repository and one inside it. (`commentsApart`, `theComments`)
 - Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)
 - A text with a higher compression resistance than the split view's holding priority (260) pushes the divider: a JSON file's long facts made the preview wider. → **Do:** keep names and facts below it. (`PreviewView`)
 - The bar of changes looked right in every picture, and turned its buttons into empty pills once there were comments and kept changes as well. `--edges` had shown that very bar, but measured only the window.
@@ -306,3 +310,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** install with `scripts/install.sh`, which keeps one, and put away trial builds with the work they were for. (0.12.0)
 - The first `install.sh` looked for an open FXer by its path in the list of programs, and would have replaced an open one: macOS wrote `/var` where git said `/private/var`. It was written where the tests could only run with stand-ins. → **Do:** ask `lsof` for the file itself,
   and run a script's tests on a Mac before trusting it with the app in daily use. (`InstallScriptTests.whatIsWrongChangesNothing`)
+
+- **A person said that a new file takes no comments on its lines, and by the code it did.** Its lines had no colour, no sign and narrower numbers, so it looked like something only to read, and nobody tries a click there. New Markdown even opened as a page without lines.
+  → **Do:** give a new file the look of a changed one, and when somebody says that something can't be done, compare what they see with the place where they can do it. (`isWhollyNew`)
+
+- **In a narrow preview, a click on the number of a line that wraps sometimes did nothing.** With `allowsNonContiguousLayout`, macOS answers which letters are at a place by a guess, until those lines are laid out, and the guess was a line far below. The next question got the right answer, so every look into it hid the fault.
+  → **Do:** `ensureLayout` for an area before asking what is in it. A check that first asks where the line is lays it out by that, so click several times after asking once. (`SelfTestComments`, lines that wrap)
+
+- **A message at the bottom moved the preview's edge, and moved it back two seconds later.** It didn't hold the window wide, but it was stronger than the dividers inside it, and it may only take a part of the bar, so the list had to be as wide as that asked for.
+  → **Do:** give whatever shows a text of any length less resistance than every divider beside it (260), not only than the window (500). (`SelfTestNewer`, "no message moves its edge")

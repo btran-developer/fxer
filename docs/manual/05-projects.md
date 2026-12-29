@@ -86,7 +86,7 @@ So __a commit empties the first list__, and __only **Keep Change** empties the s
 
 __To see the lines that differ:__
 
-- Press Space on a file. You see the lines that were added and removed. A new file is shown whole.
+- Press Space on a file. You see the lines that were added and removed. A new file is shown whole, with every line as added.
 - With ⇧⌘P on, the difference stays beside the list while you move through it with the arrow keys.
 - For more room, press ⌘E, [**Focused Layout**](#give-the-code-more-room).
 
@@ -213,11 +213,14 @@ __Other ways to comment:__
 - __From the keyboard__, ⌃⌘C comments on the text you selected, or on the first changed line. Without lines on show, it comments on the whole file.
 - __On a whole file__, such as “Remove this”: right-click it and choose **Comment on File…** This also works for pictures and for deleted files.
 - __Only to ask__ why something is there: turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
-- __On files that didn’t change:__ any text file in the preview takes comments. For Markdown, choose **Source** above the text first.
+- __On a new file:__ click its line numbers, as in a changed one. New Markdown begins with its lines there, and **Read** above the text makes it a page.
+- __On files that didn’t change:__ any text file in the preview takes comments. For Markdown in a folder, choose **Source** above the text first.
 
-__What your agent gets:__ the file and line, the line itself, and what you wrote. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them.
+__What your agent gets:__ the file and line, the line itself, what you wrote, and the branch you wrote it on. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them.
 
 If they got lost, let it ask again, or copy them again.
+
+__Several agents at once?__ Each repository and each [worktree](#go-to-another-worktree) has comments of its own. An agent gets only those of the folder it works in, also when its worktree is inside the repository’s folder. Two agents in the same folder share its comments.
 
 ## Check the answers
 <!-- find: answer, answers, comment, comments, round, follow up, settled, settle, resolve, resolved, ask again, done, code review, review, second look, agent, ai, claude code, codex, cursor, amp -->
@@ -225,8 +228,8 @@ If they got lost, let it ask again, or copy them again.
 Your agent says it is done. __Did it do what you asked, and did it change anything else?__ You don’t have to read everything again to find out.
 
 1. __Press ⌃⌘G__, or choose **Answers** in the switch above the changes.
-2. **Your Comments** lists each comment that your agent got, and what became of its lines.
-3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
+2. **Your Comments** lists each comment that your agent got, and what became of its lines. The number before it is the one that your agent has.
+3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now. If your agent is [connected](#let-an-agent-see-what-you-selected), __its own answer__ stands between them.
 4. __Fine now?__ Press ⌃⌘M, **Settle Comment**.
 5. __Not right yet?__ Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
 6. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
@@ -239,8 +242,9 @@ Your agent says it is done. __Did it do what you asked, and did it change anythi
 | *Deleted* | Are gone |
 | *Back* | Were removed, and are there again |
 | *Question* | Are the same, and you were only asking |
+| *Answered* | The same, and your agent’s answer is there to read |
 
-__FXer can tell that lines changed, but not that they are right.__ It compares the files on your disk, and doesn’t ask the agent. That is for you to say, and only you can settle a comment.
+__FXer can tell that lines changed, but not that they are right.__ It compares the files on your disk, whatever the agent says about them. That is for you to judge, and only you can settle a comment.
 
 Good to know:
 
@@ -266,6 +270,7 @@ __What your agent can do then:__
 | --- | --- |
 | `fxer selection` | Get the full path of each selected file |
 | `fxer review` | Read [your comments](#comment-on-lines-for-your-agent) |
+| `fxer answer 2 'Rounds up now.'` | Tell you in [Check the Answers](#check-the-answers) what it did about your comment 2 |
 | `fxer show report.md` | Bring a file up in FXer for you |
 | `fxer manual rename` | Look something up in this manual, when you [ask how FXer works](01-start.md#ask-fxer-how-to-do-something) |
 

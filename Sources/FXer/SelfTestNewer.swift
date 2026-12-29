@@ -493,6 +493,7 @@ extension SelfTest {
         looking.scriptedAnswer = nil
         await discardingLines(browser, work + "/lines")
         await trackedAgent(browser, work)
+        await commentsApart(browser, work + "/apart")
         await looks(browser, work)
         await sides(browser, work + "/sides")
         await focus(browser, work + "/focus")
@@ -586,7 +587,7 @@ extension SelfTest {
         view.show(list.selectedItems.first, in: nil, reviewed: root)
         await check("with the words above the difference") {
             guard case .diff(let diff, _, _) = view.content else { return false }
-            return !view.answerCard.isHidden && view.answerCard.words.stringValue == "“Say it in words.”" && diff.lines.contains { $0.kind == .added && $0.text == "zwei" }
+            return !view.answerCard.isHidden && view.answerCard.words.stringValue == "1. “Say it in words.”" && diff.lines.contains { $0.kind == .added && $0.text == "zwei" }
         }
         view.stop()
         await check("the commands fit the row") {
@@ -651,8 +652,38 @@ extension SelfTest {
         write("first line\nsecond line\nTHIRD\n")
         browser.toggleAnswers(nil)
         await check("and its answer can be checked") { model.items.first?.change?.answer?.state == .nearby }
+        // The window's own preview, which nobody touches while the agent answers.
+        let showed = Settings.showsPreview, side = browser.sidePreview
+        if !showed { browser.toggleSidePreview(nil) }
+        browser.list.selectForTest(model.items.first?.key ?? "")
+        await check("(the comment on show in the window)", quiet: true) { !side.answerCard.isHiddenOrHasHiddenAncestor && side.answerCard.words.stringValue == "1. “Say more.”" && side.answerCard.said.isHidden }
+        // Without messages, which are longer than the counts.
+        await check("(the counts are back)", quiet: true) { browser.list.pathBar.shownText == browser.list.pathBar.countText }
+        browser.window?.layoutIfNeeded()
+        let width = side.frame.width
+        // As `scripts/fxer answer` does.
+        ask("\(real)\nanswer 7\nNobody has this one.\n")
+        await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/\(getpid())") }
+        ask("\(real)\nanswer 1\nIt says more now.\n")
+        await check("the agent's own words come to the comment, which still waits for a person") {
+            model.items.first?.change?.answer?.comment.said == "It says more now." && model.items.first?.change?.answer?.state == .nearby && Comments.shared.of(root).asked.count == 1
+        }
+        await check("and FXer says that there is something to read") { browser.list.pathBar.shownText.hasPrefix("Your agent answered your comment.") }
+        await check("the window's preview shows them by itself, below the comment and above what became of it") {
+            browser.window?.layoutIfNeeded()
+            let card = side.answerCard
+            return !card.said.isHiddenOrHasHiddenAncestor && card.said.stringValue == "Your agent:  It says more now." && card.bounds.contains(card.said.convert(card.said.bounds, to: card).insetBy(dx: 2, dy: 0))
+                && card.said.frame.maxY < card.words.frame.minY && card.said.frame.minY > card.story.frame.maxY && !browser.list.selectedItems.isEmpty
+        }
+        await check("and no message moves its edge") { browser.list.pathBar.shownText != browser.list.pathBar.countText && side.frame.width == width }
+        ask("\(real)\nanswer 1\nIt says even more now.\n")
+        await check("and its last words take the place of the first") { side.answerCard.said.stringValue == "Your agent:  It says even more now." }
+        ask("\(real)\nanswer 1\nIt says more now.\n")
+        await check("(as before)", quiet: true) { side.answerCard.said.stringValue == "Your agent:  It says more now." }
+        if !showed { browser.toggleSidePreview(nil) }
         let view = PreviewView()
         view.show(model.items.first, in: nil, reviewed: root)
+        await check("they stand below the comment, by whom they are") { !view.answerCard.said.isHidden && view.answerCard.said.stringValue == "Your agent:  It says more now." }
         await check("where only something beside it changed, the bubble stays at its own line") {
             guard case .diff(let diff, _, _) = view.content else { return false }
             return view.code.asked == Set([diff.lines.firstIndex { $0.new == 1 }].compactMap(\.self))

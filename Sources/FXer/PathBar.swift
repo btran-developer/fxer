@@ -26,13 +26,14 @@ final class PathBar: NSView {
             status.lineBreakMode = isNarrow ? .byWordWrapping : .byTruncatingMiddle
             status.maximumNumberOfLines = isNarrow ? 5 : 1
             status.preferredMaxLayoutWidth = 0
-            status.setContentCompressionResistancePriority(.init(isNarrow ? 200 : 480), for: .horizontal)
             status.setContentHuggingPriority(isNarrow ? .init(1) : .required, for: .horizontal)
             needsLayout = true
         }
     }
     private var messageTask: Task<Void, Never>?
     private(set) var countText = ""
+    /// What stands there now, which can be a message for a moment.
+    var shownText: String { status.stringValue }
 
     init() {
         super.init(frame: .zero)
@@ -40,8 +41,8 @@ final class PathBar: NSView {
         status.font = Theme.digits(11)
         status.textColor = Theme.secondary
         status.setContentHuggingPriority(.required, for: .horizontal)
-        // Below what holds the window's width: a message can name a file, and names can be long.
-        status.setContentCompressionResistancePriority(.init(480), for: .horizontal)
+        // Below what holds the dividers and the window's width: a message can name a file, and names can be long. Pushing the preview aside for a moment moves the text in it.
+        status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         status.lineBreakMode = .byTruncatingMiddle
         status.allowsExpansionToolTips = true
         status.wantsLayer = true
@@ -77,7 +78,7 @@ final class PathBar: NSView {
         ])
         wide = [
             heightAnchor.constraint(equalToConstant: 30), steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
-            status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.6),
+            status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.75),
         ]
         textStart = status.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14)
         // As high as ever, unless the words need more.

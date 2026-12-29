@@ -47,7 +47,7 @@ public enum AgentNote {
 
         - When I mention what I selected, or my selection in FXer, run `fxer selection`. It prints the full path of each selected file or folder, one on each line.
         - To show me a file or folder, for example a report you wrote, run `fxer show <path>`. It opens in FXer, in front of my other windows, so use it when I ask to see something or when you are done.
-        - When I say that I commented on your changes, run `fxer review` in the project, before you change anything. It prints my comments with their numbers. Tell me at the end what you did for each.
+        - When I say that I commented on your changes, run `fxer review` in the project, before you change anything. It prints my comments with their numbers. Tell me at the end what you did for each, and run `fxer answer <number> '<what you did>'` for each, which shows it with my comment.
 
         """
 }

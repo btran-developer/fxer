@@ -68,6 +68,9 @@ public struct ChangedFile: Sendable, Hashable {
     public var kept: KeptState?
     /// The row is about this comment, and not about the whole file.
     public var answer: Answer?
+
+    /// Nothing to compare it with, so all of it is new.
+    public var isWhollyNew: Bool { section == .untracked || section == .newSince || (section == .sinceRound && kind == .added) }
 }
 
 /// What git knows about a working folder, from one reading.

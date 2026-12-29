@@ -24,23 +24,23 @@ public struct PreviewText: Sendable, Equatable {
     static let lineLimit = 2_000
     static let colourLimit = 400_000
 
-    /// Blocking. `formatsJSON` lays out JSON afresh when it is valid.
-    public static func load(_ path: String, limit: Int = limit) -> Result<PreviewText, Problem> {
+    /// Blocking. `laysOut` lays out JSON afresh when it is valid. Then line 5 is another one than in the file.
+    public static func load(_ path: String, limit: Int = limit, laysOut: Bool = true) -> Result<PreviewText, Problem> {
         switch SmallFile.read(path, limit: limit) {
         case .failure(.missing): .failure(.missing)
         case .failure(.onlyInCloud): .failure(.onlyInCloud)
         case .failure(.notAFile): .failure(.binary)
         case .failure(.unreadable): .failure(.unreadable)
-        case .success(let (data, size)): make(data, name: PathTools.name(of: path), size: size)
+        case .success(let (data, size)): make(data, name: PathTools.name(of: path), size: size, laysOut: laysOut)
         }
     }
 
-    static func make(_ data: Data, name: String, size: Int64) -> Result<PreviewText, Problem> {
+    static func make(_ data: Data, name: String, size: Int64, laysOut: Bool = true) -> Result<PreviewText, Problem> {
         guard var text = decode(data, isCut: size > Int64(data.count)) else { return .failure(.binary) }
         var notes: [String] = [], hasOwnLines = true
         let isCut = size > Int64(data.count)
         let language = Language.of(fileName: name)
-        if language.name == "JSON", !isCut, let formatted = JSONLayout.format(text) {
+        if laysOut, language.name == "JSON", !isCut, let formatted = JSONLayout.format(text) {
             if formatted != text.trimmingCharacters(in: .whitespacesAndNewlines) { notes.append("Formatted for reading") }
             // The same, except for empty lines after it.
             hasOwnLines = text.replacing("\r\n", with: "\n").utf8.starts(with: formatted.utf8)

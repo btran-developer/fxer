@@ -22,10 +22,11 @@ final class Comments {
         let before = of(root)
         var comments = before
         work(&comments)
+        if let branch = Repository.branch(in: root) { comments.note(branch, forAllBut: Set(before.all.map(\.id))) }
         guard comments != before else { return }
         byRoot[root] = comments.isEmpty ? nil : comments
         // The copies that belonged to those that are gone.
-        Looking.shared.folder(around: root)?.forget(asked: Set(before.asked.map(\.id)).subtracting(comments.all.map(\.id)))
+        Looking.shared.folders.first { $0.root == root }?.forget(asked: Set(before.asked.map(\.id)).subtracting(comments.all.map(\.id)))
     }
 
     /// Everything to say about the files in there, as one message.

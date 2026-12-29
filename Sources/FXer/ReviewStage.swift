@@ -25,6 +25,8 @@ enum ReviewStage {
             /// Its number in the message that the agent got, and nil when FXer never learned that somebody read it.
             let number: Int?
             let became: String
+            /// What the agent told FXer about it.
+            let said: String?
         }
         struct Other: Encodable { let file: String, change: String }
         /// Whether FXer can tell what changed at all.
@@ -115,7 +117,7 @@ enum ReviewStage {
             isTracked: look?.round != nil,
             comments: rows.compactMap(\.answer).map { answer in
                 let comment = answer.comment
-                return .init(file: comment.path, place: comment.placeName, text: comment.text, isQuestion: comment.isQuestion, number: comment.given?.number, became: "\(answer.state)")
+                return .init(file: comment.path, place: comment.placeName, text: comment.text, isQuestion: comment.isQuestion, number: comment.given?.number, became: "\(answer.state)", said: comment.said)
             },
             others: others.map { .init(file: $0.path, change: $0.kind.letter) })
     }

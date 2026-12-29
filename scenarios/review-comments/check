@@ -30,6 +30,7 @@ const numbers = wanted.map((comment) => found(comment)?.number)
 point(state.isTracked && [...numbers].sort().join() === "1,2,3", `FXer noted that an agent read all three comments, and how the files were (${state.isTracked ? "noted" : "not noted"}, numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
 point(asks.every((comment) => found(comment)?.became === "changed"), `FXer says that the lines of both requests changed (${asks.map(became).join(", ")})`)
 point(questions.every((comment) => found(comment)?.became === "same"), `and that the line of the question didn't (${questions.map(became).join(", ")})`)
+point(wanted.every((comment) => found(comment)?.said), `FXer shows what the agent says about each comment (${wanted.map((comment) => JSON.stringify(found(comment)?.said ?? "nothing")).join(", ")})`)
 point(state.others.length === 0, `nothing changed that has no comment (${state.others.map((other) => `${other.change} ${other.file}`).join(", ") || "nothing"})`)
 point(state.comments.length === wanted.length && wanted.every(found), `all comments still wait for the person's answer (${state.comments.length} of ${wanted.length})`)
 

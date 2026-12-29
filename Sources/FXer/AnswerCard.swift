@@ -5,7 +5,7 @@ import FXCore
 extension Answer {
     var word: String {
         switch state {
-        case .same: comment.isQuestion ? "Question" : "Not changed"
+        case .same: comment.isQuestion ? comment.said == nil ? "Question" : "Answered" : "Not changed"
         case .changed: "Changed"
         case .nearby: "Changed nearby"
         case .deleted: "Deleted"
@@ -16,11 +16,14 @@ extension Answer {
 
     var colour: NSColor {
         switch state {
-        case .same: comment.isQuestion ? Theme.secondary : Theme.orange
+        case .same: comment.isQuestion ? comment.said == nil ? Theme.secondary : Theme.green : Theme.orange
         case .unknown, .unclear: Theme.secondary
         default: comment.isQuestion ? Theme.orange : Theme.green
         }
     }
+
+    /// As the agent has it, and says it in its answer.
+    var number: String { comment.given.map { "\($0.number). " } ?? "" }
 
     /// In a sentence.
     var story: String {
@@ -35,13 +38,15 @@ extension Answer {
         case .back: comment.isAboutRemoved ? "\(what) came back" : "The file is there again"
         case .unknown, .unclear: ""
         }
-        return fact + " since your agent got your comments." + (comment.isQuestion ? state == .same ? " Your agent’s answer is where you asked it." : " You only asked a question." : "")
+        let since = fact + " since your agent got your comments."
+        guard comment.isQuestion else { return since }
+        return since + (state != .same ? " You only asked a question." : comment.said == nil ? " Your agent’s answer is where you asked it." : "")
     }
 }
 
-/// Above the file: what somebody wrote, what became of it, and the two ways to go on.
+/// Above the file: what somebody wrote, what the agent says about it, what became of it by the files alone, and the two ways to go on.
 final class AnswerCard: NSView {
-    let words = NSTextField(wrappingLabelWithString: ""), story = NSTextField(wrappingLabelWithString: "")
+    let words = NSTextField(wrappingLabelWithString: ""), said = NSTextField(wrappingLabelWithString: ""), story = NSTextField(wrappingLabelWithString: "")
     let settled = BarButton(), again = BarButton()
     private var folded: NSLayoutConstraint!
 
@@ -51,10 +56,11 @@ final class AnswerCard: NSView {
         words.font = Theme.font(13)
         words.textColor = Theme.text
         words.maximumNumberOfLines = 5
+        said.maximumNumberOfLines = 7
         story.font = Theme.font(11.5)
         story.textColor = Theme.secondary
         story.maximumNumberOfLines = 3
-        for label in [words, story] {
+        for label in [words, said, story] {
             label.isSelectable = false
             label.cell?.truncatesLastVisibleLine = true
             label.setContentCompressionResistancePriority(.init(200), for: .horizontal)
@@ -68,7 +74,7 @@ final class AnswerCard: NSView {
         again.toolTip = "Not right yet. The comment waits for your agent once more (⌃⌘R)"
         again.onClick = { NSApp.sendAction(#selector(ReviewActions.askAgain), to: nil, from: nil) }
         for button in [settled, again] { button.setContentCompressionResistancePriority(.init(250), for: .horizontal) }
-        let buttons = NSStackView(views: [settled, again]), all = NSStackView(views: [words, story, buttons]), line = LineView()
+        let buttons = NSStackView(views: [settled, again]), all = NSStackView(views: [words, said, story, buttons]), line = LineView()
         buttons.spacing = 8
         all.orientation = .vertical
         all.alignment = .leading
@@ -95,8 +101,16 @@ final class AnswerCard: NSView {
         isHidden = answer == nil
         folded.isActive = answer == nil
         guard let answer else { return }
-        words.stringValue = "“\(answer.comment.text)”"
+        words.stringValue = answer.number + "“\(answer.comment.text)”"
         words.toolTip = answer.comment.text
+        said.isHidden = answer.comment.said == nil
+        if let text = answer.comment.said {
+            // Whose words these are must be plain: they are not what FXer found.
+            let whole = NSMutableAttributedString(string: "Your agent:  ", attributes: [.font: Theme.font(13, .semibold), .foregroundColor: Theme.accentLine])
+            whole.append(NSAttributedString(string: text, attributes: [.font: Theme.font(13), .foregroundColor: Theme.text]))
+            said.attributedStringValue = whole
+            said.toolTip = text
+        }
         story.stringValue = answer.story
     }
 
