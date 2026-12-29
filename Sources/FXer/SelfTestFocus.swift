@@ -19,6 +19,7 @@ extension SelfTest {
 
         let stage = FocusStage(browser, window)
         await stage.thereAndBack()
+        await stage.discarding(base + "/src/c.ts")
         await stage.escapes()
         await stage.otherWaysOut(base)
         await stage.withoutPreview()
@@ -51,12 +52,14 @@ extension SelfTest {
         }
         let long = String(repeating: "a-name-that-goes-on-", count: 12)
         for name in ["src/a.ts", "src/b.ts", "src/" + long + ".ts"] { write(name, "let a = 1\n") }
+        write("src/c.ts", FocusStage.old)
         git("init", "-q")
         git("add", "-A")
         git("commit", "-qm", "x")
         // Long lines, which break elsewhere in another width.
         write("src/a.ts", (1...400).map { "export const harbor\($0) = \"" + String(repeating: "word ", count: $0 % 5 * 14) + "\"" }.joined(separator: "\n") + "\n")
         write("src/b.ts", "let a = 2\n")
+        write("src/c.ts", FocusStage.new)
         write("src/" + long + ".ts", "let a = 3\n")
         git("add", "src/b.ts")
         for index in 1...60 { write("made/\(index).txt", "x\n") }
@@ -174,6 +177,71 @@ private struct FocusStage {
     var place: TextPlace? { window.layoutIfNeeded(); return browser.sidePreview.code.text.place }
     /// A line is broken elsewhere in another width, so what counts is the whole one.
     func line(_ place: TextPlace?) -> NSRange? { place.map { (browser.sidePreview.code.text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0)) } }
+
+    // MARK: With the arrows that discard one change
+
+    /// Twelve changes, some of them in long lines.
+    static let old = (1...240).map { "line \($0)\n" }.joined()
+    static let new = (1...240).map { $0 % 20 == 5 ? "changed \($0) " + String(repeating: "word ", count: $0 % 3 * 30) + "\n" : "line \($0)\n" }.joined()
+
+    func discarding(_ path: String) async {
+        let view = browser.sidePreview, center = OperationCenter.shared
+        func read() -> String? { FileManager.default.contents(atPath: path).map { String(decoding: $0, as: UTF8.self) } }
+        func arrows() -> [DiscardArrow] { window.layoutIfNeeded(); return view.code.arrows.isHiddenOrHasHiddenAncestor ? [] : view.code.arrows.arrows }
+        func inWindow(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+        func top() -> String? { line(place).map { (view.code.text.string as NSString).substring(with: $0) } }
+        await begin("c.ts")
+        let before = form
+        await check("(focus: arrows beside the list)", quiet: true) { arrows().count > 1 }
+        browser.toggleFocus(nil)
+        await check("focus: the arrows that discard a change are at the right edge, below the button and whole") {
+            let code = inWindow(view.code), heading = inWindow(button)
+            return isFocused && arrows().count > 1 && arrows().allSatisfy { arrow in
+                let own = inWindow(arrow)
+                return code.contains(own) && code.maxX - own.maxX < 12 && !own.intersects(heading) && own.maxY <= heading.minY
+            }
+        }
+        // As far up as one can get: its change goes out of sight at the top.
+        if let first = arrows().first {
+            scrollCode(first.frame.midY)
+            await check("focus: also one whose change scrolls away, and a click reaches it") {
+                guard let arrow = arrows().first, let frame = window.contentView?.superview else { return false }
+                let own = inWindow(arrow)
+                return inWindow(view.code).minY <= own.minY && !own.intersects(inWindow(button)) && (own.maxY > inWindow(view.code).maxY || frame.hitTest(frame.convert(NSPoint(x: own.midX, y: own.midY), from: nil)) === arrow)
+            }
+        }
+        scrollCode(700)
+        await check("(focus: further down)", quiet: true) { arrows().count > 1 && top() != nil }
+        guard let last = arrows().last, case .diff(let diff, _, _)? = view.content else { return }
+        let above = top(), changed = diff.lines[last.lines].first { $0.kind == .added }?.text ?? "", number = changed.split(separator: " ").dropFirst().first ?? ""
+        let less = Self.new.replacingOccurrences(of: changed + "\n", with: "line \(number)\n")
+        SelfTest.click(last)
+        await check("focus: a click on an arrow discards that change only, and the layout stays") { center.active.isEmpty && less != Self.new && read() == less && isFocused && list.selectedItems.map(\.name) == ["c.ts"] && fits }
+        await check("focus: with the same line at the top (\(top() ?? "none")), and the way back below") { top() == above && !view.discarded.isHidden && !view.discarded.undo.isHidden && inWindow(view).contains(inWindow(view.discarded.undo)) }
+        SelfTest.click(view.discarded.undo)
+        await check("focus: Undo there brings it back") { center.active.isEmpty && read() == Self.new && isFocused && view.discarded.isHidden && arrows().contains { $0.lines == last.lines } && top() == above }
+        SelfTest.click(arrows().last)
+        await check("(focus: discarded again)", quiet: true) { center.active.isEmpty && read() == less && !view.discarded.isHidden && top() == above }
+
+        // The bubble itself needs a window on the screen. What is in it takes Escape for itself.
+        let bubble = CommentEditor.windowForPicture(about: "Line 1", discard: "Discard Line")
+        func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+        bubble.makeFirstResponder(bubble.contentView.map(all)?.first { ($0 as? NSTextField)?.isEditable == true })
+        let field = (bubble.firstResponder as? NSTextView)?.delegate as? NSTextField, editor = bubble.firstResponder as? NSTextView
+        await check("focus: Escape in the bubble of a comment is only for the bubble") {
+            guard let field, let editor else { return false }
+            return field.delegate?.control?(field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:))) == true && isFocused && model.changes != nil
+        }
+        bubble.close()
+
+        await SelfTest.press("\u{1b}")
+        await check("focus: Escape after discarding leaves the layout, at the same line (\(top() ?? "none"), not \(above ?? "none"))") { !isFocused && form == before && top() == above }
+        await SelfTest.press("z", .command)
+        await check("focus: and Cmd-Z still brings the change back") { center.active.isEmpty && read() == Self.new && !isFocused }
+        await check("(focus: all arrows again)", quiet: true) { arrows().count > 1 && view.discarded.isHidden }
+        await SelfTest.press("\u{1b}")
+        await check("(focus: the folder after discarding)", quiet: true) { model.changes == nil }
+    }
 
     // MARK: Escape, one step at a time
 

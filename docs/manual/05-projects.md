@@ -101,6 +101,7 @@ __Press ⌘E__ in any list of changes, or click the arrows at the right end abov
 
 - The sidebar hides, and the list becomes a narrow column of file names.
 - The arrow keys still go from file to file. **Keep**, **Copy Comments** and **Done** stay above the list.
+- The small arrows that [discard one change](#discard-only-some-lines) are there, too.
 - To make the list wider, drag the line between it and the code. Double-click the line to go back.
 
 __To leave it__, press Escape. ⌘E for **Focused Layout** and the same button do that, too. Everything is as it was before. A second Escape takes you back to the folder.
@@ -149,6 +150,7 @@ It works with every agent, and without git, too.
 3. Turn on the preview with ⇧⌘P, or give the code nearly all of the window with ⌘E, [Focused Layout](#give-the-code-more-room). Go through the files with ↓. You see the lines that differ.
 4. __Fine as it is?__ Press ⇧⌘M, **Keep Change**. The file leaves the list, and returns only when it changes again. **Keep All** takes the whole list at once.
 5. __Not what you wanted?__ Right-click it and choose **Discard Change**. That file is again as it was before the agent, and all others stay. ⌘Z takes that back.
+6. __Only part of it is wrong?__ [Discard only those lines](#discard-only-some-lines).
 
 __When you discard:__
 
@@ -169,6 +171,31 @@ __About the copies FXer keeps for this:__
 - **Project ▸ Stop Tracking Changes…** deletes the copies and leaves your files alone.
 - Settings (⌘,) lists all tracked folders. There you can also turn off that tracking starts with an agent.
 - __They don’t replace a backup__: they are on the same disk as your files.
+
+## Discard only some lines
+<!-- find: discard, reject, revert, undo, take back, hunk, chunk, line, lines, partial, arrow, restore, put back, agent, ai -->
+
+Most of a file is fine, and one change in it isn’t. __Take back that one__, and keep the rest.
+
+1. In any list of [changes](#see-what-changed) (⌘G), select the file and turn on the preview with ⇧⌘P. [Focused Layout](#give-the-code-more-room), ⌘E, gives it more room.
+2. __Click the small arrow__ at the right end of a change. Those lines are again as they were.
+3. __Changed your mind?__ Click **Undo** below the lines, or press ⌘Z.
+
+__For only some lines of a change__, drag over their numbers and click **Discard Lines** in the bubble. You can also select them in the text and choose **Project ▸ Discard Selected Lines**.
+
+A changed line counts twice: once as it was, and once as it is. __Mark both__ to put it back. With only the new one, the line goes.
+
+__What the lines go back to:__
+
+| In | They are again as |
+| --- | --- |
+| **To Review** | You last kept them |
+| **Answers** | They were when your agent got your comments |
+| **Not Committed** | Git has them: staged if you staged the file, else from the last commit |
+
+- __Files you staged have no arrows__, because FXer never changes them in git.
+- __If the file changes while you look__, FXer discards nothing and shows you the new lines first.
+- The file as it was goes to the Trash.
 
 ## Comment on lines for your agent
 <!-- find: comment, comments, code review, review, annotate, note, feedback, line, prompt, pull request, agent, ai, claude code, codex, cursor, amp -->
