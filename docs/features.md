@@ -68,6 +68,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Its size | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list |
 | What it leaves out | Git’s own files, other worktrees, empty folders and what tools make, such as `node_modules` |
 | What it lists but can’t discard | Files over 1 GB, and those that were only in iCloud |
+| Discarding lines | Only in changed text files. Not in new, deleted or staged ones, over 20 MB, or where only the beginning of the difference is shown |
 | What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |
 | Comments | On lines only in text, on a whole file always |
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
@@ -174,6 +175,8 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
 | Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
+| Discard one change | The arrow beside it in the preview. **Undo** is right below |
+| Discard Selected Lines | Drag over their numbers in the preview and click **Discard Lines**, or select their text and use the Project menu |
 | Comment | ⌃⌘C, or click a line number in the preview |
 | Comment on File | Right-click, or ⌃⌘C when no lines are on show. For “Remove this”, also for pictures and deleted files |
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |

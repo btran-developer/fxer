@@ -210,6 +210,13 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
         }
+        // With the pointer on the arrow of that change, or a click on it.
+        if let number = (value("--point-at-arrow") ?? value("--discard")).flatMap({ Int($0) }) {
+            try? await Task.sleep(for: .milliseconds(500))
+            let arrows = browser.sidePreview.code.arrows.arrows
+            guard arrows.indices.contains(number) else { fail("there are \(arrows.count) arrows") }
+            if arguments.contains("--discard") { SelfTest.click(arrows[number]); try? await Task.sleep(for: .seconds(1.5)) } else { arrows[number].point(true) }
+        }
         if arguments.contains("--info") {
             browser.getInfo(nil)
             try? await Task.sleep(for: .seconds(1))

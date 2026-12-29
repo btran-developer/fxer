@@ -124,6 +124,12 @@ scenes() { # app, where to
   shoot "$1" "$2" list-in-use-dark --folder "$s" --select README.md --in-use --dark
   # New after 0.12.0: half of a 1,440 points wide screen. Until then the window stayed wider than that.
   shoot "$1" "$2" half-screen --folder "$s" --side-preview --select README.md --width 720 --height 780
+  # The arrows that discard one change: at rest, with the pointer on one, and after a click, in a copy of its own because that changes the file.
+  shoot "$1" "$2" lines --folder "$s" --changes --side-preview --select tide.ts --width 1200
+  shoot "$1" "$2" lines-pointed-dark --folder "$s" --changes --side-preview --select tide.ts --width 1200 --point-at-arrow 0 --dark
+  local own="$DIR/discarding-$(basename "$2")"
+  mkdir "$own" && cp -Rp "$s" "$own/"
+  shoot "$1" "$2" lines-discarded --folder "$own/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0
 }
 
 rm -rf "$OUT/pictures"
