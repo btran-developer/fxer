@@ -60,6 +60,7 @@ F2 | File ▸ Rename
 - | View ▸ Folders First
 ⌘R | View ▸ Refresh | reads the folder;read the folder;Network disks
 ⇧⌘P | View ▸ Show Preview Beside the List | preview;Difference
+⌘E | View ▸ Focused Layout
 ⌥⌘S | View ▸ Toggle Sidebar | sidebar;Control, Command and S
 ⌃⌘S | View ▸ Toggle Sidebar | sidebar;Control, Command and S
 - | View ▸ Theme ▸ After the rain

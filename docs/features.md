@@ -39,6 +39,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Storage, left out | The private data of other apps. Folders that macOS asks about, such as Desktop and Pictures, until Count Them Too or until you open them there |
 | Storage, when it counts | Only when you ask. Other changes show after a Refresh, ⌘R. New windows and tabs never begin with it |
 | Text preview | The first 1 MB. Colours up to 400 KB. Lines over 2,000 letters are cut |
+| Differences in a list of changes | The first 2 MB of what differs. Colours up to 5,000 lines |
 | ⌘K | Up to 200,000 names in one project |
 | Filter with subfolders | Up to 5,000 results |
 | Latest screenshot | Pictures only, in the folder where macOS saves them now |
@@ -174,6 +175,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
 | Difference | Space or ⇧⌘P in any list of changes |
+| Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files. Escape leaves it |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |

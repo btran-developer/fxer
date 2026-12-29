@@ -271,9 +271,41 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         view.window?.recalculateKeyViewLoop()
     }
 
+    /// Beside the code in the focused layout: names, folders and letters, and only the bars that a review needs.
+    var isNarrow = false {
+        didSet {
+            guard isNarrow != oldValue else { return }
+            let name = whole.table.tableColumns.first
+            if isNarrow {
+                // Also not when somebody quits in it.
+                whole.table.autosaveTableColumns = false
+                usual = (whole.table.headerView, name?.width ?? 0)
+                whole.table.headerView = nil
+            } else {
+                whole.table.headerView = usual?.header
+                whole.table.headerView?.isHidden = shownState != nil
+            }
+            listColumns.isFilled = isNarrow
+            bars.isNarrow = isNarrow
+            pathBar.isNarrow = isNarrow
+            updateBars()
+        }
+    }
+    private var usual: (header: NSTableHeaderView?, name: CGFloat)?
+    /// How far the rows are scrolled, for somebody who comes back to them.
+    var scrolled: CGFloat { whole.scroll.contentView.bounds.minY }
+
+    /// Once the list has its width again: the names as wide as somebody made them, the same rows on show, and the selected one among them.
+    func restore(scrolled offset: CGFloat) {
+        if !isNarrow, let name = whole.table.tableColumns.first, let usual, usual.name < name.width { name.width = usual.name }
+        if !isNarrow, whole.table.autosaveName != nil { whole.table.autosaveTableColumns = true }
+        whole.scrollTo(offset)
+        whole.scrollToSelection()
+    }
+
     func updateBars() {
         // Where each file is says more there, and needs the room. So do the words of a comment and what became of it.
-        listColumns.unwanted = model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind]
+        listColumns.unwanted = isNarrow ? [.kind, .size, .modified] : model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind]
         bars.update(model)
         layoutBars()
         bars.updateWeather(model)

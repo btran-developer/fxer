@@ -4,6 +4,7 @@ import Foundation
 @objc protocol ReviewActions {
     func keepTrack(_ sender: Any?)
     func stopKeepingTrack(_ sender: Any?)
+    func markSeen(_ sender: Any?)
     func markAllSeen(_ sender: Any?)
     func takeBackSeen(_ sender: Any?)
     func copyComments(_ sender: Any?)

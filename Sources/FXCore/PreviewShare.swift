@@ -13,6 +13,17 @@ public enum PreviewShare {
         return max(least, min(total * CGFloat(chosen), total - leastForList))
     }
 
+    /// In the focused layout, where the code has all the rest: how wide the list of files is, and how narrow or wide somebody can drag it.
+    public static let usualFocusedList: CGFloat = 236, focusedLists: ClosedRange<CGFloat> = 180...420
+    /// What the code has before the list gets its full width.
+    static let leastForCode: CGFloat = 440
+
+    /// - Parameter chosen: a width somebody dragged it to.
+    public static func focusedList(_ chosen: CGFloat?, in total: CGFloat) -> CGFloat {
+        let wanted = min(max(chosen ?? usualFocusedList, focusedLists.lowerBound), focusedLists.upperBound)
+        return max(focusedLists.lowerBound, min(wanted, total - leastForCode))
+    }
+
     /// `ColumnLayout` then sees to it that the columns keep their room.
     public static func besideColumns(_ chosen: Double?, in total: CGFloat) -> CGFloat {
         chosen.map { max(ColumnLayout.previewLimit, total * CGFloat($0)) } ?? ColumnLayout.previewWidth(in: total)

@@ -496,6 +496,7 @@ extension SelfTest {
         await commentsApart(browser, work + "/apart")
         await looks(browser, work)
         await sides(browser, work + "/sides")
+        await focus(browser, work + "/focus")
         looking.close()
         func still() -> Bool { center.active.isEmpty }
         /// As a right-click does, just before the menu shows.

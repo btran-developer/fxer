@@ -6,6 +6,8 @@ import FXCore
 ///
 /// It goes by what the window really measures: `WindowScene` lets the split view be wider than the window for a moment, instead of holding
 /// the window wide.
+///
+/// It also has the focused layout, where the code gets nearly all of the window, because that takes the same two away and brings them back.
 final class Sides {
     private let scene: WindowScene, item: NSSplitViewItem, width: PreviewWidth
     private(set) var room = RoomForSides()
@@ -39,6 +41,11 @@ final class Sides {
     func fit() {
         // While the places slide, nothing has its width yet. They tell when they are there.
         guard !isFitting, !scene.places.isSliding, scene.view.window != nil else { return }
+        // There is always room for the list and the code. The sidebar may still have been pulled out by its edge.
+        if isFocused {
+            if isTooNarrow, !scene.places.isSidebarHidden { set(.places, isShown: false) }
+            return
+        }
         isFitting = true
         defer { isFitting = false }
         settle()
@@ -74,6 +81,43 @@ final class Sides {
         }
     }
 
+    // MARK: The focused layout
+
+    private struct Before { let shown: Set<RoomForSides.Side>, room: RoomForSides }
+    /// How it was, to bring back exactly that. Nil outside of the focused layout.
+    private var before: Before?
+    var isFocused: Bool { before != nil }
+    /// Somebody asks for the sidebar, which has no place there.
+    var onWantsPlaces: (() -> Void)?
+
+    /// - Parameter prepare: makes the list narrow, or gives it back what it had, before anything is measured.
+    func focus(_ wanted: Bool, _ prepare: () -> Void) {
+        guard wanted != isFocused, let list = scene.sheet.split.splitViewItems.first else { return }
+        let hadPreview = !item.isCollapsed
+        // One that is still sliding counts as where it goes.
+        let asked = scene.places.isLeaving ? shown.subtracting([.places]) : shown.union([.places])
+        isFitting = true
+        if wanted {
+            before = Before(shown: asked, room: room)
+            prepare()
+            width.focus(true, list: list)
+            if !scene.places.isSidebarHidden { set(.places, isShown: false) }
+            if item.isCollapsed { item.isCollapsed = false }
+        } else if let before {
+            self.before = nil
+            prepare()
+            width.focus(false, list: list)
+            room = before.room
+            for side in [RoomForSides.Side.places, .preview] where before.shown.contains(side) != shown.contains(side) { set(side, isShown: before.shown.contains(side)) }
+        }
+        settle()
+        width.appear()
+        isFitting = false
+        // The window may have another size by now.
+        fit()
+        if hadPreview == item.isCollapsed { onChange?() }
+    }
+
     // MARK: Somebody opens or closes one
 
     /// - Returns: whether it is wanted from now on.
@@ -93,6 +137,7 @@ final class Sides {
 
     private func willToggle(_ isHidden: Bool) {
         guard !isHidden else { return }
+        if isFocused { onWantsPlaces?() }
         widthBefore = total
         room.open(.places)
         // Before they slide in, so that nothing is pushed out of the window on the way.
@@ -102,6 +147,8 @@ final class Sides {
     }
 
     private func didToggle() {
+        // It was still on its way when the focused layout began.
+        if isFocused { return scene.places.setSidebar(isHidden: true) }
         if scene.places.isSidebarHidden {
             let back = room.close(.places)
             back.forEach { set($0, isShown: true) }

@@ -415,6 +415,8 @@ enum Theme {
         static let document = "doc"
         static let folder = "folder"
         static let cut = "scissors"
+        static let focus = "arrow.up.left.and.arrow.down.right"
+        static let unfocus = "arrow.down.right.and.arrow.up.left"
         static let wrap = "arrow.turn.down.left"
         static let menu = "chevron.down"
         static let worktree = "square.on.square"

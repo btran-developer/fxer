@@ -100,7 +100,7 @@ struct FolderStateView: View {
                 }
             case .copying(let name, let done, let total):
                 VStack(spacing: 12) {
-                    ProgressView(value: total > 0 ? Double(done) / Double(total) : nil) { Text("Copying the files of “\(name)”…") }.frame(width: 260)
+                    ProgressView(value: total > 0 ? Double(done) / Double(total) : nil) { Text("Copying the files of “\(name)”…") }.frame(maxWidth: 260)
                     Button("Stop", action: stopKeeping)
                 }
             case .allSeen:

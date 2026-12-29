@@ -7,6 +7,16 @@ final class ListColumns {
     private let table: NSTableView
     /// Those that have no place in what is shown, however wide it is.
     var unwanted: Set<ItemOrder.Column> = [] { didSet { if unwanted != oldValue { fit() } } }
+    /// The names have all of the width, also when there is more of it than before. Without a header nobody could make them wider.
+    var isFilled = false {
+        didSet {
+            guard isFilled != oldValue, let name = column(.name) else { return }
+            // The least is for somebody who drags the header.
+            if isFilled { least = name.minWidth; name.minWidth = 60 } else { name.minWidth = least }
+            fit()
+        }
+    }
+    private var least: CGFloat = 0
     private var isFitting = false
     private var observer: (any NSObjectProtocol)?
 
@@ -22,7 +32,7 @@ final class ListColumns {
 
     private func fit() {
         // At both ends of a row there is some room that belongs to no column.
-        guard !isFitting, let name = column(.name), let total = table.enclosingScrollView.map({ $0.contentSize.width - 20 }), total > ListFit.name else { return }
+        guard !isFitting, let name = column(.name), let total = table.enclosingScrollView.map({ $0.contentSize.width - 20 }), total > (isFilled ? 60 : ListFit.name) else { return }
         isFitting = true
         defer { isFitting = false }
         let gap = table.intercellSpacing.width
@@ -32,6 +42,6 @@ final class ListColumns {
         for id in ListFit.order { if let column = column(id), column.isHidden == shown.contains(id) { column.isHidden.toggle(); isChanged = true } }
         let left = total - gap - others.filter { shown.contains($0.0) }.map(\.1).reduce(0, +)
         // Somebody may have made the names narrower. That stays as long as the same columns are there.
-        if isChanged || name.width > left { name.width = max(left, name.minWidth) }
+        if isChanged || isFilled || name.width > left { name.width = max(left, name.minWidth) }
     }
 }
