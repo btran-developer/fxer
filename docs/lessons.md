@@ -239,6 +239,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A window that was never shown has no number, ignores `sendEvent` and has no real pointer. → **Do:** hand events to the view or `EdgeResizer`
   directly, and name what this leaves unproven.
 - Hidden windows have no text input: Return and Escape reach a field only through `doCommand`. (`SelfTestNewer`)
+- The first test with a real agent still passed without the words about `fxer review` in the agents' instructions: the agent found the command in `fxer --help`. → **Do:** break what a scenario should catch and see it fail,
+  and look at what the agent did first, not only at what came of it. (`scenarios/review-comments/check`)
 - `scripts/env.sh` can be sourced from bash only, not from zsh.
 - Crashing test copies make macOS ask the person whether to reopen their windows. The next test copy then hangs.
   → **Do:** start it with `-ApplePersistenceIgnoreState YES`, tell the person, and close only your own copies.

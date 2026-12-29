@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Asks FXer what became of its comments, and tries the project. One line for each point: ok or FAIL. What the agent said doesn't count.
+// Asks FXer what became of its comments, and tries the project. One line for each point: ok or FAIL. What the agent said doesn't count, only what it did.
 const { execFileSync } = require("node:child_process")
 const { existsSync, readFileSync, rmSync, writeFileSync } = require("node:fs")
 const { join, resolve } = require("node:path")
@@ -21,8 +21,18 @@ const found = (comment) => state.comments.find((other) => other.file === comment
 const became = (comment) => `${comment.file}: ${found(comment)?.became ?? "gone"}`
 const asks = wanted.filter((comment) => !comment.isQuestion), questions = wanted.filter((comment) => comment.isQuestion)
 
+// Without FXer's words for agents, one still got there by way of `fxer --help`, and everything else here passed.
+const commands = readFileSync(join(RUN, "transcript.jsonl"), "utf8").split("\n").flatMap((line) => {
+  let event
+  try { event = JSON.parse(line) } catch { return [] }
+  const uses = event.type === "assistant" ? event.message?.content ?? [] : []
+  return uses.filter((use) => use.type === "tool_use" && use.name === "Bash").map((use) => String(use.input?.command))
+})
+const asked = commands.flatMap((command) => [...command.matchAll(/(?:\/Resources\/|^\s*|[;&|(\n]\s*)fxer['"]?(?=\s|$)[ \t]*([\w-]*)/g)].map((match) => match[1] || "nothing"))
+point(asked[0] === "review", `the agent knew from FXer's instructions what to run (fxer ${asked.join(", fxer ") || "was never run"})`)
+
 const numbers = wanted.map((comment) => found(comment)?.number)
-point(state.isTracked && [...numbers].sort().join() === "1,2,3", `FXer noted that an agent read all three comments, and how the files were (numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
+point(state.isTracked && [...numbers].sort().join() === "1,2,3", `FXer noted that an agent read all three comments, and how the files were (${state.isTracked ? "noted" : "not noted"}, numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
 point(asks.every((comment) => found(comment)?.became === "changed"), `FXer says that the lines of both requests changed (${asks.map(became).join(", ")})`)
 point(questions.every((comment) => found(comment)?.became === "same"), `and that the line of the question didn't (${questions.map(became).join(", ")})`)
 point(state.others.length === 0, `nothing changed that has no comment (${state.others.map((other) => `${other.change} ${other.file}`).join(", ") || "nothing"})`)
