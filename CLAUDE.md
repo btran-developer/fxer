@@ -73,6 +73,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   Glass surfaces are painted flat there, because only the window server can draw them. `--real` asks it for our own window; the Mac must not be locked.
 - **After changing `fxer review`, comments, Check the Answers or the words for agents** (`AgentSkill`), and before a release: `scripts/build.sh --debug --out .build-agent`, then `node ../agent-test-runner/run.ts scenarios/review-comments`, with the path as it is
   from your folder. A real Claude Code works through three made-up comments, three times, and FXer (`ReviewStage.swift`, unseen) says what became of each. It uses about $1 of the plan at most for each run. Never beside `check.sh` or a test of Puddle or Beaky.
+  `scenarios/ask-manual` asks it a question about FXer instead, which it should look up with `fxer manual`. Run that one after changing `AgentSkill` or `fxer manual`; `scenarios/fxer-commands.js` reads for both which commands were run.
   Put the result in the pull request, such as "review comments: 3 of 3". The runner isn't public. A change to it is agreed with Puddle first, whose scenarios use it too.
 - `scripts/sky-check.sh`: weather, scenery setting and contrast on the actual picture. Needs no keyboard.
 
@@ -102,6 +103,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins.
   An agent can ask for comments and nothing else. It never settles, keeps or discards: that is for a person.
+  `fxer manual` reads the pages inside the app by itself, without FXer, so it finds words more simply than `Manual.search` does. `theManual` in `SystemTests` prints every page by its title and by its link.
 - `Sources/FXer`: the app. A `Pane` is one table: the list, or one column. The pane in use shows the tab's `BrowserModel`; other columns have small ones of their own. `OperationCenter` runs operations, asks about conflicts and keeps the undo ledger. `BrowserModel` is one tab's state; `BrowserWindowController` holds the actions,
   with a file of its own for each topic that can stand alone: `Previewing`, `Reviewing`, `Answers`, `CopyingAs`, `OpeningElsewhere`, `GoingToWorktrees`, `Storing`. Each says there why its actions can't run, and `obstacle(to:)` asks it. `WindowToolbar` is the toolbar, which knows only what to send, with `PlacesGap` above the sidebar's divider;
   `FileListViewController` the rows. AppKit for the list, SwiftUI for the messages in empty folders.

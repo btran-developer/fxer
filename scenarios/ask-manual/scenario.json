@@ -1,0 +1,11 @@
+{
+  "skill": "fxer",
+  "allow": [],
+  "write": [],
+  "hide": [
+    "~/Library/Application Support/FXer"
+  ],
+  "maxTurns": 15,
+  "maxDollars": 1,
+  "maxMinutes": 5
+}

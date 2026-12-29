@@ -212,6 +212,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** clear the made-up preferences in between, and let every check of a refusal first prove that there was something to refuse. (`rehearse.sh`)
 - `git log … | grep -q` in a script with `pipefail` says "not found" for something it found: `grep -q` stops at the first match, and git, still writing, fails. A version with something new now and then got the number of a mere fix, and the test of it failed in 1 run of 4.
   → **Do:** `| grep … > /dev/null`, which reads to the end, and give the test more text than a pipe holds, so that it fails every time. (`ship.sh`, `version.sh`, `ship-test.sh`)
+- Homebrew keeps the entry that it installed an app with. `brew reinstall` and `brew uninstall` follow that one, and its `uninstall quit:` goes by the identifier, so it would also close a copy in daily use (read, not tried).
+  → **Do:** try Homebrew in a folder with a prefix, home and `--appdir` of its own, with an entry that never had `quit:`. (`postflight_steps`)
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (2380927)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 - `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
@@ -246,6 +248,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Hidden windows have no text input: Return and Escape reach a field only through `doCommand`. (`SelfTestNewer`)
 - The first test with a real agent still passed without the words about `fxer review` in the agents' instructions: the agent found the command in `fxer --help`. → **Do:** break what a scenario should catch and see it fail,
   and look at what the agent did first, not only at what came of it. The first check for that passed as well, because the agent had put the command into a variable: try such a check on the saved transcripts. (`scenarios/review-comments/check`)
+- With the Mac locked and the display asleep, `hidden` fails two checks of 583, also on main: a theme is pressed, the pointer is dragged off it and let go, and the theme is chosen all the same. Plain clicks pass. The cause isn't proven;
+  it may be the zoom by which macOS measures events out of the queue. → **Do:** before looking for a fault in a branch, run the step on main in the same state of the Mac, and try once more with the display on. (`ClickCheck.themeClicks`)
 - `scripts/env.sh` can be sourced from bash only, not from zsh.
 - Crashing test copies make macOS ask the person whether to reopen their windows. The next test copy then hangs.
   → **Do:** start it with `-ApplePersistenceIgnoreState YES`, tell the person, and close only your own copies.
