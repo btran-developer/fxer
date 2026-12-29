@@ -272,6 +272,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - **A made-up home asks no questions, the real one asks many.** The storage view passed every check, and on the first real disk macOS asked about folder after folder, and one forgotten folder of 800,000 others kept
   everything large waiting. → **Do:** let a test play the question (`StorageCounter.onRead`), and look at the 20 largest things of each kind on a real disk before calling a view of it done. (`StorageKindTests`)
 
+- **`security import -x` does nothing for a `.p12` file, and doesn't say so.** The key could be taken out of the keychain as before, and only a test that looked noticed. → **Do:** bring in the key alone as an RSA `.pem`, then the certificate,
+  and read the attribute `0x10` (extractable) afterwards. (`signing-setup.sh`)
+- A test tried to export a key, to show that it can't be done, and macOS put a question on the screen of somebody at work. → **Do:** read what a keychain says about a key instead of trying it, allow beforehand what a test needs, and give every call of `security` a time limit.
+  A made-up `login.keychain-db` doesn't take its own password, so give it another name. (`signing-test.sh`)
+
 ## Working with the person
 
 - Words of our own for a known thing aren't understood: "seen" and "put back" had to be explained after a whole tour, "keep" and "discard" are known from

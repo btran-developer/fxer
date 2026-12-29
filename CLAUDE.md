@@ -209,4 +209,5 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - The app's own checks change files only below the folder they are given (`Ground` in the core, `Guarding`): `OperationCenter` refuses every other `run`, `undo` and `redo` while they run, and no file opens in another app.
   Never go around that, and add a menu command that changes or opens files to `Guarding`'s list of keys.
 - A check that hands a key straight to the app proves little about the keyboard. Use `press(…, queued: true)` and `dragCorner` for what people do with their hands.
-- Signing keys live in `~/Library/Application Support/FXer Signing`. Never commit them.
+- The certificate that signs FXer is in the login keychain, by `scripts/signing-setup.sh`; until it was moved, in `~/Library/Application Support/FXer Signing`. Only its owner runs that script, because macOS asks for passwords.
+  Never commit, copy or print a signing key. Try changes with `scripts/signing-test.sh`, never with the real certificate.
