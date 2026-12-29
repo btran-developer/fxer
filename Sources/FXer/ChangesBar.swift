@@ -8,8 +8,9 @@ final class ChangesBar: NSView {
     var onSeen: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
+    var onSettle: (() -> Void)?
     let note = YieldingLabel(labelWithString: "")
-    let seen = BarButton(), unsee = BarButton(), comments = BarButton()
+    let seen = BarButton(), unsee = BarButton(), comments = BarButton(), settle = BarButton()
     let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
     private(set) var choices: [BrowserModel.ChangeScope] = []
 
@@ -33,12 +34,16 @@ final class ChangesBar: NSView {
         seen.set("Keep All")
         seen.toolTip = "Everything is fine as it is. The list starts anew"
         seen.onClick = { [weak self] in self?.onSeen?() }
+        settle.surface = .outlined
+        settle.set("Settle All")
+        settle.toolTip = "Every comment that was answered, or whose lines changed, is fine. FXer asks first"
+        settle.onClick = { [weak self] in self?.onSettle?() }
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
         comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (seen, 300), (settle, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
             view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -50,7 +55,7 @@ final class ChangesBar: NSView {
         let gap = NSView(), gapBelow = NSView()
         for view in [gap, gapBelow] { view.setContentHuggingPriority(.init(1), for: .horizontal) }
         // What can be done with the list is beside its explanation, which gives way to it: in a narrow window there is no room for both beside the switch.
-        let row = NSStackView(views: [choice, gap, done]), below = NSStackView(views: [note, gapBelow, scopes, unsee, comments, seen])
+        let row = NSStackView(views: [choice, gap, done]), below = NSStackView(views: [note, gapBelow, scopes, unsee, comments, seen, settle])
         for stack in [row, below] { stack.spacing = 10 }
         let line = LineView()
         for view in [row, below, line] {
@@ -74,7 +79,8 @@ final class ChangesBar: NSView {
     ///   - all: what the switch offers, each with how many there are, if that is known.
     ///   - marked: how many files the last mark was about, if it can be taken back.
     ///   - open: how many comments wait to be copied.
-    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int) {
+    ///   - answered: how many can be settled at once.
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
         for (index, (scope, count)) in all.enumerated() {
@@ -87,6 +93,7 @@ final class ChangesBar: NSView {
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
         seen.isHidden = scope != .sinceLooked || count == 0
+        settle.isHidden = scope != .answers || answered < 2
         unsee.isHidden = scope != .sinceLooked || marked == 0
         unsee.set(marked == 1 ? "1 kept. Review again" : "\(marked.formatted()) kept. Review again", colour: Theme.secondary)
         unsee.toolTip = "List again what you kept last"

@@ -8,5 +8,5 @@ import Foundation
     func takeBackSeen(_ sender: Any?)
     func copyComments(_ sender: Any?)
     func settleComments(_ sender: Any?)
-    func askAgain(_ sender: Any?)
+    func settleAllAnswered(_ sender: Any?)
 }

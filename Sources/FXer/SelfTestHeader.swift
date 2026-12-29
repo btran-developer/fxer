@@ -62,7 +62,7 @@ extension SelfTest {
         window.makeFirstResponder(browser.list.keyboardView)
         await check("Tab leads there") {
             var view: NSView? = browser.list.table, seen = 0
-            while let next = view, next !== header.button, seen < 60 { view = next.nextKeyView; seen += 1 }
+            while let next = view, next !== header.button, seen < 200 { view = next.nextKeyView; seen += 1 }
             return view === header.button && header.button.acceptsFirstResponder
         }
         await check("VoiceOver hears both names and what the menu holds, and the whole path can be read") {

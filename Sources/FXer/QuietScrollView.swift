@@ -13,6 +13,13 @@ final class QuietScrollView: NSScrollView {
     var fadesByMask = false
     fileprivate var mask: CAGradientLayer?
 
+    /// Inside another one, which goes on scrolling up and down when the pointer is over this.
+    var passesUp = false
+
+    override func scrollWheel(with event: NSEvent) {
+        if passesUp, abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
+    }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         hasVerticalScroller = true

@@ -42,8 +42,6 @@ enum ReviewStage {
         guard let root = PathTools.realPath(folder), let data = PathTools.realPath(data) else { fail("no such folder") }
         if let other = running() { fail("a debug copy is open already, as process \(other)") }
         NSApp.setActivationPolicy(.prohibited)
-        // Before anything asks for them.
-        Settings.comments = [:]
         Settings.tracksAgents = true
         addComments(comments, in: root)
         tellAgents(in: root)

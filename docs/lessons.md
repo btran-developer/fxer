@@ -232,7 +232,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
 - "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
 - A check failed once in several runs because the random name of its folder, `oNwsyR`, matched the "one" that it typed. → **Do:** no random letters in the folder of a test. (`scripts/ui-test.sh`)
-- Ask Again named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
+- Ask Again (Reply since the conversations) named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
 - An agent in `.claude/worktrees/x` got the comments on the main folder, and what somebody wrote in such a worktree went to the main folder's list: both looked for the closest folder around a path, and a worktree can be inside its repository. A person with several agents asked.
   → **Do:** ask `Looking.folder(around:in:)` with the project, and try a worktree beside the repository and one inside it. (`commentsApart`, `theComments`)
 - Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)

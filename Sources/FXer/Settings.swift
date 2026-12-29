@@ -148,8 +148,9 @@ enum Settings {
     }
 
     /// On lines, for an agent, by the folder that is reviewed.
-    static var comments: [String: ReviewComments] = UserDefaults.standard.data(forKey: "comments").flatMap { try? JSONDecoder().decode([String: ReviewComments].self, from: $0) } ?? [:] {
-        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(comments), forKey: "comments") } }
+    static var oldComments: Data? { isEphemeral ? nil : UserDefaults.standard.data(forKey: "comments") }
+    nonisolated static func leaveOldComments(_ data: Data?) {
+        UserDefaults.standard.set(data, forKey: "comments")
     }
 
     /// Which folders you go to, for Cmd-K. Never leaves this Mac.

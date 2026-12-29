@@ -36,6 +36,12 @@ public struct Language: Sendable, Equatable {
         return byExtension[String(name[name.index(after: dot)...])] ?? plain
     }
 
+    /// As it stands after the marks of a code block, such as `ts` or `TypeScript`.
+    public static func named(_ name: String) -> Language {
+        let name = name.lowercased()
+        return byExtension[name] ?? byName[name] ?? byExtension.values.first { $0.name.lowercased() == name } ?? plain
+    }
+
     private static func words(_ text: String) -> Set<String> { Set(text.split(whereSeparator: \.isWhitespace).map(String.init)) }
     private static let c: (String, String) = ("/*", "*/")
     private static let text = Quote(open: "\"", close: "\"")

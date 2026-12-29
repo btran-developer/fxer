@@ -208,7 +208,7 @@ If they got lost, let it ask again, or copy them again.
 __Several agents at once?__ Each repository and each [worktree](#go-to-another-worktree) has comments of its own. An agent gets only those of the folder it works in, also when its worktree is inside the repository’s folder. Two agents in the same folder share its comments.
 
 ## Check the answers
-<!-- find: answer, answers, comment, comments, round, follow up, settled, settle, resolve, resolved, ask again, done, code review, review, second look, agent, ai, claude code, codex, cursor, amp -->
+<!-- find: answer, answers, comment, comments, round, follow up, settled, settle, settle all, resolve, resolved, done, code review, review, second look, agent, ai, claude code, codex, cursor, amp -->
 
 Your agent says it is done. __Did it do what you asked, and did it change anything else?__ You don’t have to read everything again to find out.
 
@@ -216,7 +216,7 @@ Your agent says it is done. __Did it do what you asked, and did it change anythi
 2. **Your Comments** lists each comment that your agent got, and what became of its lines. The number before it is the one that your agent has.
 3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now. If your agent is [connected](#let-an-agent-see-what-you-selected), __its own answer__ stands between them.
 4. __Fine now?__ Press ⌃⌘M, **Settle Comment**.
-5. __Not right yet?__ Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.
+5. __Not right yet?__ Press ⌃⌘R, and [reply to your agent](#reply-to-your-agent).
 6. **Also Changed, Without a Comment** lists everything else that changed since your agent got your comments. If something in there was not wanted, right-click it and choose **Discard Change**. The file goes back to how it was at that moment.
 
 | Beside a comment | Its lines |
@@ -228,14 +228,43 @@ Your agent says it is done. __Did it do what you asked, and did it change anythi
 | *Back* | Were removed, and are there again |
 | *Question* | Are the same, and you were only asking |
 | *Answered* | The same, and your agent’s answer is there to read |
+| *Waiting* | Not compared yet: your agent doesn’t have your reply |
 
 __FXer can tell that lines changed, but not that they are right.__ It compares the files on your disk, whatever the agent says about them. That is for you to judge, and only you can settle a comment.
 
 Good to know:
 
+- __Fine with most of them?__ **Settle All** above the list settles every comment that was answered or whose lines changed. It asks first. Comments with a reply that waits stay.
 - __Hand over your comments when the agent has stopped.__ Whatever it still changes after that counts as changed since then.
 - Handing them over keeps nothing. For everything that is still to review, choose **To Review** in the switch: it [lists the same files](#review-what-an-agent-changed) as before.
 - This needs a tracked folder. If a project isn’t tracked yet, tracking starts when you hand over your first comments there, unless you turned that off in Settings.
+
+## Reply to your agent
+<!-- find: reply, answer back, ask again, conversation, chat, talk, back and forth, discussion, thread, history, message, messages, follow up, comment, comments, old comments, delete comments, agent, ai, claude code, codex, cursor, amp -->
+
+Each comment is a small conversation. __Reply until it is right__, and your agent gets all that was said before.
+
+1. In [Check the Answers](#check-the-answers) (⌃⌘G), select the comment.
+2. __Press ⌃⌘R__, or click **Reply…** above the file.
+3. __Write, and press Return.__ Option-Return starts a new line, and Escape leaves everything as it was.
+4. Go to your agent and __say “go through my FXer comments”__ again.
+
+The newest reply and its answer are always in view. Click **3 earlier messages** for what was said before.
+
+- __While you write__, you can click in the code to look something up. Your words are saved when you choose another comment or go to another window.
+- __Changed your mind?__ Until your agent has the reply, **Edit Reply…** changes it, and **Delete Reply** in there takes it back.
+- __What an answer can show:__ lists, bold words, and code that scrolls sideways. Links and pictures stay plain text, so nothing in an answer can open or load anything.
+
+__How long conversations stay:__
+
+| When | What happens |
+| --- | --- |
+| You settle a comment | It goes at once, with all that was said |
+| Nobody said anything for 30 days | It goes by itself. In the last week it tells you the day, and **Keep** gives it another 30 days |
+| Your agent never got it | It stays until you delete it |
+| The folder is gone for 30 days | Its comments go. A folder on a disk that isn’t connected doesn’t count as gone |
+
+They are kept on this Mac only, outside your project, where no other account can read them. Your files are never touched.
 
 ## Let an agent see what you selected
 <!-- find: connect, skill, skills, SKILL.md, fxer selection, fxer show, hand over, give files, AGENTS.md, CLAUDE.md, instructions, claude code, codex, cursor, amp, ai, prompt, screenshot -->
