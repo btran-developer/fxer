@@ -19,8 +19,21 @@ Without anybody at the keyboard it stops at the draft. `scripts/ship.sh --publis
 3. A public repository `homebrew-tap` for the entry in Homebrew. Without it everything else works. Leave `TAP` empty to do without.
 4. In a password manager, because neither can be replaced for people who have FXer:
    - the private key for updates. Without it no copy can be updated again.
-   - the folder `~/Library/Application Support/FXer Signing`. With another certificate, everyone has to allow their folders again. This one ends in December 2036.
+   - `fxer.keychain-db` and `password`, the certificate that signs FXer. With another one, everyone has to allow their folders again. This one ends in December 2036.
 5. `gh auth login`, once per Mac.
+
+## The certificate
+
+It is in the login keychain. `scripts/signing-setup.sh` moves it there from its old folder, and `scripts/signing-setup.sh FILE` brings it to another Mac from the saved `fxer.keychain-db`. Both prove that it is the same one.
+Its owner runs it at the Mac, because macOS asks:
+
+1. whether `security` may export the key, only while moving it. The password is `fxer`: that of a temporary copy.
+2. whether `codesign` may use the key. The password is that of the Mac. **Always Allow** settles it for later builds, **Allow** asks again each time. A build signs four parts.
+
+**What this protects:** the key can't be exported from there any more, not even by its owner. So the saved pair is the only way to another Mac.
+**What it doesn't:** after **Always Allow**, any program of the same user can ask `codesign` to sign with it.
+
+When all is proven and the pair is saved, move the old folder to the Trash. As long as it is there, any program can copy the key.
 
 ## How people get it
 

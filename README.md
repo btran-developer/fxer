@@ -113,7 +113,7 @@ The app is `build/FXer.app`. `FXer /some/folder` starts in that folder.
 | `scripts/bench.sh` | Times opening a folder and a repository of 10,000 files, and each letter typed in ⌘K over 100,000 names. |
 | `scripts/sample-project.sh` | Makes a small made-up project, for screenshots. |
 | `scripts/ship.sh` | A new version for everybody, in one command: [how](docs/release.md). `--trial` makes one that is sent nowhere. |
-| `scripts/signing-setup.sh` | Once per Mac: a local signing certificate, so macOS keeps folder permissions between builds. |
+| `scripts/signing-setup.sh --new` | Once per Mac: a local signing certificate, so macOS keeps folder permissions between builds. Without it, builds are signed ad hoc. |
 
 ## Keys
 
