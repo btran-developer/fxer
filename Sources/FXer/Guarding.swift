@@ -27,7 +27,7 @@ extension SelfTest {
         #selector(BrowserWindowController.newFolder), #selector(BrowserWindowController.newItemByPath), #selector(BrowserWindowController.renameSelection), #selector(BrowserWindowController.duplicateSelection),
         #selector(BrowserWindowController.compressSelection), #selector(BrowserWindowController.extractSelection), #selector(BrowserWindowController.trashSelection), #selector(BrowserWindowController.emptyTrash),
         #selector(BrowserWindowController.undoLast), #selector(BrowserWindowController.redoLast), #selector(NSText.paste(_:)), #selector(BrowserWindowController.pasteMoving),
-        #selector(BrowserWindowController.putBack), #selector(BrowserWindowController.trashGenerated),
+        #selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines), #selector(BrowserWindowController.trashGenerated),
         // These hand files to other apps, or extract them.
         #selector(BrowserWindowController.openSelection), #selector(BrowserWindowController.openInEditor), #selector(BrowserWindowController.openInTerminal), #selector(BrowserWindowController.openAgent),
     ]

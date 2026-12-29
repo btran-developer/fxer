@@ -184,6 +184,7 @@ final class OperationCenter {
         case .compress(let paths): "Compressing \(items(paths))"
         case .extract(let paths, _): "Extracting \(items(paths))"
         case .putBack(let kept): "Discarding \(kept.count == 1 ? "1 change" : "\(kept.count) changes")"
+        case .discardLines: "Discarding lines"
         case .setLocked, .setPermissions, .setOpener: "Changing"
         }
     }

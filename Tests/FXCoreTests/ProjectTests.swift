@@ -355,7 +355,10 @@ private func write(_ temp: TempFolder, _ path: String, _ text: String = "x\n") t
         let status = try #require(GitStatus.load(temp.path))
         // Its filter is never run, so nobody can say.
         #expect(status.mark("edit me.txt") == .unsure && status.mark("keep.txt") == nil && status.changes.first { $0.path == "edit me.txt" }?.section == .unsure)
-        for change in status.changes { _ = Diff.load(change, in: temp.path) }
+        for change in status.changes {
+            // Discarding lines reads what is staged.
+            if let diff = Diff.load(change, in: temp.path), !diff.lines.isEmpty { _ = LineDiscard.make(.init(change, at: temp.path + "/" + change.path, in: temp.path, diff, rows: 0...diff.lines.count - 1)) }
+        }
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")
     }
 
