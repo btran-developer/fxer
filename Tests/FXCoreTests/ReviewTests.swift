@@ -77,7 +77,8 @@ import Testing
         #expect(ReviewComment.prompt([comments.all[1]], in: "/w").hasPrefix("I reviewed the files in /w, on the branch fog-horn. Please address this comment:\n"))
         // Those that an earlier version kept have none.
         let kept = try JSONEncoder().encode(comments.all[0])
-        #expect(!String(decoding: kept, as: UTF8.self).contains("branch") && (try JSONDecoder().decode(ReviewComment.self, from: kept)) == comments.all[0])
+        #expect(!String(decoding: kept, as: UTF8.self).contains("branch"))
+        #expect(try JSONDecoder().decode(ReviewComment.self, from: kept) == comments.all[0])
     }
 
     /// No two on the list have the same number, or "comment 1" would mean both.

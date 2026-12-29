@@ -357,7 +357,8 @@ import Testing
         #expect(try run("app/.claude/worktrees/night/src") == (1, "fxer: there are no comments in FXer about the files in \(night)/src\n"))
         #expect(try run("app/.claude/worktrees/part/src") == (0, message + also))
         shared.write([.init(root: root, isNew: false, message: message), .init(root: night, isNew: false, message: "night\n")])
-        #expect(try run("app/.claude/worktrees/night/src") == (0, "night\n" + also) && run("app/src") == (0, message + also))
+        #expect(try run("app/.claude/worktrees/night/src") == (0, "night\n" + also))
+        #expect(try run("app/src") == (0, message + also))
 
         // New ones: the script waits until FXer has noted how the files are.
         shared.write([.init(root: root, isNew: true, message: "Before\n")])

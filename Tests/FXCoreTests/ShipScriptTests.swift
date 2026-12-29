@@ -3,7 +3,7 @@ import Testing
 
 /// `scripts/ship.sh` publishes to everybody, so it is tried with stand-ins for macOS's tools and for GitHub.
 @Suite struct ShipScriptTests {
-    @Test func itPublishesOnlyWhatItShould() throws { try run("ship-test.sh", says: "22 checks, 0 failed") }
+    @Test func itPublishesOnlyWhatItShould() throws { try run("ship-test.sh", says: "23 checks, 0 failed") }
 
     /// With macOS's own tools, a made-up home and throwaway certificates.
     @Test func theCertificateMovesAndItsKeyStays() throws { try run("signing-test.sh", says: "19 checks, 0 failed") }
