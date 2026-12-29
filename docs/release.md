@@ -38,7 +38,8 @@ When all is proven and the pair is saved, move the old folder to the Trash. As l
 ## How people get it
 
 - **By download:** they open `FXer.dmg`, and macOS makes them allow it once. `scripts/first-open.txt` is beside the app and says how.
-- **By Homebrew:** `brew install --cask btran-developer/tap/fxer`. It takes off the mark that makes macOS stop the app, and says so. Homebrew drops the block that does this on 11 December 2027; see the Cask Cookbook for what comes after.
+- **By Homebrew:** `brew install --cask btran-developer/tap/fxer`. It takes off the mark that makes macOS stop the app, and says so.
+  In a terminal Homebrew first asks whether to trust FXer's entry. After a mere `brew tap`, the short name `fxer` is refused until somebody trusts it, so always give the full name.
 - **Later versions:** Sparkle looks once a week, and puts the new one in when FXer quits. Only a copy made by `ship.sh` knows where to look.
 
 It runs on Macs with Apple silicon only.
