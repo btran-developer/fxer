@@ -51,19 +51,23 @@ final class Comments {
 final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDelegate {
     private let field = NSTextField(wrappingLabelWithString: "")
     private let question = NSButton(checkboxWithTitle: "Just asking, change nothing", target: nil, action: nil)
+    private let discarding = BarButton()
     private let isNew: Bool
     private let before: (text: String, isQuestion: Bool)
     /// Nil when nothing should change.
     private var answer: String?
     private var onEnd: ((String, Bool) -> Void)?
+    /// Nil where the lines can't be discarded.
+    private let onDiscard: (() -> Void)?
     private weak var popover: NSPopover?
 
     /// - Parameters:
     ///   - comment: the one to change, if there is one already.
+    ///   - discard: the title of the button that discards the lines instead, and what it does.
     ///   - onEnd: gets the words and whether they are only a question. Without words, the comment goes. Not called when nothing should change.
-    static func show(_ comment: ReviewComment?, about lines: String, at rect: NSRect, of view: NSView, onEnd: @escaping (String, Bool) -> Void) {
+    static func show(_ comment: ReviewComment?, about lines: String, at rect: NSRect, of view: NSView, discard: (title: String, run: () -> Void)? = nil, onEnd: @escaping (String, Bool) -> Void) {
         guard let window = view.window, window.isVisible else { return }
-        let editor = CommentEditor(comment, about: lines, onEnd: onEnd), popover = NSPopover()
+        let editor = CommentEditor(comment, about: lines, discard: discard, onEnd: onEnd), popover = NSPopover()
         popover.contentViewController = editor
         popover.behavior = .transient
         popover.delegate = editor
@@ -73,10 +77,11 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         editor.field.currentEditor()?.moveToEndOfDocument(nil)
     }
 
-    private init(_ comment: ReviewComment?, about lines: String, onEnd: @escaping (String, Bool) -> Void) {
+    private init(_ comment: ReviewComment?, about lines: String, discard: (title: String, run: () -> Void)? = nil, onEnd: @escaping (String, Bool) -> Void) {
         isNew = comment == nil
         before = (comment?.text ?? "", comment?.isQuestion == true)
         self.onEnd = onEnd
+        onDiscard = discard?.run
         super.init(nibName: nil, bundle: nil)
         field.isEditable = true
         field.isSelectable = true
@@ -90,6 +95,11 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         field.setAccessibilityLabel("Comment on \(lines)")
         field.delegate = self
         title = lines
+        guard let discard else { return }
+        discarding.set(discard.title, symbol: Theme.Icon.discard)
+        discarding.surface = .filled
+        discarding.toolTip = "Puts these lines back as they were. You can undo it"
+        discarding.onClick = { [weak self] in self?.discardLines() }
     }
 
     @available(*, unavailable)
@@ -107,13 +117,17 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         let gap = NSView()
         gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let foot = NSStackView(views: [hint, gap, leaving, saving])
-        let all = NSStackView(views: [heading, field, question, foot])
+        let space = NSView()
+        space.setContentHuggingPriority(.init(1), for: .horizontal)
+        // Away from Save, which is about the words.
+        let head = NSStackView(views: onDiscard == nil ? [heading, space] : [heading, space, discarding])
+        let all = NSStackView(views: [head, field, question, foot])
         all.orientation = .vertical
         all.alignment = .leading
         all.spacing = 8
         all.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         NSLayoutConstraint.activate([
-            all.widthAnchor.constraint(equalToConstant: 340), field.widthAnchor.constraint(equalToConstant: 316), foot.widthAnchor.constraint(equalToConstant: 316),
+            all.widthAnchor.constraint(equalToConstant: 340), field.widthAnchor.constraint(equalToConstant: 316), foot.widthAnchor.constraint(equalToConstant: 316), head.widthAnchor.constraint(equalToConstant: 316),
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: 56),
         ])
         view = all
@@ -125,6 +139,12 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
         popover?.performClose(nil)
     }
     private var isAnswered = false
+
+    /// A comment that was there already stays, and so does what became of it.
+    private func discardLines() {
+        end(nil)
+        onDiscard?()
+    }
 
     @objc private func save() { end(field.stringValue) }
     @objc private func leave() { end(isNew ? nil : "") }
@@ -146,6 +166,14 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
     }
 
     #if DEBUG || FXER_TOOLS
+    /// The bubble without its popover, for a picture: only a window on the screen can show that.
+    static func windowForPicture(about lines: String, discard: String) -> NSWindow {
+        let window = NSWindow(contentViewController: CommentEditor(nil, about: lines, discard: (discard, {})) { _, _ in })
+        window.isReleasedWhenClosed = false
+        window.layoutIfNeeded()
+        return window
+    }
+
     /// What is said when the bubble closes, which a hidden window can't show. Nil when nothing should change.
     static func forTest(_ comment: ReviewComment, typing text: String? = nil, saves: Bool) -> String? {
         var said: String?

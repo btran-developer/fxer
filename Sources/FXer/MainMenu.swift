@@ -146,6 +146,7 @@ enum MainMenu {
             item("Keep All Changes", #selector(Browser.markAllSeen)),
             item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
             item("Discard Change", #selector(Browser.putBack)),
+            item("Discard Selected Lines", #selector(Browser.discardLines)),
             item("Comment…", #selector(Browser.commentOnLines), "c", [.command, .control]),
             item("Comment on File…", #selector(Browser.commentOnFile)),
             item("Copy Comments for Agent", #selector(Browser.copyComments)),

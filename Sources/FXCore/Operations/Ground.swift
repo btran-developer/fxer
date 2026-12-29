@@ -20,6 +20,7 @@ public struct Ground: Sendable {
         case .extract(let archives, let folder): folder.map { outside([], into: [$0]) } ?? outside(archives)
         case .setOpener(let item, _): outside([item])
         case .putBack(let items): outside(items.map(\.full))
+        case .discardLines(let lines): outside([lines.path])
         }
     }
 
