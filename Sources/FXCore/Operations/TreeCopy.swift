@@ -27,6 +27,20 @@ final class TreeCopy {
 
     func discard() { if !isCommitted { Disk.removeOwn(temporary) } }
 
+    /// Gives a copied file other contents, before anybody sees it.
+    func write(_ content: [UInt8]) throws {
+        let file = open(temporary, O_WRONLY | O_TRUNC | O_NOFOLLOW | O_CLOEXEC)
+        guard file >= 0 else { throw OperationError(errno: errno, path: source) }
+        defer { close(file) }
+        var done = 0
+        while done < content.count {
+            let count = content.withUnsafeBytes { Darwin.write(file, $0.baseAddress! + done, content.count - done) }
+            if count < 0, errno == EINTR { continue }
+            guard count > 0 else { throw OperationError(errno: errno, path: source) }
+            done += count
+        }
+    }
+
     /// Gives the copy its real name, if that is free.
     func commit(to target: String) throws {
         try Disk.rename(temporary, to: target)

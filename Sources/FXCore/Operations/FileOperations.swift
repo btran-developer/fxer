@@ -54,6 +54,8 @@ public enum Request: Sendable, Equatable {
     case setOpener(String, Opener?)
     /// As they were last seen. What is there now goes to the Trash.
     case putBack([KeptItem])
+    /// Only some lines of a file. What it was as a whole goes to the Trash.
+    case discardLines(LineDiscard)
 }
 
 /// An app that opens a file, noted on the file itself as Finder does it.
@@ -137,6 +139,7 @@ public struct FileOperations: Sendable {
             let byPath = Dictionary(items.map { ($0.full, $0) }) { first, _ in first }
             // New files leave first: one can be where a folder was.
             run.each(items.filter { $0.copy == nil }.map(\.full) + items.filter { $0.copy != nil }.map(\.full)) { try run.putBack(byPath[$0]!) }
+        case .discardLines(let lines): run.each([lines.path]) { _ in try run.discardLines(lines) }
         }
         return run.outcome
     }
@@ -159,6 +162,7 @@ public struct FileOperations: Sendable {
         case .setPermissions(let paths, _): items("Permissions", paths)
         case .setOpener(let path, _): items("App", [path])
         case .putBack(let kept): kept.count == 1 ? "Discarded Change to “\(PathTools.name(of: kept[0].full))”" : "\(kept.count) Discarded Changes"
+        case .discardLines(let lines): "Discarded Lines in “\(PathTools.name(of: lines.path))”"
         }
     }
 
@@ -426,6 +430,24 @@ private final class Run {
         // Its folders came with it, and leave with it.
         appeared(missing.last ?? target)
         if !missing.isEmpty { outcome.results[outcome.results.count - 1] = target }
+    }
+
+    /// The same file with other contents.
+    func discardLines(_ lines: LineDiscard) throws {
+        let target = lines.path, name = PathTools.name(of: target)
+        guard let folder = PathTools.parent(of: target), let root = PathTools.realPath(lines.root) else { throw OperationError.vanished(PathTools.name(of: lines.root)) }
+        try requireInside(folder, root)
+        guard let existing = Stamp(target) else { throw OperationError.vanished(name) }
+        guard lines.stamp.isUnchanged(from: existing) else { throw OperationError.changed(name) }
+        if existing.isLocked { throw OperationError.locked(name) }
+        // A copy of the file itself, so that its rights and notes stay.
+        let staged = try TreeCopy(of: target, in: folder, control: control)
+        defer { staged.discard() }
+        try staged.write(lines.content)
+        do { try place(target, staged, at: target, replacing: existing) } catch OperationError.exists { throw OperationError.changed(name) }
+        // The copy got its own from where the file was, which is itself by now.
+        if case .trashed(_, let inTrash, _)? = outcome.record.steps.last, Disk.hasACL(inTrash) { copyfile(inTrash, target, nil, copyfile_flags_t(COPYFILE_ACL | COPYFILE_NOFOLLOW)) }
+        appeared(target)
     }
 
     private func requireInside(_ folder: String, _ root: String) throws {
