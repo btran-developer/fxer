@@ -64,7 +64,7 @@ There are three ways into this manual:
 - **⌥⌘/**, which opens it. Type in the search box, or press ⌘F to get there.
 - **Help ▸ FXer Manual**, if you prefer the mouse.
 
-__Or let your AI agent look it up.__ Ask it in your own words, such as “How do I bring back a file in FXer?” It reads the pages for you and answers. This works once you [connected it](05-projects.md#let-an-agent-see-what-you-selected).
+__Or let your agent look it up.__ Ask your AI agent in your own words, such as “How do I bring back a file in FXer?” It reads the pages for you and answers. This works once you [connected it](05-projects.md#let-an-agent-see-what-you-selected).
 
 It is part of the app. So it __works without a connection__, and always describes the version you have.
 

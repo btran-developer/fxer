@@ -1,0 +1,17 @@
+#!/bin/bash
+# Puts FXer's words for agents into the project, with the test copy's own command: the one on the PATH may lead to the FXer in daily use.
+# Opens nothing, because the manual can be read while FXer is closed. The runner sets PROJECT.
+set -euo pipefail
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+app="$repo/.build-agent/FXer.app/Contents" words="$repo/Sources/FXCore/System/AgentSkill.swift"
+command="$app/Resources/fxer" skill="$PROJECT/.claude/skills/fxer/SKILL.md"
+if [[ ! -x "$command" ]]; then echo "no test copy yet. Run scripts/build.sh --debug --out .build-agent" >&2; exit 1; fi
+if [[ "$words" -nt "$app/MacOS/FXer" ]] || ! cmp -s "$repo/scripts/fxer" "$command"; then echo "the test copy is older than the source. Run scripts/build.sh --debug --out .build-agent" >&2; exit 1; fi
+mkdir -p "$(dirname "$skill")"
+# The text is taken from the source, between signed(""" and """), without its indentation. Only the last line with the checksum is missing.
+WITH="\`$command" awk '
+  /static let text = signed\("""$/ { inText = 1; next }
+  inText && /^ *"""\)$/ { exit }
+  inText { sub(/^        /, ""); while (at = index($0, "`fxer")) { line = line substr($0, 1, at - 1) ENVIRON["WITH"]; $0 = substr($0, at + 5) } print line $0; line = "" }
+' "$words" > "$skill"
+grep "^name: fxer$" "$skill" > /dev/null && grep -F "$command" "$skill" > /dev/null || { echo "FXer's words for agents were not found in $words" >&2; exit 1; }
