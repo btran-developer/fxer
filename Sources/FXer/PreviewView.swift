@@ -164,8 +164,9 @@ final class PreviewView: NSView {
             show(nil, nil)
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
-        let isSame = shownKey == item.key + item.path
-        shownKey = item.key + item.path
+        // The same file is another matter in a list of changes.
+        let key = item.key + item.path + (item.change == nil ? "" : "/change"), isSame = shownKey == key
+        shownKey = key
         shownPath = item.path
         if isColumn, item.isFolder {
             title.stringValue = SmallFile.displayable(item.name)
@@ -178,8 +179,8 @@ final class PreviewView: NSView {
         }
         let answer = item.change?.answer
         if !isSame {
-            // A line can only be shown in the source.
-            showsSource = answer.map { !$0.comment.isAboutFile } ?? false
+            // Only the source has lines to look at and to comment on, and that is what a list of changes is for. A changed file shows its lines there, too.
+            showsSource = answer.map { !$0.comment.isAboutFile } ?? (item.change != nil)
             mode.selectedSegment = showsSource ? 1 : 0
         }
         work = Task {

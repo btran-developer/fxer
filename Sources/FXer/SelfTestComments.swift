@@ -139,7 +139,7 @@ extension SelfTest {
             for name in names { said.append(await clicked(view, name)) }
             return said
         }
-        let wanted = ["takes it", "takes it", "read", "says why not", "takes it"]
+        let wanted = ["takes it", "takes it", "takes it", "says why not", "takes it"]
         for scope in [BrowserModel.ChangeScope.sinceCommit, .sinceLooked] {
             model.showChanges(scope)
             await check("(new files: listed)", quiet: true) { model.changes?.scope == scope && names.allSatisfy { name in model.items.contains { $0.name == name && $0.change != nil } } }
@@ -148,16 +148,17 @@ extension SelfTest {
         }
         _ = await clicked(browser.sidePreview, "notes.md")
         let mode = browser.sidePreview.mode
-        mode.selectedSegment = 1
+        await check("new Markdown shows its lines among the changes") { mode.selectedSegment == 1 && browser.sidePreview.canComment }
+        mode.selectedSegment = 0
         mode.sendAction(mode.action, to: mode.target)
-        await check("the source of new Markdown takes comments on its lines") { browser.sidePreview.canComment && !browser.sidePreview.code.isHidden }
+        await check("and is a page again with one click") { browser.sidePreview.code.isHidden && !mode.isHidden }
 
         model.endChanges()
         browser.toggleSidePreview(nil)
         list.setStyle(.columns)
         await check("(new files: columns)", quiet: true) { model.changes == nil && model.phase == .ready && !list.columns.isHidden && list.columns.panes.contains { $0.path == base } }
         let said = await all(list.columnPreview)
-        await check("and beside the columns: \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == wanted }
+        await check("and beside the columns: \(zip(names, said).map { "\($0) \($1)" }.joined(separator: ", "))") { said == ["takes it", "takes it", "read", "says why not", "takes it"] }
 
         list.setStyle(before.style)
         if Settings.showsPreview != before.preview { browser.toggleSidePreview(nil) }
