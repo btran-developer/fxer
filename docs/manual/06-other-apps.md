@@ -37,12 +37,13 @@ __⇧⌘C copies the full path.__ **Edit ▸ Copy As** has other forms, and so d
 | `fxer main.ts` | Show a file, selected in its folder |
 | `fxer selection` | Print the full path of each item selected in FXer |
 | `fxer review` | Print your [comments](05-projects.md#comment-on-lines-for-your-agent) on the project here, for your agent. They then count as handed over |
+| `fxer answer 2 'Rounds up now.'` | For agents: show an answer with your comment 2, in [Check the Answers](05-projects.md#check-the-answers) |
 | `fxer manual rename` | Print the pages of this manual about something. `fxer manual` alone lists all pages |
 | `fxer show main.ts` | The same as `fxer main.ts`, spelled out for scripts and [AI agents](05-projects.md#let-an-agent-see-what-you-selected) |
 
 __What this adds:__ one link to the command, where your terminal looks for commands, and a [skill for AI agents](05-projects.md#let-an-agent-see-what-you-selected). Settings then says where both are. **Remove** takes both away again.
 
-A folder or file that is itself called `selection`, `review`, `manual` or `show` opens with `fxer ./selection`, `fxer ./review` and so on.
+A folder or file that is itself called `selection`, `review`, `answer`, `manual` or `show` opens with `fxer ./selection`, `fxer ./review` and so on.
 
 If you set up `fx` in FXer 0.5.0, FXer offers once to replace it.
 

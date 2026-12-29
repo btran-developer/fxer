@@ -309,3 +309,6 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **In a narrow preview, a click on the number of a line that wraps sometimes did nothing.** With `allowsNonContiguousLayout`, macOS answers which letters are at a place by a guess, until those lines are laid out, and the guess was a line far below. The next question got the right answer, so every look into it hid the fault.
   → **Do:** `ensureLayout` for an area before asking what is in it. A check that first asks where the line is lays it out by that, so click several times after asking once. (`SelfTestComments`, lines that wrap)
+
+- **A message at the bottom moved the preview's edge, and moved it back two seconds later.** It didn't hold the window wide, but it was stronger than the dividers inside it, and it may only take a part of the bar, so the list had to be as wide as that asked for.
+  → **Do:** give whatever shows a text of any length less resistance than every divider beside it (260), not only than the window (500). (`SelfTestNewer`, "no message moves its edge")

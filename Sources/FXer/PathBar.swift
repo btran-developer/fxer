@@ -15,6 +15,8 @@ final class PathBar: NSView {
     private var plainEnd: NSLayoutConstraint!, sizeEnd: NSLayoutConstraint!
     private var messageTask: Task<Void, Never>?
     private(set) var countText = ""
+    /// What stands there now, which can be a message for a moment.
+    var shownText: String { status.stringValue }
 
     init() {
         super.init(frame: .zero)
@@ -22,8 +24,8 @@ final class PathBar: NSView {
         status.font = Theme.digits(11)
         status.textColor = Theme.secondary
         status.setContentHuggingPriority(.required, for: .horizontal)
-        // Below what holds the window's width: a message can name a file, and names can be long.
-        status.setContentCompressionResistancePriority(.init(480), for: .horizontal)
+        // Below what holds the dividers and the window's width: a message can name a file, and names can be long. Pushing the preview aside for a moment moves the text in it.
+        status.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         status.lineBreakMode = .byTruncatingMiddle
         status.allowsExpansionToolTips = true
         status.wantsLayer = true
@@ -57,7 +59,7 @@ final class PathBar: NSView {
             steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
             sun.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -5),
             sun.centerYAnchor.constraint(equalTo: centerYAnchor),
-            status.centerYAnchor.constraint(equalTo: centerYAnchor), status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.6),
+            status.centerYAnchor.constraint(equalTo: centerYAnchor), status.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.75),
         ])
     }
 

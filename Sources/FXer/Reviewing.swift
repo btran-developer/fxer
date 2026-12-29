@@ -144,6 +144,9 @@ extension BrowserWindowController: ReviewActions {
         if note.userInfo?["root"] as? String == model.lookedRoot, let count = note.userInfo?["read"] as? Int {
             list.pathBar.flash("Your agent got \(count == 1 ? "your comment" : "your \(count) comments"). When it is done, check the answers with ⌃⌘G", isGood: true)
         }
+        if note.userInfo?["root"] as? String == model.lookedRoot, let count = note.userInfo?["said"] as? Int {
+            list.pathBar.flash("Your agent answered \(count == 1 ? "your comment" : "all \(count) comments"). Check the answers with ⌃⌘G", isGood: true)
+        }
         model.commentsDidChange()
         list.updateBars()
     }
