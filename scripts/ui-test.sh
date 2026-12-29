@@ -18,7 +18,8 @@ if [[ "${1:-}" == --without-keyboard ]]; then
   ".build-ui/$APP_NAME.app/Contents/MacOS/FXer" --self-test --without-keyboard --folder "$DIR/files" -ApplePersistenceIgnoreState YES
   exit
 fi
-open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files" -ApplePersistenceIgnoreState YES
+# The keys and the pointer of a check don't count as somebody at the Mac, and with the display asleep nothing is in front.
+caffeinate -d open -n -W --stdout "$DIR/log" --stderr "$DIR/log" ".build-ui/$APP_NAME.app" --args --self-test --folder "$DIR/files" -ApplePersistenceIgnoreState YES
 cat "$DIR/log"
 # Another app took the keyboard: neither passed nor failed.
 if tail -1 "$DIR/log" | grep -q "^STOPPED"; then exit 2; fi

@@ -3,9 +3,10 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-export HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=T GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=T GIT_COMMITTER_EMAIL=t@example.com SHIP_WAIT=0 HUB="$T/hub"
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+export HOME="$T/home" GIT_CONFIG_NOSYSTEM=1 SHIP_WAIT=0 HUB="$T/hub"
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
 mkdir -p "$HOME" "$T/bin" "$HUB"
+git config --global user.name T; git config --global user.email private@example.com
 bin() { cat > "$T/bin/$1"; chmod +x "$T/bin/$1"; }
 bin plutil <<'S'
 #!/bin/bash
@@ -66,7 +67,7 @@ build() {
 }
 S
 git init -q --bare -b main "$T/remote.git"; git init -q --bare -b main "$HUB/tap.git"
-cd "$A"; git init -q -b main; git remote add origin "$T/remote.git"; git add -A; git commit -qm "chore: begin"; git tag v0.1.0; git push -q origin main v0.1.0
+cd "$A"; git init -q -b main; git config user.email public@example.com; git remote add origin "$T/remote.git"; git add -A; git commit -qm "chore: begin"; git tag v0.1.0; git push -q origin main v0.1.0
 
 made=0 wrong=0
 ok() { made=$((made + 1)); if eval "$2"; then echo "ok    $1"; else echo "FAIL  $1"; wrong=$((wrong + 1)); sed 's/^/      /' "$T/said"; fi; }
@@ -91,6 +92,7 @@ ship; ok "then it makes a draft, over the one that is there, and raises nothing 
 ok "and stops, because nobody said yes" '[[ ! -d "$HUB/public" && "$(there main)" == "$first" ]] && ! there v0.1.1 && says "Nothing is published"'
 ok "what people read is in words, without the type" 'says "**Mended**" && says "- List: keep the row"'
 ship --publish; ok "published: main, the tag, the download and Homebrew" '[[ $status -eq 0 && "$(there main)" == "$(git rev-parse HEAD)" && "$(there v0.1.1)" == "$(git rev-parse HEAD)" && -d "$HUB/public" ]] && git -C "$HUB/tap.git" show main:Casks/made.rb | grep "version \"0.1.1\"" > /dev/null'
+ok "its commit has the address of this repository, not the Mac's usual one" '[[ "$(git -C "$HUB/tap.git" log -1 --format="%ae %ce" main)" == "public@example.com public@example.com" ]]'
 ok "the entry has the sum of the download" 'git -C "$HUB/tap.git" show main:Casks/made.rb | grep "$(cut -d" " -f1 "$HUB/public/Made.dmg.sha256")" > /dev/null'
 ship --publish; ok "not twice" '[[ $status -ne 0 ]]'
 commit "fix: one"; commit "feat(view): show more"; commit "docs: a page"; commit "fix(release): sweep up"

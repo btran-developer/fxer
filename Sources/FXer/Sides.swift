@@ -10,6 +10,8 @@ final class Sides {
     private let scene: WindowScene, item: NSSplitViewItem, width: PreviewWidth
     private(set) var room = RoomForSides()
     private var isFitting = false
+    /// How wide the window was when somebody opened the places, which may take a moment to slide in.
+    private var widthBefore: CGFloat = 0
     /// One is about to go, and may have the keyboard.
     var onLeave: ((NSView) -> Void)?
     /// One came or went.
@@ -91,6 +93,7 @@ final class Sides {
 
     private func willToggle(_ isHidden: Bool) {
         guard !isHidden else { return }
+        widthBefore = total
         room.open(.places)
         // Before they slide in, so that nothing is pushed out of the window on the way.
         guard !item.isCollapsed, total < room.both, let side = room.tooNarrow(for: [.places, .preview], need: room.both) else { return }
@@ -103,7 +106,8 @@ final class Sides {
             let back = room.close(.places)
             back.forEach { set($0, isShown: true) }
             if !back.isEmpty { onChange?() }
-        } else { makeRoom(for: .places) }
+        } else if abs(total - widthBefore) < 0.5 { makeRoom(for: .places) }
+        // Tiled or dragged to another width meanwhile, the window keeps that, and the places give way.
         fit()
     }
 

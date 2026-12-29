@@ -11,6 +11,8 @@
 # Each step that passes is noted for the version it passed on, and a release needs all of them for one version, whenever they ran.
 # The numbers in scripts/checks.txt are not part of the version: noting them after a run doesn't undo it.
 #
+# A step that needs the screen ends with STOPPED when the display goes to sleep, the Mac is locked or another app comes to the front. Then run it again.
+#
 # A step fails when it ends badly, when it prints FAIL, or when it made fewer checks than scripts/checks.txt says:
 # a part of a test that quietly leaves out half of itself looks like a pass otherwise.
 source "$(dirname "$0")/env.sh"
@@ -73,8 +75,10 @@ run() {
     edges-on-screen)
       scripts/build.sh --debug --out .build-ui
       # Through `open`, because macOS lets only apps started that way come to the front. How it ended is then known by its last line alone.
-      open -n -W --stdout "$DIR/pointer" --stderr "$DIR/pointer" ".build-ui/$APP_NAME.app" --args --edges-on-screen --folder "$(edges_folder screen)" -ApplePersistenceIgnoreState YES
+      # And the display must stay awake: a pointer that a check moves doesn't count as somebody at the Mac.
+      caffeinate -d open -n -W --stdout "$DIR/pointer" --stderr "$DIR/pointer" ".build-ui/$APP_NAME.app" --args --edges-on-screen --folder "$(edges_folder screen)" -ApplePersistenceIgnoreState YES
       cat "$DIR/pointer"
+      if tail -1 "$DIR/pointer" | grep -q "^STOPPED"; then exit 2; fi
       tail -1 "$DIR/pointer" | awk '$1 != $3 || !/right, with the real pointer/ { exit 1 }' ;;
   esac
 }
@@ -96,7 +100,10 @@ for step in "${STEPS[@]}"; do
   status=0; ( set -e; run "$step" ) > "$log" 2>&1 || status=$?
   made="$(count "$step" "$log" || true)"; made="${made:-0}"
   least="$(awk -v s="$step" '$1 == s { print $2 }' "$EXPECTED")"; least="${least:-1}"
-  if [[ $status -ne 0 ]]; then state=FAIL why="ended with $status"
+  # The Mac was locked, asleep or in use: neither passed nor failed.
+  stopped="$(grep '^STOPPED' "$log" | tail -1 || true)"
+  if [[ -n "$stopped" ]]; then state=STOP
+  elif [[ $status -ne 0 ]]; then state=FAIL why="ended with $status"
   elif grep -qE '^FAIL' "$log"; then state=FAIL why="$(grep -cE '^FAIL' "$log") failed"
   elif [[ $made -lt $least && "$ACCEPT" == no ]]; then state=FAIL why="only $made of $least checks were made"
   elif [[ $made -eq 0 ]]; then state=FAIL why="nothing was checked"
@@ -104,9 +111,12 @@ for step in "${STEPS[@]}"; do
   printf '%-5s %-16s %5s checks  %4s s  %s\n' "$state" "$step" "$made" "$((SECONDS - began))" "$why"
   # Whoever changes something while a step runs has tested neither the one nor the other. Fewer checks than noted are never enough for a release.
   if [[ $state == ok && $made -ge $least && "$TREE" != changed && "$(scripts/release.sh --tree)" == "$TREE" ]]; then echo "$TREE" > "$LOGS/passed/$step"; else rm -f "$LOGS/passed/$step"; fi
-  if [[ $state == FAIL ]]; then
+  if [[ $state == STOP ]]; then
     wrong=$((wrong + 1))
-    awk '/^FAIL|error:|recorded an issue|STOPPED|unbound/ && !seen[$0]++ && ++n <= 20 { print "        " $0 }' "$log"
+    echo "        $stopped"
+  elif [[ $state == FAIL ]]; then
+    wrong=$((wrong + 1))
+    awk '/^FAIL|error:|recorded an issue|unbound/ && !seen[$0]++ && ++n <= 20 { print "        " $0 }' "$log"
     echo "        all of it: $log"
   elif [[ $made -gt $least || "$ACCEPT" == yes ]]; then
     if [[ "$ACCEPT" == yes ]]; then
@@ -115,7 +125,7 @@ for step in "${STEPS[@]}"; do
   fi
 done
 
-if [[ $wrong -gt 0 ]]; then echo "$wrong of ${#STEPS[@]} steps failed"; exit 1; fi
+if [[ $wrong -gt 0 ]]; then echo "$wrong of ${#STEPS[@]} steps failed or were stopped"; exit 1; fi
 echo "all ${#STEPS[@]} steps passed"
 if grep -qE '^CHANGED|^NEW' "$LOGS/pictures.log" 2>/dev/null && [[ " ${STEPS[*]} " == *" pictures "* ]]; then echo "look at what changed on the pictures: $LOGS/pictures.log"; fi
 if [[ "$TREE" == changed ]]; then echo "not noted for a release: commit everything first"; exit; fi

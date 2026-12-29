@@ -180,7 +180,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   how long a file may get. Its lists should only get shorter. A new rule of that kind goes there, too.
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
 - The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both.
-- The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it.
+- The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it. So do both checks on the screen when the display is asleep or the Mac is locked.
 
 - Rows need no Tab stops: `autorecalculatesKeyViewLoop` is off, because it costs a third of the time a folder takes to show.
   So call `recalculateKeyViewLoop` whenever views that take the keyboard come or go. `BrowserWindow` ties them to each other.
