@@ -60,11 +60,13 @@ extension SelfTest {
         await check("and so does Space") { asked == 2 }
         header.makeMenu = usual
         window.makeFirstResponder(browser.list.keyboardView)
-        await check("Tab leads there") {
-            var view: NSView? = browser.list.table, seen = 0
-            while let next = view, next !== header.button, seen < 60 { view = next.nextKeyView; seen += 1 }
-            return view === header.button && header.button.acceptsFirstResponder
+        /// How many views Tab passes on its way, most of them hidden ones that it skips. Nil when it comes round without having been there.
+        func steps() -> Int? {
+            var view: NSView? = browser.list.table, seen: Set<ObjectIdentifier> = []
+            while let next = view, next !== header.button, seen.insert(ObjectIdentifier(next)).inserted { view = next.nextKeyView }
+            return view === header.button ? seen.count : nil
         }
+        await check("Tab leads there (\(steps().map { "\($0) steps" } ?? "never"))") { steps() != nil && header.button.acceptsFirstResponder }
         await check("VoiceOver hears both names and what the menu holds, and the whole path can be read") {
             header.button.accessibilityLabel() == "components, in harbor, In packages/web, 2 worktrees, Made with Node · npm" && header.button.toolTip?.hasPrefix(deep + "\n") == true
         }

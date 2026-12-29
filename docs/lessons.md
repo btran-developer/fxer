@@ -160,6 +160,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
   Going to a letter had the same fault: the code landed some rows off, and only "exactly the same place" in a second file showed it, because the first check allowed for the whole wrapped line.
   → **Do:** lay out everything above a letter before scrolling to it. That took a sixth of a second at most, 470,000 letters down.
+- "Tab leads there" failed in the whole run and never alone, and nothing was wrong with Tab: the check gave up after 60 views, and the way had become 61 long.
+  → **Do:** end a search when it comes round, not after a number that was large enough once, and let the check say what it counted. (`SelfTestHeader`)
 - The arrows beside changed lines covered the code below them with a background of their own. In every picture with wrapped lines that couldn't be seen, and with wrapping off it stood as a tile in the fade at the edge, with half a letter behind it.
   → **Do:** put what covers content in a `QuietScrollView` right above its `contentView`, below the fades, and take the picture with `--no-wrap`, too. (`DiscardArrows.Ground`)
 - A cell's `textField` is restyled by AppKit, too faint in dark mode. → **Do:** use a label of your own. (`SidebarViewController`)
