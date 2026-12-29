@@ -172,11 +172,14 @@ __Other ways to comment:__
 - __From the keyboard__, ⌃⌘C comments on the text you selected, or on the first changed line. Without lines on show, it comments on the whole file.
 - __On a whole file__, such as “Remove this”: right-click it and choose **Comment on File…** This also works for pictures and for deleted files.
 - __Only to ask__ why something is there: turn on **Just asking** below your words. The message then tells the agent to answer, and to change nothing.
-- __On files that didn’t change:__ any text file in the preview takes comments. For Markdown, choose **Source** above the text first.
+- __On a new file:__ click its line numbers, as in a changed one.
+- __On files that didn’t change:__ any text file in the preview takes comments. For Markdown, new or not, choose **Source** above the text first.
 
-__What your agent gets:__ the file and line, the line itself, and what you wrote. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them.
+__What your agent gets:__ the file and line, the line itself, what you wrote, and the branch you wrote it on. FXer sends nothing by itself: the agent has to ask for the comments, or you paste them.
 
 If they got lost, let it ask again, or copy them again.
+
+__Several agents at once?__ Each repository and each [worktree](#go-to-another-worktree) has comments of its own. An agent gets only those of the folder it works in, also when its worktree is inside the repository’s folder. Two agents in the same folder share its comments.
 
 ## Check the answers
 <!-- find: answer, answers, comment, comments, round, follow up, settled, settle, resolve, resolved, ask again, done, code review, review, second look, agent, ai, claude code, codex, cursor, amp -->
@@ -184,7 +187,7 @@ If they got lost, let it ask again, or copy them again.
 Your agent says it is done. __Did it do what you asked, and did it change anything else?__ You don’t have to read everything again to find out.
 
 1. __Press ⌃⌘G__, or choose **Answers** in the switch above the changes.
-2. **Your Comments** lists each comment that your agent got, and what became of its lines.
+2. **Your Comments** lists each comment that your agent got, and what became of its lines. The number before it is the one that your agent uses in its answer.
 3. Select one with the preview on (⇧⌘P). You see your words, and the lines as they were and as they are now.
 4. __Fine now?__ Press ⌃⌘M, **Settle Comment**.
 5. __Not right yet?__ Press ⌃⌘R, **Ask Again**, change your words if you like, and give your agent the comments once more.

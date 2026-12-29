@@ -22,6 +22,9 @@ extension Answer {
         }
     }
 
+    /// As the agent has it, and says it in its answer.
+    var number: String { comment.given.map { "\($0.number). " } ?? "" }
+
     /// In a sentence.
     var story: String {
         if state == .unknown { return "FXer has no copy from when your agent got this comment, so it can’t compare." }
@@ -95,7 +98,7 @@ final class AnswerCard: NSView {
         isHidden = answer == nil
         folded.isActive = answer == nil
         guard let answer else { return }
-        words.stringValue = "“\(answer.comment.text)”"
+        words.stringValue = answer.number + "“\(answer.comment.text)”"
         words.toolTip = answer.comment.text
         story.stringValue = answer.story
     }

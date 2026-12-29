@@ -71,6 +71,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |
 | Comments | On lines only in text, on a whole file always |
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
+| Comments and branches | They belong to the folder and stay when you switch its branch. Your agent is told on which one you wrote them |
 | Comments, once more | The last ones can be handed over again until there are new ones |
 | Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right |
 | What counts as changed | Not lines that only moved. Nearby means that at most one unchanged line is in between |

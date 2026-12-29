@@ -69,15 +69,18 @@ if [ "$wants" = review ]; then
   here=$(CDPATH='' cd -- "${1:-.}" 2>/dev/null && pwd -P) || fail "no folder at $1"
   own comments "fxer comments 1"
   requests=$fourth
+  # A worktree has comments of its own. When it is inside its repository's folder, where some agents keep them, those of the folder around it are about other work.
+  edge=${here%/}
+  while [ -n "$edge" ] && ! { [ -f "$edge/.git" ] && /usr/bin/grep -q /worktrees/ "$edge/.git" 2>/dev/null; }; do edge=${edge%/*}; done
   line='
 '
   # Of the closest project around: whether its comments are new, its folder, and then the message.
   look() {
-    found=$(HERE="${here%/}/" LC_ALL=C /usr/bin/awk '
+    found=$(HERE="${here%/}/" EDGE="$edge" LC_ALL=C /usr/bin/awk '
       NR <= 4 { next }
       /^=/ {
         root = substr($0, 2)
-        is = index(ENVIRON["HERE"], root "/") == 1 && length(root) > length(best)
+        is = index(ENVIRON["HERE"], root "/") == 1 && length(root) > length(best) && length(root) >= length(ENVIRON["EDGE"])
         if (is) { best = root; state = ""; text = "" }
         next
       }

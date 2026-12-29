@@ -149,6 +149,9 @@ final class Looking {
         folders.filter { path == $0.root || path.hasPrefix($0.root + "/") }.max { $0.root.utf8.count < $1.root.utf8.count }
     }
 
+    /// The same, but never the one around a worktree: that holds nothing of it.
+    func folder(around path: String, in project: ProjectInfo?) -> KeptFolder? { folder(around: path).flatMap { project?.isApart(from: $0.root) == true ? nil : $0 } }
+
     /// Returns what went wrong, in words.
     func keep(_ root: String) async -> String? {
         guard let store, !folders.contains(where: { $0.root == root }) else { return nil }
@@ -185,9 +188,9 @@ final class Looking {
     }
 
     /// How everything is at this moment, so that what comes after can be told apart. False when that could not be noted, and nil for a folder that isn't tracked.
-    /// - Parameter mayTrack: a project is tracked from the first time that it matters, as when an agent starts from here.
-    func beginRound(_ comments: [ReviewComment], in root: String, mayTrack: Bool) async -> Bool? {
-        if folder(around: root) == nil, mayTrack, Settings.tracksAgents { _ = await keep(root) }
+    /// - Parameter project: the one that the folder is in. It is tracked from the first time that it matters, as when an agent starts from here.
+    func beginRound(_ comments: [ReviewComment], in root: String, _ project: ProjectInfo?) async -> Bool? {
+        if folder(around: root, in: project) == nil, project?.root == root, Settings.tracksAgents { _ = await keep(root) }
         guard let kept = folder(around: root), kept.root == root else { return nil }
         // It leaves the list when copying fails or is stopped.
         while case .copying = kept.phase, folders.contains(where: { $0 === kept }) { try? await Task.sleep(for: .milliseconds(100)) }

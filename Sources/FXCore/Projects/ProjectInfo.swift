@@ -4,6 +4,9 @@ import Foundation
 public struct ProjectInfo: Sendable, Equatable {
     public enum Checkout: Sendable { case ordinary, worktree, submodule }
 
+    /// Whether this is a worktree somewhere inside that folder, where some agents keep theirs. It is other work then, with changes and comments of its own.
+    public func isApart(from folder: String) -> Bool { checkout == .worktree && root.hasPrefix(folder + "/") }
+
     /// The repository's folder, or the package's when there is no git.
     public let root: String
     /// The nearest folder with a project file. Differs from `root` in a monorepo.
