@@ -166,6 +166,14 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
     }
 
     #if DEBUG || FXER_TOOLS
+    /// The bubble without its popover, for a picture: only a window on the screen can show that.
+    static func windowForPicture(about lines: String, discard: String) -> NSWindow {
+        let window = NSWindow(contentViewController: CommentEditor(nil, about: lines, discard: (discard, {})) { _, _ in })
+        window.isReleasedWhenClosed = false
+        window.layoutIfNeeded()
+        return window
+    }
+
     /// What is said when the bubble closes, which a hidden window can't show. Nil when nothing should change.
     static func forTest(_ comment: ReviewComment, typing text: String? = nil, saves: Bool) -> String? {
         var said: String?

@@ -217,6 +217,8 @@ enum DevTools {
             guard arrows.indices.contains(number) else { fail("there are \(arrows.count) arrows") }
             if arguments.contains("--discard") { SelfTest.click(arrows[number]); try? await Task.sleep(for: .seconds(1.5)) } else { arrows[number].point(true) }
         }
+        let bubble = arguments.contains("--bubble") ? CommentEditor.windowForPicture(about: "Lines 18–19", discard: "Discard Lines") : nil
+        if let bubble { frame = bubble.contentView }
         if arguments.contains("--info") {
             browser.getInfo(nil)
             try? await Task.sleep(for: .seconds(1))
@@ -321,7 +323,7 @@ enum DevTools {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
+            if bubble != nil || arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 draw(frame).draw(in: frame.bounds)

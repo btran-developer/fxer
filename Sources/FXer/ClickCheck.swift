@@ -347,6 +347,7 @@ extension SelfTest {
             for flat in view.constraints where flat.firstAttribute == .height && flat.constant == 0 { flat.isActive = false }
             await everyButton(what, other, atLeast: least)
         }
+        await everyButton("a comment’s bubble", CommentEditor.windowForPicture(about: "Lines 18–19", discard: "Discard Lines"), atLeast: 4)
         let page = Page(HabitPickers())
         try? await Task.sleep(for: .milliseconds(200))
         let renames = Settings.returnRenames

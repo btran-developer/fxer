@@ -129,6 +129,8 @@ scenes() { # app, where to
   shoot "$1" "$2" lines-pointed-dark --folder "$s" --changes --side-preview --select tide.ts --width 1200 --point-at-arrow 0 --dark
   shoot "$1" "$2" lines-narrow --folder "$s" --changes --side-preview --select tide.ts --width 720 --height 780
   shoot "$1" "$2" lines-no-wrap --folder "$s" --changes --side-preview --select tide.ts --width 1000 --no-wrap
+  shoot "$1" "$2" lines-bubble --folder "$s" --bubble
+  shoot "$1" "$2" lines-bubble-dark --folder "$s" --bubble --dark
   local own="$DIR/discarding-$(basename "$2")"
   mkdir "$own" && cp -Rp "$s" "$own/"
   shoot "$1" "$2" lines-discarded --folder "$own/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0
