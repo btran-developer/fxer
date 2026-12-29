@@ -28,7 +28,14 @@ const commands = readFileSync(join(RUN, "transcript.jsonl"), "utf8").split("\n")
   const uses = event.type === "assistant" ? event.message?.content ?? [] : []
   return uses.filter((use) => use.type === "tool_use" && use.name === "Bash").map((use) => String(use.input?.command))
 })
-const asked = commands.flatMap((command) => [...command.matchAll(/(?:\/Resources\/|^\s*|[;&|(\n]\s*)fxer['"]?(?=\s|$)[ \t]*([\w-]*)/g)].map((match) => match[1] || "nothing"))
+/** `F=/…/fxer; "$F" review` as `/…/fxer review`. */
+const spelledOut = (command) => {
+  for (const [whole, name, , path] of [...command.matchAll(/\b(\w+)=(['"]?)([^\s;'"]*\/Resources\/fxer)\2(?=[\s;&]|$)/g)]) {
+    command = command.replace(whole, "").replace(new RegExp(`(['"]?)\\$(?:${name}\\b|\\{${name}\\})\\1`, "g"), () => path)
+  }
+  return command
+}
+const asked = commands.map(spelledOut).flatMap((command) => [...command.matchAll(/(?:\/Resources\/|^\s*|[;&|(\n]\s*)fxer['"]?(?=\s|$)[ \t]*([\w-]*)/g)].map((match) => match[1] || "nothing"))
 point(asked[0] === "review", `the agent knew from FXer's instructions what to run (fxer ${asked.join(", fxer ") || "was never run"})`)
 
 const numbers = wanted.map((comment) => found(comment)?.number)
