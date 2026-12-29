@@ -41,6 +41,21 @@ import Testing
         #expect(names(ItemOrder(.kind), items) == ["new", "old"])
     }
 
+    /// Kinds are compared once and not for each pair of files, which must not show.
+    @Test func kindsSortAsTheSystemSays() {
+        let kinds = ["zip archive", "Zip archive", "App", "Text 10", "Text 2", "Éditeur", "Edit", "Folder"]
+        let items = (0..<200).map { item("file\($0 * 37 % 200)", folder: $0 % 9 == 0, kind: kinds[$0 % kinds.count]) }
+        for ascending in [true, false] {
+            let expected = items.sorted { a, b in
+                if a.isFolder != b.isFolder { return a.isFolder }
+                let byKind = a.kind.localizedStandardCompare(b.kind)
+                if byKind != .orderedSame { return (byKind == .orderedAscending) == ascending }
+                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            }
+            #expect(names(ItemOrder(.kind, ascending: ascending), items) == expected.map(\.name))
+        }
+    }
+
     /// The fast key must agree with the system's order, or mixed folders would sort oddly.
     @Test func fastKeysMatchTheSystem() {
         var random = SplitMix(state: 42)
