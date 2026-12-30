@@ -137,7 +137,7 @@ private struct FocusStage {
         let first = place
         SelfTest.click(button)
         await check("focus: a click gives the code nearly everything, \(Int(codeWidth)) of \(Int(window.frame.width)), and the list \(Int(listWidth))") {
-            isFocused && browser.scene.places.isSidebarHidden && !item.isCollapsed && abs(listWidth - PreviewShare.usualFocusedList) < 1 && codeWidth > window.frame.width * 0.8 && fits
+            isFocused && browser.scene.places.isSidebarHidden && !item.isCollapsed && abs(listWidth - PreviewShare.usualFocusedList) < 1 && codeWidth > window.frame.width - PreviewShare.usualFocusedList - 20 && fits
         }
         await check("focus: the button is lit, and says how to leave") { button.state == .on && button.toolTip?.contains("Leave") == true }
         let table = list.table
