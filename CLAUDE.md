@@ -1,6 +1,6 @@
 # FXer
 
-Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no Xcode project. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. FXer uses the internet for nothing else.
+Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no Xcode project. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. Besides updates FXer goes online only when somebody asks to fetch a merge request, by `OnlineGit`.
 
 **Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
 Known things to mend later are described in `docs/later.md`; their order is in the backlog, see below. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
@@ -139,7 +139,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

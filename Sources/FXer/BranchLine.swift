@@ -8,6 +8,7 @@ final class BranchLine: NSView {
     let into = NSTextField(labelWithString: "into"), words = YieldingLabel(labelWithString: "")
     var isNarrow = false { didSet { if isNarrow != oldValue { words.maximumNumberOfLines = isNarrow ? 3 : 1; words.lineBreakMode = isNarrow ? .byWordWrapping : .byTruncatingTail; words.cell?.wraps = isNarrow; needsLayout = true } } }
     private static let gap: CGFloat = 8
+    private var hasTarget = true
 
     init() {
         super.init(frame: .zero)
@@ -26,12 +27,24 @@ final class BranchLine: NSView {
     override var isFlipped: Bool { true }
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Theme.buttonHeight) }
 
-    /// - Parameter found: nil while git is asked for the first time.
-    func show(_ found: BranchLook.Found?, words text: String) {
-        branch.show(found?.branchTitle, role: "Branch", help: "Choose another branch")
-        target.show(found?.targetTitle, role: "Goes into", help: "Choose another branch that it goes into")
-        words.stringValue = text
-        words.toolTip = text
+    struct Content: Equatable {
+        enum Fetch { case no, possible, running }
+        /// Nil while git is asked for the first time.
+        var branch: String?, target: String?
+        var words = ""
+        /// More about them, where there is no room for it.
+        var help: String?
+        var fetching = Fetch.no
+    }
+
+    func show(_ new: Content) {
+        branch.show(new.branch, role: "Branch", help: "Choose another branch, or an MR by its number or link")
+        target.show(new.target, role: "Goes into", help: "Choose another branch that it goes into")
+        words.stringValue = new.words
+        words.toolTip = new.help ?? new.words
+        // Where a merge request goes isn't known before it is here.
+        hasTarget = new.target != nil || new.fetching == .no && new.branch == nil
+        for view in [into, target] { view.isHidden = !hasTarget }
         needsLayout = true
     }
 
@@ -44,6 +57,11 @@ final class BranchLine: NSView {
         let height = Theme.buttonHeight, y = ((bounds.height - height) / 2).rounded(), middle = into.intrinsicContentSize.width.rounded(.up)
         // How many commits is worth more than the last letters of a long name.
         let least = words.stringValue.isEmpty ? 0 : min(words.intrinsicContentSize.width.rounded(.up), 130) + 12
+        guard hasTarget else {
+            let first = min(branch.full, max(0, bounds.width - least)), start = first + 12
+            branch.frame = NSRect(x: 0, y: y, width: first, height: height)
+            return put(words, at: start, width: max(0, bounds.width - start), y: y, height: height)
+        }
         let room = max(0, bounds.width - middle - 2 * Self.gap - least)
         var (first, second) = (branch.full, target.full)
         if first + second > room {
@@ -67,13 +85,14 @@ final class BranchLine: NSView {
     func height(in width: CGFloat, places: Bool = false) -> CGFloat {
         let height = Theme.buttonHeight, middle = into.intrinsicContentSize.width.rounded(.up), start = middle + Self.gap
         let text = words.stringValue.isEmpty || width <= 0 ? 0 : (words.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width + 4, height: 1_000)).height ?? 0).rounded(.up)
+        let names = hasTarget ? 2 * height + 6 : height
         if places {
             branch.frame = NSRect(x: 0, y: 0, width: min(width, branch.full), height: height)
             put(into, at: 0, width: middle, y: height + 6, height: height)
             target.frame = NSRect(x: start, y: height + 6, width: max(0, min(width - start, target.full)), height: height)
-            words.frame = NSRect(x: -2, y: 2 * height + 12, width: width + 4, height: text)
+            words.frame = NSRect(x: -2, y: names + 6, width: width + 4, height: text)
         }
-        return 2 * height + 6 + (text == 0 ? 0 : 6 + text)
+        return names + (text == 0 ? 0 : 6 + text)
     }
 }
 

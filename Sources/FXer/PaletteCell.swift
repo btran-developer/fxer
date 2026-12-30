@@ -35,6 +35,29 @@ final class PaletteHeaderCell: NSTableCellView {
     required init?(coder: NSCoder) { fatalError() }
 }
 
+/// More about the line above it, below its title.
+final class PaletteWordsCell: NSTableCellView {
+    static let id = NSUserInterfaceItemIdentifier("words")
+    let label = NSTextField(labelWithString: "")
+
+    init() {
+        super.init(frame: .zero)
+        identifier = Self.id
+        label.font = Theme.font(12)
+        label.textColor = Theme.secondary
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 31), label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+}
+
 /// One line of either.
 final class PaletteCell: NSTableCellView {
     static let id = NSUserInterfaceItemIdentifier("entry")

@@ -178,7 +178,9 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review**, **Answers** and **Branch** |
 | What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
-| Review a Branch… | **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
+| Review a Branch or MR… | **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
+| Review an MR or PR | Type its number or paste its link in the list of branches. Your branches and files stay as they are |
+| Fetch the MR Again | **Fetch Again** beside the names, or ⌘R in the list of branches. Gets the latest version of an MR or PR |
 | Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files. Escape leaves it |
@@ -254,7 +256,7 @@ The choices for Return, editor and terminal are also on the screen under Help �
 | --- | --- |
 | Updates | Once a week FXer looks for a new version on its download page, and puts it in when you quit. **Keep FXer up to date** in Settings turns that off |
 | Check for Updates | FXer menu. Looks right away. Not in a copy that somebody built from the code |
-| Internet | FXer uses it for nothing else, and sends nothing about you or your files |
+| Internet | Besides updates, only to fetch an MR or PR, and only when you ask for it. FXer sends nothing about you or your files |
 
 ## The weather, in short
 <!-- find: sky, scenery, clouds, rain, storm, sun, moon, comet, door, background, wallpaper, theme, colours, look -->

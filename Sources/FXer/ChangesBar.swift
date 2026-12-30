@@ -12,6 +12,11 @@ final class ChangesBar: NSView {
     var onSettle: (() -> Void)?
     var onBranch: (() -> Void)?
     var onTarget: (() -> Void)?
+    var onFetch: (() -> Void)?
+    var onStop: (() -> Void)?
+    /// For a merge request. While it comes, the same button stops it.
+    let fetch = BarButton()
+    private var isFetching = false
     let note = YieldingLabel(labelWithString: "")
     /// Only in the narrow form, where the rest of the window is about one file.
     let keep = BarButton()
@@ -43,6 +48,9 @@ final class ChangesBar: NSView {
         branch.isHidden = true
         branch.branch.onClick = { [weak self] in self?.onBranch?() }
         branch.target.onClick = { [weak self] in self?.onTarget?() }
+        fetch.surface = .outlined
+        fetch.isHidden = true
+        fetch.onClick = { [weak self] in if let self { isFetching ? onStop?() : onFetch?() } }
         note.font = Theme.font(11.5)
         note.textColor = Theme.secondary
         note.lineBreakMode = .byTruncatingTail
@@ -60,7 +68,7 @@ final class ChangesBar: NSView {
         comments.onClick = { [weak self] in self?.onComments?() }
         comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (settle, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (seen, 300), (settle, 300), (comments, 310), (fetch, 315), (choice, 320)] as [(NSView, Float)] {
             view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -99,7 +107,7 @@ final class ChangesBar: NSView {
     private func arrange() {
         NSLayoutConstraint.deactivate(wide)
         branch.isNarrow = isNarrow
-        let inRow = [choice, gap, done], inBelow = [note, branch, gapBelow, scopes, unsee, comments, seen, settle]
+        let inRow = [choice, gap, done], inBelow = [note, branch, gapBelow, scopes, unsee, fetch, comments, seen, settle]
         for view in inRow + inBelow as [NSView] + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
         if isNarrow {
             for view in [choice, lineBelowChoice, scopes, branch] + buttons {
@@ -121,7 +129,7 @@ final class ChangesBar: NSView {
     }
 
     /// In the order in which somebody needs them.
-    private var buttons: [BarButton] { [keep, seen, settle, comments, unsee, done] }
+    private var buttons: [BarButton] { [keep, seen, settle, fetch, comments, unsee, done] }
 
     override var isFlipped: Bool { true }
 
@@ -187,7 +195,7 @@ final class ChangesBar: NSView {
     ///   - open: how many comments wait to be copied.
     ///   - answered: how many can be settled at once.
     ///   - found: the branch, if the list is about one.
-    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0, branch found: BranchLook.Found? = nil) {
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0, branch found: BranchLine.Content? = nil) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
         titles = all.map { scope, count in (scope.title, count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? "") }
@@ -198,8 +206,12 @@ final class ChangesBar: NSView {
         choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
         note.stringValue = text
         note.toolTip = text
-        branch.show(found, words: text)
+        if let found { branch.show(found) }
         branch.isHidden = scope != .branch
+        isFetching = found?.fetching == .running
+        fetch.isHidden = found == nil || found?.fetching == .no
+        fetch.set(isFetching ? "Stop" : "Fetch Again")
+        fetch.toolTip = isFetching ? "Stop fetching. Nothing changes" : "Get the latest version of it from the server"
         // Or both would share the room between them.
         note.isHidden = scope == .branch
         gapBelow.isHidden = scope == .branch

@@ -12,4 +12,6 @@ import Foundation
     func settleAllAnswered(_ sender: Any?)
     func chooseBranch(_ sender: Any?)
     func chooseTarget(_ sender: Any?)
+    func fetchReviewAgain(_ sender: Any?)
+    func stopFetching(_ sender: Any?)
 }

@@ -30,8 +30,11 @@ X
 "${G[@]}" reset -q
 "${G[@]}" checkout -q -- README.md docs/horn.md src/lib/horn.ts src/lighthouse.css && rm src/style.css vite.config.ts
 "${G[@]}" branch -q night-mode main && "${G[@]}" branch -q try/warmer-lamp main
+# A folder that stands for a server, by its name: `--servers DIR/projects/.servers`.
+mkdir -p ../.servers/git.example.com/sea && mv ../.origin.git ../.servers/git.example.com/sea/lighthouse.git
+"${G[@]}" remote set-url origin "$(cd ../.servers/git.example.com/sea/lighthouse.git && pwd)"
 # Other people's work, by way of the remote.
-"${G[@]}" clone -q ../.origin.git ../.others
+"${G[@]}" clone -q ../.servers/git.example.com/sea/lighthouse.git ../.others
 (
   cd ../.others
   "${G[@]}" switch -qc harbor-names
@@ -46,4 +49,5 @@ X
 )
 rm -rf ../.others
 "${G[@]}" fetch -q origin
+"${G[@]}" remote add elsewhere git@gitlab.example.com:sea/lighthouse.git
 "${G[@]}" remote set-head origin main

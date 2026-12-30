@@ -115,6 +115,7 @@ final class BrowserModel {
         pacedTask = nil
         stopSearch()
         changeTask?.cancel()
+        branchLook.stop()
         setProject(nil)
         setKept(nil)
     }
@@ -440,14 +441,51 @@ final class BrowserModel {
     /// The files that a branch changes. Nil is the one that is checked out.
     func showBranch(_ reference: String?) {
         guard project?.isRepository == true else { return }
-        branchLook.picked = reference == status?.branch.map { "refs/heads/" + $0 } ? nil : reference
+        branchLook.cancelFetching()
+        branchLook.picked = reference == status?.branch.map { "refs/heads/" + $0 } ? nil : reference.map { .branch($0) }
         showChanges(.branch)
+    }
+
+    /// One that was fetched before, into what somebody chose for it.
+    func showRequest(_ request: ForgeRequest) {
+        guard let project else { return }
+        branchLook.cancelFetching()
+        branchLook.picked = .request(withChosenTarget(request, project))
+        showChanges(.branch)
+    }
+
+    private func withChosenTarget(_ request: ForgeRequest, _ project: ProjectInfo) -> ForgeRequest {
+        var request = request
+        if let chosen = Settings.branchTargets.target(of: request.key, in: BranchLook.place(of: project)) { request.into = chosen }
+        return request
+    }
+
+    /// Goes online: only for a person who just asked for it.
+    func fetch(_ wish: ForgeWish) {
+        guard let project else { return }
+        branchLook.fetch(wish, project) { [weak self] isDone in
+            guard let self, changes?.scope == .branch else { return }
+            // The message in place of the files, or the files themselves.
+            if isDone { showChanges(.branch) } else { delegate?.projectDidChange() }
+        }
+        showChanges(.branch)
+    }
+
+    func stopFetching() {
+        branchLook.cancelFetching()
+        if changes?.scope == .branch { showChanges(.branch) }
     }
 
     /// Remembered for this branch, unless it is the one that FXer would take anyway.
     func setTarget(_ reference: String, usual: String?) {
         guard let project, let branch else { return }
-        Settings.branchTargets.choose(reference == usual ? nil : reference, for: branch.branch, in: BranchLook.place(of: project))
+        if var request = branch.request {
+            request.into = String(reference.dropFirst("refs/remotes/\(request.remote)/".count))
+            Settings.branchTargets.choose(request.into, for: request.key, in: BranchLook.place(of: project))
+            branchLook.picked = .request(request)
+        } else {
+            Settings.branchTargets.choose(reference == usual ? nil : reference, for: branch.branch, in: BranchLook.place(of: project))
+        }
         showChanges(.branch)
     }
 

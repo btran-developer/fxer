@@ -74,6 +74,8 @@ struct FolderStateView: View {
     var emptyTrash: () -> Void = {}
     var keep: () -> Void = {}
     var chooseBranch: () -> Void = {}
+    var fetchAgain: () -> Void = {}
+    var stopFetching: () -> Void = {}
     var chooseTarget: () -> Void = {}
     var stopKeeping: () -> Void = {}
 
@@ -117,10 +119,16 @@ struct FolderStateView: View {
                 }
             case .branch(let message):
                 Message(message.title, icon: Theme.Icon.merge, text: message.text) {
+                    if let command = message.command { CommandToTry(command: command) }
                     switch message.help {
                     case .branch: Button("Choose Another Branch…", action: chooseBranch)
                     case .target: Button("Choose Target Branch…", action: chooseTarget)
                     case .again: Button("Try Again", action: retry)
+                    case .stop: Button("Stop", action: stopFetching)
+                    case .fetchAgain:
+                        Button("Fetch Again", action: fetchAgain)
+                        Button("Choose Another Branch…", action: chooseBranch)
+                    case .nothing: Button("Choose Another Branch…", action: chooseBranch)
                     }
                 }
             case .noStorage:
@@ -164,5 +172,27 @@ struct FolderStateView: View {
                 Button("Try Again", action: retry)
             }
         }
+    }
+}
+
+/// A command for a terminal, to take along with one click.
+private struct CommandToTry: View {
+    let command: String
+    @State private var isCopied = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(command).font(Font(Theme.code(12))).foregroundStyle(Theme.paint(Theme.text)).textSelection(.enabled).lineLimit(1).truncationMode(.middle).help(command)
+            Button(isCopied ? "Copied" : "Copy") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                isCopied = true
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Theme.paint(Theme.code), in: RoundedRectangle(cornerRadius: Theme.buttonCorner))
+        .padding(.bottom, 4)
     }
 }

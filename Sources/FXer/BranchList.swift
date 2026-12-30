@@ -13,10 +13,23 @@ final class BranchList: SearchPanel {
         /// The one on show already.
         var shown: String?
         var fetched: Date?
+        /// Where merge requests can come from, and those that are here already.
+        var remotes = ForgeRemotes.none
+        var requests: [ForgeRequest] = []
+        /// The remote that a merge request is on, whose branches are all that it can go into.
+        var only: String?
+        /// The branch that somebody is on, and the server's main one.
+        var name: String?, main: String?
     }
-    enum Row: Equatable { case heading(String), branch(Branch) }
+    enum Row: Equatable {
+        case heading(String), branch(Branch)
+        /// Not here yet, and what would happen. Only this one goes online.
+        case fetch(ForgeWish), words(String)
+        case request(ForgeRequest)
+    }
+    enum Choice { case branch(Branch), request(ForgeRequest), fetch(ForgeWish) }
 
-    var onPick: ((Branch) -> Void)?
+    var onPick: ((Choice) -> Void)?
     private(set) var purpose = Purpose.branch
     private var all = Branches.none, places = Places()
     /// Until git has told them.
@@ -34,8 +47,7 @@ final class BranchList: SearchPanel {
     /// Without the window, which a test doesn't show.
     func begin(_ purpose: Purpose) {
         self.purpose = purpose
-        ask(purpose == .branch ? "Branch" : "Branch that it goes into")
-        hints.stringValue = purpose == .branch ? "↩ Review    esc Close" : "↩ Choose    esc Close"
+        ask(purpose == .branch ? "Branch, or an MR’s number or link" : "Branch that it goes into")
         (all, places, isReading) = (.none, Places(), true)
         field.stringValue = ""
         search()
@@ -48,24 +60,74 @@ final class BranchList: SearchPanel {
         if branches == nil { status.stringValue = "Git gave no answer" }
     }
 
-    /// Every word somewhere in the name, or in that of the one who wrote the last commit.
+    /// Every word somewhere in the name, or in that of the one who wrote the last commit. A number or a link means a merge request.
     override func search() {
-        let words = field.stringValue.split(separator: " ")
-        func found(_ branches: [Branch]) -> [Row] {
-            branches.filter { branch in
-                words.allSatisfy { word in [branch.title, branch.author].contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil } }
-            }.map(Row.branch)
-        }
+        let text = field.stringValue, words = text.split(separator: " ")
+        func has(_ names: [String]) -> Bool { words.allSatisfy { word in names.contains { $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil } } }
         rows = []
-        // One that was removed can have left branches behind.
-        let known = all.remotes + Set(all.all.compactMap(\Branch.remote)).subtracting(all.remotes).sorted()
-        for (title, branches) in [("On This Mac", all.local)] + known.map({ ("On " + SmallFile.displayable($0), all.of($0)) }) {
-            let found = found(branches)
-            if !found.isEmpty { rows += [.heading(title)] + found }
+        var asked: ForgeText?, refusal: String?
+        if purpose == .branch, !isReading, let meant = ForgeText(text) {
+            asked = meant
+            switch places.remotes.wish(meant) {
+            case .success(let wish):
+                rows += [.fetch(wish), .words("Git gets it with the sign-in it already has on this Mac."), .words(ForgeWish.staying(on: places.name))]
+                // Already here, to see it without the network.
+                rows += places.requests.filter { $0.number == wish.number && $0.remote == wish.remote }.map(Row.request)
+            case .failure(let reason): refusal = reason.text
+            }
         }
-        status.stringValue = isReading ? "Reading the branches…" : !all.all.isEmpty && rows.isEmpty ? "No branch is called that" : Self.age(places.fetched, hasRemote: !all.remotes.isEmpty)
+        if case .link = asked {} else {
+            let requests = purpose == .branch ? places.requests.filter { !rows.contains(.request($0)) && has([$0.title, $0.author ?? ""]) } : []
+            // One that was removed can have left branches behind.
+            let known = all.remotes + Set(all.all.compactMap(\Branch.remote)).subtracting(all.remotes).sorted()
+            for (title, found) in [("On This Mac", all.local.map(Row.branch)), ("Fetched", requests.map(Row.request))] + known.map({ ("On " + SmallFile.displayable($0), all.of($0).map(Row.branch)) }) {
+                let left = found.filter { if case .branch(let branch) = $0 { has([branch.title, branch.author]) && (places.only == nil || branch.remote == places.only) } else { true } }
+                if !left.isEmpty { rows += [.heading(title)] + left }
+            }
+        }
+        status.stringValue = isReading ? "Reading the branches…" : refusal ?? (!all.all.isEmpty && rows.isEmpty ? "No branch is called that" : Self.age(places.fetched, hasRemote: !all.remotes.isEmpty))
+        status.toolTip = status.stringValue
         // Return goes to another one than what is on show.
-        reload(selecting: rows.firstIndex { if case .branch(let branch) = $0 { branch.reference != places.shown } else { false } } ?? rows.indices.last)
+        reload(selecting: rows.indices.first { isSelectable($0) && !isShown(rows[$0]) } ?? rows.indices.last { isSelectable($0) })
+        showHints()
+    }
+
+    private func isShown(_ row: Row) -> Bool {
+        switch row {
+        case .branch(let branch): branch.reference == places.shown
+        case .request(let request): request.key == places.shown
+        default: false
+        }
+    }
+
+    /// What the keys do with the row that is chosen.
+    private func showHints() {
+        let row = rows.indices.contains(table.selectedRow) ? rows[table.selectedRow] : nil
+        hints.stringValue = switch row {
+        case _ where purpose == .target: "↩ Choose    esc Close"
+        case .fetch: "↩ Fetch and Review    esc Close"
+        case .request: "↩ Review    ⌘R Fetch Again    esc Close"
+        default: "↩ Review    esc Close"
+        }
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) { showHints() }
+
+    /// ⌘R fetches a merge request again, before the menu bar takes it for something else.
+    override func takesKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, event.charactersIgnoringModifiers == "r" else { return false }
+        guard rows.indices.contains(table.selectedRow) else { return true }
+        switch rows[table.selectedRow] {
+        case .fetch(let wish): finish(.fetch(wish))
+        case .request(let request): finish(.fetch(request.wish))
+        default: NSSound.beep()
+        }
+        return true
+    }
+
+    private func finish(_ choice: Choice) {
+        close()
+        onPick?(choice)
     }
 
     /// How old the branches of a remote are.
@@ -77,13 +139,16 @@ final class BranchList: SearchPanel {
     // MARK: Rows
 
     override var rowCount: Int { rows.count }
-    override func isSelectable(_ row: Int) -> Bool { if case .heading = rows[row] { false } else { true } }
-    override func height(ofRow row: Int) -> CGFloat { isSelectable(row) ? 32 : 26 }
+    override func isSelectable(_ row: Int) -> Bool { switch rows[row] { case .heading, .words: false; default: true } }
+    override func height(ofRow row: Int) -> CGFloat { switch rows[row] { case .heading: 26; case .words: 20; default: 32 } }
 
     override func choose(_ row: Int) {
-        guard case .branch(let branch) = rows[row] else { return }
-        close()
-        onPick?(branch)
+        switch rows[row] {
+        case .branch(let branch): finish(.branch(branch))
+        case .request(let request): finish(.request(request))
+        case .fetch(let wish): finish(.fetch(wish))
+        case .heading, .words: break
+        }
     }
 
     override func view(ofRow row: Int) -> NSView? {
@@ -91,6 +156,20 @@ final class BranchList: SearchPanel {
         case .heading(let title):
             let cell = table.makeView(withIdentifier: PaletteHeaderCell.id, owner: nil) as? PaletteHeaderCell ?? PaletteHeaderCell()
             cell.label.stringValue = title
+            return cell
+        case .words(let text):
+            let cell = table.makeView(withIdentifier: PaletteWordsCell.id, owner: nil) as? PaletteWordsCell ?? PaletteWordsCell()
+            cell.label.stringValue = text
+            cell.toolTip = text
+            return cell
+        case .fetch(let wish):
+            let cell = cell, from = "from " + SmallFile.displayable(wish.remote), into = places.main.map { "into " + SmallFile.displayable($0) } ?? ""
+            cell.show("Fetch and review \(wish.title)", detail: from, trailing: into, isTicked: false, help: "Fetch and review \(wish.title) \(from) \(into)")
+            return cell
+        case .request(let request):
+            let cell = cell, when = request.fetched.formatted(.relative(presentation: .named)), author = SmallFile.displayable(request.author ?? "")
+            cell.show(request.title, detail: "from " + SmallFile.displayable(request.remote), trailing: (author.isEmpty ? "" : PathFormats.shortened(author, to: 28) + "  ·  ") + "fetched " + when, isTicked: request.key == places.shown,
+                      help: "\(request.title) as fetched \(when)")
             return cell
         case .branch(let branch):
             let cell = cell, name = SmallFile.displayable(branch.title), when = branch.date.formatted(.relative(presentation: .named))

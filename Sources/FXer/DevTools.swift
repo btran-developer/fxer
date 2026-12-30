@@ -299,6 +299,18 @@ enum DevTools {
             browser.showWorktrees(nil)
             try? await Task.sleep(for: .seconds(2))
         }
+        // A merge request from a folder that stands for a server.
+        if let servers = value("--servers") {
+            PretendServers.use(servers)
+            BranchLook.store = ReviewStore(in: NSTemporaryDirectory() + "fxer-fetched-" + UUID().uuidString)
+        }
+        if let number = value("--fetch").flatMap({ Int($0) }) {
+            browser.model.fetch(ForgeWish(number: number, kind: .merge, remote: value("--from-remote") ?? "origin"))
+            try? await Task.sleep(for: .seconds(arguments.contains("--while-fetching") ? 0.05 : 3))
+            if let select, let item = browser.model.items.first(where: { $0.name == select }) { browser.list.selectForTest(item.key) }
+            if arguments.contains("--focus") { browser.toggleFocus(nil) }
+            try? await Task.sleep(for: .seconds(arguments.contains("--while-fetching") ? 0 : 1))
+        }
         // The list of branches, with words typed into it.
         if let text = value("--branches") {
             browser.chooseBranch(nil)

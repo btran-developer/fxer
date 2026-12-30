@@ -58,7 +58,7 @@ F2 | File ▸ Rename
 ⌃⌘3 | View ▸ Sort By ▸ Size
 ⌃⌘4 | View ▸ Sort By ▸ Kind
 - | View ▸ Folders First
-⌘R | View ▸ Refresh | reads the folder;read the folder;Network disks
+⌘R | View ▸ Refresh | reads the folder;read the folder;Network disks;Fetch Again
 ⇧⌘P | View ▸ Show Preview Beside the List | preview;Difference
 ⌘E | View ▸ Focused Layout
 ⌥⌘S | View ▸ Toggle Sidebar | sidebar;Control, Command and S
@@ -95,8 +95,9 @@ F2 | File ▸ Rename
 ⌃⌘M | Project ▸ Settle Comment | Fine now
 - | Project ▸ Settle All Comments…
 ⌃⌘R | Project ▸ Reply… | Not right yet
-- | Project ▸ Review a Branch…
+- | Project ▸ Review a Branch or MR…
 - | Project ▸ Choose Target Branch…
+- | Project ▸ Fetch the MR Again
 - | Project ▸ Track Changes Here
 - | Project ▸ Stop Tracking Changes…
 ⇧⌘↑ | Project ▸ Go to Project Root | top folder of the project

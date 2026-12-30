@@ -230,6 +230,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (2380927)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 - `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
+- A program started with `posix_spawn` from one of macOS's background threads takes over which signals that thread holds back. git then told its helper to stop, the helper never heard it, and a failed fetch hung for ever. → **Do:** give it an empty signal mask and the usual signal handling (`POSIX_SPAWN_SETSIGMASK`, `POSIX_SPAWN_SETSIGDEF`). (`OnlineGit`)
+- git fetches without a complaint when objects are missing in the repository that it borrows from by `alternates`, and only a later diff fails. → **Do:** ask with `rev-list --objects` after the fetch, and begin anew without borrowing. (`ReviewStore`)
+- With `core.alternateRefsCommand` switched off for safety, git tells the server nothing about what it could borrow, and downloads everything again. → **Do:** name the project's commits by refs of FXer's own (`refs/known`) before fetching. (`ReviewStore`)
 
 ## Building and testing
 

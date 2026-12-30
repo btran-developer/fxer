@@ -26,6 +26,7 @@ extension SelfTest {
         await stage.nothing()
         await stage.moves()
         await stage.narrow()
+        await fetching(browser, base, work)
 
         browser.branchList.close()
         browser.model.endChanges()

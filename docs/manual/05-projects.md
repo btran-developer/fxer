@@ -108,7 +108,7 @@ __The line above the list__ has two names, such as `fix/tide` into `origin/main`
 
 | Name | What it is |
 | --- | --- |
-| The first | The branch to look at. **Project ▸ Review a Branch…** opens the same list |
+| The first | The branch to look at. **Project ▸ Review a Branch or MR…** opens the same list |
 | The second | The target, where it would go. FXer begins with the main branch of the remote. **Project ▸ Choose Target Branch…** does the same |
 
 - __Type a part of the name__, or of who wrote the last commit. Return takes the chosen row.
@@ -119,6 +119,25 @@ __The line above the list__ has two names, such as `fix/tide` into `origin/main`
 __What isn’t committed is left out.__ The line above the list says how many files that is. **Not Committed** has them.
 
 __You only look here.__ These are commits, so there is no Keep, Discard, Rename or Move to Trash. If the branch isn’t the one you are on, its files don’t open either: your folder has other versions of them.
+
+## Review an MR or PR
+<!-- find: merge request, pull request, mr, pr, github, gitlab, fetch, download, number, link, url, somebody else, colleague, code review, internet, online, sign in, ssh, credentials, host key -->
+
+See what somebody else’s merge request or pull request would change, __without leaving your branch__.
+
+1. Choose **Project ▸ Review a Branch or MR…**
+2. __Type its number, or paste its link__ from GitHub or GitLab.
+3. Press Return on **Fetch and review**. Git gets it from the server, and its files come up as in any [branch](#review-a-branch).
+
+- **Fetch Again** beside the names gets the latest version. In the list of branches ⌘R does, for the row that is chosen.
+- FXer begins with the main branch as its target. If it goes into another one, __click the second name__ and choose that.
+- **Stop** ends the fetching. Nothing is changed by that.
+
+__Your project stays as it is.__ What was fetched is in a folder of FXer’s own, and your repository gets no branch and no commit from it. It goes by itself when you haven’t opened it for 30 days.
+
+__Git signs in as it does in your terminal__, by ssh or with the password it has saved. FXer never asks for one. When that isn’t enough, FXer shows a command that says more.
+
+> FXer goes online for this __only when you ask__: by **Fetch and review**, by **Fetch Again**, or by ⌘R in that list. Nothing is sent to the server but the request itself.
 
 ## Give the code more room
 <!-- find: focus, focused, focused layout, full width, wide, bigger, larger, expand, maximize, zoom, pop out, side by side, code review, distraction, hide sidebar -->
