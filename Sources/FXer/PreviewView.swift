@@ -43,6 +43,8 @@ final class PreviewView: NSView {
     private let body = NSView()
     private(set) var content: Content?
     private var shownKey: String?
+    /// The one that is really there. While a file is still being read, that is the one before.
+    private var keyOnShow: String?
     private var work: Task<Void, Never>?
     private var showsSource = false
     /// Then all its lines look added, as they would in a difference.
@@ -190,8 +192,8 @@ final class PreviewView: NSView {
             show(nil, nil, in: nil)
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
-        // The same file is another matter in a list of changes.
-        let key = item.key + item.path + (item.change == nil ? "" : "/change"), isSame = shownKey == key
+        // The same file is another matter in a list of changes, and in another branch or MR.
+        let key = item.key + item.path + (item.change == nil ? "" : "/change") + (away.map { "/" + $0.key } ?? ""), isSame = shownKey == key
         shownKey = key
         shownPath = item.path
         if isColumn, item.isFolder {
@@ -228,7 +230,8 @@ final class PreviewView: NSView {
             fileComment.isHidden = subject == nil || item.isFolder
             fileComment.toolTip = away == nil ? "Comment on the whole file for your agent" : "Comment on the whole file"
             show(answer, rows, in: reviewed)
-            display(content, keepsPlace: isSame)
+            display(content, keepsPlace: keyOnShow == key)
+            keyOnShow = key
             // With a little of what is around them.
             if !isSame, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
         }
@@ -266,6 +269,7 @@ final class PreviewView: NSView {
 
     private func display(_ new: Content, keepsPlace: Bool) {
         content = new
+        if case .message = new { keyOnShow = nil }
         lines = []
         var whyNot: String?
         var shown: NSView = messageBox, isMarkdown = false
@@ -274,8 +278,11 @@ final class PreviewView: NSView {
         case .markdown(let rendered, let source):
             isMarkdown = true
             if showsSource { fallthrough }
-            prose.textStorage?.setAttributedString(Markdown.render(rendered))
-            if !keepsPlace { proseScroll.contentView.scroll(to: .zero) }
+            func fill() { prose.textStorage?.setAttributedString(Markdown.render(rendered)) }
+            if keepsPlace { prose.keepPlace(fill) } else {
+                fill()
+                proseScroll.contentView.scroll(to: .zero)
+            }
             facts = source.notes
             shown = proseScroll
         case .text:

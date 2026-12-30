@@ -133,6 +133,8 @@ extension SelfTest {
         type("nothing is called this")
         await check("no match has nothing to choose") { list.rows.isEmpty && list.table.selectedRow == -1 }
         list.close()
+        // What git was asked before may still be on its way.
+        await check("(git has answered)", quiet: true) { git.running == 0 }
         try? await Task.sleep(for: .milliseconds(100))
         let last = git.asked
         try? await Task.sleep(for: .milliseconds(100))

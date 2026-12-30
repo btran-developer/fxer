@@ -1,4 +1,5 @@
 import AppKit
+import FXCore
 
 /// Which letter begins the row at the top, and how far that row is scrolled out.
 struct TextPlace: Equatable { let letter: Int, inside: CGFloat }
@@ -16,12 +17,41 @@ extension NSTextView {
         return TextPlace(letter: layoutManager.characterIndexForGlyph(at: row.location), inside: (top - origin - frame.minY).rounded())
     }
 
+    var isLaidOut: Bool { (layoutManager?.firstUnlaidCharacterIndex() ?? 0) >= textStorage?.length ?? 0 }
+
+    /// All of it at once. Asked for a part of a long text, macOS measures everything again after each line, which can take half a minute.
+    func layOut() {
+        guard !isLaidOut, let layoutManager, let textContainer else { return }
+        layoutManager.ensureLayout(for: textContainer)
+        sizeToFit()
+    }
+
+    /// For new text in place of the old: the same line stays at the top, also when there is more or less above it now, or the last one if there are fewer.
+    /// By itself AppKit keeps only the height, which means another line as long as the lines above are a guess, or less when the text is shorter for a moment.
+    func keepPlace(_ change: () -> Void) {
+        guard let old = place else { return change() }
+        let text = string, before = (text as NSString).substring(to: old.letter).utf16
+        let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
+        change()
+        let new = string as NSString
+        var start = 0
+        for _ in 0..<SameLine.find(line, of: text, in: string) {
+            let next = NSMaxRange(new.lineRange(for: NSRange(location: start, length: 0)))
+            if next >= new.length { break }
+            start = next
+        }
+        let length = new.lineRange(for: NSRange(location: start, length: 0)).length
+        go(to: TextPlace(letter: start + min(letter, max(0, length - 1)), inside: old.inside))
+    }
+
     func go(to place: TextPlace) {
         guard let layoutManager, let scroll = enclosingScrollView, place.letter < textStorage?.length ?? 0 else { return }
-        // Until everything above is laid out, its height is a guess, and what is on show moves when macOS finds out.
-        layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: place.letter + 1))
-        let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: place.letter), effectiveRange: nil)
-        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: max(0, row.minY + textContainerOrigin.y + place.inside)))
+        // Until everything above is laid out, its height is a guess, and what is on show moves when macOS finds out. And below, or the text may
+        // still be too short for this place, and AppKit takes it back.
+        layOut()
+        let row = layoutManager.lineFragmentRect(forGlyphAt: layoutManager.glyphIndexForCharacter(at: place.letter), effectiveRange: nil), clip = scroll.contentView
+        let y = min(max(0, row.minY + textContainerOrigin.y + place.inside), max(0, frame.height - clip.bounds.height))
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
         scroll.reflectScrolledClipView(scroll.contentView)
     }
 }

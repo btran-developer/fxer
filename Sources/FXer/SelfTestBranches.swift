@@ -25,6 +25,7 @@ extension SelfTest {
         await stage.target()
         await stage.nothing()
         await stage.moves()
+        await stage.reads()
         await stage.narrow()
         await fetching(browser, base, work)
 
@@ -205,6 +206,24 @@ private struct BranchStage {
         await check("branch: and so is one in what it goes into, of which the status knows nothing") { model.items.isEmpty && model.branch?.changes?.commits == 0 }
         git("update-ref", "refs/heads/main", "refs/heads/fix/tide~2")
         await check("(branch: as it was)", quiet: true) { names.count == 3 }
+    }
+
+    /// Far down in a file that changed, while somebody commits more of it, above and below.
+    func reads() async {
+        let text = browser.sidePreview.code.text
+        func lines(_ new: Int) -> String { "let a = 10\n" + (0..<new).map { "new \($0)\n" }.joined() + (1...400).map { "line \($0) of the tide\n" }.joined() + "last \(new)\n" }
+        select("tide.ts")
+        write("src/tide.ts", lines(0))
+        commit("more")
+        await check("(branch: a long file)", quiet: true) { text.string.contains("last 0") }
+        SelfTest.scroll(text, to: 0.6)
+        let above = SelfTest.top(text)
+        write("src/tide.ts", lines(30))
+        commit("more above")
+        await check("(branch: with more above)", quiet: true) { text.string.contains("last 30") }
+        await check("branch: after another commit the line that somebody reads is still at the top, though there is more above it now") { above?.hasPrefix("line ") == true && SelfTest.top(text) == above }
+        git("reset", "-q", "--hard", "HEAD~2")
+        await check("(branch: short again)", quiet: true) { text.string.contains("let c = 3") && !text.string.contains("line 400 ") }
     }
 
     func narrow() async {

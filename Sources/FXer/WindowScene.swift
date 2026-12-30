@@ -189,7 +189,9 @@ final class PlacesSplit: GripSplitViewController {
         let isHidden = !(wanted ?? side.isCollapsed)
         onToggle?(isHidden)
         // Behind a locked screen a slide never ends, and until then `Sides` can't make room.
-        guard Motion.isOn, let window = view.window, window.isVisible, window.occlusionState.contains(.visible) else { side.isCollapsed = isHidden; onSettle?(); return }
+        // One that is on its way is only turned around by another, because its end sets what was asked for last.
+        let isSeen = Motion.isOn && view.window.map { $0.isVisible && $0.occlusionState.contains(.visible) } == true
+        guard isSeen || isSliding else { side.isCollapsed = isHidden; onSettle?(); return }
         wanted = isHidden
         slides += 1
         NSAnimationContext.runAnimationGroup { _ in side.animator().isCollapsed = isHidden } completionHandler: { [weak self] in

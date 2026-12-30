@@ -99,7 +99,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `CommentStore` has one file for each folder, and 0.13.0's preferences are moved there once. A comment that an agent got goes when it is settled, 30 days after its last message, or when its folder was gone for 30 days: `Comments.tidy` looks once a day, and never takes one that is on show.
   `AnswerText` reads what an agent wrote: bold, code and lists, and nothing that can be clicked, loaded or run. Don't widen that.
   Copying comments begins a round in `KeptCopies`: a second moment to compare with, which only holds what differs from the first and never counts as Keep Change. `Answers` in the app is the window's part. `Comments` in the app keeps them, and writes on a queue of its own; `AnswerCard` shows one with `ConversationView` and takes a reply in `ReplyField`, or `CommentEditor` does without a preview. `PreviewView` and the numbers of `CodeView` take them.
-- `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
+- `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`, and `SameLine`, which finds the line somebody reads again after the text changed. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
   `Branches` lists them and says what a branch usually goes into; `BranchChanges` is what a branch changes there, by its commits. `BranchFile` reads a file from git and not from the folder: ask `FileItem.isAway` before anything touches a path.
 - `Sources/FXCore/Git/Fetching`: the only way online besides updates. `OnlineGit` runs git for `ReviewStore`, and that only when somebody chose Fetch and Review or Fetch Again. It works in a bare repository of FXer's own, never in the project's, so it reads
@@ -146,7 +146,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `SelfTestPlace.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
@@ -192,6 +192,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Names can be 200 letters long. Whatever shows one is shortened in the middle, has all of it in a tooltip, and never holds the window wide. `scripts/long-names.sh` makes a project of them, `SelfTestLooks` measures.
 - A new toolbar button goes into `ToolbarCheck.swift`, which clicks what AppKit made of it. It must not be grey when its action could run.
 - Check what people click with `SelfTest.click` (`ClickCheck.swift`), which works in a hidden window, and not with `performClick`: that never asks where a control can be hit. A new control goes into its sweep.
+- Select a row in a check with `await SelfTest.pick(browser, name)`, which waits for it. A slow Mac shows rows later than the model knows of them.
 - `Tests/FXCoreTests/RuleTests.swift` holds the rules of this file that can be read off the source: who may delete, start programs, name the window or the app, and
   how long a file may get. Its lists should only get shorter. A new rule of that kind goes there, too.
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.

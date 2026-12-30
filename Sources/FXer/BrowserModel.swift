@@ -472,17 +472,23 @@ final class BrowserModel {
     /// Goes online: only for a person who just asked for it.
     func fetch(_ wish: ForgeWish) {
         guard let project else { return }
+        // Whoever reads one of its files stays there. Emptied for a moment, the list would begin with its first one.
+        let isAgain = branchLook.isOnShow(wish, in: project) && changes?.scope == .branch && changes?.isRunning == false
         branchLook.fetch(wish, project) { [weak self] isDone in
             guard let self, changes?.scope == .branch else { return }
             // The message in place of the files, or the files themselves.
-            if isDone { showChanges(.branch) } else { delegate?.projectDidChange() }
+            if isDone, !isAgain { return showChanges(.branch) }
+            delegate?.projectDidChange()
+            if isDone { loadChanges() }
         }
-        showChanges(.branch)
+        if isAgain { delegate?.projectDidChange() } else { showChanges(.branch) }
     }
 
     func stopFetching() {
+        let isAgain = branchLook.fetching?.isAgain == true
         branchLook.cancelFetching()
-        if changes?.scope == .branch { showChanges(.branch) }
+        guard changes?.scope == .branch else { return }
+        if isAgain, changes?.isRunning == false { delegate?.projectDidChange() } else { showChanges(.branch) }
     }
 
     /// Remembered for this branch, unless it is the one that FXer would take anyway.
