@@ -59,25 +59,27 @@ extension MainMenu {
 
     private static func openInAny(_ browser: BrowserWindowController) -> NSMenuItem {
         let holder = NSMenuItem(title: "Open In", action: nil, keyEquivalent: "")
-        holder.submenu = OpenInMenu(browser)
+        let menu = NSMenu(title: "Open In"), apps = EveryApp(menu, for: browser)
+        holder.submenu = menu
+        // A menu doesn't hold on to its delegate.
+        holder.representedObject = apps
         return holder
     }
 }
 
 /// Every app for a file or folder in one list. The menu bar has a menu for the agents alone, because there each can be started without looking for it here.
-private final class OpenInMenu: NSMenu, NSMenuDelegate {
+private final class EveryApp: NSObject, NSMenuDelegate {
+    private weak var menu: NSMenu?
     private weak var browser: BrowserWindowController?
 
-    init(_ browser: BrowserWindowController) {
+    init(_ menu: NSMenu, for browser: BrowserWindowController) {
+        self.menu = menu
         self.browser = browser
-        super.init(title: "Open In")
-        delegate = self
+        super.init()
+        menu.delegate = self
         for name in [Launcher.didChange, Agents.didChange] { NotificationCenter.default.addObserver(self, selector: #selector(fill), name: name, object: nil) }
         fill()
     }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) { fatalError() }
 
     func menuWillOpen(_ menu: NSMenu) { Agents.shared.refresh(askingShell: true) }
 
@@ -85,7 +87,8 @@ private final class OpenInMenu: NSMenu, NSMenuDelegate {
         func section(_ title: String, _ items: [NSMenuItem]) -> [NSMenuItem] { items.isEmpty ? [] : [.sectionHeader(title: title)] + items }
         let finder = MainMenu.item("Finder", #selector(BrowserWindowController.showInFinder))
         finder.image = MainMenu.icon(ofFile: "/System/Library/CoreServices/Finder.app")
-        items = section("Editors", MainMenu.appItems(.editor)) + section("Terminals", MainMenu.appItems(.terminal)) + section("Agents", MainMenu.agentItems()) + [.separator(), finder]
+        let items = section("Editors", MainMenu.appItems(.editor)) + section("Terminals", MainMenu.appItems(.terminal)) + section("Agents", MainMenu.agentItems()) + [.separator(), finder]
+        menu?.items = items
         // It can come while the menu is open.
         if let browser { items.forEach { browser.take($0) } }
     }
