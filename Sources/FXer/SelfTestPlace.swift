@@ -86,12 +86,16 @@ extension SelfTest {
             show("wide.txt")
             await check("(place: wide.txt)", quiet: true) { text.string.hasSuffix("version \(count)") && text.isLaidOut }
             scroll(text, to: 0.6)
-            let line = top(text)
+            func words() -> String? {
+                window.layoutIfNeeded()
+                return (count == 2_000 ? text.place : view.code.place).map { (text.string as NSString).substring(with: (text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0))).split(separator: " ").prefix(2).joined(separator: " ") }
+            }
+            // Longer numbers beside it are another width already.
+            let line = words()
             var moved: [String] = []
             for width in [900, 430, 700, 520] as [CGFloat] {
                 window.setContentSize(NSSize(width: width, height: 420))
-                window.layoutIfNeeded()
-                let now = (count == 2_000 ? text.place : view.code.place).map { (text.string as NSString).substring(with: (text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0))).split(separator: " ").prefix(2).joined(separator: " ") }
+                let now = words()
                 if now != line { moved.append("\(Int(width)): \(now ?? "none")") }
             }
             await check("the place in \(count) lines is the same right after a new width, at \(line ?? "none") \(moved)") { line != nil && moved.isEmpty && text.isLaidOut && top(text) == line }
