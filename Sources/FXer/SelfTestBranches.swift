@@ -6,7 +6,7 @@ import FXCore
 extension SelfTest {
     static func branches(_ browser: BrowserWindowController, _ work: String) async {
         guard let window = browser.window, let tool = Git.executable else { return }
-        let frame = window.frame, preview = Settings.showsPreview, style = browser.list.style, targets = Settings.branchTargets, first = Settings.reviewsFirst
+        let wasVisible = window.isVisible, frame = window.frame, preview = Settings.showsPreview, style = browser.list.style, targets = Settings.branchTargets, first = Settings.reviewsFirst
         let base = work + "/harbor"
         let stage = BranchStage(browser, window, base, tool)
         stage.make()
@@ -34,7 +34,9 @@ extension SelfTest {
         if Settings.showsPreview != preview { browser.toggleSidePreview(nil) }
         browser.list.setStyle(style)
         window.setFrame(frame, display: true)
-        await check("(branch: as before)", quiet: true) { browser.model.changes == nil && window.frame.width == frame.width }
+        // A panel above a hidden window brings that up, as far as AppKit knows.
+        if !wasVisible { window.orderOut(nil) }
+        await check("(branch: as before)", quiet: true) { browser.model.changes == nil && window.frame.width == frame.width && window.isVisible == wasVisible }
     }
 }
 

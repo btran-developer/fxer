@@ -347,6 +347,7 @@ extension SelfTest {
         await foldedColumns(browser, work + "/folded")
         await quickArrows(browser, work)
         // The same with or without a screen, so only once. In full screen the toolbar is another one: see `SelfTest`.
+        if isHidden { await check("the window is still not shown, so nothing below is left out") { browser.window?.isVisible == false } }
         if browser.window?.isVisible != true {
             await toolbars(browser, work)
             await settings(browser)
