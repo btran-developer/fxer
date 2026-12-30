@@ -24,6 +24,8 @@ enum SelfTest {
         OperationCenter.shared.trash = FolderTrash { _ in bin }
         Launcher.shared.temporary = PathTools.parent(of: root) ?? root
         let browser = BrowserWindowController(path: root, style: .list)
+        // The app doesn't know this window, and tells its own ones.
+        OperationCenter.shared.onFilesChanged = { [weak browser] in browser?.filesDidChange() }
         keepTo(PathTools.parent(of: root) ?? root, browser.window)
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)

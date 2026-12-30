@@ -26,6 +26,7 @@ extension SelfTest {
         await stage.nothing()
         await stage.moves()
         await stage.reads()
+        await stage.changesMeanwhile()
         await stage.narrow()
         await fetching(browser, base, work)
 
@@ -224,6 +225,89 @@ private struct BranchStage {
         await check("branch: after another commit the line that somebody reads is still at the top, though there is more above it now") { above?.hasPrefix("line ") == true && SelfTest.top(text) == above }
         git("reset", "-q", "--hard", "HEAD~2")
         await check("(branch: short again)", quiet: true) { text.string.contains("let c = 3") && !text.string.contains("line 400 ") }
+    }
+
+    /// FXer changes files while another one is being read, which stops the reading. Whatever is on show, that file still comes.
+    func changesMeanwhile() async {
+        let view = browser.sidePreview, text = view.code.text, looking = Looking.shared
+        func tide(_ words: String) -> String { "let a = 1\n" + (1...400).map { "line \($0) of the tide\n" }.joined() + words + "\n" }
+        func hasArrows() -> Bool { window.layoutIfNeeded(); return !view.code.arrows.isHidden && !view.code.arrows.arrows.isEmpty }
+        write("src/tide.ts", tide("last"))
+        commit("a long tide")
+        // Only when this part runs alone.
+        if looking.store == nil { await looking.open(KeptFolders(in: base + "-support")) }
+        browser.keepTrack(nil)
+        await check("(branch: tracked, too)", quiet: true) { model.kept?.root == base && model.kept?.look != nil }
+        write("src/tide.ts", tide("last").replacingOccurrences(of: "let a = 1\n", with: "let a = 11\n"))
+        write("horn.ts", "let horn = 2\n")
+        for scope in [BrowserModel.ChangeScope.sinceCommit, .sinceLooked] {
+            model.showChanges(scope)
+            await check("(branch: two files, \(scope.title))", quiet: true) { model.changes?.scope == scope && names.contains("horn.ts") && names.contains("tide.ts") }
+            select("horn.ts")
+            await check("(branch: one of them, \(scope.title))", quiet: true) { text.string.contains("let horn = 2") && hasArrows() }
+            select("tide.ts")
+            browser.filesDidChange()
+            await check("\(scope.title): a file chosen in the moment in which files change is shown, with its arrows") { view.title.stringValue == "tide.ts" && text.string.contains("let a = 11") && hasArrows() }
+            browser.filesDidChange()
+            await check("\(scope.title): and has them again after one more change") { text.string.contains("let a = 11") && hasArrows() }
+        }
+
+        // Undo puts another file in the place of the first, and for an instant there is none.
+        write("src/tide.ts", "let a = 11\n" + tide("more"))
+        await check("(branch: changed again)", quiet: true) { text.string.contains("more") }
+        // So that all lines are in the difference, before and after.
+        write("src/tide.ts", tide("last").replacingOccurrences(of: " of the tide", with: " of the tide "))
+        await check("(branch: every line)", quiet: true) { text.string.contains("line 400 of the tide \n") }
+        SelfTest.scroll(text, to: 0.8)
+        let above = SelfTest.top(text), aside = base + "-aside.ts", files = FileManager.default
+        try? files.moveItem(atPath: base + "/src/tide.ts", toPath: aside)
+        await check("(branch: away for a moment)", quiet: true) { model.items.contains { $0.name == "tide.ts" && $0.isDeleted } && !text.string.contains("line 400 of the tide \n") }
+        try? files.moveItem(atPath: aside, toPath: base + "/src/tide.ts")
+        await check("(branch: back again)", quiet: true) { text.string.contains("line 400 of the tide \n") }
+        await check("To Review: a file that is away for a moment comes back at the line that somebody reads, \(above ?? "none")") { above?.hasPrefix("line ") == true && SelfTest.top(text) == above }
+
+        // An answer shows the lines it is about, also when it is asked for twice.
+        if let own = ReviewComment(path: "src/tide.ts", lines: [.init(old: nil, new: 301, text: "line 300 of the tide ")], text: "Why?") { Comments.shared.change(base) { $0.add(own) } }
+        browser.copyComments(nil)
+        model.showChanges(.answers)
+        await check("(branch: an answer to come)", quiet: true) { model.changes?.scope == .answers && model.items.contains { $0.change?.answer != nil } }
+        write("horn.ts", "let horn = 3\n")
+        await check("(branch: and another file)", quiet: true) { names.contains("horn.ts") }
+        select("horn.ts")
+        await check("(branch: which is on show)", quiet: true) { text.string.contains("let horn = 3") }
+        if let item = model.items.first(where: { $0.change?.answer != nil }) { list.selectForTest(item.key) }
+        browser.filesDidChange()
+        await check("Check the Answers: a comment chosen in that moment is shown at its lines") {
+            guard text.string.contains("line 300 of the tide"), let line = SelfTest.top(text)?.split(separator: " ").last.flatMap({ Int($0) }) else { return false }
+            return (270...300).contains(line)
+        }
+        Comments.shared.change(base) { comments in for comment in comments.all { comments.change(comment.id, to: "") }; comments.settle(Set(comments.all.map(\.id))) }
+
+        // In a folder nothing is shown anew when its rows are the same.
+        model.showChanges(.sinceCommit)
+        await check("(branch: not committed)", quiet: true) { model.changes?.scope == .sinceCommit && names.contains("tide.ts") }
+        select("tide.ts")
+        await check("(branch: a difference)", quiet: true) { view.title.stringValue == "tide.ts" && hasArrows() }
+        model.endChanges()
+        select("a.txt")
+        browser.filesDidChange()
+        await check("a folder: a file chosen in that moment is shown, too") { view.title.stringValue == "a.txt" && text.string == "a" }
+
+        model.showChanges(.branch)
+        await check("(branch: on show again)", quiet: true) { names.count == 3 }
+        select("horn.ts")
+        await check("(branch: the horn)", quiet: true) { view.title.stringValue == "horn.ts" }
+        write("src/tide.ts", tide("committed just now"))
+        commit("meanwhile")
+        select("tide.ts")
+        browser.filesDidChange()
+        await check("branch: a file chosen while somebody commits ends up as it was committed") { view.title.stringValue == "tide.ts" && text.string.contains("committed just now") && !hasArrows() }
+        looking.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("(branch: tracked no more)", quiet: true) { looking.folders.isEmpty }
+        looking.scriptedAnswer = nil
+        git("reset", "-q", "--hard", "HEAD~2")
+        await check("(branch: short once more)", quiet: true) { names.count == 3 && text.string.contains("let c = 3") && !text.string.contains("line 400 ") }
     }
 
     func narrow() async {

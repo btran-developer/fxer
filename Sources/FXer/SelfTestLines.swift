@@ -124,6 +124,15 @@ extension SelfTest {
         await check("Cmd-Z takes that back, too") { still() && read("a.txt") == new && view.discarded.isHidden }
         await look("a.txt", 2)
 
+        // Discarding and Undo put another file in its place, and whoever looks in between finds none.
+        try? files.moveItem(atPath: base + "/a.txt", toPath: base + "-aside.txt")
+        await check("(lines: a.txt is away)", quiet: true) { model.items.contains { $0.name == "a.txt" && $0.isDeleted } }
+        await check("a file that is gone for a moment stays selected") { list.selectedItems.map(\.name) == ["a.txt"] }
+        try? files.moveItem(atPath: base + "-aside.txt", toPath: base + "/a.txt")
+        await check("(lines: a.txt is back)", quiet: true) { model.items.contains { $0.name == "a.txt" && !$0.isDeleted } }
+        await check("also when it is back") { list.selectedItems.map(\.name) == ["a.txt"] }
+        await look("a.txt", 2)
+
         // An agent works on while somebody looks at what it did.
         write("a.txt", new + "news\n")
         click(arrows().first)

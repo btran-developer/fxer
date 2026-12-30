@@ -45,6 +45,8 @@ final class PreviewView: NSView {
     private var shownKey: String?
     /// The one that is really there. While a file is still being read, that is the one before.
     private var keyOnShow: String?
+    /// The file asked for is in a list of changes, which asks for it again whenever it has looked.
+    private var isListed = false
     private var work: Task<Void, Never>?
     private var showsSource = false
     /// Then all its lines look added, as they would in a difference.
@@ -193,8 +195,11 @@ final class PreviewView: NSView {
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
         // The same file is another matter in a list of changes, and in another branch or MR.
-        let key = item.key + item.path + (item.change == nil ? "" : "/change") + (away.map { "/" + $0.key } ?? ""), isSame = shownKey == key
+        // But not in another group of To Review: a file that is put in the place of another one is a deleted one for an instant.
+        let isKept = item.change.map { [.newSince, .changedSince, .goneSince].contains($0.section) } == true
+        let key = (isKept ? "kept:" : item.key) + item.path + (item.change == nil ? "" : "/change") + (away.map { "/" + $0.key } ?? ""), isSame = shownKey == key
         shownKey = key
+        isListed = item.change != nil
         shownPath = item.path
         if isColumn, item.isFolder {
             title.stringValue = SmallFile.displayable(item.name)
@@ -230,10 +235,12 @@ final class PreviewView: NSView {
             fileComment.isHidden = subject == nil || item.isFolder
             fileComment.toolTip = away == nil ? "Comment on the whole file for your agent" : "Comment on the whole file"
             show(answer, rows, in: reviewed)
+            // Asked for again, it can still be the first time that it is there.
+            let isFirst = !isSame || keyOnShow != key
             display(content, keepsPlace: keyOnShow == key)
             keyOnShow = key
             // With a little of what is around them.
-            if !isSame, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
+            if isFirst, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
         }
     }
 
@@ -443,6 +450,14 @@ final class PreviewView: NSView {
         (discardedPath, bridgesNext) = (wish.path, wish.isAll)
         let count = wish.diff.changedLines(in: wish.rows)
         discarded.show(wish.diff.changes.contains(wish.rows) ? "Change discarded" : count == 1 ? "1 line discarded" : "\(count) lines discarded", isLast: isLast, onUndo: onUndo)
+    }
+
+    /// The difference on show may be from before that, and its arrows about lines that have moved. So they wait for the new one, which every list of changes shows after looking again.
+    func filesDidChange() {
+        guard shownKey != nil else { return }
+        // Also one that is on its way may be from before. In a folder nobody would ask for it again when its rows are the same.
+        if isListed { work?.cancel() }
+        code.holdArrows(true)
     }
 
     /// - Parameter why: nil when it was said elsewhere.

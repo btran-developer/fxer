@@ -297,8 +297,12 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
 
     /// Once the list has its width again: the names as wide as somebody made them, the same rows on show, and the selected one among them.
     func restore(scrolled offset: CGFloat) {
-        if !isNarrow, let name = whole.table.tableColumns.first, let usual, usual.name < name.width { name.width = usual.name }
-        if !isNarrow, whole.table.autosaveName != nil { whole.table.autosaveTableColumns = true }
+        if !isNarrow, let name = whole.table.tableColumns.first, let usual {
+            let width = min(usual.name, name.width)
+            // This reads what macOS noted last, which can be older widths.
+            if whole.table.autosaveName != nil { whole.table.autosaveTableColumns = true }
+            name.width = width
+        }
         whole.scrollTo(offset)
         whole.scrollToSelection()
     }
@@ -386,7 +390,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
             if let wanted, model.quiet.contains(where: { wanted.contains($0.key) }) { active.isQuietExpanded = true }
             // Finds that are still coming in would only flicker, and so would a folder that changes all the time.
             let change = { [self] in
-                active.show(makeRows(active), selecting: wanted ?? active.selectedKeys)
+                let new = makeRows(active)
+                active.show(new, selecting: wanted ?? active.selectedKeys(in: new))
                 seen.restore(anchor, in: rows)
             }
             if model.search == nil, !model.isBusy { glide(change) } else { change() }

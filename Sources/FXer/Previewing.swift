@@ -37,6 +37,12 @@ extension BrowserWindowController {
         }
     }
 
+    /// FXer changed files just now, also by Undo. Every list looks again, and shows its difference anew.
+    func filesDidChange() {
+        for view in [previewPanel.preview, sidePreview, list.columnPreview] { view.filesDidChange() }
+        list.allModels.forEach { $0.refresh() }
+    }
+
     // MARK: The focused layout
 
     @objc func toggleFocus(_ sender: Any?) {
@@ -51,7 +57,7 @@ extension BrowserWindowController {
         guard wanted != sides.isFocused else { return }
         let offset = list.scrolled, key = list.selectedItems.first?.key
         // The code, or a page made of Markdown: whichever is on show.
-        let texts = [sidePreview.code.text, sidePreview.prose].map { ($0, $0.place) }
+        let texts = [(sidePreview.code.text, sidePreview.code.place), (sidePreview.prose, sidePreview.prose.place)]
         sides.focus(wanted) { list.isNarrow = wanted }
         window?.layoutIfNeeded()
         for case (let text, let place?) in texts {

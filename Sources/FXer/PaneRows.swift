@@ -40,6 +40,17 @@ extension Pane: RowsView {
         if let row = found.first { table.scrollRowToVisible(row) }
     }
 
+    /// What is selected, in rows that take the place of these. In a list of changes a file can get into another group, such as from changed to deleted and back while
+    /// discarding or Undo puts another one in its place, and has another key there. A comment is only ever itself.
+    func selectedKeys(in new: [ListRow]) -> Set<String> {
+        let known = Set(new.map(\.key))
+        return Set(table.selectedRowIndexes.filter { $0 < rows.count }.map { index in
+            let row = rows[index]
+            guard !known.contains(row.key), let item = row.item, item.change != nil, item.change?.answer == nil else { return row.key }
+            return new.first { $0.item?.path == item.path && $0.item?.change?.answer == nil }?.key ?? row.key
+        })
+    }
+
     func selectFirst() {
         if let row = rows.firstIndex(where: { $0.item != nil }) { table.selectRowIndexes([row], byExtendingSelection: false) }
     }
