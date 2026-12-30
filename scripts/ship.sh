@@ -1,7 +1,8 @@
 #!/bin/bash
 # One command from finished work to a new version that people get. docs/release.md has the whole story.
 #
-#   scripts/ship.sh             does everything up to a draft on GitHub that nobody else sees, then asks whether to publish
+#   scripts/ship.sh             does everything up to a draft on GitHub that nobody else sees, then asks whether to publish.
+#                               When the number of the version is still the old one, it opens a pull request that raises it, and ends there
 #   scripts/ship.sh --publish   publishes that draft. For when the first run had nobody to ask
 #   scripts/ship.sh --trial     builds the download and its feed with a throwaway key, sends nothing, and changes nothing
 #   scripts/ship.sh --make-key  once, before the first version
@@ -14,7 +15,7 @@ say() { echo "— $1"; }
 source scripts/ship.conf
 
 mode="${1:-}"
-case "$mode" in ""|--publish|--trial|--make-key) ;; *) sed -n '4,7s/^#  *//p' "$0" >&2; exit 2 ;; esac
+case "$mode" in ""|--publish|--trial|--make-key) ;; *) sed -n '4,8s/^#  *//p' "$0" >&2; exit 2 ;; esac
 [[ $# -le 1 ]] || stop "one option at a time"
 
 tools=.build/artifacts/sparkle/Sparkle/bin
@@ -68,6 +69,20 @@ raise() {
     OLD="$1" NEW="$2" perl -0pi -e 's{(<key>CFBundle(?:ShortVersionString|Version)</key>\s*<string>)\Q$ENV{OLD}\E(</string>)}{$1$ENV{NEW}$2}g' "$plist"
   done
   [[ "$(number)" == "$2" ]] || stop "the version could not be raised in ${PLISTS[0]}"
+}
+# propose OLD NEW: a pull request with the new number, because GitHub takes nothing into main that hasn't passed its checks. Made in a folder of its own, so nothing changes here.
+propose() {
+  local branch="chore/release-$2" title="chore(release): $2" place made=yes
+  if git ls-remote --exit-code origin "refs/heads/$branch" > /dev/null; then stop "$branch is on GitHub already. Merge its pull request when the checks have passed, then git pull and run this again"; fi
+  place="$(mktemp -d)"
+  git worktree add -q --detach "$place/new" HEAD
+  (cd "$place/new" && raise "$1" "$2" && git commit -qam "$title" && git push -q origin "HEAD:refs/heads/$branch") || made=no
+  git worktree remove --force "$place/new"
+  rmdir "$place"
+  [[ $made == yes ]] || stop "the new number could not be brought to GitHub"
+  gh pr create --repo "$DOWNLOADS" --base main --head "$branch" --title "$title" --body "Raises the version to $2. Made by \`scripts/ship.sh\`, which goes on once this is merged. It publishes nothing by itself." \
+    || stop "$branch is on GitHub, but its pull request could not be opened. Open it there"
+  say "Merge this when its checks have passed. Then git pull, and run scripts/ship.sh again"
 }
 
 # --- The app, before anybody gets it
@@ -176,7 +191,9 @@ gh auth status > /dev/null 2>&1 || stop "gh isn't signed in to GitHub: gh auth l
 [[ "$(gh api "repos/$DOWNLOADS" --jq .private)" == false ]] || stop "$DOWNLOADS isn't public, so nobody could download or update"
 [[ -z "$(git status --porcelain)" ]] || stop "something isn't committed"
 git fetch -q --tags origin main
-git merge-base --is-ancestor origin/main HEAD || stop "GitHub's main has more than is here: git pull"
+# People get only what has passed GitHub's checks, and those stand before main.
+git merge-base --is-ancestor HEAD origin/main || stop "something here isn't in GitHub's main yet. Merge it first, by a pull request"
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || stop "GitHub's main has more than is here: git pull"
 
 publish() {
   local version head
@@ -187,8 +204,8 @@ publish() {
   (cd "$out/files" && shasum -a 256 -c --quiet "$APP.dmg.sha256") || stop "the download changed since it was made"
   git rev-parse -q --verify "refs/tags/v$version" > /dev/null || git tag "v$version"
   [[ "$(git rev-parse "v$version^{commit}")" == "$head" ]] || stop "the tag v$version is on another commit"
-  # Both or neither. When this is refused, nobody has seen anything yet.
-  git push -q --atomic origin "$head:refs/heads/main" "refs/tags/v$version" || { git tag -d "v$version" > /dev/null; stop "GitHub refused the new version in main"; }
+  # The commit is in main already. When this is refused, nobody has seen anything yet.
+  git push -q origin "refs/tags/v$version" || { git tag -d "v$version" > /dev/null; stop "GitHub refused the tag v$version"; }
   gh release edit "v$version" --repo "$DOWNLOADS" --draft=false --latest > /dev/null
   rm "$OUT/ready"
   say "$APP $version is out: https://github.com/$DOWNLOADS/releases/tag/v$version"
@@ -216,9 +233,8 @@ if released "$version"; then
   if [[ "$(git rev-parse "v$version^{commit}")" == "$(git rev-parse HEAD)" ]]; then stop "$version is this very commit. There is nothing new"; fi
   old="$version" version="$(next "$version")"
   if released "$version"; then stop "$version is out already"; fi
-  raise "$old" "$version"
-  git commit -qam "chore(release): $version"
-  say "The version is now $version. This is only on this Mac until it is published"
+  propose "$old" "$version"
+  exit
 fi
 
 say "Checking $version"

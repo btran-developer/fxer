@@ -35,10 +35,10 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   A feature with its manual page and its checks is one `feat`.
 - **Scope** is optional: one word for the part, such as `list`, `columns`, `icons`, `preview`, `storage`, `git`, `review`, `agents`, `search`, `sidebar`, `toolbar`, `themes`, `files`, `settings`.
 - `!` before the colon marks what takes something away or changes a habit, such as another shortcut: `feat(review)!: open all changes with ⌘G`. The body says what people do instead.
-- `Backlog: 7` at the end names the item, if there is one. `[skip ci]` goes into the body, not the first line.
+- `Backlog: 7` at the end names the item, if there is one. Never write `[skip ci]`: GitHub then waits for checks that never begin, and the pull request can't be merged.
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
 - A pull request that changes what somebody sees shows a picture of before and one of after, taken of the same thing: `scripts/pictures.sh` makes such pairs, `scripts/snapshot.sh` single ones.
-- A release is `chore(release): 0.12.0`. Its pull request stays a draft until nothing more is meant to change: GitHub's checks begin when it stops being one. A `feat` in it raises the middle number, and only `fix` and the like the last one.
+- A release is `chore(release): 0.12.0`. Its pull request stays a draft until nothing more is meant to change. `scripts/ship.sh` opens one by itself when the number is still the old one. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
 ## Names of branches
 
@@ -57,11 +57,12 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 
 - `scripts/build.sh [--debug] [--open]`, `scripts/test.sh`, `scripts/ui-test.sh`, `scripts/bench.sh`
 - `scripts/check.sh` runs every check, and fails when one makes fewer checks than `scripts/checks.txt` says. `--without-screen` leaves out what needs the Mac to itself;
-  names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual` and `hidden` for every pull request that isn't a draft, and again for each push to it, on a Mac of its own with an older Swift. Merge only when that run is green.
+  names of steps run only those. A step that passed counts for exactly that version, whenever it ran, and `--left` runs the rest: so the Mac's owner is needed only for `screen` and `edges-on-screen`. A new kind of check becomes a step there, and `--accept` notes new numbers. GitHub runs `unit`, `manual` and `hidden` for every pull request, drafts too, and again for each push to it, on a Mac of its own with an older Swift. Merge only when that run is green.
+  When GitHub has no Mac free, `restart-checks.yml` starts the run again by itself, four times at most. Never start a run again that failed for another reason.
 - `scripts/release.sh` builds the app to install into `.build-release/staged-VERSION`, only from what passed all of `scripts/check.sh` unchanged. Never build into `build/`: that app is in daily use.
 - `scripts/install.sh VERSION` installs that, only when its owner says so, and refuses while FXer is open. The app that was there stays as the one backup, `.build-release/previous-VERSION.app` in the main folder,
   and older backups and staged builds go to the Trash. Then tag the commit `vVERSION`. Never install by hand.
-- `scripts/ship.sh` is the one command for a version that other people get: it raises the number, runs the checks, builds through `scripts/release.sh`, and saves a draft on GitHub. It publishes only after a yes: `docs/release.md`.
+- `scripts/ship.sh` is the one command for a version that other people get: it raises the number by a pull request, and once that is merged runs the checks, builds through `scripts/release.sh`, and saves a draft on GitHub. Nothing pushes to main. It publishes only after a yes: `docs/release.md`.
   Never run `--publish` without the owner's own yes for that version. What is about FXer alone is in `scripts/ship.conf`, so that Beaky and Puddle can use the same script.
 - With `FXER_UNSEEN=1` a debug or tools build shows none of its windows, so checks and flat pictures don't disturb anybody at the Mac. `check.sh` sets it.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
