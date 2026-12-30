@@ -143,7 +143,7 @@ def github(path):
 
 def find_checks(sha, wait):
     """Waits for the job `checks` of that commit. A job that GitHub had no Mac for is started again by itself, so "cancelled" isn't the end."""
-    repository, until = os.environ["GITHUB_REPOSITORY"], time.time() + wait * 60
+    repository, until, unread = os.environ["GITHUB_REPOSITORY"], time.time() + wait * 60, 0
     while True:
         found = {}
         try:
@@ -156,8 +156,10 @@ def find_checks(sha, wait):
                     found.update(read_log(github(f"repos/{repository}/actions/jobs/{run['id']}/logs")))
                     return found
         except (subprocess.CalledProcessError, ValueError, KeyError) as error:
-            print(f"GitHub gave no answer: {error}", file=sys.stderr)
-            if found.get("state") not in (None, "running", "cancelled") and time.time() >= until: return found
+            print(f"GitHub gave no answer: {error}", file=sys.stderr, flush=True)
+            # How it ended is known. The numbers are only worth a few more tries, and the page says when they are missing.
+            if found.get("state") not in (None, "running", "cancelled"): unread += 1
+            if unread >= 5: return found
         if time.time() >= until: return found or {"state": "missing"}
         time.sleep(30)
 

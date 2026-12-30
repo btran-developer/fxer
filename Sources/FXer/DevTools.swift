@@ -95,6 +95,8 @@ enum DevTools {
 
         Settings.isEphemeral = true
         Motion.isStill = output != nil
+        // macOS hands out its own drawing of an icon, and another one while it doesn't know this copy of the app yet.
+        if output != nil, let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) { NSApp.applicationIconImage = icon }
         // Whole lines, or what macOS says in between cuts an "ok" in two, and it isn't counted.
         setlinebuf(stdout)
         Settings.showsHidden = arguments.contains("--hidden")

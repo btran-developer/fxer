@@ -153,9 +153,11 @@ scenes() { # app, where to
   shoot "$1" "$2" request --folder "$r" --servers "$SERVERS" --fetch 128 --side-preview --select tide.ts --width 1200 --remark "Is calm right here?"
   shoot "$1" "$2" request-focused-dark --folder "$r" --servers "$SERVERS" --fetch 128 --focus --select tide.ts --width 1000 --remark "Is calm right here?" --dark
   shoot "$1" "$2" request-missing --folder "$r" --servers "$SERVERS" --fetch 77
-  local own="$DIR/discarding-$(basename "$2")"
-  mkdir "$own" && cp -Rp "$s" "$own/"
-  shoot "$1" "$2" lines-discarded --folder "$own/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0
+}
+# Changes its folder, so each version gets a copy. The path is on show, so both copies are at the same place, one after the other.
+discard() { # app, where to
+  rm -rf "$DIR/discarding" && mkdir "$DIR/discarding" && cp -Rp "$SAMPLE" "$DIR/discarding/"
+  shoot "$1" "$2" lines-discarded --folder "$DIR/discarding/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0
 }
 
 rm -rf "$OUT/pictures"
@@ -163,4 +165,6 @@ mkdir -p "$OUT/pictures/before" "$OUT/pictures/now" "$OUT/pictures/changed"
 scenes "$BEFORE/$APP_NAME.app" "$OUT/pictures/before" &
 scenes "$OUT/now/$APP_NAME.app" "$OUT/pictures/now" &
 wait
+discard "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
+discard "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
 swift scripts/compare-pictures.swift "$OUT/pictures"
