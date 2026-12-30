@@ -207,7 +207,7 @@ extension SelfTest {
         func fits() -> Bool {
             window.layoutIfNeeded()
             let code = side.code.convert(side.code.bounds, to: side)
-            return side.frame.width == width && window.frame.height == height && abs(card.settled.convert(card.settled.bounds, to: card).minY - 11) < 1 && card.talk.frame.height <= ConversationView.most.open && code.height > 150
+            return side.frame.width == width && window.frame.height == height && abs(card.settled.convert(card.settled.bounds, to: card).minY - 11) < 1 && card.talk.frame.height <= ConversationView.most.open + ConversationView.slack && code.height > 150
         }
         func all(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + all($0) } }
         func boxes() -> [ConversationView.CodeBox] { all(card.talk).compactMap { $0 as? ConversationView.CodeBox } }
@@ -218,6 +218,35 @@ extension SelfTest {
             guard fits(), let box = boxes().first, boxes().count == 1, let document = box.scroll.documentView else { return false }
             return document.frame.width > box.frame.width && labels().contains { $0.stringValue == code } && labels().contains { $0.stringValue.contains("Three things:\n\n\t•\tone\n\t•\ttwo") } && box.frame.height < 100
         }
+        /// Whether the ground is painted there, in points from the upper left.
+        func isPainted(_ picture: NSBitmapImageRep, _ x: CGFloat, _ y: CGFloat) -> Bool {
+            let scale = CGFloat(picture.pixelsWide) / picture.size.width
+            return (picture.colorAt(x: Int(x * scale), y: Int(y * scale))?.alphaComponent ?? 0) > 0.5
+        }
+        for place in ["at the beginning", "in the middle", "at the end"] {
+            await check("a block of code has four round corners, \(place)") {
+                guard let box = boxes().first, let document = box.scroll.documentView, let picture = box.bitmapImageRepForCachingDisplay(in: box.bounds) else { return false }
+                let far = document.frame.width - box.scroll.contentView.bounds.width, width = box.bounds.width, height = box.bounds.height
+                box.scroll.contentView.scroll(to: NSPoint(x: place == "at the beginning" ? 0 : place == "at the end" ? far : far / 2, y: 0))
+                box.scroll.reflectScrolledClipView(box.scroll.contentView)
+                box.cacheDisplay(in: box.bounds, to: picture)
+                let corners = [(0.5, 0.5), (width - 1, 0.5), (0.5, height - 1), (width - 1, height - 1)] as [(CGFloat, CGFloat)]
+                let hasFades = (box.scroll.strength(at: .minX) == 1) == (place != "at the beginning") && (box.scroll.strength(at: .maxX) == 1) == (place != "at the end")
+                return far > 60 && hasFades && corners.allSatisfy { !isPainted(picture, $0.0, $0.1) } && isPainted(picture, 1, height / 2) && isPainted(picture, width - 2, height / 2)
+            }
+        }
+        // Every height around the limit.
+        var wrong: [String] = [], whole = 0, scrolling = 0
+        for count in 6...24 {
+            say(String(repeating: "- a\n", count: count) + "end")
+            await check("(talk: \(count) lines)", quiet: true) { card.talk.spoken.last?.hasSuffix(String(repeating: "- a\n", count: count) + "end") == true }
+            window.layoutIfNeeded()
+            let scroll = card.talk.scroll, page = scroll.documentView?.frame.height ?? 0, hidden = page - scroll.contentView.bounds.height
+            if hidden <= 0.5 { whole += 1 } else { scrolling += 1 }
+            let isRight = hidden <= 0.5 ? scroll.strength(at: .maxY) == 0 : hidden > ConversationView.slack && scroll.strength(at: .maxY) == 1
+            if !isRight || (page <= ConversationView.most.usual + ConversationView.slack) != (hidden <= 0.5) { wrong.append("\(count) lines: \(Int(hidden)) of \(Int(page)) hidden") }
+        }
+        await check("an answer shows whole, or more than two lines of it are hidden, with a full fade \(wrong)") { wrong.isEmpty && whole > 3 && scrolling > 3 }
         say("[a link](https://example.com) ![a picture](https://example.com/a.png) <b onclick=\"x()\">HTML</b> <script>x</script>\n# Title\n| a | b |")
         await check("links, pictures and HTML stay words that do nothing") {
             fits() && boxes().isEmpty && labels().contains { $0.stringValue.contains("[a link](https://example.com) ![a picture](https://example.com/a.png) <b onclick=\"x()\">HTML</b>") && $0.stringValue.contains("# Title\n| a | b |") }
