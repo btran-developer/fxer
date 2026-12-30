@@ -1,14 +1,16 @@
 name: Checks
 
 # For every pull request, and again for each push to it. FXer is public, so GitHub's Macs are free here, five at a time. In a private repository they cost ten times what its Linux machines do.
-# A newer push stops the run of the one before. A draft waits until it is ready.
+# A newer push stops the run of the one before.
 # What this finds that the Mac doesn't: code that an older Swift refuses, and faults of a slow Mac with a small display.
+#
+# GitHub can refuse a merge until the job `checks` has passed, and it counts a job that was skipped as passed. So nothing here may skip itself, not for a draft either: `noRequiredCheckSkipsItself` holds that.
+# When GitHub has no Mac free, restart-checks.yml starts it again.
 #
 # `sky` took 6 of 14 minutes here and never found anything. `edges` and `pace` depend on the machine's speed and display. A release needs all of them on a Mac anyway.
 # To run it again, or for another branch: gh workflow run checks.yml --ref BRANCH
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,6 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
     runs-on: macos-26
     # Usually 9, but a slow Mac was once stopped at 15.
     timeout-minutes: 25

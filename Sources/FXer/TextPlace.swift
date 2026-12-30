@@ -30,9 +30,15 @@ extension NSTextView {
     /// By itself AppKit keeps only the height, which means another line as long as the lines above are a guess, or less when the text is shorter for a moment.
     func keepPlace(_ change: () -> Void) {
         guard let old = place else { return change() }
-        let text = string, before = (text as NSString).substring(to: old.letter).utf16
-        let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
+        let text = string
         change()
+        go(to: old, of: text)
+    }
+
+    /// To the line that was at `old` in `text`, wherever that is now.
+    func go(to old: TextPlace, of text: String) {
+        let before = (text as NSString).substring(to: old.letter).utf16
+        let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
         let new = string as NSString
         var start = 0
         for _ in 0..<SameLine.find(line, of: text, in: string) {
