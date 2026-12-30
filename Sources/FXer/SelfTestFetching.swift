@@ -68,7 +68,7 @@ private struct FetchStage {
         let making = PathTools.parent(of: server)! + "/making"
         git(base, "clone", "-q", server, making)
         FileManager.default.createFile(atPath: making + "/pier.ts", contents: Data("let pier = \(text)\n".utf8))
-        FileManager.default.createFile(atPath: making + "/src/tide.ts", contents: Data("let a = 1\nlet b = \(text)00\n".utf8))
+        FileManager.default.createFile(atPath: making + "/src/tide.ts", contents: Data("let a = 1\nlet b = \(text)00\nlet b = \(text)00\n".utf8))
         git(making, "add", "-A")
         git(making, "commit", "-qm", "a pier")
         git(making, "push", "-qf", "origin", "HEAD:refs/merge-requests/7/head")
@@ -107,9 +107,14 @@ private struct FetchStage {
         if let item = model.items.first(where: { $0.name == "pier.ts" }) { list.selectForTest(item.key) }
         await check("fetching: the preview shows a file that isn't in the folder, and says MR") { browser.sidePreview.heading.facts.first == "MR" && browser.sidePreview.code.text.string.contains("let pier = 1") }
         await check("fetching: which can't be opened from here, and it says why") { browser.obstacle(to: #selector(BrowserWindowController.openSelection))?.contains("MR 7") == true }
+        /// By their own words: in a folder that is tracked, nothing else would hold these back.
+        func saysWhy() -> Bool {
+            [#selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines)].allSatisfy { browser.obstacle(to: $0) == "These are commits, which FXer doesn’t change" }
+                && [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.markAllSeen)].allSatisfy { browser.obstacle(to: $0) == "Only in Review Changes (⌥⌘G)" }
+        }
         await check("fetching: nothing changes a file from here, and no arrow discards") {
             [#selector(BrowserWindowController.trashSelection), #selector(BrowserWindowController.renameSelection), #selector(BrowserWindowController.cut(_:)), #selector(BrowserWindowController.duplicateSelection),
-             #selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines), #selector(BrowserWindowController.markSeen)].allSatisfy { browser.obstacle(to: $0) != nil } && browser.sidePreview.code.arrows.arrows.isEmpty
+             #selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines), #selector(BrowserWindowController.markSeen)].allSatisfy { browser.obstacle(to: $0) != nil } && saysWhy() && browser.sidePreview.code.arrows.arrows.isEmpty
         }
         request("2")
         await check("fetching: Fetch Again stands beside the names, and gets what is new") {
@@ -139,7 +144,8 @@ private struct FetchStage {
         func shared() -> String { files.contents(atPath: told.path).map { String(decoding: $0, as: UTF8.self) } ?? "" }
         if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
         await check("(fetching: a file with lines)", quiet: true) { view.code.text.string.contains("let b = 200") && view.canComment }
-        let row = view.code.text.string.components(separatedBy: "\n").firstIndex { $0.contains("let b = 200") } ?? 0
+        // The line is there twice, and the second one is meant.
+        let row = view.code.text.string.components(separatedBy: "\n").lastIndex { $0.contains("let b = 200") } ?? 0
         view.commentForTest("Why 200?", on: row...row)
         await check("fetching: a comment on it is shown at its line, and isn’t one of the folder’s") {
             view.code.marked == [row] && Comments.shared.of(root).isEmpty && Comments.shared.roots.isEmpty && model.away.map { Comments.shared.of($0.key).all.count } == 1
@@ -157,7 +163,7 @@ private struct FetchStage {
         SelfTest.click(bar.comments)
         await check("fetching: the message says what it is about, and that the files here are to stay") {
             guard let text = FileClipboard.shared.pasteboard.string(forType: .string) else { return false }
-            return text.hasPrefix("My review comments on MR 7 (Mara Lind), into origin/calm:") && text.contains("Please change nothing here") && text.contains("Why 200?") && text.contains("src/tide.ts, line 2")
+            return text.hasPrefix("My review comments on MR 7 (Mara Lind), into origin/calm:") && text.contains("Please change nothing here") && text.contains("Why 200?") && text.contains("src/tide.ts, line 3")
         }
         await check("fetching: afterwards it is still there, and no agent is waited for") { !bar.comments.isHidden && view.code.marked == [row] && model.away.map { Comments.shared.of($0.key).listed.isEmpty } == true && !model.changeScopes.contains(.answers) }
         model.showBranch(nil)
