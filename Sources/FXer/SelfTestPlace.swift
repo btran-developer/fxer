@@ -15,6 +15,18 @@ extension SelfTest {
     }
     static func pick(_ browser: BrowserWindowController, _ name: String) async { await pick(browser, name) { $0.items.first { $0.name == name } } }
 
+    /// The line at the top, by its own words and not by its place.
+    static func top(_ text: NSTextView) -> String? {
+        text.window?.layoutIfNeeded()
+        return text.place.map { (text.string as NSString).substring(with: (text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0))).split(separator: " ").prefix(2).joined(separator: " ") }
+    }
+    /// At once, as by a click in the scroll bar, and before macOS has laid out what is above.
+    static func scroll(_ text: NSTextView, to part: CGFloat) {
+        guard let scroll = text.enclosingScrollView else { return }
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: (part * (text.frame.height - scroll.contentView.bounds.height)).rounded()))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
     static func keepingPlace(_ base: String) async {
         let files = FileManager.default, wrapped = Settings.wrapsCode, view = PreviewView(), text = view.code.text
         try? files.createDirectory(atPath: base, withIntermediateDirectories: true)
@@ -28,17 +40,6 @@ extension SelfTest {
             files.createFile(atPath: base + "/" + name, contents: Data(all.utf8))
         }
         func show(_ name: String) { view.show(FolderReader.item(at: base + "/" + name), in: nil) }
-        /// The one at the top, by its own words and not by its place.
-        func top(_ text: NSTextView) -> String? {
-            window.layoutIfNeeded()
-            return text.place.map { (text.string as NSString).substring(with: (text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0))).split(separator: " ").prefix(2).joined(separator: " ") }
-        }
-        func scroll(_ text: NSTextView, to part: CGFloat) {
-            guard let scroll = text.enclosingScrollView else { return }
-            // At once, as by a click in the scroll bar, and before macOS has laid out what is above.
-            scroll.contentView.scroll(to: NSPoint(x: 0, y: (part * (text.frame.height - scroll.contentView.bounds.height)).rounded()))
-            scroll.reflectScrolledClipView(scroll.contentView)
-        }
         var version = 0
         for wraps in [true, false] {
             Settings.wrapsCode = wraps
@@ -79,6 +80,15 @@ extension SelfTest {
                 return text.string.hasSuffix("version 1") && clip.minY > 0 && abs(clip.maxY - text.frame.maxY) < 1
             }
         }
+        write("before.txt", 2_000, 7)
+        show("before.txt")
+        await check("(place: before.txt)", quiet: true) { text.string.hasSuffix("version 7") }
+        scroll(text, to: 0.5)
+        write("next.txt", 2_000, 8)
+        // Twice, as when news comes while it is still being read.
+        show("next.txt")
+        show("next.txt")
+        await check("another file begins at its top, also when it is asked for twice") { text.string.hasSuffix("version 8") && text.place == nil }
         // Until all is laid out for a new width, what is at the top is a guess. Whoever asks for the place then gets the one that it goes back to.
         Settings.wrapsCode = true
         for count in [2_000, 20_000] {

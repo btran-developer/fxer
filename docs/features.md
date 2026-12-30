@@ -58,6 +58,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | About | Limit |
 | --- | --- |
 | Not Committed | Up to 5,000 files |
+| Branch | Up to 5,000 files. Only commits. Needs the commit where the branch began, which a clone of only the latest commits doesn’t have |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
 | Worktrees | FXer lists them, up to 2,000, and takes you there. It doesn’t make or remove them |
 
@@ -75,6 +76,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Comments | On lines only in text, on a whole file always |
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
 | Comments and branches | They belong to the folder and stay when you switch its branch. Your agent is told on which one you wrote them |
+| Comments on another branch or an MR | Kept by themselves. No agent gets them and there are no answers. They go 30 days after you last copied them, or when you remove them |
+| MR or PR | From https and ssh, by GitHub’s and GitLab’s numbers. One that was merged shows no files. What was fetched goes 30 days after you last opened it |
 | Comments, once more | The last ones can be handed over again until there are new ones |
 | How long comments stay | Until you settle them. One that your agent got goes after 30 days in which nobody said anything, and so do those in a folder that was gone for 30 days |
 | What an answer shows | Bold words, lists and code. Everything else stays plain text |
@@ -174,9 +177,13 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | In the menu on the project’s name: the five used last |
 | All worktrees | From that menu or the Project menu, to search by typing. Shows each one’s branch, place, changes and when it was last used |
-| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers** |
+| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review**, **Answers** and **Branch** |
 | What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
+| Review a Branch or MR… | **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
+| Review an MR or PR | Type its number or paste its link in the list of branches. Your branches and files stay as they are |
+| Fetch the MR Again | **Fetch Again** beside the names, or ⌘R in the list of branches. Gets the latest version of an MR or PR |
+| Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files. Escape leaves it |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
@@ -190,6 +197,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
+| Remove Comments… | **Remove…** above the files of an MR, or of a branch that you aren’t on. Takes away all you wrote about it, and asks first |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment | ⌃⌘M when it is fine |
@@ -251,7 +259,7 @@ The choices for Return, editor and terminal are also on the screen under Help �
 | --- | --- |
 | Updates | Once a week FXer looks for a new version on its download page, and puts it in when you quit. **Keep FXer up to date** in Settings turns that off |
 | Check for Updates | FXer menu. Looks right away. Not in a copy that somebody built from the code |
-| Internet | FXer uses it for nothing else, and sends nothing about you or your files |
+| Internet | Besides updates, only to fetch an MR or PR, and only when you ask for it. FXer sends nothing about you or your files |
 
 ## The weather, in short
 <!-- find: sky, scenery, clouds, rain, storm, sun, moon, comet, door, background, wallpaper, theme, colours, look -->

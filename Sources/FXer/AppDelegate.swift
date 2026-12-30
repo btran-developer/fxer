@@ -46,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             await reopenSession()
             isReady = true
             Task { await Comments.shared.tidyDaily() }
+            Task { await BranchLook.tidyDaily() }
             let asked = [start].compactMap(\.self) + waiting
             waiting = []
             if !asked.isEmpty { show(asked) } else if controllers.isEmpty { openWindow(at: NSHomeDirectory()) }
@@ -152,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillTerminate(_ notification: Notification) {
         saveSession()
+        for controller in controllers { controller.model.branchLook.cancelFetching() }
         SelectionSharing.shared.end()
         Comments.shared.finish()
         CommentSharing.shared.end()

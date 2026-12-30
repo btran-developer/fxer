@@ -22,6 +22,11 @@ extension FolderState {
 
     /// Why a list of changes is empty.
     private init(_ scope: BrowserModel.ChangeScope, _ model: BrowserModel) {
+        if scope == .branch {
+            if let fetching = model.branchLook.fetching, !fetching.isAgain { self = .branch(fetching.message(here: model.status?.branch)); return }
+            self = model.branch.map { .branch($0.message(uncommitted: model.status?.changeCount ?? 0)) } ?? .loading
+            return
+        }
         guard scope.isKept else {
             self = scope != .sinceCommit ? .nothingRecent : model.status?.commit == nil ? .noCommits : .clean
             return
@@ -63,6 +68,10 @@ final class FolderMessage {
             widen: { [weak self] in self?.onWiden?() },
             emptyTrash: { [weak self] in self?.onEmptyTrash?() },
             keep: { NSApp.sendAction(#selector(ReviewActions.keepTrack), to: nil, from: nil) },
+            chooseBranch: { NSApp.sendAction(#selector(ReviewActions.chooseBranch), to: nil, from: nil) },
+            fetchAgain: { NSApp.sendAction(#selector(ReviewActions.fetchReviewAgain), to: nil, from: nil) },
+            stopFetching: { NSApp.sendAction(#selector(ReviewActions.stopFetching), to: nil, from: nil) },
+            chooseTarget: { NSApp.sendAction(#selector(ReviewActions.chooseTarget), to: nil, from: nil) },
             stopKeeping: { NSApp.sendAction(#selector(ReviewActions.stopKeepingTrack), to: nil, from: nil) }
         ))
         hosted.safeAreaRegions = [] // The bars above are already kept clear of.

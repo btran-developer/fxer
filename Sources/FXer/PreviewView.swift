@@ -11,6 +11,7 @@ final class PreviewView: NSView {
         case diff(Diff, spans: [Highlighter.Span], PreviewText.Kind)
         case quickLook(URL)
         case archive(ArchiveListing)
+        case picture(Data)
         case message(String, detail: String, symbol: String)
     }
 
@@ -37,10 +38,15 @@ final class PreviewView: NSView {
     private let message = NSTextField(wrappingLabelWithString: "")
     private let symbol = NSImageView()
     private let messageBox = NSStackView()
+    private let picture = NSImageView()
     private var quickLook: QLPreviewView?
     private let body = NSView()
     private(set) var content: Content?
     private var shownKey: String?
+    /// The one that is really there. While a file is still being read, that is the one before.
+    private var keyOnShow: String?
+    /// The file asked for is in a list of changes, which asks for it again whenever it has looked.
+    private var isListed = false
     private var work: Task<Void, Never>?
     private var showsSource = false
     /// Then all its lines look added, as they would in a difference.
@@ -58,6 +64,8 @@ final class PreviewView: NSView {
     /// In Check the Answers: the comment that this is about, and the rows to look at.
     private var answer: Answer?
     private var answerRows: AnswerRows?
+    /// While it is of a branch.
+    private var shownLines: ShownLines?
     /// The rows to look at, and the one that the comment is about. They differ when only something beside it changed.
     private typealias AnswerRows = (rows: ClosedRange<Int>, own: Int)
     /// Beside the columns, where the next column already shows what is in a folder.
@@ -120,7 +128,11 @@ final class PreviewView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [code, archive, messageBox] { fill(view) }
+        // Smaller when it has to be, and never larger than it is.
+        picture.imageScaling = .scaleProportionallyDown
+        for way in [NSLayoutConstraint.Orientation.horizontal, .vertical] { picture.setContentCompressionResistancePriority(.init(1), for: way); picture.setContentHuggingPriority(.init(1), for: way) }
+        picture.setAccessibilityLabel("Picture")
+        for view in [code, archive, messageBox, picture] { fill(view) }
         // The code has its line numbers at the divider.
         fill(proseScroll, from: CodeTextView.clearance)
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
@@ -166,11 +178,12 @@ final class PreviewView: NSView {
     /// - Parameters:
     ///   - root: the project's, for diffs.
     ///   - reviewed: the folder whose files can be commented on.
-    func show(_ item: FileItem?, in root: String?, count: Int = 1, reviewed: String? = nil) {
+    ///   - away: what the comments are about instead, when that isn't in the folder.
+    func show(_ item: FileItem?, in root: String?, count: Int = 1, reviewed: String? = nil, away: AwaySubject? = nil) {
         work?.cancel()
         // Until the new file is on show, nobody may comment on the one before under its name.
         var subject: (root: String, path: String)?
-        if let item, let reviewed, let path = PathFormats.relative(item.path, to: reviewed) { subject = (reviewed, path) }
+        if let item, let reviewed, let path = away == nil ? PathFormats.relative(item.path, to: reviewed) : item.change?.path { subject = (away?.key ?? reviewed, path) }
         if subject?.root != self.subject?.root || subject?.path != self.subject?.path { self.subject = nil }
         leaveDiscarded(for: item?.path)
         guard let item, count == 1 else {
@@ -181,9 +194,12 @@ final class PreviewView: NSView {
             show(nil, nil, in: nil)
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
-        // The same file is another matter in a list of changes.
-        let key = item.key + item.path + (item.change == nil ? "" : "/change"), isSame = shownKey == key
+        // The same file is another matter in a list of changes, and in another branch or MR.
+        // But not in another group of To Review: a file that is put in the place of another one is a deleted one for an instant.
+        let isKept = item.change.map { [.newSince, .changedSince, .goneSince].contains($0.section) } == true
+        let key = (isKept ? "kept:" : item.key) + item.path + (item.change == nil ? "" : "/change") + (away.map { "/" + $0.key } ?? ""), isSame = shownKey == key
         shownKey = key
+        isListed = item.change != nil
         shownPath = item.path
         if isColumn, item.isFolder {
             title.stringValue = SmallFile.displayable(item.name)
@@ -201,23 +217,30 @@ final class PreviewView: NSView {
             mode.selectedSegment = showsSource ? 1 : 0
         }
         work = Task {
-            let (content, rows) = await withCheckedContinuation { continuation in
+            let (content, rows, shown) = await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let content = Self.load(item, root: root)
-                    continuation.resume(returning: (content, Self.rows(of: item, in: content, reviewed)))
+                    // A comment has the numbers of the file in the folder, which can be another version.
+                    let shown = item.change?.branch.flatMap { ShownLines($0, folder: away == nil ? item.path : nil) }
+                    continuation.resume(returning: (content, Self.rows(of: item, in: content, reviewed), shown))
                 }
             }
             guard !Task.isCancelled else { return }
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
             self.subject = subject
+            shownLines = shown
             isNew = item.change?.isWhollyNew == true
             source = item.change.flatMap { change in (change.kept == nil ? root : reviewed).map { (change, item.path, $0) } }
             fileComment.isHidden = subject == nil || item.isFolder
+            fileComment.toolTip = away == nil ? "Comment on the whole file for your agent" : "Comment on the whole file"
             show(answer, rows, in: reviewed)
-            display(content, keepsPlace: isSame)
+            // Asked for again, it can still be the first time that it is there.
+            let isFirst = !isSame || keyOnShow != key
+            display(content, keepsPlace: keyOnShow == key)
+            keyOnShow = key
             // With a little of what is around them.
-            if !isSame, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
+            if isFirst, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
         }
     }
 
@@ -253,6 +276,7 @@ final class PreviewView: NSView {
 
     private func display(_ new: Content, keepsPlace: Bool) {
         content = new
+        if case .message = new { keyOnShow = nil }
         lines = []
         var whyNot: String?
         var shown: NSView = messageBox, isMarkdown = false
@@ -296,7 +320,7 @@ final class PreviewView: NSView {
                 )
             }
             self.lines = diff.lines.map { .init(old: $0.old, new: $0.new, text: $0.text) }
-            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
+            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, isGone: !diff.lines.contains { $0.new != nil }, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
@@ -315,6 +339,11 @@ final class PreviewView: NSView {
             }
             quickLook?.previewItem = url as NSURL
             shown = quickLook ?? messageBox
+        case .picture(let data):
+            let image = NSImage(data: data)
+            picture.image = image
+            facts = [PreviewText.Kind.branch, Int64(data.count).formatted(.byteCount(style: .file))]
+            shown = picture
         case .message(let text, let more, let name):
             let styled = NSMutableAttributedString(string: text, attributes: [.font: Theme.font(13, .medium), .foregroundColor: Theme.secondary])
             if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: Theme.font(12), .foregroundColor: Theme.secondary])) }
@@ -325,7 +354,8 @@ final class PreviewView: NSView {
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         }
         if case .quickLook = new {} else { quickLook?.previewItem = nil }
-        for view in [code, proseScroll, archive, messageBox, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
+        if case .picture = new {} else { picture.image = nil }
+        for view in [code, proseScroll, archive, messageBox, picture, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
         mode.isHidden = !isMarkdown
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
@@ -355,7 +385,7 @@ final class PreviewView: NSView {
     /// The row on show that a comment belongs to. The lines of the one in question may say something else by now.
     private func place(of comment: ReviewComment) -> Int? {
         if comment.id == answer?.comment.id, let own = answerRows?.own, own < lines.count { return own }
-        return comment.place(in: lines)
+        return shownLines.map { $0.place(of: comment, in: lines) } ?? comment.place(in: lines)
     }
 
     @objc func commentOnFile() {
@@ -383,7 +413,7 @@ final class PreviewView: NSView {
         if let there, there.number != nil {
             return answerCard.shows(there.id) ? answerCard.write() : CommentEditor.reply(to: there, in: subject.root, at: place, of: code.numbers, discard: discarding(chosen))
         }
-        CommentEditor.show(there, about: words, at: place, of: code.numbers, discard: discarding(chosen)) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
+        CommentEditor.show(there, about: words, isAway: AwaySubject(subject.root) != nil, at: place, of: code.numbers, discard: discarding(chosen)) { [shownLines] in Self.save($0, isQuestion: $1, about, shownLines, subject, instead: there?.id) }
     }
 
     // MARK: Discarding lines
@@ -424,9 +454,9 @@ final class PreviewView: NSView {
 
     /// The difference on show may be from before that, and its arrows about lines that have moved. So they wait for the new one, which every list of changes shows after looking again.
     func filesDidChange() {
-        guard case .diff? = content, shownKey != nil else { return }
-        // Also one that is on its way may be from before.
-        work?.cancel()
+        guard shownKey != nil else { return }
+        // Also one that is on its way may be from before. In a folder nobody would ask for it again when its rows are the same.
+        if isListed { work?.cancel() }
         code.holdArrows(true)
     }
 
@@ -444,15 +474,21 @@ final class PreviewView: NSView {
         if bridgesNext { (discardedPath, bridgesNext) = (path, false) } else { discardedPath = nil; discarded.hide() }
     }
 
-    private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
+    private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ shown: ShownLines?, _ subject: (root: String, path: String), instead: UUID?) {
+        let (about, blob) = shown?.noted(about) ?? (about, nil)
         Comments.shared.change(subject.root) { comments in
-            if let instead { comments.change(instead, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: subject.path, lines: about, text: text, isQuestion: isQuestion) { comments.add(new) }
+            if let instead { comments.change(instead, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: subject.path, lines: about, text: text, isQuestion: isQuestion, blob: blob) { comments.add(new) }
         }
     }
 
     #if DEBUG || FXER_TOOLS
     /// As if typed into the bubble, which a hidden window can't show.
-    func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), subject, instead: nil) } }
+    func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), shownLines, subject, instead: nil) } }
+    /// Each on a line of its own, among those that are new.
+    func commentForTest(onNew texts: [String]) {
+        let rows = lines.indices.filter { lines[$0].new != nil && lines[$0].old == nil }
+        for (index, text) in texts.enumerated() where !rows.isEmpty { let row = rows[index * rows.count / texts.count]; commentForTest(text, on: row...row) }
+    }
     /// The button in that bubble: what it says. Presses it, too.
     func discardForTest(_ chosen: ClosedRange<Int>, presses: Bool = true) -> String? {
         let button = discarding(chosen)
@@ -482,7 +518,7 @@ final class PreviewView: NSView {
 
     private nonisolated static func load(_ item: FileItem, root: String?) -> Content {
         let path = item.path
-        let isGit = item.change?.section == .staged || item.change?.section == .notStaged
+        let isOfBranch = item.change?.section.isOfBranch == true, isGit = isOfBranch || item.change?.section == .staged || item.change?.section == .notStaged
         // A comment whose lines are the same is shown in the file itself.
         let isSinceLooked = switch item.change?.section {
         case .changedSince, .goneSince: true
@@ -492,7 +528,7 @@ final class PreviewView: NSView {
         }
         if isSinceLooked, item.change?.kept?.copy == nil { return .message("No difference to show", detail: "FXer has no earlier copy of this file.", symbol: Theme.Icon.unknown) }
         if let change = item.change, isSinceLooked || (isGit && root != nil) {
-            guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
+            guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted || item.isMissingNow ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
             if !diff.lines.isEmpty {
                 let language = Language.of(fileName: item.name)
                 let spans = diff.lines.count > Diff.colouredLines ? [] : Highlighter.spans(in: diff, language: language)
@@ -502,6 +538,8 @@ final class PreviewView: NSView {
             if item.isDeleted { return .message("Deleted", detail: "It was not a text file.", symbol: Theme.Icon.trash) }
             if !diff.isBinary { return .message("Same content", detail: "Only its permissions or its kind changed, or it is new and empty.", symbol: Theme.Icon.sameContent) }
         }
+        // The file on the disk can be another version than this one.
+        if isOfBranch, let file = item.change?.branch { return load(file, named: item.name) }
         if item.isDeleted { return .message("Deleted", detail: "", symbol: Theme.Icon.trash) }
         if item.isBrokenLink { return .message("The link leads nowhere", detail: SmallFile.displayable(item.linkTarget ?? ""), symbol: Theme.Icon.link) }
         var info = stat()
@@ -520,6 +558,13 @@ final class PreviewView: NSView {
         case .failure(.unreadable): return .message("It can’t be read", detail: "You may not have permission.", symbol: Theme.Icon.locked)
         case .failure: return .quickLook(url)
         }
+    }
+
+    /// What git has no lines for, as the branch has it.
+    private nonisolated static func load(_ file: BranchFile, named name: String) -> Content {
+        guard let data = file.contents() else { return .message("Not a file with lines", detail: "It is a part of another repository, or too large to show here.", symbol: Theme.Icon.special) }
+        if let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image), NSImage(data: data) != nil { return .picture(data) }
+        return .message("Not a text file", detail: Int64(data.count).formatted(.byteCount(style: .file)), symbol: Theme.Icon.document)
     }
 
     /// Everything that may be text is tried as text. Pictures and the like never are, though some (SVG) could be.
@@ -593,7 +638,16 @@ nonisolated extension PreviewText {
     /// Which comparison a diff shows.
     struct Kind: Sendable {
         let title: String
-        init(_ section: ChangeSection) { title = section.title }
+        /// Short, because the numbers beside it matter more.
+        static let branch = "Branch"
+        init(_ section: ChangeSection) {
+            title = switch section {
+            case .onBranch: Self.branch
+            case .inMergeRequest: "MR"
+            case .inPullRequest: "PR"
+            default: section.title
+            }
+        }
     }
 }
 

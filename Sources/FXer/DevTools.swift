@@ -23,6 +23,9 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --in-use     with the colours of a window in use, unseen
 ///     FXer --snapshot out.png --folder /some/folder --real     as the window server shows it, glass included, without screen recording
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
+///     FXer --snapshot out.png --folder /some/project --changes --branch [--remark "a comment|another"]     what a branch changes, with comments on its new lines
+///         --branches "words" [--return [--online]]: the list of branches with that typed. Return with a link fetches it, from the real server only with --online
+///         --servers DIR [--fetch 128]: from a folder that stands for servers, as scripts/sample-branches.sh makes it
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --storage out.png --state disk | tools | … [--dark] [--width 380]     the storage view alone, with a made-up count: see StorageCheck.swift
@@ -214,7 +217,7 @@ enum DevTools {
         if arguments.contains("--as-storage") { await SelfTest.showStorage(browser, home: folder, kind: value("--as-storage"), choosing: value("--choose")) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
-            browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
+            browser.model.showChanges(arguments.contains("--branch") ? .branch : arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
             if let number = value("--comment").flatMap({ Int($0) }), let item = browser.model.items.first(where: { $0.change?.answer?.comment.number == number }) { browser.list.selectForTest(item.key) }
@@ -299,6 +302,38 @@ enum DevTools {
             browser.showWorktrees(nil)
             try? await Task.sleep(for: .seconds(2))
         }
+        // A merge request from a folder that stands for a server.
+        if let servers = value("--servers") {
+            PretendServers.use(servers)
+            BranchLook.store = ReviewStore(in: NSTemporaryDirectory() + "fxer-fetched-" + UUID().uuidString)
+        }
+        if let number = value("--fetch").flatMap({ Int($0) }) {
+            browser.model.fetch(ForgeWish(number: number, kind: .merge, remote: value("--from-remote") ?? "origin"))
+            try? await Task.sleep(for: .seconds(arguments.contains("--while-fetching") ? 0.05 : 3))
+            if let select, let item = browser.model.items.first(where: { $0.name == select }) { browser.list.selectForTest(item.key) }
+            if arguments.contains("--focus") { browser.toggleFocus(nil) }
+            try? await Task.sleep(for: .seconds(arguments.contains("--while-fetching") ? 0 : 1))
+        }
+        // Comments on lines that a branch adds there, with a bar between them.
+        if let words = value("--remark") { browser.sidePreview.commentForTest(onNew: words.split(separator: "|").map(String.init)); try? await Task.sleep(for: .seconds(0.5)) }
+        // The list of branches, with words typed into it.
+        if let text = value("--branches") {
+            browser.chooseBranch(nil)
+            try? await Task.sleep(for: .seconds(1))
+            browser.branchList.field.stringValue = text
+            browser.branchList.search()
+            browser.branchList.field.currentEditor()?.moveToEndOfDocument(nil)
+            try? await Task.sleep(for: .milliseconds(500))
+            // Return, as a person presses it. With `--online` the real server is asked, so only somebody who wants that says it.
+            if arguments.contains("--return") {
+                if arguments.contains("--online") { BranchLook.store = ReviewStore(in: NSTemporaryDirectory() + "fxer-fetched-" + UUID().uuidString) }
+                _ = browser.branchList.control(browser.branchList.field, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
+                for _ in 0..<600 where browser.model.branchLook.fetching?.isRunning == true { try? await Task.sleep(for: .milliseconds(100)) }
+                try? await Task.sleep(for: .seconds(1))
+                if let select, let item = browser.model.items.first(where: { $0.name == select }) { browser.list.selectForTest(item.key) }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         if arguments.contains("--project-menu") {
             // Only the window server draws menus, so this is the same words in the same order, not the same look.
             let menu = browser.projectMenu()
@@ -351,7 +386,7 @@ enum DevTools {
             } else {
                 drawGlass(in: frame)
             }
-            for view in [browser.palette.isVisible ? browser.palette.contentView : nil, browser.worktreeList.isVisible ? browser.worktreeList.contentView : nil] {
+            for view in [browser.palette.isVisible ? browser.palette.contentView : nil, browser.worktreeList.isVisible ? browser.worktreeList.contentView : nil, browser.branchList.isVisible ? browser.branchList.contentView : nil] {
                 guard let view, let panel = view.window, let window = browser.window else { continue }
                 draw(view).draw(in: NSRect(x: panel.frame.minX - window.frame.minX, y: panel.frame.minY - window.frame.minY,
                                            width: view.bounds.width, height: view.bounds.height),

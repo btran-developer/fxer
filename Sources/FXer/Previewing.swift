@@ -33,7 +33,7 @@ extension BrowserWindowController {
     func updatePreviews() {
         let selected = list.selectedItems
         for (view, isShown) in [(previewPanel.preview, previewPanel.isVisible), (sidePreview, !sidePreviewItem.isCollapsed)] where isShown {
-            view.show(selected.first, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot)
+            view.show(selected.first, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot, away: model.away)
         }
     }
 

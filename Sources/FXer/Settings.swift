@@ -131,6 +131,11 @@ enum Settings {
         didSet { if !isEphemeral { UserDefaults.standard.set(reviewsFirst, forKey: "reviewsFirst") } }
     }
 
+    /// What a branch goes into, where somebody chose that.
+    static var branchTargets: ChosenTargets = UserDefaults.standard.data(forKey: "branchTargets").flatMap { try? JSONDecoder().decode(ChosenTargets.self, from: $0) } ?? ChosenTargets() {
+        didSet { if !isEphemeral { UserDefaults.standard.set(try? JSONEncoder().encode(branchTargets), forKey: "branchTargets") } }
+    }
+
     static var ownAgents: [Agent] = UserDefaults.standard.data(forKey: "ownAgents").flatMap { try? JSONDecoder().decode([Agent].self, from: $0) }?
         // Written by hand, one could switch its questions off.
         .filter { Agent.problem(name: $0.name, command: $0.command, arguments: $0.arguments) == nil } ?? [] {

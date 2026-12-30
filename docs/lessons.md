@@ -111,6 +111,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   and try a new look of a row on one that scrolled back in, by the colour in its middle. A check that only wants the whole bar to have one colour passes when all of it is covered. (after 0.13.0, `SkyCheck.bars`)
 - macOS offers “Icon and Text” on a right-click on any toolbar, and nobody here had designed that. → **Do:** `showsIconsOnly()` for each new toolbar. (`ToolbarCheck.iconsOnly`)
 - Closing a tab brings its neighbour up: a window that was never shown then says it is visible, and 29 checks that run only in a hidden one were left out. → **Do:** put checks with tabs last. (`SelfTestNewer`)
+- So does a panel above it (`addChildWindow`): the checks of the list of branches left the window up, and more than 150 later ones were left out. `check.sh` said “ok” with 666 of 759, because `--accept` takes a lower number, too. → **Do:** read what `--accept` changed; a number may only fall when checks went on purpose. (`SelfTestBranches`)
 - Two columns called each other until the stack was full: showing a folded one hid its strip, AppKit gave the keyboard to the neighbour, and that opened its own folder. The app went without a word or a crash report. Only our test got there, on a narrow display.
   → **Do:** while views are being hidden and shown, take a change of the keyboard for nobody's wish (`ColumnsView.isArranging`), and try columns folded, too (`SelfTestFolded`).
 - An app that vanishes without a word may have used up its stack. → **Do:** run it hidden in `lldb --batch -o run -k bt`, with `target.process.thread.max-backtrace-depth` raised, and look for the frames that repeat.
@@ -160,9 +161,22 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The code jumped to another line when its file was written again or a change was discarded, and far down in 20,000 lines the numbers stood beside other lines. `allowsNonContiguousLayout` guesses how high the lines are that nobody has seen, never corrects that by itself,
   and AppKit keeps the height and not the line. Seen as a check that failed on GitHub's slow Mac every few runs. Switched off, or asked for a part of the text, macOS needed 26 seconds for 50,000 lines. → **Do:** lay out all of it at once (`ensureLayout(for:)`) as soon as
   somebody scrolls, and keep the line, not the height. (after 0.13.0, `CodeView.layOut`, `NSTextView.keepPlace`)
+- And keeping the line meant its number: thirty lines more above it, and somebody read another one. The checks had only ever written the same number of lines again. → **Do:** find the line by its words and those around it, and let a check add lines above.
+  (after 0.13.0, `SameLine`)
+- Fetch Again emptied the list for a moment before it filled it again, so the preview went to the first file, and to its top. A check of the first file alone never shows that. → **Do:** when there is news for what is on show, put the new rows in place of the old ones; and in a check,
+  select something other than the first row. (after 0.13.0, `BrowserModel.fetch`)
+- The preview noted a file as shown when it began to read it. Asked again before it was there, it kept the place of the file before. → **Do:** note what is on show when it is. (after 0.13.0, `PreviewView.keyOnShow`)
 - For 150 ms after another width the code stood hundreds of lines away, and ⌘E or a check that asked for the place then got that guess. → **Do:** ask `CodeView.place`, which knows the line that is meant, never the text itself. (after 0.13.0)
 - Right after Undo the difference from before was still on show. The change below had moved up into the place of the one that was brought back, so a click on its arrow was about lines that had moved, and nothing was discarded.
   → **Do:** what acts on lines on show waits after a change of files until they are read again. (`PreviewView.filesDidChange`)
+- That wait stopped the reading of a file chosen in the same moment. In a folder nobody asked for it again, because its rows were the same, and the preview kept showing the file before. → **Do:** whoever cancels makes sure that somebody begins anew. (`PreviewView.isListed`)
+- The same instant without a file made it a deleted one in To Review, and back again it began at its top. And a comment whose reading was stopped once was shown at the top of its file, not at its lines. → **Do:** what is known about a file on show counts from when it is there, and not from when it was asked for.
+  (`PreviewView.show`)
+- The first check for that passed here and failed at GitHub, and GitHub was right. In a difference each line can be there twice, removed and added, and only the added one goes away with the file. The check scrolled to a part of a height that macOS had only guessed,
+  so here it read the removed line, by luck. → **Do:** a check of a place says which row it is about, and lays the text out first. And what was shown for a moment in between is no measure of what somebody read. (`CodeView.beforeGone`)
+- The repair of that failed now and then, for two more reasons. The list can still say “changed” while the file it reads is already gone. → **Do:** go by what was read, and not by the row. (`PreviewView.display`)
+- And `NSTextView.string` isn't always a copy. In a long text it is macOS's own buffer (`NSBigMutableString`), and read after new text came, it was a mixture of both, with as many letters as before. So a line was looked for among lines that never were.
+  → **Do:** copy it before the text changes, and don't believe a right count of letters. (`NSTextView.ownText`)
 - Discarding and Undo put another file in place of the first, and for an instant there is none. Read just then, the file was in the group of deleted ones, where its row has another key, and nothing was selected afterwards. → **Do:** a row that changed its group is still the same file. (`Pane.selectedKeys(in:)`)
 - Stop Tracking waited for the look at the folder that was under way, and with it for the rest after it, which is twice as long as the look. On a slow Mac nothing happened for more than ten seconds. → **Do:** before waiting for a task, cancel it, so that its pauses end. (`Looking.remove`)
 - macOS notes the widths of columns a moment after they change, and reads that note when `autosaveTableColumns` is switched on. Leaving the focused layout could so bring back older widths. → **Do:** switch it on first, then set the widths. (`FileListViewController.restore`)
@@ -172,6 +186,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Three things looked right in the code of the focused layout and wrong in its first pictures. Without a header the table's own cover still lay over the first group. Bars that were only hidden went on holding the narrow list wide.
   And a footer with two wishes for its height took half of the window, in one width only. → **Do:** take a bar out of the hierarchy instead of hiding it, give each height one winner, and look at every new layout in two widths before writing its checks.
   (after 0.13.0, `QuietScrollView.cover`, `FolderBars.isNarrow`, `PathBar.isNarrow`)
+- A third part on the switch above a list of changes didn't fit in the focused layout, and “To Review” turned into an eye there, also for whoever never looks at a branch. Every check passed. Only the pictures of the old scenes showed it.
+  → **Do:** when a bar gets one more part, the new one gives way first. And look at every old picture that changed, not only at the new ones. (`ChangesBar.placeNarrow`)
 - “The same line at the top” failed although the code was right: long text is laid out only where somebody looks, so the height above is a guess, and the same 3,000 points were another line a moment later.
   → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
   Going to a letter had the same fault: the code landed some rows off, and only "exactly the same place" in a second file showed it, because the first check allowed for the whole wrapped line.
@@ -242,6 +258,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A file left by FXer can be from before a restart. → **Do:** store and compare the boot session. (2380927)
 - Flags of coding agents and their names change often. → **Do:** read the agent's current documentation; never go by memory.
 - `git check-ignore` refuses `--literal-pathspecs`, which `Git.run` always gives, with status 128. → **Do:** put `--no-literal-pathspecs` before the command. (`GitStatus.asking`)
+- A program started with `posix_spawn` from one of macOS's background threads takes over which signals that thread holds back. git then told its helper to stop, the helper never heard it, and a failed fetch hung for ever. → **Do:** give it an empty signal mask and the usual signal handling (`POSIX_SPAWN_SETSIGMASK`, `POSIX_SPAWN_SETSIGDEF`). (`OnlineGit`)
+- git fetches without a complaint when objects are missing in the repository that it borrows from by `alternates`, and only a later diff fails. → **Do:** ask with `rev-list --objects` after the fetch, and begin anew without borrowing. (`ReviewStore`)
+- With `core.alternateRefsCommand` switched off for safety, git tells the server nothing about what it could borrow, and downloads everything again. → **Do:** name the project's commits by refs of FXer's own (`refs/known`) before fetching. (`ReviewStore`)
 
 ## Building and testing
 

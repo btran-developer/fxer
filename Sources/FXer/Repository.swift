@@ -4,6 +4,8 @@ import Foundation
 /// One repository's git status, shared by all tabs that show some of it, and kept up to date while any does.
 final class Repository {
     static let didChange = Notification.Name("Repository.didChange")
+    /// Some branch, or what is checked out. That can be in another worktree, or from a fetch.
+    static let branchesDidChange = Notification.Name("Repository.branchesDidChange")
     private static var known: [String: Repository] = [:]
 
     static func at(_ project: ProjectInfo) -> Repository? {
@@ -61,6 +63,9 @@ final class Repository {
         // On its own, as it takes no run of git, and as the first worktree makes this folder.
         if project.checkout != .submodule, let shared = project.gitFolders.last {
             watchers.append(FolderWatcher(path: shared, isRelevant: Worktree.isNoted) { [weak self] _ in Task { @MainActor in self?.findWorktrees() } })
+        }
+        if let shared = project.gitFolders.last {
+            watchers.append(FolderWatcher(path: shared, isRelevant: Branches.isNoted) { [weak self] _ in Task { @MainActor in if let self { NotificationCenter.default.post(name: Self.branchesDidChange, object: self) } } })
         }
         refresh(because: "came on show")
     }

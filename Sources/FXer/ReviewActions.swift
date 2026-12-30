@@ -10,4 +10,9 @@ import Foundation
     func copyComments(_ sender: Any?)
     func settleComments(_ sender: Any?)
     func settleAllAnswered(_ sender: Any?)
+    func chooseBranch(_ sender: Any?)
+    func chooseTarget(_ sender: Any?)
+    func fetchReviewAgain(_ sender: Any?)
+    func stopFetching(_ sender: Any?)
+    func removeComments(_ sender: Any?)
 }

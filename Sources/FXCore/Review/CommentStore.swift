@@ -69,7 +69,7 @@ public struct CommentStore: Sendable {
             if path != beside, case .note = read(beside) { unlink(beside) }
             return true
         }
-        guard let data = try? JSONEncoder().encode(Note(root: root, comments: comments, missing: old?.missing, disk: FolderPresence.disk(of: root) ?? old?.disk)), Disk.writeOwn(data, to: path) else { return false }
+        guard let data = try? JSONEncoder().encode(Note(root: root, comments: comments, missing: old?.missing, disk: FolderPresence.disk(of: AwaySubject.folder(of: root)) ?? old?.disk)), Disk.writeOwn(data, to: path) else { return false }
         if path != beside, case .note = read(beside) { unlink(beside) }
         return true
     }
@@ -100,14 +100,14 @@ public struct CommentStore: Sendable {
 
     /// Notes which folders are gone, and since when.
     /// - Returns: those that have been for too long. Their comments are still there.
-    public func overdue(now: Date = .now) -> [String] { overdue(now: now) { FolderPresence.of($0.root, disk: $0.disk) } }
+    public func overdue(now: Date = .now) -> [String] { overdue(now: now) { FolderPresence.of(AwaySubject.folder(of: $0.root), disk: $0.disk) } }
 
     func overdue(now: Date, presence: (Note) -> FolderPresence) -> [String] {
         var overdue: Set<String> = []
         for (path, old) in notes() {
             var note = old
             switch presence(old) {
-            case .here: (note.missing, note.disk) = (nil, FolderPresence.disk(of: old.root) ?? old.disk)
+            case .here: (note.missing, note.disk) = (nil, FolderPresence.disk(of: AwaySubject.folder(of: old.root)) ?? old.disk)
             case .gone: note.missing = old.missing ?? now
             case .unknown: continue
             }

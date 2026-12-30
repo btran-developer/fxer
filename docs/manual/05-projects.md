@@ -81,8 +81,9 @@ A switch at the top chooses what you see, and the line below it says what that i
 | **Not Committed** | Everything since your last commit: your own work and your agent’s |
 | **To Review** | What changed since you last chose Keep, whoever did it. [More on this](#review-what-an-agent-changed) |
 | **Answers** | What became of the comments your agent got. It is there once you have [commented](#comment-on-lines-for-your-agent) |
+| **Branch** | What a whole branch would change. [More on this](#review-a-branch) |
 
-So __a commit empties the first list__, and __only **Keep Change** empties the second__. ⌘G opens the one of these two that you used last, or the other when that one is empty.
+So __a commit empties the first list__, and __only **Keep Change** empties the second__. ⌘G opens the one of these two that you used last, or the other when that one is empty. It never begins with **Branch**.
 
 __To see the lines that differ:__
 
@@ -93,6 +94,61 @@ __To see the lines that differ:__
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked.
 
 __Without git__, the switch says **Recent** instead, and lists recent files. Choose **Last Hour** or **Last Day** below it. **Done** takes you back to the folder here, too.
+
+## Review a branch
+<!-- find: branch, branches, target, base, merge, merge base, pull request, before a pull request, compare branches, remote, origin, commits, git log, diff main -->
+
+See __everything a branch would change__ in the one it goes into, before you ask anybody to merge it.
+
+1. Press ⌘G to see what changed, and click **Branch** in the switch.
+2. You see the branch you are on, and __each file its commits change__. The letter says what happened to it, and **Lines** how much.
+3. Select a file and turn on the preview with ⇧⌘P. ⌘E for [Focused Layout](#give-the-code-more-room) gives it more room.
+
+__The line above the list__ has two names, such as `fix/tide` into `origin/main`. Click one to choose another:
+
+| Name | What it is |
+| --- | --- |
+| The first | The branch to look at. **Project ▸ Review a Branch or MR…** opens the same list |
+| The second | The target, where it would go. FXer begins with the main branch of the remote. **Project ▸ Choose Target Branch…** does the same |
+
+- __Type a part of the name__, or of who wrote the last commit. Return takes the chosen row.
+- FXer __remembers the target__ you choose for a branch.
+- Branches of a remote are __as you last fetched them__. The bottom of the list says when that was.
+- You __stay on your own branch__, whichever one you look at.
+
+__What isn’t committed is left out.__ The line above the list says how many files that is. **Not Committed** has them.
+
+__Comments__ on the branch you are on are the folder’s own, as in the other lists, so your agent gets them. On any other branch they [stay with that branch](#review-an-mr-or-pr).
+
+__You only look here.__ These are commits, so there is no Keep, Discard, Rename or Move to Trash. If the branch isn’t the one you are on, its files don’t open either: your folder has other versions of them.
+
+## Review an MR or PR
+<!-- find: merge request, pull request, mr, pr, github, gitlab, fetch, download, number, link, url, somebody else, colleague, code review, internet, online, sign in, ssh, credentials, host key -->
+
+See what somebody else’s merge request or pull request would change, __without leaving your branch__.
+
+1. Choose **Project ▸ Review a Branch or MR…**
+2. __Type its number, or paste its link__ from GitHub or GitLab.
+3. Press Return on **Fetch and review**. Git gets it from the server, and its files come up as in any [branch](#review-a-branch).
+
+- **Fetch Again** beside the names gets the latest version. In the list of branches ⌘R does, for the row that is chosen.
+- FXer begins with the main branch as its target. If it goes into another one, __click the second name__ and choose that.
+- **Stop** ends the fetching. Nothing is changed by that.
+
+__To comment__, click a line’s number, as in any list of changes. **Copy Comments** takes them along as one message that begins with the MR and its author.
+
+- __FXer posts nothing.__ You paste the message where it belongs.
+- They stay after copying. **Remove…** takes them all away, and asks first. By themselves they go 30 days after you last copied them.
+- __Your agent doesn’t get them__ with `fxer review`, and the message tells it to change nothing in your folder.
+- After **Fetch Again**, a comment is shown only where its lines are certain. The message has all of them.
+
+The same holds for a [branch](#review-a-branch) that isn’t the one you are on.
+
+__Your project stays as it is.__ What was fetched is in a folder of FXer’s own, and your repository gets no branch and no commit from it. It goes by itself when you haven’t opened it for 30 days.
+
+__Git signs in as it does in your terminal__, by ssh or with the password it has saved. FXer never asks for one. When that isn’t enough, FXer shows a command that says more.
+
+> FXer goes online for this __only when you ask__: by **Fetch and review**, by **Fetch Again**, or by ⌘R in that list. Nothing is sent to the server but the request itself.
 
 ## Give the code more room
 <!-- find: focus, focused, focused layout, full width, wide, bigger, larger, expand, maximize, zoom, pop out, side by side, code review, distraction, hide sidebar -->

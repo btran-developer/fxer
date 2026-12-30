@@ -55,9 +55,9 @@ extension BrowserWindowController {
     }
 
     @objc func commentOnFile(_ sender: Any?) {
-        guard let item = list.selectedItems.first, let path = PathFormats.relative(item.path, to: model.lookedRoot) else { return }
+        guard let item = list.selectedItems.first, let path = model.away == nil ? PathFormats.relative(item.path, to: model.lookedRoot) : item.change?.path else { return }
         let (place, view) = selectedRow
-        Comments.shared.edit(file: path, in: model.lookedRoot, at: place, of: view)
+        Comments.shared.edit(file: path, in: model.commentsRoot, at: place, of: view)
     }
 
     /// What somebody does in a preview, which knows no window's name.

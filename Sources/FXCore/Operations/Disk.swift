@@ -212,6 +212,15 @@ enum Disk {
         removeAll(path)
     }
 
+    /// A repository that FXer fetched into, or something in it. Never the folder of all of them, and never the person's own.
+    static func removeFetched(_ path: String) {
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard let place = parts.lastIndex(of: ReviewStore.name), parts.count > place + 1, UUID(uuidString: parts[place + 1]) != nil, !parts.contains("..") else {
+            preconditionFailure("only what FXer fetched may be deleted")
+        }
+        removeAll(path)
+    }
+
     private static func removeAll(_ path: String) {
         func remove(_ path: String) {
             guard let stamp = Stamp(path) else { return }

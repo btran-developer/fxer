@@ -1,4 +1,5 @@
 import AppKit
+import FXCore
 
 /// Which letter begins the row at the top, and how far that row is scrolled out.
 struct TextPlace: Equatable { let letter: Int, inside: CGFloat }
@@ -16,6 +17,13 @@ extension NSTextView {
         return TextPlace(letter: layoutManager.characterIndexForGlyph(at: row.location), inside: (top - origin - frame.minY).rounded())
     }
 
+    /// The text as it is now. `string` can be the storage's own, which changes with it: read after new text came, it is a mixture of both.
+    var ownText: String {
+        var text = string
+        text.makeContiguousUTF8()
+        return text
+    }
+
     var isLaidOut: Bool { (layoutManager?.firstUnlaidCharacterIndex() ?? 0) >= textStorage?.length ?? 0 }
 
     /// All of it at once. Asked for a part of a long text, macOS measures everything again after each line, which can take half a minute.
@@ -25,16 +33,22 @@ extension NSTextView {
         sizeToFit()
     }
 
-    /// For new text in place of the old: the same line stays at the top, or the last one if there are fewer now.
+    /// For new text in place of the old: the same line stays at the top, also when there is more or less above it now, or the last one if there are fewer.
     /// By itself AppKit keeps only the height, which means another line as long as the lines above are a guess, or less when the text is shorter for a moment.
     func keepPlace(_ change: () -> Void) {
         guard let old = place else { return change() }
-        let before = (string as NSString).substring(to: old.letter).utf16
-        let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
+        let text = ownText
         change()
+        go(to: old, of: text)
+    }
+
+    /// To the line that was at `old` in `text`, wherever that is now.
+    func go(to old: TextPlace, of text: String) {
+        let before = (text as NSString).substring(to: old.letter).utf16
+        let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
         let new = string as NSString
         var start = 0
-        for _ in 0..<line {
+        for _ in 0..<SameLine.find(line, of: text, in: string) {
             let next = NSMaxRange(new.lineRange(for: NSRange(location: start, length: 0)))
             if next >= new.length { break }
             start = next

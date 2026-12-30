@@ -84,6 +84,11 @@ public enum FolderReader {
         return path.withCString { makeItem(name: PathTools.name(of: path), path: path, info: info, folder: AT_FDCWD, cName: $0) }
     }
 
+    /// Blocking. A name from a repository, which anybody can have written, never leads out of the folder.
+    public static func isThere(_ path: String, in root: String) -> Bool {
+        !path.hasPrefix("/") && !path.split(separator: "/", omittingEmptySubsequences: false).contains { $0 == ".." || $0 == "." || $0.isEmpty } && Disk.exists(Disk.join(root, path))
+    }
+
     private static func makeItem(
         name: String, path: String, info: stat, folder: Int32, cName: UnsafePointer<CChar>
     ) -> FileItem {

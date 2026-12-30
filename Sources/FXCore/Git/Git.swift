@@ -19,14 +19,17 @@ public struct Git: Sendable {
     private let timeout: TimeInterval
     /// A repository's config can claim a working folder anywhere on the disk. This says which one is meant.
     private let workTree: String?
+    /// Where git keeps the repository, for one without files. Otherwise git looks for it, from `folder` upwards.
+    private let directory: String?
     private var overrides: [(key: String, value: String)] = []
     /// The names of the filters that were switched off.
     private(set) var drivers: Set<String> = []
 
-    public init(in folder: String, timeout: TimeInterval = 5, workTree: String? = nil) {
+    public init(in folder: String, timeout: TimeInterval = 5, workTree: String? = nil, directory: String? = nil) {
         self.folder = folder
         self.timeout = timeout
         self.workTree = workTree
+        self.directory = directory
     }
 
     /// Comparing files can send them through "filters", programs the config names. This switches off every one there is,
@@ -76,6 +79,7 @@ public struct Git: Sendable {
         process.arguments = Self.safety + arguments
         var environment = Self.environment
         if let workTree { environment["GIT_WORK_TREE"] = workTree }
+        if let directory { environment["GIT_DIR"] = directory }
         // Not as `-c key=value`: a name with an equals sign in it would be read wrongly.
         for (index, override) in overrides.enumerated() {
             environment["GIT_CONFIG_KEY_\(index)"] = override.key

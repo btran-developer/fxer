@@ -37,6 +37,11 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
     case newSince, changedSince, goneSince
     /// In Check the Answers: comments given to an agent, and what changed since then besides.
     case asked, sinceRound
+    /// What a branch would change in its target, and what somebody asks to be taken over, by the name that its website has for that.
+    case onBranch, inMergeRequest, inPullRequest
+
+    /// Two commits are compared, and not the files on the disk.
+    public var isOfBranch: Bool { self >= .onBranch }
 
     public var title: String {
         switch self {
@@ -51,6 +56,9 @@ public enum ChangeSection: Int, Sendable, Hashable, CaseIterable, Comparable {
         case .goneSince: "Deleted"
         case .asked: "Your Comments"
         case .sinceRound: "Also Changed, Without a Comment"
+        case .onBranch: "Changed on This Branch"
+        case .inMergeRequest: "Changed in This MR"
+        case .inPullRequest: "Changed in This PR"
         }
     }
 
@@ -68,6 +76,8 @@ public struct ChangedFile: Sendable, Hashable {
     public var kept: KeptState?
     /// The row is about this comment, and not about the whole file.
     public var answer: Answer?
+    /// Only for what a branch changes. Then nothing about this file is read from the project's folder.
+    public var branch: BranchFile?
 
     /// Nothing to compare it with, so all of it is new.
     public var isWhollyNew: Bool { section == .untracked || section == .newSince || (section == .sinceRound && kind == .added) }

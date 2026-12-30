@@ -27,10 +27,12 @@ public struct Diff: Sendable, Equatable {
         if file.section == .untracked || file.section == .recent || file.section == .unsure || file.section == .conflicted {
             return nil // Nothing to compare with, or two things: the file as it is says more.
         }
-        guard let git = Git(in: root, workTree: root).withoutFilters() else { return nil }
+        if file.section.isOfBranch, file.branch == nil { return nil }
+        guard let git = (file.branch?.range.git ?? Git(in: root, workTree: root)).withoutFilters() else { return nil }
         // Programs named in the repository's config must not run here either.
         var arguments = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--find-renames", "--ignore-submodules=dirty", "--submodule=short", "--unified=3"]
         if file.section == .staged { arguments.append("--cached") }
+        if let range = file.branch?.range { arguments += [range.base, range.tip] }
         guard let output = git.run(arguments + ["--"] + [file.original, file.path].compactMap(\.self), limit: limit),
               output.status == 0 || output.isTruncated else { return nil }
         var diff = parse(output.text)

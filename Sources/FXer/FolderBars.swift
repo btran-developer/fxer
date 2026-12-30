@@ -35,6 +35,11 @@ final class FolderBars {
         changes.onKeep = { [weak self] in self?.send(#selector(ReviewActions.markSeen)) }
         changes.onUnsee = { [weak self] in self?.send(#selector(ReviewActions.takeBackSeen)) }
         changes.onSettle = { [weak self] in self?.send(#selector(ReviewActions.settleAllAnswered)) }
+        changes.onBranch = { [weak self] in self?.send(#selector(ReviewActions.chooseBranch)) }
+        changes.onTarget = { [weak self] in self?.send(#selector(ReviewActions.chooseTarget)) }
+        changes.onFetch = { [weak self] in self?.send(#selector(ReviewActions.fetchReviewAgain)) }
+        changes.onStop = { [weak self] in self?.send(#selector(ReviewActions.stopFetching)) }
+        changes.onRemove = { [weak self] in self?.send(#selector(ReviewActions.removeComments)) }
         changes.onComments = { [weak self] in self?.send(#selector(ReviewActions.copyComments)) }
     }
 
@@ -58,7 +63,7 @@ final class FolderBars {
     }
 
     private func show(_ listed: BrowserModel.ChangeState, of model: BrowserModel) {
-        let count = Set(listed.items.map(\.path)).count
+        let count = Set(listed.items.map(\.path)).count, away = model.away
         let look = listed.scope.isKept ? model.kept?.look : nil, comments = Comments.shared.of(model.lookedRoot)
         let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
         let choices = model.changeScopes.map { scope in
@@ -67,12 +72,28 @@ final class FolderBars {
             case .lastHour, .lastDay: nil
             case .sinceLooked: model.kept?.look?.changes.count
             case .answers: comments.listed.count
+            case .branch: model.branch?.changes?.files.count
             }
             return (scope, count)
         }
         // Without a folder that is tracked, the list itself says what this would be.
-        let note = listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
-        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, answered: model.answered.count)
+        let note = listed.scope == .branch ? branchWords(listed, model) : listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
+        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: away.map { Comments.shared.of($0.key).all.count } ?? comments.open.count, answered: model.answered.count, branch: listed.scope == .branch ? branchLine(model, note) : nil, isAway: away != nil)
+    }
+
+    private func branchLine(_ model: BrowserModel, _ words: String) -> BranchLine.Content {
+        if let fetching = model.branchLook.fetching, !fetching.isAgain {
+            return .init(branch: fetching.wish.title, target: fetching.wish.into.map { fetching.wish.remote + "/" + $0 }, words: words, fetching: fetching.isRunning ? .running : .no)
+        }
+        return .init(branch: model.branch?.branchTitle, target: model.branch?.targetTitle, words: words, help: model.branchLook.fetching?.help, fetching: model.branchLook.fetching?.isRunning == true ? .running : model.branch?.request != nil ? .possible : .no)
+    }
+
+    private func branchWords(_ listed: BrowserModel.ChangeState, _ model: BrowserModel) -> String {
+        if let fetching = model.branchLook.fetching { return !fetching.isRunning && !fetching.isAgain ? "" : fetching.words }
+        guard let found = model.branch, !listed.isRunning else { return "Looking…" }
+        // Without files, the message in their place says why.
+        guard let changes = found.changes, !changes.files.isEmpty else { return "" }
+        return changes.summary(names: found.request != nil, uncommitted: found.isHere ? model.status?.changeCount ?? 0 : 0) + (found.request.map { " Fetched " + $0.fetched.ago + "." } ?? "")
     }
 
     /// Between two projects git takes a moment to answer. The sky waits for that, and does not clear up in between.

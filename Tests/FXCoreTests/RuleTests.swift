@@ -8,7 +8,7 @@ import Testing
     struct Source {
         let name: String, isCore: Bool, lines: [String]
         /// Checks of the app itself, which are not in a release.
-        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "ViewButtonsCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestLines", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "SelfTestStorage", "SelfTestSides", "SelfTestFocus", "SelfTestTalk", "SelfTestComments", "SelfTestPlace", "StorageCheck", "BarCheck", "StorageSample", "Guarding", "ReviewStage"].contains(name) }
+        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "ViewButtonsCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestLines", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "SelfTestStorage", "SelfTestSides", "SelfTestBranches", "SelfTestFetching", "SelfTestFocus", "SelfTestTalk", "SelfTestComments", "SelfTestPlace", "StorageCheck", "BarCheck", "StorageSample", "Guarding", "ReviewStage"].contains(name) }
     }
 
     static let sources: [Source] = {
@@ -72,7 +72,7 @@ import Testing
 
     /// Looking at a folder must never run anything in it.
     @Test func onlyAFewPlacesStartPrograms() throws {
-        #expect(try Self.breaches(#"\bProcess\(\)|\bposix_spawnp?\(|\bpopen\(|(^|[^.\w])system\([^n]"#, in: shipped, allowed: ["Git", "ToolRun", "LoginPath", "ShellCommand", "Launcher"]) == [])
+        #expect(try Self.breaches(#"\bProcess\(\)|\bposix_spawnp?\(|\bpopen\(|(^|[^.\w])system\([^n]"#, in: shipped, allowed: ["Git", "ToolRun", "LoginPath", "ShellCommand", "Launcher", "OnlineGit"]) == [])
         #expect(try Self.breaches(#"NSAppleScript|osascript"#, in: shipped, allowed: ["EmptyTrash"]) == [])
     }
 
@@ -107,7 +107,7 @@ import Testing
     @Test func fewKnowTheWindowAndTheApp() throws {
         #expect(try Self.breaches(#"\bAppDelegate\.shared\b"#, in: shipped, allowed: ["AppDelegate", "BrowserWindowController"]) == [])
         // Pieces of the window itself: extensions of it, one for each topic.
-        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere", "GoingToWorktrees", "Storing", "Previewing"]
+        let pieces: Set = ["BrowserWindowController", "Reviewing", "Answers", "CopyingAs", "OpeningElsewhere", "GoingToWorktrees", "Storing", "Previewing", "BranchReviewing"]
         #expect(try Self.breaches(#"\bBrowserWindowController\b"#, in: shipped, allowed: pieces.union(["AppDelegate", "MainMenu", "MenuCommands"])) == [])
         #expect(try Self.breaches(#"\bFileListViewController\b"#, in: shipped, allowed: ["FileListViewController", "BrowserWindowController"]) == [])
         // The state of a tab works without any view.

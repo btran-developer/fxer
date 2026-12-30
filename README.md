@@ -90,7 +90,7 @@ Homebrew asks once whether you trust it: press **y**. That is all. It also takes
 You do this once. macOS asks because Apple checks apps only for makers who pay a yearly fee, and FXer doesn't.
 
 **Updates** come by themselves: FXer looks once a week and puts a new version in when you quit. Settings can turn that off.
-FXer uses the internet for nothing else.
+Besides that, FXer goes online only to fetch a merge request or pull request, when you ask for it.
 
 ## Build it yourself
 

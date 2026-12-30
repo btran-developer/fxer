@@ -309,7 +309,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
 
     func updateBars() {
         // Where each file is says more there, and needs the room. So do the words of a comment and what became of it.
-        listColumns.unwanted = isNarrow ? [.kind, .size, .modified] : model.changes == nil ? [] : model.changes?.scope == .answers ? [.kind, .size, .modified] : [.kind]
+        listColumns.unwanted = isNarrow ? [.kind, .size, .modified] : model.changes == nil ? [] : model.changes?.scope == .answers || model.changes?.scope == .branch ? [.kind, .size, .modified] : [.kind]
+        listColumns.hasLines = !isNarrow && model.changes?.scope == .branch
         // Back at once after the focused layout, or the list, and with it what makes room in a narrow window, would have another least width than before.
         filterBar.subfolders.isHidden = isNarrow || (model.changes != nil && !filterBar.isHidden)
         bars.update(model)

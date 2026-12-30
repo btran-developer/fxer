@@ -58,12 +58,17 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
     /// When something was last said about it: handed over, answered or replied to. Nil in what 0.13.0 kept, and before an agent has it.
     public private(set) var touched: Date?
 
+    /// The version of the file in git that the numbers are from, when they aren't from the file in the folder.
+    public private(set) var blob: String?
+    /// When it was last copied as one of those that no agent is waited for. Nil while that is still to do.
+    public internal(set) var copied: Date?
+
     /// As `scripts/fxer` tells it, too.
     static let answerLimit = 2_000
     static let quoted = 12
 
     /// Nil when none of the lines has a number, as between two parts of a difference, or when there is nothing to say.
-    public init?(path: String, lines: [Line], text: String, isQuestion: Bool = false) {
+    public init?(path: String, lines: [Line], text: String, isQuestion: Bool = false, blob: String? = nil) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines), new = lines.filter { $0.new != nil }
         let chosen = new.isEmpty ? lines.filter { $0.old != nil } : new
         let numbers = chosen.compactMap { new.isEmpty ? $0.old : $0.new }
@@ -71,6 +76,7 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
         id = UUID()
         self.path = path
         self.isQuestion = isQuestion
+        self.blob = blob
         isAboutFile = false
         isAboutRemoved = new.isEmpty
         (self.first, self.last) = (first, last)
@@ -94,11 +100,14 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
     public func place(in lines: [Line]) -> Int? {
         guard let start = quote.first else { return nil }
         func number(_ line: Line) -> Int? { isAboutRemoved ? (line.new == nil ? line.old : nil) : line.new }
-        return lines.indices.filter { Self.isSame(lines[$0].text, start) && number(lines[$0]) != nil }.min { abs(number(lines[$0])! - first) < abs(number(lines[$1])! - first) }
+        let found = lines.indices.filter { Self.isSame(lines[$0].text, start) && number(lines[$0]) != nil }
+        // Its number is of another version of the file, so the nearest may be a wrong one.
+        if blob != nil { return found.count == 1 ? found[0] : nil }
+        return found.min { abs(number(lines[$0])! - first) < abs(number(lines[$1])! - first) }
     }
 
     /// The preview cuts very long lines, and then only the beginning is known.
-    private static func isSame(_ a: String, _ b: String) -> Bool {
+    static func isSame(_ a: String, _ b: String) -> Bool {
         func isBeginning(_ short: String, of long: String) -> Bool {
             short.utf8.count > PreviewText.lineLimit && short.last == "…" && short.count == PreviewText.lineLimit + 1 && long.hasPrefix(short.dropLast())
         }
@@ -119,14 +128,20 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
         // Without this, an agent sums up what it did, and nobody can tell which part answers which comment.
         let end = sorted.count < 2 ? [] : ["When you are done, answer each comment in a line of its own that begins with its number, its place and a few words of mine, such as:\n\(sorted[0].number ?? 1). \(sorted[0].heading) (“…”): what you did."]
         return ([intro] + sorted.enumerated().map { index, comment in
-            let left = comment.last - comment.first + 1 - comment.quote.count
-            let quote = comment.quote.map { "   > " + shown($0, limit: 300) } + (left > 0 && comment.quote.count == quoted ? ["   > …"] : [])
             var notes: [String] = []
             if comment.isOnlyAsking { notes += ["", "   (This is only a question. Please answer it, and change nothing for it.)"] }
             if comment.isRepeated, comment.reply == nil { notes += ["", "   (I asked about this before, and it isn’t right yet.)"] }
             if common == nil, let branch = comment.branch { notes += ["", "   (I wrote this on the branch \(shown(branch)).)"] }
-            return (["\(comment.number ?? index + 1). \(comment.heading)" + (comment.isAboutRemoved ? ", numbered as before the change" : "")] + quote + [""] + indented(comment.text) + comment.conversation + notes).joined(separator: "\n")
+            if comment.blob != nil, !comment.isAboutRemoved { notes += ["", "   (The line number is from a commit. The file in the folder was changed there since.)"] }
+            return comment.entry(comment.number ?? index + 1, notes: notes)
         } + end).joined(separator: "\n\n") + "\n"
+    }
+
+    /// Its part of a message.
+    func entry(_ number: Int, notes: [String]) -> String {
+        let left = last - first + 1 - quote.count
+        let lines = quote.map { "   > " + Self.shown($0, limit: 300) } + (left > 0 && quote.count == Self.quoted ? ["   > …"] : [])
+        return (["\(number). \(heading)" + (isAboutRemoved ? ", numbered as before the change" : "")] + lines + [""] + Self.indented(text) + conversation + notes).joined(separator: "\n")
     }
 
     /// What was said since the first words, and the newest reply by itself, because that is what an agent should answer now.
@@ -144,7 +159,7 @@ public struct ReviewComment: Codable, Sendable, Hashable, Identifiable {
     }
 
     /// Pasted into a terminal, so nothing in a file's name or text may act as a key. A tab would complete a word there.
-    private static func shown(_ text: String, limit: Int = 4_000) -> String { SmallFile.displayable(text.replacing("\t", with: "    "), limit: limit) }
+    static func shown(_ text: String, limit: Int = 4_000) -> String { SmallFile.displayable(text.replacing("\t", with: "    "), limit: limit) }
 }
 
 /// The conversation about it.
@@ -190,7 +205,7 @@ extension ReviewComment {
     /// The same about the lines as they are now, or as before when there are none.
     mutating func move(to lines: [Line]) {
         guard !isAboutFile, let there = ReviewComment(path: path, lines: lines, text: text) else { return }
-        (isAboutRemoved, first, last, quote) = (there.isAboutRemoved, there.first, there.last, there.quote)
+        (isAboutRemoved, first, last, quote, blob) = (there.isAboutRemoved, there.first, there.last, there.quote, nil)
     }
 
     mutating func give(_ round: UUID, _ number: Int, at now: Date) { (given, before, touched) = (Given(round: round, number: number), nil, now) }
@@ -201,8 +216,8 @@ extension ReviewComment {
     public static let patience: TimeInterval = 30 * 24 * 3_600
     static let notice: TimeInterval = 7 * 24 * 3_600
 
-    /// When it goes by itself. Nil for one that no agent has got, which never does.
-    public var goes: Date? { number == nil ? nil : touched?.addingTimeInterval(Self.patience) }
+    /// When it goes by itself. Nil for one that no agent has got and nobody copied, which never does.
+    public var goes: Date? { (number == nil ? copied : touched)?.addingTimeInterval(Self.patience) }
     /// The same, once that is close enough to say so.
     public func goesSoon(_ now: Date = .now) -> Date? { goes.flatMap { $0.timeIntervalSince(now) <= Self.notice ? $0 : nil } }
     mutating func touch(_ now: Date) { if number != nil { touched = now } }
@@ -238,7 +253,7 @@ public struct ReviewComments: Codable, Sendable, Equatable {
     public mutating func change(_ id: UUID, to text: String, isQuestion: Bool = false) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard all.contains(where: { $0.id == id && $0.number == nil }) else { return }
-        if text.isEmpty { all.removeAll { $0.id == id } } else { change(id) { ($0.text, $0.isQuestion) = (text, isQuestion) } }
+        if text.isEmpty { all.removeAll { $0.id == id } } else { change(id) { ($0.text, $0.isQuestion, $0.copied) = (text, isQuestion, nil) } }
     }
 
     /// To a comment that an agent has. A second time, it changes the reply that still waits, and without words takes it back.
@@ -268,6 +283,16 @@ public struct ReviewComments: Codable, Sendable, Equatable {
     public var isAllSaid: Bool { !lastRound.isEmpty && lastRound.allSatisfy { $0.said != nil } }
 
     public mutating func settle(_ ids: Set<UUID>) { all.removeAll { ids.contains($0.id) && $0.number != nil } }
+
+    // MARK: On what isn't in the folder
+
+    /// All of them, in the order of the message. They stay, and can be copied again.
+    public mutating func copyAll(at now: Date = .now) -> [ReviewComment] {
+        for index in all.indices { all[index].copied = now }
+        return all.sorted(by: ReviewComment.isBefore)
+    }
+
+    public mutating func remove(_ ids: Set<UUID>) { all.removeAll { ids.contains($0.id) } }
 
     /// What `handOver` would say, without doing it.
     public func message(in root: String) -> (text: String, isNew: Bool)? {

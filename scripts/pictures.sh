@@ -57,6 +57,14 @@ LONG_SRC="$LONG/packages/authentication-and-authorisation-service-with-single-si
 LONG_FILE=verify-single-sign-on-tokens-and-write-every-decision-to-the-audit-log.integration.test.ts
 find "$DIR/long" -path '*/.git' -prune -o -exec touch -h -t 202501021030 {} +
 
+# Branches and a merge request, with a folder that stands for the server.
+mkdir "$DIR/review"
+GIT_AUTHOR_DATE="2025-01-02T10:30:00" GIT_COMMITTER_DATE="2025-01-02T10:30:00" scripts/sample-project.sh "$DIR/review" > /dev/null
+GIT_AUTHOR_DATE="2025-01-02T10:30:00" GIT_COMMITTER_DATE="2025-01-02T10:30:00" scripts/sample-branches.sh "$DIR/review" > /dev/null
+REVIEW="$DIR/review/projects/lighthouse"
+SERVERS="$DIR/review/projects/.servers"
+find "$DIR/review" -path '*/.git' -prune -o -path "$SERVERS" -prune -o -exec touch -h -t 202501021030 {} +
+
 shoot() { # app, where to, name, options
   local app="$1" out="$2/$3.png"; shift 3
   "$app/Contents/MacOS/FXer" --snapshot "$out" "$@" > "$out.log" 2>&1 || rm -f "$out"
@@ -133,6 +141,18 @@ scenes() { # app, where to
   shoot "$1" "$2" lines-no-wrap --folder "$s" --changes --side-preview --select tide.ts --width 1000 --no-wrap
   shoot "$1" "$2" lines-bubble --folder "$s" --bubble
   shoot "$1" "$2" lines-bubble-dark --folder "$s" --bubble --dark
+  # New after 0.13.0: what a branch or a merge request changes.
+  local r="$REVIEW"
+  shoot "$1" "$2" branch --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200
+  shoot "$1" "$2" branch-dark --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200 --dark
+  shoot "$1" "$2" branch-narrow --folder "$r" --changes --branch --width 580
+  shoot "$1" "$2" branch-comments --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200 --remark "And in snow?|Why not stop it?"
+  shoot "$1" "$2" branches --folder "$r" --branches ""
+  shoot "$1" "$2" branches-dark --folder "$r" --branches "" --dark
+  shoot "$1" "$2" branches-link --folder "$r" --servers "$SERVERS" --branches "https://git.example.com/sea/lighthouse/-/merge_requests/128/diffs"
+  shoot "$1" "$2" request --folder "$r" --servers "$SERVERS" --fetch 128 --side-preview --select tide.ts --width 1200 --remark "Is calm right here?"
+  shoot "$1" "$2" request-focused-dark --folder "$r" --servers "$SERVERS" --fetch 128 --focus --select tide.ts --width 1000 --remark "Is calm right here?" --dark
+  shoot "$1" "$2" request-missing --folder "$r" --servers "$SERVERS" --fetch 77
   local own="$DIR/discarding-$(basename "$2")"
   mkdir "$own" && cp -Rp "$s" "$own/"
   shoot "$1" "$2" lines-discarded --folder "$own/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0

@@ -1,6 +1,6 @@
 # FXer
 
-Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no Xcode project. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. FXer uses the internet for nothing else.
+Native macOS file manager. Swift 6, SwiftPM, macOS 26 or later, no Xcode project. One third-party dependency: Sparkle, for updates, reached only from `Updates.swift`. Besides updates FXer goes online only when somebody asks to fetch a merge request, by `OnlineGit`.
 
 **Before you change anything, read "Always" in `docs/lessons.md` and its section for what you will touch.** It lists what already went wrong here and why.
 Known things to mend later are described in `docs/later.md`; their order is in the backlog, see below. An edge case that can happen in daily use is mended now or goes there; one with less than one chance in ten, or an extreme one, is left alone.
@@ -100,8 +100,15 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `CommentStore` has one file for each folder, and 0.13.0's preferences are moved there once. A comment that an agent got goes when it is settled, 30 days after its last message, or when its folder was gone for 30 days: `Comments.tidy` looks once a day, and never takes one that is on show.
   `AnswerText` reads what an agent wrote: bold, code and lists, and nothing that can be clicked, loaded or run. Don't widen that.
   Copying comments begins a round in `KeptCopies`: a second moment to compare with, which only holds what differs from the first and never counts as Keep Change. `Answers` in the app is the window's part. `Comments` in the app keeps them, and writes on a queue of its own; `AnswerCard` shows one with `ConversationView` and takes a reply in `ReplyField`, or `CommentEditor` does without a preview. `PreviewView` and the numbers of `CodeView` take them.
-- `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
+- `Sources/FXCore/Preview`: languages, `Highlighter`, `PreviewText`, and `SameLine`, which finds the line somebody reads again after the text changed. Shown by `PreviewView`, `CodeView` and `Markdown` in the app; no web views.
 - `Sources/FXCore/Git`: `Git` runs git; `GitStatus`, `GitDiff`, `GitHubLink`, `LastCommit`, `Worktree` (read from git's files, without git). `Repository` in the app watches one and shares its status between tabs. `Sources/FXCore/Launch`: how each editor and terminal is started.
+  `Branches` lists them and says what a branch usually goes into; `BranchChanges` is what a branch changes there, by its commits. `BranchFile` reads a file from git and not from the folder: ask `FileItem.isAway` before anything touches a path.
+- `Sources/FXCore/Git/Fetching`: the only way online besides updates. `OnlineGit` runs git for `ReviewStore`, and that only when somebody chose Fetch and Review or Fetch Again. It works in a bare repository of FXer's own, never in the project's, so it reads
+  nothing of what the project's config says; `RemoteSettings` hands on only what is set for this person or this Mac. `RemoteAddress` takes https and ssh, nothing else. `FetchProblem` never shows what git said, because an address can hold a password.
+  Tests and pictures use folders as servers (`PretendServers`), which is not compiled into a release.
+- `BranchLook` in the app is the branch or merge request that a tab looks at, `BranchLine` its two names, `BranchList` the panel to choose one, `BranchReviewing` the window's actions. `SearchPanel` is what `BranchList` and `WorktreeList` have in common.
+  Comments on what isn't in the folder go by `AwaySubject`, never by a folder, so that no agent gets them; `ShownLines` says where a comment belongs in a commit's version of a file. `scripts/sample-branches.sh` makes branches and a merge request for pictures.
+  The first row could one day be “About This MR”, written by an agent. Nothing is there for it yet.
 - `Sources/FXCore/System`: what reaches outside FXer: `FileViewerSetting` (NSFileViewer), `ShellCommand` (the `fxer` link), `AgentSkill` (what tells agents about it), `RevealPlan`,
   `SharedSelection` (the file behind `fxer selection`, written by `SelectionSharing` in the app; `scripts/fxer` knows its place and format) and `Screenshots`.
   `SharedComments` is the same for `fxer review`, written by `CommentSharing`. Reading them can't be noticed, so the script leaves a request in a temporary folder and waits: only then a round begins. `fxer answer` leaves one with an agent's words about a comment (`ReviewComments.say`), which are shown and change nothing else.
@@ -140,12 +147,12 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `SelfTestPlace.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `SelfTestPlace.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 
 - Never overwrite: final names are taken with `Disk.rename`, which is exclusive.
-- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`), copies kept for Review Changes (`Disk.removeKept`) and originals after a verified
+- Never delete, except through Empty Trash, FXer's own `.fxer-partial-` copies (`Disk.removeOwn`), copies kept for Review Changes (`Disk.removeKept`), what was fetched for a review (`Disk.removeFetched`) and originals after a verified
   move across disks (`TreeCopy.removeOriginal`, item by item). Everything else goes through `Trash`.
 - Say that a kept file is deleted only when `lstat` says so. One that can't be read, or is left out this time, is not.
 - Every change adds a step to the `OperationRecord`, so it can be undone. Undo checks before it touches anything.
@@ -165,7 +172,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 
 ## Rules for running other programs
 
-- Git only through `Git.run`: it switches off fsmonitor, hooks, helpers and the network, so that looking at an
+- Git only through `Git.run`, except for fetching a merge request, which is `OnlineGit`'s alone and guarded by `aHostileProjectRunsNothingWhenFetching`: it switches off fsmonitor, hooks, helpers and the network, so that looking at an
   untrusted repository can't run its code. `aHostileRepositoryRunsNothing` guards this; extend it with any new git command.
 - Anything that compares contents (status, diff) goes through `withoutFilters()`, because repositories can name filter programs.
 - Arguments always as an array. Never build a shell string. The one exception is `RunPlan.script`, for commands the user picked:
