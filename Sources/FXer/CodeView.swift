@@ -231,14 +231,14 @@ final class CodeView: NSView {
 
     /// - Parameters:
     ///   - keepsPlace: for the same file with news, which should not jump to its top.
-    ///   - isGone: the file was deleted, maybe only until another one is in its place. The line that somebody read can be missing in what it shows,
+    ///   - isGone: nothing is left of the file, maybe only until another one is in its place. The line that somebody read can be missing in what it shows,
     ///     so when the file is back it counts from before that, unless somebody scrolled.
     ///   - changes: lines that stand together, for `onDiscard`, which gets those whose arrow was clicked.
     func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool, isGone: Bool = false, changes: [ClosedRange<Int>] = [], onDiscard: ((ClosedRange<Int>) -> Void)? = nil) {
         if keepsPlace, meant != nil { layOut() }
         meant = nil
         isPlacing = true
-        let old = !keepsPlace ? nil : beforeGone.flatMap { $0.instead == text.place ? ($0.text, $0.place) : nil } ?? text.place.map { (text.string, $0) }
+        let old = !keepsPlace ? nil : beforeGone.flatMap { $0.instead == text.place ? ($0.text, $0.place) : nil } ?? text.place.map { (text.ownText, $0) }
         beforeGone = nil
         if let old {
             fill(source, spans, lines, changes, onDiscard)

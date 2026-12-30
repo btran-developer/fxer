@@ -265,7 +265,7 @@ private struct BranchStage {
             model.showChanges(scope)
             await check("(branch: every line, \(scope.title))", quiet: true) { model.changes?.scope == scope && names.contains("tide.ts") }
             select("tide.ts")
-            for scrolls in [false, true] {
+            for (scrolls, isEarly) in [(false, false), (false, true), (true, false)] {
                 await check("(branch: on show, \(scope.title))", quiet: true) { view.title.stringValue == "tide.ts" && text.string.contains("line 400 of the tide \n") && hasArrows() }
                 // Before that its height is a guess, and with it which line this is.
                 text.layOut()
@@ -273,6 +273,11 @@ private struct BranchStage {
                 let read = row()
                 await check("(branch: an added line at the top, \(scope.title), \(read ?? 0))", quiet: true) { read.map { $0 > 410 } == true }
                 try? files.moveItem(atPath: base + "/src/tide.ts", toPath: aside)
+                // As when the preview reads it before the list has noticed: the row still says that it changed.
+                if isEarly {
+                    browser.updatePreviews()
+                    await check("(branch: read while it is away, \(scope.title))", quiet: true) { !text.string.contains("line 400 of the tide \n") || view.code.isHidden }
+                }
                 await check("(branch: away for a moment, \(scope.title))", quiet: true) { model.items.contains { $0.name == "tide.ts" && $0.isDeleted } && !text.string.contains("line 400 of the tide \n") }
                 if scrolls { SelfTest.scroll(text, to: 0.3) }
                 let between = SelfTest.top(text)
@@ -281,7 +286,7 @@ private struct BranchStage {
                 if scrolls {
                     await check("\(scope.title): unless somebody scrolled in the meantime") { between?.hasPrefix("line ") == true && row().map { $0 < 402 } == true && SelfTest.top(text) == between }
                 } else {
-                    await check("\(scope.title): a file that is away for a moment comes back at the line that somebody reads") { row() == read }
+                    await check("\(scope.title): a file that is away for a moment comes back at the line that somebody reads\(isEarly ? ", also when it was read before the list knew" : "")") { row() == read }
                 }
             }
         }

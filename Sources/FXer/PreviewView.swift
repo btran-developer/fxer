@@ -320,7 +320,7 @@ final class PreviewView: NSView {
                 )
             }
             self.lines = diff.lines.map { .init(old: $0.old, new: $0.new, text: $0.text) }
-            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, isGone: source?.change.kind == .deleted, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
+            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, isGone: !diff.lines.contains { $0.new != nil }, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
@@ -528,7 +528,7 @@ final class PreviewView: NSView {
         }
         if isSinceLooked, item.change?.kept?.copy == nil { return .message("No difference to show", detail: "FXer has no earlier copy of this file.", symbol: Theme.Icon.unknown) }
         if let change = item.change, isSinceLooked || (isGit && root != nil) {
-            guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
+            guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted || item.isMissingNow ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
             if !diff.lines.isEmpty {
                 let language = Language.of(fileName: item.name)
                 let spans = diff.lines.count > Diff.colouredLines ? [] : Highlighter.spans(in: diff, language: language)

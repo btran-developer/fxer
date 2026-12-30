@@ -17,6 +17,13 @@ extension NSTextView {
         return TextPlace(letter: layoutManager.characterIndexForGlyph(at: row.location), inside: (top - origin - frame.minY).rounded())
     }
 
+    /// The text as it is now. `string` can be the storage's own, which changes with it: read after new text came, it is a mixture of both.
+    var ownText: String {
+        var text = string
+        text.makeContiguousUTF8()
+        return text
+    }
+
     var isLaidOut: Bool { (layoutManager?.firstUnlaidCharacterIndex() ?? 0) >= textStorage?.length ?? 0 }
 
     /// All of it at once. Asked for a part of a long text, macOS measures everything again after each line, which can take half a minute.
@@ -30,7 +37,7 @@ extension NSTextView {
     /// By itself AppKit keeps only the height, which means another line as long as the lines above are a guess, or less when the text is shorter for a moment.
     func keepPlace(_ change: () -> Void) {
         guard let old = place else { return change() }
-        let text = string
+        let text = ownText
         change()
         go(to: old, of: text)
     }
