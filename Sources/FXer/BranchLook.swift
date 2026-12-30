@@ -208,6 +208,11 @@ extension BranchLook.Found {
     }
 }
 
+extension Date {
+    /// `just now` and `2 hours ago`: seconds would be counted by nobody.
+    var ago: String { timeIntervalSinceNow > -60 ? "just now" : formatted(.relative(presentation: .named)) }
+}
+
 extension BranchLook.Fetching {
     /// In place of the files, as long as there are none.
     /// - Parameter here: the branch that somebody is on.

@@ -93,7 +93,7 @@ final class FolderBars {
         guard let found = model.branch, !listed.isRunning else { return "Looking…" }
         // Without files, the message in their place says why.
         guard let changes = found.changes, !changes.files.isEmpty else { return "" }
-        return changes.summary(names: found.request != nil, uncommitted: found.isHere ? model.status?.changeCount ?? 0 : 0) + (found.request.map { " Fetched " + $0.fetched.formatted(.relative(presentation: .named)) + "." } ?? "")
+        return changes.summary(names: found.request != nil, uncommitted: found.isHere ? model.status?.changeCount ?? 0 : 0) + (found.request.map { " Fetched " + $0.fetched.ago + "." } ?? "")
     }
 
     /// Between two projects git takes a moment to answer. The sky waits for that, and does not clear up in between.

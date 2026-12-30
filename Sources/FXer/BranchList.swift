@@ -133,7 +133,7 @@ final class BranchList: SearchPanel {
     /// How old the branches of a remote are.
     static func age(_ fetched: Date?, hasRemote: Bool) -> String {
         guard hasRemote else { return "Only branches of this Mac: there is no remote" }
-        return fetched.map { "As of the last fetch, " + $0.formatted(.relative(presentation: .named)) } ?? "As of when it was cloned"
+        return fetched.map { "As of the last fetch, " + $0.ago } ?? "As of when it was cloned"
     }
 
     // MARK: Rows
@@ -167,7 +167,7 @@ final class BranchList: SearchPanel {
             cell.show("Fetch and review \(wish.title)", detail: from, trailing: into, isTicked: false, help: "Fetch and review \(wish.title) \(from) \(into)")
             return cell
         case .request(let request):
-            let cell = cell, when = request.fetched.formatted(.relative(presentation: .named)), author = SmallFile.displayable(request.author ?? "")
+            let cell = cell, when = request.fetched.ago, author = SmallFile.displayable(request.author ?? "")
             cell.show(request.title, detail: "from " + SmallFile.displayable(request.remote), trailing: (author.isEmpty ? "" : PathFormats.shortened(author, to: 28) + "  ·  ") + "fetched " + when, isTicked: request.key == places.shown,
                       help: "\(request.title) as fetched \(when)")
             return cell

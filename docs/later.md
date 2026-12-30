@@ -67,3 +67,24 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** somebody clicked it and would rather not have them counted.
 - **How likely:** seldom. Taking the permission away in System Settings ▸ Privacy & Security leaves them out as well.
 - **Why it waits:** it takes a setting of its own, with its place in the settings window and in the manual.
+
+## A comment on an MR that lost its line is only in the message
+
+- **What happens:** after Fetch Again, a comment whose lines changed, or can't be told apart from others, isn't shown beside the code any more. It still counts, and Copy Comments has it, but nothing in FXer shows which file it is on.
+- **When:** the author changed the very lines that somebody commented on.
+- **How likely:** likely in a review with more than one round.
+- **Why it waits:** it needs a place to show such comments, thought through together with Check the Answers.
+
+## Comments on a branch don't come along when it is checked out
+
+- **What happens:** comments written on a branch from elsewhere stay with that branch. While it is checked out FXer shows the folder's own comments, so the others seem to be gone until another branch is checked out.
+- **When:** somebody reviews a branch first, and then switches to it.
+- **How likely:** some.
+- **Why it waits:** taking them over would hand them to an agent, which is for a person to decide. It needs a question at the right moment.
+
+## Fetching was never tried where signing in fails
+
+- **What happens:** the messages for a missing sign-in and an unknown server go by what git and ssh are known to say. Whether every server says it like that is not known. Neither is how a GitLab of a company's own behaves behind a VPN.
+- **When:** the first fetch from such a server.
+- **How likely:** some.
+- **Why it waits:** it needs accounts and servers that no test has.
