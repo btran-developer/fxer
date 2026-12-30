@@ -40,11 +40,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
 - **A stand-in is not a choice.** Settings showed the first agent it found when the chosen one was missing, and a picker that saves on every change
   then saved it. → **Do:** keep what was chosen and what is used apart (`Choice`), and save only from the binding's `set`. (0.7.3, `SettingsCheck`)
-- **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run for each release builds with an older one; keep it green.
 - **A stack view that nothing holds tight may keep an empty strip.** The card above the code had 221 points of nothing below its buttons in 1 run of 3, never when its check ran alone. AppKit's own weak
   pull on a stack was all that said who gets the room. → **Do:** set the hugging priority of a stack whose height decides a neighbour's, and check where its last view ends, not only that all fit. (`AnswerCard`, `SelfTestTalk`)
 - **Something hidden still counts for the least width, and so does what was hidden with it.** Leaving the focused layout left the Subfolders box of the hidden filter bar hidden, so the list could get 89 points narrower than before, and a
   window of 580 kept a sidebar that it otherwise hides. Only a check that ran after ⌘E showed it. → **Do:** after a layout that comes and goes, compare the least widths, too. (`FileListViewController.updateBars`)
+- **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run for each pull request builds with an older one; keep it green.
+  It also gave up on one closure with sums and comparisons in a row, "unable to type-check". Name the parts with their types first. (`DiscardArrows.show`)
 
 ## The pointer (cursors)
 

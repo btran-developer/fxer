@@ -53,6 +53,8 @@ extension SelfTest {
         }
     }
 
+    private nonisolated final class Closings: @unchecked Sendable { var count = 0 }
+
     static func talking(_ browser: BrowserWindowController, _ base: String) async {
         guard let window = browser.window else { return }
         let files = FileManager.default, model = browser.model, list = browser.list, looking = Looking.shared, comments = Comments.shared, side = browser.sidePreview, card = side.answerCard
@@ -150,6 +152,25 @@ extension SelfTest {
             await press("\u{1b}")
             await check("(talk: at rest again)", quiet: true) { atRest() && place != nil }
         }
+        // The preview that Space opens is a panel, which Space and Escape close. Not while somebody writes in it. It isn't opened here, only given the keys.
+        let panel = browser.previewPanel, there = panel.preview.answerCard, closings = Closings()
+        let watch = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: nil) { _ in closings.count += 1 }
+        func key(_ letters: String, _ code: UInt16) {
+            if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) { panel.sendEvent(event) }
+        }
+        panel.preview.show(list.selectedItems.first, in: nil, reviewed: base)
+        await check("the preview that Space opens has the conversation, too") { !there.isHidden && there.words.stringValue == card.words.stringValue && !there.answer.isHidden }
+        there.write()
+        await check("(talk: a reply in the panel)", quiet: true) { there.isWriting && (panel.firstResponder as? NSTextView)?.isFieldEditor == true }
+        key(" ", 49)
+        key("\u{1b}", 53)
+        await check("while somebody writes, Space and Escape don’t close it") { closings.count == 0 }
+        (panel.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        await check("Escape ends the reply there") { !there.isWriting && comment(1)?.reply == nil && (panel.firstResponder as? NSTextView)?.isFieldEditor != true }
+        key(" ", 49)
+        await check("and then Space closes it") { closings.count == 1 }
+        NotificationCenter.default.removeObserver(watch)
+        panel.preview.show(nil, in: nil)
         // The preview goes away under it.
         await press("r", [.command, .control], queued: true)
         await check("(talk: once more)", quiet: true) { writing() }
