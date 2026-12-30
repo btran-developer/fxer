@@ -272,13 +272,25 @@ final class StoragePlace: NSObject {
         guard let now = here, !now.trashed.isEmpty else { return }
         Task { [weak self] in
             let (isGone, room) = await Self.look(for: Array(now.trashed.values), disk: now.count.root)
-            guard isGone, let self, isShown, here?.id == now.id, here?.trashed == now.trashed else { return }
-            here?.deleted.formUnion(now.trashed.values)
-            here?.trashed = [:]
-            here?.count.trashWasEmptied(room)
-            if let here { view.show(here.count, at: here.ended) }
+            if isGone { self?.trashWasEmptied(of: now, room) }
         }
     }
+
+    /// Undo takes things out of the Trash before the ledger says so, and that is not the same as emptying it. Once it is done, `follow` looks again.
+    private func trashWasEmptied(of now: Counted, _ room: DiskRoom?) {
+        guard isShown, OperationCenter.shared.active.isEmpty else { return }
+        applyLedger()
+        guard here?.id == now.id, here?.trashed == now.trashed else { return follow(always: true) }
+        here?.deleted.formUnion(now.trashed.values)
+        here?.trashed = [:]
+        here?.count.trashWasEmptied(room)
+        if let here { view.show(here.count, at: here.ended) }
+    }
+
+    #if DEBUG || FXER_TOOLS
+    /// As when it looked into the Trash just now, and nothing was there.
+    func foundTrashEmptyForTest() { if let here { trashWasEmptied(of: here, nil) } }
+    #endif
 
     @concurrent private static func look(for paths: [String], disk root: String) async -> (Bool, DiskRoom?) {
         let isGone = paths.allSatisfy { path in
