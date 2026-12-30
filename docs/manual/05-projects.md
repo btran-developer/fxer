@@ -131,7 +131,7 @@ See what somebody else’s merge request or pull request would change, __without
 2. __Type its number, or paste its link__ from GitHub or GitLab.
 3. Press Return on **Fetch and review**. Git gets it from the server, and its files come up as in any [branch](#review-a-branch).
 
-- **Fetch Again** beside the names gets the latest version. In the list of branches ⌘R does, for the row that is chosen.
+- **Fetch Again** beside the names gets the latest version. In the focused layout it is a round arrow. In the list of branches ⌘R does, for the row that is chosen.
 - FXer begins with the main branch as its target. If it goes into another one, __click the second name__ and choose that.
 - **Stop** ends the fetching. Nothing is changed by that.
 
@@ -156,7 +156,7 @@ __Git signs in as it does in your terminal__, by ssh or with the password it has
 __Press ⌘E__ in any list of changes, or click the arrows at the right end above the code. That is **Focused Layout**: the code gets nearly all of the window.
 
 - The sidebar hides, and the list becomes a narrow column of file names.
-- The arrow keys still go from file to file. **Keep**, **Copy Comments** and **Done** stay above the list.
+- The arrow keys still go from file to file. **Keep** and **Copy Comments** stay above the list, and the × there does what **Done** does.
 - The small arrows that [discard one change](#discard-only-some-lines) are there, too.
 - To make the list wider, drag the line between it and the code. Double-click the line to go back.
 
