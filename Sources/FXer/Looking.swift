@@ -61,6 +61,9 @@ final class KeptFolder {
 
     fileprivate func tell() { NotificationCenter.default.post(name: Self.didChange, object: self) }
 
+    /// Between two looks, so that a folder that changes all the time costs little.
+    static var leastRest = Duration.milliseconds(200)
+
     /// One look at a time. What happens meanwhile is covered by one more.
     func refresh() {
         guard users > 0, !stopper.isSet, let copies else { return }
@@ -72,7 +75,7 @@ final class KeptFolder {
             let new = await Looking.inBackground { copies.look(isCancelled: { stopper.isSet }) }
             let took = ContinuousClock.now - begin
             if !stopper.isSet { take(new) }
-            try? await Task.sleep(for: max(.milliseconds(200), took * 2))
+            try? await Task.sleep(for: max(Self.leastRest, took * 2))
             work = nil
             if needsAnother, users > 0 { needsAnother = false; refresh() }
         }
@@ -245,6 +248,8 @@ final class Looking {
         folder.stopper.set()
         guard let entry = folder.entry else { return true } // Still copying, which ends by itself now.
         // A look that is still under way could write its list again after everything is gone.
+        // It may only be resting, for twice as long as the look took.
+        folder.work?.cancel()
         await folder.work?.value
         let isGone = await Self.inBackground { store.remove(entry) }
         folders.removeAll { $0 === folder }

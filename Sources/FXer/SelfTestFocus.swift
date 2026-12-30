@@ -176,7 +176,7 @@ private struct FocusStage {
         clip.scroll(to: NSPoint(x: 0, y: y))
         clip.enclosingScrollView?.reflectScrolledClipView(clip)
     }
-    var place: TextPlace? { window.layoutIfNeeded(); return browser.sidePreview.code.text.place }
+    var place: TextPlace? { window.layoutIfNeeded(); return browser.sidePreview.code.place }
     /// A line is broken elsewhere in another width, so what counts is the whole one.
     func line(_ place: TextPlace?) -> NSRange? { place.map { (browser.sidePreview.code.text.string as NSString).lineRange(for: NSRange(location: $0.letter, length: 0)) } }
 
@@ -224,6 +224,25 @@ private struct FocusStage {
         await check("focus: Undo there brings it back") { center.active.isEmpty && read() == Self.new && isFocused && view.discarded.isHidden && arrows().contains { $0.lines == last.lines } && top() == above }
         SelfTest.click(arrows().first { $0.lines == last.lines })
         await check("(focus: discarded again)", quiet: true) { center.active.isEmpty && read() == less && !view.discarded.isHidden && top() == above }
+
+        // Undo, and what is on show an instant later. The changes below move up when one is discarded, so its arrow would be where another one was.
+        var wrong: [String] = []
+        for wait in [0, 20, 120, 400] {
+            await check("(focus: discarded, then \(wait) ms)", quiet: true) { center.active.isEmpty && read() == less }
+            if wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
+            center.undo(in: window)
+            for _ in 0..<600 where !(center.active.isEmpty && read() == Self.new) { try? await Task.sleep(for: .milliseconds(5)) }
+            for _ in 0..<600 {
+                if !arrows().isEmpty {
+                    if case .diff(let now, _, _)? = view.content, now.lines != diff.lines { wrong.append("\(wait) ms: an old difference with arrows") }
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(5))
+            }
+            await check("focus: discarded and undone after \(wait) ms, the arrows come back") { arrows().contains { $0.lines == last.lines } && view.discarded.isHidden && top() == above }
+            SelfTest.click(arrows().first { $0.lines == last.lines })
+        }
+        await check("focus: right after Undo no arrow is about lines that have moved \(wrong)") { wrong.isEmpty && center.active.isEmpty && read() == less }
 
         // The bubble itself needs a window on the screen. What is in it takes Escape for itself.
         let bubble = CommentEditor.windowForPicture(about: "Line 1", discard: "Discard Line")
@@ -374,17 +393,30 @@ private struct FocusStage {
             await check("focus: \(Int(width)) wide, back as it was: \(form)\(form == before ? "" : ", not \(before)")") { !isFocused && form == before && window.frame.width == width }
         }
         // As in the app itself, where macOS remembers the columns.
-        let table = list.table, saved = "NSTableView Columns v3 fxer-focus-check"
-        table.autosaveName = "fxer-focus-check"
+        let table = list.table, saved = "NSTableView Columns v3 fxer-focus-check-\(getpid())"
+        table.autosaveName = "fxer-focus-check-\(getpid())"
         table.autosaveTableColumns = true
         widen(1300)
-        table.tableColumns[0].width -= 30
-        await check("(focus: remembered columns)", quiet: true) { UserDefaults.standard.object(forKey: saved) != nil && form.hasSidebar && form.hasPreview && abs(codeWidth - PreviewShare.besideList(Settings.previewShare, in: browser.scene.sheet.split.splitView.bounds.width)) < 2 }
-        let remembered = UserDefaults.standard.object(forKey: saved) as? NSObject, wide = form
+        table.tableColumns[0].width -= 40
+        await check("(focus: earlier columns)", quiet: true) { UserDefaults.standard.object(forKey: saved) != nil }
+        let earlier = UserDefaults.standard.object(forKey: saved)
+        table.tableColumns[0].width += 10
+        await check("(focus: remembered columns)", quiet: true) { UserDefaults.standard.object(forKey: saved) as? NSObject != earlier as? NSObject && form.hasSidebar && form.hasPreview && abs(codeWidth - PreviewShare.besideList(Settings.previewShare, in: browser.scene.sheet.split.splitView.bounds.width)) < 2 }
+        let wide = form
+        /// How wide the names are in macOS's note, which it writes a moment after each change.
+        func noted() -> Int? {
+            guard let data = UserDefaults.standard.data(forKey: saved), let note = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+            let columns = note.decodeObject(of: [NSArray.self, NSDictionary.self, NSString.self, NSNumber.self], forKey: "Array") as? [[String: Any]]
+            return (columns?.first { $0["Identifier"] as? String == "name" }?["Width"] as? NSNumber).map { Int($0.doubleValue.rounded()) }
+        }
         browser.toggleFocus(nil)
         widen(1200)
-        await check("focus: the narrow list isn’t what macOS remembers of the columns") { isFocused && UserDefaults.standard.object(forKey: saved) as? NSObject == remembered }
+        // Long enough for a note that is still to come.
+        try? await Task.sleep(for: .milliseconds(300))
+        await check("focus: the narrow list isn’t what macOS remembers of the columns: \(noted() ?? -1) for \(wide.name)") { isFocused && noted() == wide.name }
         widen(1300)
+        // macOS notes them a moment later, and reads them again when it may note them again. Those can be older ones.
+        UserDefaults.standard.set(earlier, forKey: saved)
         browser.toggleFocus(nil)
         await check("focus: and they come back, to be remembered again: \(form)\(form == wide ? "" : ", not \(wide)")") { form == wide && table.autosaveTableColumns }
         table.autosaveTableColumns = false
@@ -579,9 +611,15 @@ private struct FocusStage {
         await check("focus: Keep All finishes it") { model.items.isEmpty && list.shownState == .allSeen && isFocused }
         SelfTest.click(bar.done)
         await check("focus: and Done goes back to the folder") { !isFocused && model.changes == nil && form.hasSidebar }
+        // A large folder rests for long between two looks, and nobody should have to wait for that.
+        let usual = KeptFolder.leastRest
+        KeptFolder.leastRest = .seconds(60)
+        model.kept?.refresh()
+        try? await Task.sleep(for: .milliseconds(500))
         Looking.shared.scriptedAnswer = { true }
         browser.stopKeepingTrack(nil)
-        await check("(focus: no longer tracked)", quiet: true) { model.kept == nil }
+        await check("focus: Stop Tracking doesn’t wait for the rest between two looks") { model.kept == nil }
+        KeptFolder.leastRest = usual
         Looking.shared.scriptedAnswer = nil
     }
 }
