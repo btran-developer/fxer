@@ -414,8 +414,9 @@ def write_page(base, head, folder=None, why_none="", checks=None, event=None):
     test_part = test_part or "<p>No test was added, edited or removed.</p>"
 
     risky = risks(changed, base, merged)
-    kinds = {"A": "new", "D": "deleted", "R": "renamed"}
-    look = "".join(f'<h3>{title_}</h3><p>{why}</p><ul>{"".join(f"<li><code>{html.escape(p)}</code>, {kinds[h] + ", " if h in kinds else ""}{count(l, "line")}</li>" for p, h, l in touched)}</ul>' for title_, why, touched in risky)
+    kinds = {"A": "new, ", "D": "deleted, ", "R": "renamed, "}
+    touch = lambda path, how, lines: "<li><code>" + html.escape(path) + "</code>, " + kinds.get(how, "") + count(lines, "line") + "</li>"
+    look = "".join(f'<h3>{title_}</h3><p>{why}</p><ul>{"".join(touch(*t) for t in touched)}</ul>' for title_, why, touched in risky)
     look = f'<p class="note">Found by where the change is, not by what it does. So this says where to ask, not that something is wrong.</p>{look}' if risky else "<p>Nothing in the places where a fault would cost the most.</p><p class=\"note\">Those are: " + html.escape("; ".join(r[0].lower() for r in RISKS)) + ".</p>"
     glance.append(("Look closely", "; ".join(r[0] for r in risky) if risky else "Nothing in the risky places", "look" if risky else "good"))
 
