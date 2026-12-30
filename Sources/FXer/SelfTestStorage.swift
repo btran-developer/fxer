@@ -116,7 +116,9 @@ extension SelfTest {
         window.layoutIfNeeded()
         click(view()?.trash)
         await check("as storage: so does the button") { still() && !has("harbor/node_modules") && has("tide/node_modules") && view()?.rows.map(\.path) == [others] }
-        await press("z", .command)
+        // While Undo is under way it isn't in the Trash anymore, and that must not be taken for emptying it.
+        center.undo(in: window)
+        list.storage.foundTrashEmptyForTest()
         await check("as storage: and Undo again") { still() && has("harbor/node_modules") && view()?.rows.map(\.path) == [modules, others] }
 
         // Places.

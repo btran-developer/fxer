@@ -65,7 +65,7 @@ extension SelfTest {
         func word(_ number: Int) -> String? { model.items.compactMap(\.change?.answer).first { $0.comment.number == number }?.word }
         func say(_ text: String, _ number: Int = 1) { comments.change(base) { $0.say(text, about: number) } }
         func choose(_ number: Int) async {
-            list.selectForTest(model.items.first { $0.change?.answer?.comment.number == number }?.key ?? "")
+            await pick(browser, "comment \(number)") { $0.items.first { $0.change?.answer?.comment.number == number } }
             await check("(talk: comment \(number) is on show)", quiet: true) { !card.isHiddenOrHasHiddenAncestor && card.words.stringValue.hasPrefix("\(number). ") }
         }
         var editor: NSTextView? { card.field.currentEditor() as? NSTextView }
