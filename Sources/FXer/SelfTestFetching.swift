@@ -13,6 +13,7 @@ extension SelfTest {
         stage.make()
         await stage.asks()
         await stage.shows()
+        await stage.reads()
         await stage.comments()
         await stage.commentsHere()
         await stage.fails()
@@ -64,11 +65,11 @@ private struct FetchStage {
     }
 
     /// Made in a folder of its own, so that the project has none of it.
-    func request(_ text: String) {
+    func request(_ text: String, below: String = "") {
         let making = PathTools.parent(of: server)! + "/making"
         git(base, "clone", "-q", server, making)
         FileManager.default.createFile(atPath: making + "/pier.ts", contents: Data("let pier = \(text)\n".utf8))
-        FileManager.default.createFile(atPath: making + "/src/tide.ts", contents: Data("let a = 1\nlet b = \(text)00\nlet b = \(text)00\n".utf8))
+        FileManager.default.createFile(atPath: making + "/src/tide.ts", contents: Data("let a = 1\nlet b = \(text)00\nlet b = \(text)00\n\(below)".utf8))
         git(making, "add", "-A")
         git(making, "commit", "-qm", "a pier")
         git(making, "push", "-qf", "origin", "HEAD:refs/merge-requests/7/head")
@@ -133,6 +134,32 @@ private struct FetchStage {
         await check("fetching: one that is here can be seen again without the network") { panel.rows.contains { if case .request(let request) = $0 { request.number == 7 } else { false } } }
         if let row = panel.rows.firstIndex(where: { if case .request = $0 { true } else { false } }) { panel.choose(row) }
         await check("fetching: into what was chosen for it") { names.count == 2 && line.target.button.title.hasPrefix("origin/calm") }
+    }
+
+    /// Far down in a file of the MR, while its author adds to it.
+    func reads() async {
+        let view = browser.sidePreview, text = view.code.text
+        func lines(_ new: Int) -> String { (0..<new).map { "new \($0)\n" }.joined() + (1...400).map { "line \($0) of the tide\n" }.joined() }
+        func fetchAgain(_ what: String, _ isThere: @escaping () -> Bool) async {
+            browser.fetchReviewAgain(nil)
+            await check("(fetching: \(what))", quiet: true) { model.branchLook.fetching == nil && isThere() }
+        }
+        if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
+        request("2", below: lines(0))
+        await fetchAgain("a long file") { text.string.contains("line 400 ") }
+        SelfTest.scroll(text, to: 0.6)
+        let above = SelfTest.top(text)
+        request("2", below: lines(30))
+        await fetchAgain("with more above") { text.string.contains("new 29") }
+        await check("fetching: after Fetch Again the line that somebody reads is still at the top, though there is more above it now") { list.selectedItems.map(\.name) == ["tide.ts"] && above?.hasPrefix("line ") == true && SelfTest.top(text) == above }
+        // The same file in another MR is another matter.
+        if let item = model.items.first(where: { $0.name == "tide.ts" }), let away = model.away {
+            view.show(item, in: model.project?.root, reviewed: model.lookedRoot, away: AwaySubject(.request(remote: "origin", number: 8), in: away.place))
+            await check("fetching: the same file of another MR begins at its top") { text.string.contains("line 400 ") && text.place == nil }
+            browser.updatePreviews()
+        }
+        request("2")
+        await fetchAgain("short again") { text.string.contains("let b = 200") && !text.string.contains("line 400 ") }
     }
 
     /// On the MR: its own, never the folder's, and for nobody but the person.

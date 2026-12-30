@@ -1,4 +1,5 @@
 import AppKit
+import FXCore
 
 /// Which letter begins the row at the top, and how far that row is scrolled out.
 struct TextPlace: Equatable { let letter: Int, inside: CGFloat }
@@ -25,16 +26,16 @@ extension NSTextView {
         sizeToFit()
     }
 
-    /// For new text in place of the old: the same line stays at the top, or the last one if there are fewer now.
+    /// For new text in place of the old: the same line stays at the top, also when there is more or less above it now, or the last one if there are fewer.
     /// By itself AppKit keeps only the height, which means another line as long as the lines above are a guess, or less when the text is shorter for a moment.
     func keepPlace(_ change: () -> Void) {
         guard let old = place else { return change() }
-        let before = (string as NSString).substring(to: old.letter).utf16
+        let text = string, before = (text as NSString).substring(to: old.letter).utf16
         let line = before.lazy.filter { $0 == 10 }.count, letter = before.reversed().prefix { $0 != 10 }.count
         change()
         let new = string as NSString
         var start = 0
-        for _ in 0..<line {
+        for _ in 0..<SameLine.find(line, of: text, in: string) {
             let next = NSMaxRange(new.lineRange(for: NSRange(location: start, length: 0)))
             if next >= new.length { break }
             start = next

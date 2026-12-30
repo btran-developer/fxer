@@ -116,12 +116,14 @@ final class BranchLook {
 
     // MARK: Fetching
 
+    func isOnShow(_ wish: ForgeWish, in project: ProjectInfo) -> Bool { found(in: project)?.request.map { $0.remote == wish.remote && $0.number == wish.number } == true && picked != nil }
+
     /// Goes online, because somebody just asked for it.
     /// - Parameter changed: called for every step, and at the end with whether there is something new to show.
     func fetch(_ wish: ForgeWish, _ project: ProjectInfo, changed: @escaping @MainActor @Sendable (_ isDone: Bool) -> Void) {
         guard let store = Self.store else { return }
         cancelFetching()
-        let isAgain = found(in: project)?.request.map { $0.remote == wish.remote && $0.number == wish.number } == true && picked != nil
+        let isAgain = isOnShow(wish, in: project)
         let stop = FetchStop(), root = project.root, place = Self.place(of: project), path = (Settings.loginPath ?? []) + ["/opt/homebrew/bin", "/usr/local/bin"]
         (fetching, stopper) = (Fetching(wish: wish, isAgain: isAgain), stop)
         Task {

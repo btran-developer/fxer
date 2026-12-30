@@ -161,6 +161,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The code jumped to another line when its file was written again or a change was discarded, and far down in 20,000 lines the numbers stood beside other lines. `allowsNonContiguousLayout` guesses how high the lines are that nobody has seen, never corrects that by itself,
   and AppKit keeps the height and not the line. Seen as a check that failed on GitHub's slow Mac every few runs. Switched off, or asked for a part of the text, macOS needed 26 seconds for 50,000 lines. → **Do:** lay out all of it at once (`ensureLayout(for:)`) as soon as
   somebody scrolls, and keep the line, not the height. (after 0.13.0, `CodeView.layOut`, `NSTextView.keepPlace`)
+- And keeping the line meant its number: thirty lines more above it, and somebody read another one. The checks had only ever written the same number of lines again. → **Do:** find the line by its words and those around it, and let a check add lines above.
+  (after 0.13.0, `SameLine`)
+- Fetch Again emptied the list for a moment before it filled it again, so the preview went to the first file, and to its top. A check of the first file alone never shows that. → **Do:** when there is news for what is on show, put the new rows in place of the old ones; and in a check,
+  select something other than the first row. (after 0.13.0, `BrowserModel.fetch`)
+- The preview noted a file as shown when it began to read it. Asked again before it was there, it kept the place of the file before. → **Do:** note what is on show when it is. (after 0.13.0, `PreviewView.keyOnShow`)
 - Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
