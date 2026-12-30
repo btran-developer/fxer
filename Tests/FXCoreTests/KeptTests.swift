@@ -296,6 +296,35 @@ private final class Shelf {
         #expect(!Disk.exists(orphan) && Disk.exists(kept + "/" + one.id) && folders.all() == [one])
     }
 
+    /// Their copies share nothing with files any more, so they take real space.
+    @Test func foldersThatAreGone() throws {
+        let temp = try TempFolder(), folders = KeptFolders(in: temp.path + "/support"), day: TimeInterval = 24 * 3_600, start = Date(timeIntervalSince1970: 1_800_000_000)
+        for name in ["work/here", "work/gone"] { try temp.folder(name) }
+        _ = try folders.add(temp.path + "/work/here")
+        let gone = try folders.add(temp.path + "/work/gone")
+        func overdue(_ days: Double) -> [String] { folders.look(now: start + days * day).overdue.map(\.id) }
+        #expect(overdue(0) == [] && gone.disk != nil && folders.all().allSatisfy { $0.goes == nil })
+        rmdir(temp.path + "/work/gone")
+        #expect(overdue(0) == [] && folders.all().last?.goes == start + 30 * day && folders.all().first?.goes == nil)
+        #expect(overdue(29) == [] && overdue(31) == [gone.id] && overdue(-400) == [])
+        // Its disk isn't there, or its parent can't be looked into.
+        #expect(folders.look(now: start + 31 * day) { _ in .unknown }.overdue.isEmpty)
+        chmod(temp.path + "/work", 0)
+        #expect(overdue(31) == [])
+        chmod(temp.path + "/work", 0o755)
+        // It came back, and is gone again: that counts from the beginning.
+        try temp.folder("work/gone")
+        #expect(overdue(40) == [] && folders.all().allSatisfy { $0.goes == nil })
+        rmdir(temp.path + "/work/gone")
+        #expect(overdue(41) == [] && overdue(70) == [] && overdue(72) == [gone.id])
+        // Looking deletes nothing.
+        #expect(Disk.exists(temp.path + "/support/Kept/" + gone.id) && folders.all().count == 2)
+        #expect(folders.remove(gone) && !Disk.exists(temp.path + "/support/Kept/" + gone.id))
+        // A list of 0.13.0 knows neither.
+        let old = try JSONDecoder().decode(KeptFolders.Entry.self, from: Data(#"{"id":"x","root":"/Volumes/fxer-no-such-disk/a","since":0}"#.utf8))
+        #expect(old.goes == nil && FolderPresence.of(old.root, disk: old.disk) == .unknown)
+    }
+
     /// Copying comments must not change what there is to review.
     @Test func aRound() throws {
         let shelf = try Shelf(["a.txt": "1", "b.txt": "1", "c.txt": "1", "d.txt": "1"])

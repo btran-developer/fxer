@@ -82,10 +82,10 @@ public struct SharedComments: Sendable {
             let file = openat(folder, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             let handle = file < 0 ? nil : FileHandle(fileDescriptor: file, closeOnDealloc: true)
             // Always by the folder that was looked at above, whatever is at its path by now. A link goes, not what it leads to.
-            guard unlinkat(folder, name, 0) == 0, let handle, fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_size < 10_000,
+            guard unlinkat(folder, name, 0) == 0, let handle, fstat(file, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_size < 20_000,
                   abs(Date().timeIntervalSince1970 - Double(info.st_mtimespec.tv_sec) - Double(info.st_mtimespec.tv_nsec) / 1e9) < Self.patience,
                   kill(process, 0) == 0 || errno == EPERM,
-                  let data = try? handle.read(upToCount: 10_000) else { return nil }
+                  let data = try? handle.read(upToCount: 20_000) else { return nil }
             return Request(String(decoding: data, as: UTF8.self))
         }
     }

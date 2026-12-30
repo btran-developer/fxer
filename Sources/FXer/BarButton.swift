@@ -5,7 +5,7 @@ final class BarButton: NSButton, Repaintable {
     func repaint() { updateLayer() }
 
     var onClick: (() -> Void)?
-    enum Surface { case none, outlined, filled }
+    enum Surface { case none, outlined, filled, accent }
     /// What it lies on while the pointer is elsewhere.
     var surface = Surface.none { didSet { updateLayer(); invalidateIntrinsicContentSize() } }
     var isOn = false { didSet { updateLayer(); setAccessibilityValue(isOn ? "on" : nil) } }
@@ -30,7 +30,7 @@ final class BarButton: NSButton, Repaintable {
     required init?(coder: NSCoder) { fatalError() }
 
     func set(_ text: String, symbol: String? = nil, colour: NSColor = Theme.text) {
-        write(text, colour == Theme.secondary ? Theme.secondary : Theme.text)
+        write(text, surface == .accent ? Theme.onAccent : colour == Theme.secondary ? Theme.secondary : Theme.text)
         guard let symbol else { return }
         image = Self.small(symbol)
         contentTintColor = colour
@@ -67,7 +67,7 @@ final class BarButton: NSButton, Repaintable {
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.cornerRadius = surface == .none ? Theme.buttonCorner : Theme.buttonHeight / 2
-            layer?.backgroundColor = (isOn ? Theme.accentLine.withAlphaComponent(0.2) : isHovered ? Theme.text.withAlphaComponent(0.09) : surface == .filled ? Theme.wash : .clear).cgColor
+            layer?.backgroundColor = (surface == .accent ? Theme.accent : isOn ? Theme.accentLine.withAlphaComponent(0.2) : isHovered ? Theme.text.withAlphaComponent(0.09) : surface == .filled ? Theme.wash : .clear).cgColor
             layer?.borderWidth = surface == .outlined ? 1 : 0
             layer?.borderColor = Theme.line.cgColor
         }

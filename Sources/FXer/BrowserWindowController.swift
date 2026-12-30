@@ -98,7 +98,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
             table.menu = self.map(MainMenu.context(for:))
         }
-        for view in [sidePreview, previewPanel.preview, list.columnPreview] { view.onDiscard = { [weak self, weak view] in if let view { self?.discard($0, from: view) } } }
+        for view in [sidePreview, previewPanel.preview, list.columnPreview] { connect(view) }
         connectStorage()
         palette.onOpen = { [weak self] in self?.open($0, reveal: $1) }
         palette.onTopic = { ManualWindowController.show($0) }
@@ -569,7 +569,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview), #selector(toggleFocus),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
-        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(discardLines), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(askAgain), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
+        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(discardLines), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(settleAllAnswered), #selector(reply), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(copyScreenshotPath), #selector(copyAgentNote), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
@@ -621,7 +621,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(stopKeepingTrack): return model.kept == nil ? "FXer doesn’t track this folder" : nil
         case #selector(markSeen), #selector(markAllSeen), #selector(putBack):
             return reviewObstacle(to: action)
-        case #selector(commentOnFile), #selector(settleComments), #selector(askAgain): return answerObstacle(to: action)
+        case #selector(commentOnFile), #selector(settleComments), #selector(settleAllAnswered), #selector(reply): return answerObstacle(to: action)
         case #selector(discardLines): return commentingPreview.discardObstacle
         case #selector(commentOnLines): return commentingPreview.canComment ? nil : answerObstacle(to: #selector(commentOnFile))
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil

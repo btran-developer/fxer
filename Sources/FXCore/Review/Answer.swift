@@ -13,9 +13,13 @@ public struct Answer: Sendable, Hashable {
         case unknown
         /// The file changed, but whether these lines did can't be told: they are not in the copy, or it can't be compared line by line.
         case unclear
+        /// There is a reply that no agent has got yet, so nothing is compared.
+        case waiting
 
         /// Whether the row of the comment shows a difference.
-        public var isChange: Bool { self != .same && self != .unknown && self != .unclear }
+        public var isChange: Bool { self != .same && self != .unknown && self != .unclear && self != .waiting }
+        /// Whether its file is spoken for, and no change without a comment.
+        public var coversFile: Bool { isChange || self == .waiting }
     }
 
     public let comment: ReviewComment
@@ -33,20 +37,20 @@ public struct Answer: Sendable, Hashable {
     /// Larger files are not read for this.
     static let sizeLimit = 20_000_000
 
-    /// Blocking. Rows for all comments that wait for an answer, in the order of the message.
+    /// Blocking. Rows for all comments that an agent got and nobody settled, in the order of the message.
     public static func rows(_ comments: [ReviewComment], _ look: KeptCopies.Look?, in root: String) -> [ChangedFile] {
-        comments.sorted { ($0.given?.number ?? 0, $0.path, $0.first, $0.text) < ($1.given?.number ?? 0, $1.path, $1.first, $1.text) }.map { comment in
-            let asked = look?.asked[comment.id]
+        comments.sorted { ($0.number ?? 0, $0.path, $0.first, $0.text) < ($1.number ?? 0, $1.path, $1.first, $1.text) }.map { comment in
+            let asked = comment.isWaiting ? nil : look?.asked[comment.id]
             var kept: KeptState?, isGone = Stamp(Disk.join(root, comment.path)) == nil
             if case .changed(let change) = asked { kept = change.kept; isGone = change.kind == .deleted }
-            let state = place(of: comment, asked, in: root).state
+            let state = comment.isWaiting ? .waiting : place(of: comment, asked, in: root).state
             return ChangedFile(path: comment.path, original: nil, kind: isGone ? .deleted : .modified, section: .asked, kept: kept, answer: Answer(comment: comment, state: state))
         }
     }
 
-    /// What changed besides. A file is left out only when a comment's own row already shows how it changed.
+    /// What changed besides. A file is left out only when a comment's own row already shows how it changed, or will once the reply is answered.
     public static func others(_ look: KeptCopies.Look?, besides rows: [ChangedFile]) -> [ChangedFile] {
-        let shown = Set(rows.filter { $0.answer?.state.isChange == true }.map(\.path))
+        let shown = Set(rows.filter { $0.answer?.state.coversFile == true }.map(\.path))
         return (look?.round ?? []).filter { !shown.contains($0.path) }
     }
 
@@ -124,7 +128,7 @@ public struct Answer: Sendable, Hashable {
         return from...to
     }
 
-    /// Blocking. The lines as they are now, for asking once more. Empty when there are none to point at.
+    /// Blocking. The lines as they are now, for a reply. Empty when there are none to point at.
     public static func linesNow(_ comment: ReviewComment, _ asked: KeptCopies.Asked?, in root: String) -> [ReviewComment.Line] {
         guard case .changed(let change) = asked, change.kind == .modified, let copy = change.kept?.copy else { return [] }
         let place = place(of: comment, asked, in: root)

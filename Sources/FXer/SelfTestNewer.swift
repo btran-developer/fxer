@@ -413,7 +413,7 @@ extension SelfTest {
         }
         func read(_ path: String) -> String? { files.contents(atPath: base + "/" + path).map { String(decoding: $0, as: UTF8.self) } }
         func keys() -> [String] { model.items.map { "\($0.change?.kind.letter ?? "?") " + ($0.location.map { $0 + "/" } ?? "") + $0.name } }
-        func select(_ name: String) { if let item = model.items.first(where: { $0.name == name }) { list.selectForTest(item.key) } }
+        func select(_ name: String) async { await pick(browser, name) }
         for (path, text) in [("plan.md", "one\ntwo\n"), (".env", "KEY=1\n"), ("src/main.ts", "let a = 1\n"), ("same.txt", "same")] { write(path, text) }
 
         await check("a test run keeps nothing by itself") { looking.store == nil && looking.folders.isEmpty }
@@ -433,7 +433,7 @@ extension SelfTest {
         write("same.txt", "same")
         try? files.removeItem(atPath: base + "/.env")
         await check("then it lists what is new, changed and deleted, and not what was only saved again") { keys() == ["A src/new.ts", "M plan.md", "D .env"] }
-        select("plan.md")
+        await select("plan.md")
         browser.sidePreview.show(list.selectedItems.first, in: nil)
         await check("with the difference since then") { if case .diff(let diff, _, _) = browser.sidePreview.content { diff.added == 1 && diff.removed == 1 } else { false } }
         await commenting(browser, list.selectedItems.first, base)
@@ -441,9 +441,9 @@ extension SelfTest {
         await check("a right-click offers both, whichever app is in front") { offered() == ["Keep Change", "Discard Change"] }
         browser.toggleLooked(nil)
         await check("(the ordinary list)", quiet: true) { model.changes == nil && list.rowKeys.contains("plan.md") }
-        select("same.txt")
+        await select("same.txt")
         await check("in the ordinary list not for a file that is the same") { list.selectedItems.map(\.name) == ["same.txt"] && offered() == [] }
-        select("plan.md")
+        await select("plan.md")
         await check("but for one that changed") { list.selectedItems.map(\.name) == ["plan.md"] && offered() == ["Keep Change", "Discard Change"] }
         browser.putBack(nil)
         await check("which is discarded from there, too") { still() && read("plan.md") == "one\ntwo\n" }
@@ -451,13 +451,13 @@ extension SelfTest {
         await check("(undone)", quiet: true) { still() && read("plan.md") == "one\n2\n" }
         browser.toggleLooked(nil)
         await check("(back to the review)", quiet: true) { keys() == ["A src/new.ts", "M plan.md", "D .env"] }
-        select(".env")
+        await select(".env")
         await check("(a deleted one)", quiet: true) { list.selectedItems.map(\.name) == [".env"] }
         browser.putBack(nil)
         await check("a deleted file comes back") { still() && read(".env") == "KEY=1\n" && keys() == ["A src/new.ts", "M plan.md"] }
         await press("z", .command)
         await check("Cmd-Z takes that back") { still() && read(".env") == nil && keys().count == 3 }
-        select("plan.md")
+        await select("plan.md")
         browser.putBack(nil)
         await check("so does what was in a file") { still() && read("plan.md") == "one\ntwo\n" && keys() == ["A src/new.ts", "D .env"] }
         await check("and the next one is selected") { list.selectedItems.map(\.name) == [".env"] }
@@ -468,7 +468,7 @@ extension SelfTest {
         await press("z", .command)
         await check("(undone)") { still() && read("plan.md") == "one\n2\n" && keys().count == 3 }
 
-        select("new.ts")
+        await select("new.ts")
         await press("m", [.command, .shift])
         await check("Shift-Cmd-M keeps one, and goes on to the next") { keys() == ["M plan.md", "D .env"] && list.selectedItems.map(\.name) == ["plan.md"] }
         write("src/new.ts", "let b = 3\n")
@@ -494,9 +494,11 @@ extension SelfTest {
         await discardingLines(browser, work + "/lines")
         await trackedAgent(browser, work)
         await commentsApart(browser, work + "/apart")
+        await talking(browser, work + "/talk")
         await looks(browser, work)
         await sides(browser, work + "/sides")
         await focus(browser, work + "/focus")
+        await keepingPlace(work + "/place")
         looking.close()
         func still() -> Bool { center.active.isEmpty }
         /// As a right-click does, just before the menu shows.
@@ -582,7 +584,7 @@ extension SelfTest {
         write("same.txt", "other")
         await check("then what became of it, and what changed without a comment") { rows() == ["plan.md Changed", "same.txt M"] }
         await check("with all the room for the words") { list.table.tableColumns.filter { !$0.isHidden }.map(\.title) == ["Name"] }
-        list.selectForTest(model.items.first?.key ?? "")
+        await pick(browser, "the comment") { $0.items.first }
         let view = PreviewView()
         view.show(list.selectedItems.first, in: nil, reviewed: root)
         await check("with the words above the difference") {
@@ -591,14 +593,14 @@ extension SelfTest {
         }
         view.stop()
         await check("the commands fit the row") {
-            browser.obstacle(to: #selector(BrowserWindowController.settleComments)) == nil && browser.obstacle(to: #selector(BrowserWindowController.askAgain)) == nil
+            browser.obstacle(to: #selector(BrowserWindowController.settleComments)) == nil && browser.obstacle(to: #selector(BrowserWindowController.reply)) == nil
                 && browser.obstacle(to: #selector(BrowserWindowController.putBack)) != nil && browser.obstacle(to: #selector(BrowserWindowController.markSeen)) != nil
         }
         // Only a window on the screen can show the bubble.
         if !isHidden {
             func bubble() -> String? { ((NSApp.keyWindow?.firstResponder as? NSTextView)?.delegate as? NSTextField)?.accessibilityLabel() }
             await press("r", [.command, .control], queued: true)
-            await check("Ctrl-Cmd-R asks again, in a bubble") { bubble() == "Comment on Ask again" }
+            await check("Ctrl-Cmd-R replies, in the card or a bubble") { bubble() == "Reply to comment 1" || bubble() == "Your reply" }
             await press("\u{1b}")
             await check("(closed)", quiet: true) { bubble() == nil && browser.window?.isKeyWindow == true }
             await press("c", [.command, .control], queued: true)
@@ -613,8 +615,7 @@ extension SelfTest {
         write("plan.md", "one\n2\n")
         list.changesBar.chooseForTest(.sinceLooked)
         await check("and all changes are there as before") { model.changes?.scope == .sinceLooked && model.items.count == 3 && list.table.tableColumns.count { !$0.isHidden } == 3 }
-        list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
-        await check("(as before)", quiet: true) { list.selectedItems.map(\.name) == ["plan.md"] }
+        await pick(browser, "plan.md")
     }
 
     /// An agent gets the comments by itself, as `scripts/fxer review` asks for them.
@@ -655,8 +656,8 @@ extension SelfTest {
         // The window's own preview, which nobody touches while the agent answers.
         let showed = Settings.showsPreview, side = browser.sidePreview
         if !showed { browser.toggleSidePreview(nil) }
-        browser.list.selectForTest(model.items.first?.key ?? "")
-        await check("(the comment on show in the window)", quiet: true) { !side.answerCard.isHiddenOrHasHiddenAncestor && side.answerCard.words.stringValue == "1. “Say more.”" && side.answerCard.said.isHidden }
+        await pick(browser, "the comment") { $0.items.first }
+        await check("(the comment on show in the window)", quiet: true) { !side.answerCard.isHiddenOrHasHiddenAncestor && side.answerCard.words.stringValue == "1. “Say more.”" && side.answerCard.talk.isHidden }
         // Without messages, which are longer than the counts.
         await check("(the counts are back)", quiet: true) { browser.list.pathBar.shownText == browser.list.pathBar.countText }
         browser.window?.layoutIfNeeded()
@@ -666,24 +667,24 @@ extension SelfTest {
         await check("(taken)", quiet: true) { !files.fileExists(atPath: store.requests + "/\(getpid())") }
         ask("\(real)\nanswer 1\nIt says more now.\n")
         await check("the agent's own words come to the comment, which still waits for a person") {
-            model.items.first?.change?.answer?.comment.said == "It says more now." && model.items.first?.change?.answer?.state == .nearby && Comments.shared.of(root).asked.count == 1
+            model.items.first?.change?.answer?.comment.said == "It says more now." && model.items.first?.change?.answer?.state == .nearby && Comments.shared.of(root).listed.count == 1
         }
         await check("and FXer says that there is something to read") { browser.list.pathBar.shownText.hasPrefix("Your agent answered your comment.") }
         await check("the window's preview shows them by itself, below the comment and above what became of it") {
             browser.window?.layoutIfNeeded()
             let card = side.answerCard
-            return !card.said.isHiddenOrHasHiddenAncestor && card.said.stringValue == "Your agent:  It says more now." && card.bounds.contains(card.said.convert(card.said.bounds, to: card).insetBy(dx: 2, dy: 0))
-                && card.said.frame.maxY < card.words.frame.minY && card.said.frame.minY > card.story.frame.maxY && !browser.list.selectedItems.isEmpty
+            return !card.talk.isHiddenOrHasHiddenAncestor && card.talk.spoken == ["Your agent: It says more now."] && card.bounds.contains(card.talk.convert(card.talk.bounds, to: card).insetBy(dx: 2, dy: 0))
+                && card.talk.frame.maxY < card.words.frame.minY && card.talk.frame.minY > card.story.frame.maxY && !browser.list.selectedItems.isEmpty
         }
         await check("and no message moves its edge") { browser.list.pathBar.shownText != browser.list.pathBar.countText && side.frame.width == width }
         ask("\(real)\nanswer 1\nIt says even more now.\n")
-        await check("and its last words take the place of the first") { side.answerCard.said.stringValue == "Your agent:  It says even more now." }
+        await check("and its last words take the place of the first") { side.answerCard.talk.spoken == ["Your agent: It says even more now."] }
         ask("\(real)\nanswer 1\nIt says more now.\n")
-        await check("(as before)", quiet: true) { side.answerCard.said.stringValue == "Your agent:  It says more now." }
+        await check("(as before)", quiet: true) { side.answerCard.talk.spoken == ["Your agent: It says more now."] }
         if !showed { browser.toggleSidePreview(nil) }
         let view = PreviewView()
         view.show(model.items.first, in: nil, reviewed: root)
-        await check("they stand below the comment, by whom they are") { !view.answerCard.said.isHidden && view.answerCard.said.stringValue == "Your agent:  It says more now." }
+        await check("they stand below the comment, by whom they are") { !view.answerCard.talk.isHidden && view.answerCard.talk.spoken == ["Your agent: It says more now."] }
         await check("where only something beside it changed, the bubble stays at its own line") {
             guard case .diff(let diff, _, _) = view.content else { return false }
             return view.code.asked == Set([diff.lines.firstIndex { $0.new == 1 }].compactMap(\.self))
@@ -696,8 +697,7 @@ extension SelfTest {
         try? files.removeItem(atPath: near)
         model.showChanges(.sinceLooked)
         await check("(as before)", quiet: true) { model.changes?.scope == .sinceLooked && model.items.count == 3 }
-        browser.list.selectForTest(model.items.first { $0.name == "plan.md" }?.key ?? "")
-        await check("(plan.md again)", quiet: true) { browser.list.selectedItems.map(\.name) == ["plan.md"] }
+        await pick(browser, "plan.md")
     }
 
     /// Starting an agent is enough to be able to review what it did.

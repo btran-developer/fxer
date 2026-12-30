@@ -40,6 +40,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
 - **A stand-in is not a choice.** Settings showed the first agent it found when the chosen one was missing, and a picker that saves on every change
   then saved it. → **Do:** keep what was chosen and what is used apart (`Choice`), and save only from the binding's `set`. (0.7.3, `SettingsCheck`)
+- **A stack view that nothing holds tight may keep an empty strip.** The card above the code had 221 points of nothing below its buttons in 1 run of 3, never when its check ran alone. AppKit's own weak
+  pull on a stack was all that said who gets the room. → **Do:** set the hugging priority of a stack whose height decides a neighbour's, and check where its last view ends, not only that all fit. (`AnswerCard`, `SelfTestTalk`)
+- **Something hidden still counts for the least width, and so does what was hidden with it.** Leaving the focused layout left the Subfolders box of the hidden filter bar hidden, so the list could get 89 points narrower than before, and a
+  window of 580 kept a sidebar that it otherwise hides. Only a check that ran after ⌘E showed it. → **Do:** after a layout that comes and goes, compare the least widths, too. (`FileListViewController.updateBars`)
 - **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run for each pull request builds with an older one; keep it green.
   It also gave up on one closure with sums and comparisons in a row, "unable to type-check". Name the parts with their types first. (`DiscardArrows.show`)
 
@@ -151,6 +155,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   Jumping from one width to another never showed it, only going there in steps of 3 points. → **Do:** before hiding something for want of room, ask for the layout once more (`Sides.settle`), and try every width on the way, not only the ends. (after 0.12.0, `SelfTest.halfScreen`)
 - Behind a locked screen the sidebar's slide never ends. `Sides` waited for its end, so a window made narrow in the meantime kept content 38 points wider than itself, and the toolbar dropped the folder's name. Only the sky check, run on a locked Mac, showed it.
   Breaking the slide off by setting `isCollapsed` back and forth left a broken sidebar. → **Do:** don't begin a movement where nobody can see it (`occlusionState`), instead of ending it early. (after 0.12.0, `PlacesSplit.toggleSidebar`)
+- That guard had a gap: hidden while the window could be seen, and shown again a moment later when it couldn't, the sidebar came at once, and the end of the first slide took it away. The sky check failed so in every run for an hour, and then passed: most likely another window
+  lay differently over the one that nobody sees. → **Do:** let a movement that has begun also do what is asked for next, whatever changed since. When a check depends on the hour, print `occlusionState` first. (after 0.13.0, `PlacesSplit.toggleSidebar`)
+- The code jumped to another line when its file was written again or a change was discarded, and far down in 20,000 lines the numbers stood beside other lines. `allowsNonContiguousLayout` guesses how high the lines are that nobody has seen, never corrects that by itself,
+  and AppKit keeps the height and not the line. Seen as a check that failed on GitHub's slow Mac every few runs. Switched off, or asked for a part of the text, macOS needed 26 seconds for 50,000 lines. → **Do:** lay out all of it at once (`ensureLayout(for:)`) as soon as
+  somebody scrolls, and keep the line, not the height. (after 0.13.0, `CodeView.layOut`, `NSTextView.keepPlace`)
 - Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
@@ -245,7 +254,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
 - "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
 - A check failed once in several runs because the random name of its folder, `oNwsyR`, matched the "one" that it typed. → **Do:** no random letters in the folder of a test. (`scripts/ui-test.sh`)
-- Ask Again named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
+- Ask Again (Reply since the conversations) named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
 - An agent in `.claude/worktrees/x` got the comments on the main folder, and what somebody wrote in such a worktree went to the main folder's list: both looked for the closest folder around a path, and a worktree can be inside its repository. A person with several agents asked.
   → **Do:** ask `Looking.folder(around:in:)` with the project, and try a worktree beside the repository and one inside it. (`commentsApart`, `theComments`)
 - Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)
@@ -286,6 +295,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - A window that was made narrow while the places slid in grew again when they were there. The change had passed on a locked Mac, where nothing slides. → **Do:** run `sky` and `screen` with the Mac awake after changing `Sides`. (`Sides.widthBefore`)
 - A check pulled at the borders of two columns that were hidden: an earlier part had dragged the preview wide, and that is remembered for every window now. It had passed only while those drags failed. → **Do:** let each part of a check set what it relies on, and check first that it is there. (`EdgeCheck.leftoversOnScreen`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.
+- On a Mac slowed down on purpose, Undo in Storage left a row out for good: the thing had left the Trash before the ledger of Undo said so, and that was taken for "somebody emptied the Trash". → **Do:** what is read from the disk while an operation is active says nothing about it: look again when it is done.
+  (after 0.13.0, `StoragePlace.trashWasEmptied`)
+- A check selected a row once, before a slow Mac showed it, and asked for the preview anew every 50 ms, which each time stopped the one that was coming. It gave up, left its folder tracked, and six checks after it failed, too. → **Do:** select with `SelfTest.pick`, ask again only after a while,
+  and tidy up also after giving up. A slow Mac is `taskpolicy -b` with a few busy loops beside it: that repeated GitHub's failure at the first try. (`SelfTestLines`)
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
 - The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts

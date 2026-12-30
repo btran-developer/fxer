@@ -131,6 +131,7 @@ extension BrowserWindowController: ReviewActions {
     /// One message for any agent. It isn't sent anywhere: a person pastes it where they want it.
     @objc func copyComments(_ sender: Any?) {
         let root = model.lookedRoot
+        NotificationCenter.default.post(name: Comments.finishWriting, object: nil)
         guard let (comments, prompt, isNew) = Comments.shared.handOver(root) else { return }
         FileClipboard.shared.put(text: prompt)
         list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count) comments") copied. Paste into your agent, then check the answers with ⌃⌘G", isGood: true)

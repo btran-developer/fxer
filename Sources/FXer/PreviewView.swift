@@ -125,6 +125,9 @@ final class PreviewView: NSView {
         fill(proseScroll, from: CodeTextView.clearance)
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
         end.priority = .init(999)
+        // However much was said, there is code to see.
+        let half = answerCard.talk.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor, multiplier: 0.42)
+        half.priority = .init(800)
         noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             notice.topAnchor.constraint(equalTo: line.bottomAnchor), notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor), noticeHeight,
@@ -135,7 +138,7 @@ final class PreviewView: NSView {
             body.topAnchor.constraint(equalTo: answerCard.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
             body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: discarded.topAnchor),
             discarded.leadingAnchor.constraint(equalTo: leadingAnchor), discarded.trailingAnchor.constraint(equalTo: trailingAnchor), discarded.bottomAnchor.constraint(equalTo: bottomAnchor),
-            message.widthAnchor.constraint(lessThanOrEqualToConstant: 260),
+            message.widthAnchor.constraint(lessThanOrEqualToConstant: 260), half,
         ])
         NotificationCenter.default.addObserver(self, selector: #selector(markComments), name: Comments.didChange, object: nil)
         show(nil, in: nil)
@@ -175,7 +178,7 @@ final class PreviewView: NSView {
             source = nil
             title.stringValue = ""
             fileComment.isHidden = true
-            show(nil, nil)
+            show(nil, nil, in: nil)
             return display(.message(count > 1 ? "\(count) items selected" : "Nothing selected", detail: "", symbol: Theme.Icon.preview), keepsPlace: false)
         }
         // The same file is another matter in a list of changes.
@@ -186,7 +189,7 @@ final class PreviewView: NSView {
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
             fileComment.isHidden = true
-            show(nil, nil)
+            show(nil, nil, in: nil)
             // A row that isn't from a list tells it a moment later.
             let when = item.modified == .distantPast ? "" : "Changed " + item.modified.formatted(.relative(presentation: .named))
             return display(.message(item.kind, detail: when, symbol: Theme.Icon.folder), keepsPlace: false)
@@ -211,7 +214,7 @@ final class PreviewView: NSView {
             isNew = item.change?.isWhollyNew == true
             source = item.change.flatMap { change in (change.kept == nil ? root : reviewed).map { (change, item.path, $0) } }
             fileComment.isHidden = subject == nil || item.isFolder
-            show(answer, rows)
+            show(answer, rows, in: reviewed)
             display(content, keepsPlace: isSame)
             // With a little of what is around them.
             if !isSame, let rows = rows?.rows, !code.isHidden { for row in [rows.upperBound + 4, rows.lowerBound - 3] { _ = code.reveal(min(max(row, 0), lines.count - 1)) } }
@@ -228,14 +231,14 @@ final class PreviewView: NSView {
         subject = nil
         source = nil
         discarded.hide()
-        show(nil, nil)
+        show(nil, nil, in: nil)
         code.onLines = nil
         code.whyNotOnLines = nil
     }
 
-    private func show(_ answer: Answer?, _ rows: AnswerRows?) {
+    private func show(_ answer: Answer?, _ rows: AnswerRows?, in root: String?) {
         (self.answer, answerRows) = (answer, rows)
-        answerCard.show(answer)
+        answerCard.show(answer, in: root)
     }
 
     @objc private func modeChanged() {
@@ -258,8 +261,11 @@ final class PreviewView: NSView {
         case .markdown(let rendered, let source):
             isMarkdown = true
             if showsSource { fallthrough }
-            prose.textStorage?.setAttributedString(Markdown.render(rendered))
-            if !keepsPlace { proseScroll.contentView.scroll(to: .zero) }
+            func fill() { prose.textStorage?.setAttributedString(Markdown.render(rendered)) }
+            if keepsPlace { prose.keepPlace(fill) } else {
+                fill()
+                proseScroll.contentView.scroll(to: .zero)
+            }
             facts = source.notes
             shown = proseScroll
         case .text:
@@ -339,10 +345,10 @@ final class PreviewView: NSView {
 
     @objc private func markComments() {
         let all = comments
-        code.marked = Set(all.filter { $0.given == nil }.compactMap(place))
-        code.asked = Set(all.filter { $0.given != nil }.compactMap(place))
+        code.marked = Set(all.filter { $0.number == nil }.compactMap(place))
+        code.asked = Set(all.filter { $0.number != nil }.compactMap(place))
         let there = all.first(where: \.isAboutFile)
-        fileComment.image = NSImage(systemSymbolName: there == nil ? Theme.Icon.addComment : there?.given == nil ? Theme.Icon.comment : Theme.Icon.askedComment, accessibilityDescription: "Comment on the whole file")
+        fileComment.image = NSImage(systemSymbolName: there == nil ? Theme.Icon.addComment : there?.number == nil ? Theme.Icon.comment : Theme.Icon.askedComment, accessibilityDescription: "Comment on the whole file")
         fileComment.contentTintColor = Theme.accentLine
     }
 
@@ -354,6 +360,7 @@ final class PreviewView: NSView {
 
     @objc func commentOnFile() {
         guard let subject else { return }
+        if let there = comments.first(where: \.isAboutFile), answerCard.shows(there.id) { return answerCard.write() }
         Comments.shared.edit(file: subject.path, in: subject.root, at: fileComment.bounds, of: fileComment)
     }
 
@@ -373,6 +380,9 @@ final class PreviewView: NSView {
         let about = Array(lines[chosen]), there = comments.first { self.place(of: $0).map(chosen.contains) == true }
         guard let sample = there ?? ReviewComment(path: subject.path, lines: about, text: "x") else { return NSSound.beep() }
         let words = (sample.isAboutRemoved ? "Removed line" : "Line") + (sample.first == sample.last ? " \(sample.first)" : "s \(sample.first)–\(sample.last)")
+        if let there, there.number != nil {
+            return answerCard.shows(there.id) ? answerCard.write() : CommentEditor.reply(to: there, in: subject.root, at: place, of: code.numbers, discard: discarding(chosen))
+        }
         CommentEditor.show(there, about: words, at: place, of: code.numbers, discard: discarding(chosen)) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
     }
 
@@ -619,7 +629,9 @@ final class PreviewPanel: NSPanel {
     /// After a click in its text it has the keyboard, and the same keys should still close it.
     override func sendEvent(_ event: NSEvent) {
         if edges.handle(event) { return }
-        if event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .option, .control]), ["\u{1b}", " "].contains(event.charactersIgnoringModifiers ?? "") { return close() }
+        // In a reply, both belong to the text.
+        let isTyping = (firstResponder as? NSTextView)?.isFieldEditor == true
+        if !isTyping, event.type == .keyDown, event.modifierFlags.isDisjoint(with: [.command, .option, .control]), ["\u{1b}", " "].contains(event.charactersIgnoringModifiers ?? "") { return close() }
         super.sendEvent(event)
     }
 }

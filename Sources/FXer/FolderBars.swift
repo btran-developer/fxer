@@ -34,6 +34,7 @@ final class FolderBars {
         changes.onSeen = { [weak self] in self?.send(#selector(ReviewActions.markAllSeen)) }
         changes.onKeep = { [weak self] in self?.send(#selector(ReviewActions.markSeen)) }
         changes.onUnsee = { [weak self] in self?.send(#selector(ReviewActions.takeBackSeen)) }
+        changes.onSettle = { [weak self] in self?.send(#selector(ReviewActions.settleAllAnswered)) }
         changes.onComments = { [weak self] in self?.send(#selector(ReviewActions.copyComments)) }
     }
 
@@ -65,13 +66,13 @@ final class FolderBars {
             case .sinceCommit: model.status?.changeCount
             case .lastHour, .lastDay: nil
             case .sinceLooked: model.kept?.look?.changes.count
-            case .answers: comments.asked.count
+            case .answers: comments.listed.count
             }
             return (scope, count)
         }
         // Without a folder that is tracked, the list itself says what this would be.
         let note = listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
-        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count)
+        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, answered: model.answered.count)
     }
 
     /// Between two projects git takes a moment to answer. The sky waits for that, and does not clear up in between.

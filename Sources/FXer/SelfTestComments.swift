@@ -34,7 +34,7 @@ extension SelfTest {
             write(root + "/src/" + name, "let one = 1\nlet two = 2\nlet three = 3\n")
             model.open(root + "/src")
             await check("(\(name))", quiet: true) { model.path == root + "/src" && model.phase == .ready && model.items.contains { $0.name == name } }
-            list.selectForTest(model.items.first { $0.name == name }?.key ?? "")
+            await pick(browser, name)
             let view = PreviewView(), window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = view
@@ -72,7 +72,7 @@ extension SelfTest {
         model.showChanges(.answers)
         await check("so its answers can be told") { model.items.map { $0.change?.answer.map { $0.number + $0.word } } == ["1. Changed"] }
         model.endChanges()
-        for root in [harbor, night] { Comments.shared.change(root) { comments in for comment in comments.all { comments.change(comment.id, to: "") } } }
+        for root in [harbor, night] { Comments.shared.change(root) { comments in for comment in comments.all { comments.change(comment.id, to: "") }; comments.settle(Set(comments.all.map(\.id))) } }
         looking.scriptedAnswer = { true }
         for root in [night, harbor] {
             model.open(root)
@@ -121,8 +121,7 @@ extension SelfTest {
 
         /// What a click on the second number does, once the file is on show there.
         func clicked(_ view: PreviewView, _ name: String) async -> String {
-            await check("(new files: \(name) in the list)", quiet: true) { list.rowKeys.contains(model.items.first { $0.name == name }?.key ?? "") }
-            list.selectForTest(model.items.first { $0.name == name }?.key ?? "")
+            await pick(browser, name)
             await check("(new files: \(name) on show)", quiet: true) { view.window === window && !view.isHiddenOrHasHiddenAncestor && view.title.stringValue == name && view.fileComment.isHidden == false }
             window.layoutIfNeeded()
             if case .markdown = view.content, view.code.isHidden { return "read" }

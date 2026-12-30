@@ -93,7 +93,8 @@ F2 | File ▸ Rename
 - | Project ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
 ⌃⌘G | Project ▸ Check the Answers | what became of
 ⌃⌘M | Project ▸ Settle Comment | Fine now
-⌃⌘R | Project ▸ Ask Again… | Not right yet
+- | Project ▸ Settle All Comments…
+⌃⌘R | Project ▸ Reply… | Not right yet
 - | Project ▸ Track Changes Here
 - | Project ▸ Stop Tracking Changes…
 ⇧⌘↑ | Project ▸ Go to Project Root | top folder of the project
@@ -110,6 +111,7 @@ F2 | File ▸ Rename
 ⌥⌘/ | Help ▸ FXer Manual | opens it;the manual
 - | Help ▸ Welcome to FXer
 ⌘/ | Help ▸ Keyboard Shortcuts | every shortcut
+gone | Ask Again
 gone | Comment on Lines
 gone | Mark as Seen
 gone | Since You Looked

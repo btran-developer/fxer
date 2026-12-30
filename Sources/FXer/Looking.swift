@@ -227,8 +227,23 @@ final class Looking {
             }
             guard isWanted else { return }
         }
+        if !(await remove(folder, from: store)) { NSSound.beep() }
+    }
+
+    /// With the daily look, which `Comments` begins: copies of folders that are gone take real space, because they share it with nothing any more.
+    func tidy(now: Date = .now) async {
+        guard let store else { return }
+        let (all, overdue) = await Self.inBackground { store.look(now: now) }
+        var isNews = false
+        for entry in all { if let folder = folders.first(where: { $0.entry?.id == entry.id }), folder.entry != entry { (folder.entry, isNews) = (entry, true) } }
+        for entry in overdue { if let folder = folders.first(where: { $0.entry?.id == entry.id }) { _ = await remove(folder, from: store) } }
+        if isNews { NotificationCenter.default.post(name: Self.didChange, object: nil) }
+    }
+
+    /// False when that could not be noted. Then it is still kept.
+    private func remove(_ folder: KeptFolder, from store: KeptFolders) async -> Bool {
         folder.stopper.set()
-        guard let entry = folder.entry else { return } // Still copying, which ends by itself now.
+        guard let entry = folder.entry else { return true } // Still copying, which ends by itself now.
         // A look that is still under way could write its list again after everything is gone.
         await folder.work?.value
         let isGone = await Self.inBackground { store.remove(entry) }
@@ -236,9 +251,9 @@ final class Looking {
         if !isGone {
             // Nothing could be noted, so it is still kept, and starts anew.
             folders.append(KeptFolder(entry, store.copies(of: entry)))
-            NSSound.beep()
         }
         NotificationCenter.default.post(name: Self.didChange, object: nil)
+        return isGone
     }
 
     /// Answers for a person in the self-test.

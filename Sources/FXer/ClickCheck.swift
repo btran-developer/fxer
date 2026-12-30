@@ -337,7 +337,9 @@ extension SelfTest {
         // What only shows now and then, in a window of its own.
         let changes = ChangesBar(), answer = AnswerCard(), progress = ProgressStrip()
         changes.show(.sinceLooked, of: [(.sinceCommit, 12), (.sinceLooked, 12), (.answers, 12)], note: BrowserModel.ChangeScope.sinceLooked.note, count: 12, marked: 12, comments: 12)
-        for (what, view, height, least) in [("the bar above changes", changes, 68, 4), ("an answer", answer, 90, 2), ("progress", progress, 40, 1)] as [(String, NSView, CGFloat, Int)] {
+        let answered = ChangesBar()
+        answered.show(.answers, of: [(.sinceCommit, 12), (.sinceLooked, 12), (.answers, 12)], note: BrowserModel.ChangeScope.answers.note, count: 12, marked: 12, comments: 12, answered: 12)
+        for (what, view, height, least) in [("the bar above changes", changes, 68, 4), ("the bar above answers", answered, 68, 3), ("an answer", answer, 90, 2), ("progress", progress, 40, 1)] as [(String, NSView, CGFloat, Int)] {
             let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: height), styleMask: [.titled], backing: .buffered, defer: false)
             other.isReleasedWhenClosed = false
             view.isHidden = false

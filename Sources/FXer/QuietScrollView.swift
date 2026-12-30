@@ -13,6 +13,18 @@ final class QuietScrollView: NSScrollView {
     var fadesByMask = false
     fileprivate var mask: CAGradientLayer?
 
+    /// As strong as it gets as soon as anything is hidden there. For a few lines of words, where a weak one leaves a line that looks cut through.
+    var fadesAtOnce = false
+    /// Of a round shape that it is in, which the fades must not make square.
+    var corner: CGFloat = 0 { didSet { fades.values.forEach { $0.corner = corner } } }
+
+    /// Inside another one, which goes on scrolling up and down when the pointer is over this.
+    var passesUp = false
+
+    override func scrollWheel(with event: NSEvent) {
+        if passesUp, abs(event.scrollingDeltaY) >= abs(event.scrollingDeltaX) { nextResponder?.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
+    }
+
     override init(frame: NSRect) {
         super.init(frame: frame)
         hasVerticalScroller = true
@@ -78,7 +90,7 @@ final class QuietScrollView: NSScrollView {
         let beyond = beyond
         if fadesByMask { return updateMask(beyond) }
         for (edge, fade) in fades {
-            let strength = min(1, max(0, ((beyond[edge] ?? 0) - 1) / Theme.fade))
+            let hidden = max(0, (beyond[edge] ?? 0) - 1), strength = fadesAtOnce ? (hidden > 0 ? 1 : 0) : min(1, hidden / Theme.fade)
             if fade.alphaValue != strength { fade.alphaValue = strength }
         }
     }
@@ -116,6 +128,7 @@ private final class HeaderCover: NSView {
 private final class EdgeFade: NSView {
     private let edge: NSRectEdge
     var colour = Theme.page { didSet { needsDisplay = true } }
+    var corner: CGFloat = 0 { didSet { needsDisplay = true } }
 
     init(_ edge: NSRectEdge) {
         self.edge = edge
@@ -137,6 +150,17 @@ private final class EdgeFade: NSView {
         case .maxY: -90
         case .minX: 0
         default: 180
+        }
+        if corner > 0 {
+            // Round at its own edge only: the shape goes on beyond the other one.
+            let more = 2 * corner
+            let whole: NSRect = switch edge {
+            case .minY: NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height + more)
+            case .maxY: NSRect(x: 0, y: -more, width: bounds.width, height: bounds.height + more)
+            case .minX: NSRect(x: 0, y: 0, width: bounds.width + more, height: bounds.height)
+            default: NSRect(x: -more, y: 0, width: bounds.width + more, height: bounds.height)
+            }
+            NSBezierPath(roundedRect: whole, xRadius: corner, yRadius: corner).addClip()
         }
         NSGradient(starting: colour, ending: colour.withAlphaComponent(0))?.draw(in: bounds, angle: angle)
     }

@@ -124,7 +124,7 @@ if [ "$wants" = review ]; then
   fi
   printf '%s\n' "$text"
   # Only somebody with this command can do it, so it isn't part of the message.
-  [ "$state" != given ] || printf '\n%s\n' "Give each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'"
+  [ "$state" != given ] || printf '\n%s\n' "Give each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'. Keep it to a sentence or two. With code or quotes in it, pipe it in: fxer answer 1 <<'END'"
   exit 0
 fi
 
@@ -135,7 +135,9 @@ if [ "$wants" = answer ]; then
   # What is piped in needs no quotes, so nothing in it can act in a shell.
   if [ $# -gt 0 ]; then said=$*; elif [ -t 0 ]; then said=; else said=$(cat); fi
   case "$said" in *[![:space:]]*) ;; *) fail "what is your answer? fxer answer $number 'what you did'" ;; esac
-  [ "${#said}" -le 1000 ] || fail "the answer is too long. Say it in a sentence or two, and the rest to the user"
+  # Characters, also where the shell would count bytes.
+  length=$(printf '%s' "$said" | LC_ALL=en_US.UTF-8 /usr/bin/wc -m | tr -d ' ')
+  [ "$length" -le 2000 ] || fail "the answer has $length characters, and FXer shows up to 2000. Nothing was sent. Make it shorter, and say the rest to the user"
   comments . || fail "there are no comments in FXer about the files in $here"
   case " $numbers " in
     *" $number "*) ;;

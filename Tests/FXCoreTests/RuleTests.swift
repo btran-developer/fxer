@@ -8,7 +8,7 @@ import Testing
     struct Source {
         let name: String, isCore: Bool, lines: [String]
         /// Checks of the app itself, which are not in a release.
-        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "ViewButtonsCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestLines", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "SelfTestStorage", "SelfTestSides", "SelfTestFocus", "SelfTestComments", "StorageCheck", "BarCheck", "StorageSample", "Guarding", "ReviewStage"].contains(name) }
+        var isTool: Bool { ["SelfTest", "SelfTestNewer", "ToolbarCheck", "ViewButtonsCheck", "SettingsCheck", "ThemeCheck", "DevTools", "EdgeCheck", "SkyCheck", "ManualCheck", "SelfTestLooks", "SelfTestLines", "SelfTestHeader", "SelfTestFolded", "ClickCheck", "SelfTestStorage", "SelfTestSides", "SelfTestFocus", "SelfTestTalk", "SelfTestComments", "SelfTestPlace", "StorageCheck", "BarCheck", "StorageSample", "Guarding", "ReviewStage"].contains(name) }
     }
 
     static let sources: [Source] = {
@@ -58,8 +58,9 @@ import Testing
         #expect(try Self.breaches(#"\b(removeItem|replaceItem|replaceItemAt|moveItem|removefile|renameat)\("#, in: shipped) == [])
         // Its requests, in the folder that it has open.
         #expect(try Self.breaches(#"\bunlinkat\("#, in: shipped, allowed: ["SharedComments"]) == [])
+        // CommentStore: a file of comments goes when the last one is settled.
         #expect(try Self.breaches(#"(^|[^.\w])(unlink|rmdir)\(|Darwin\.remove\("#, in: shipped,
-                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "SharedComments", "ShellCommand", "AgentSkill"]) == [])
+                                  allowed: ["Disk", "TreeCopy", "FileOperations", "UndoStore", "SharedSelection", "SharedComments", "CommentStore", "ShellCommand", "AgentSkill"]) == [])
         #expect(try Self.breaches(#"Darwin\.rename\(|\brename(x_np)?\([^)]*RENAME"#, in: shipped, allowed: ["Disk"]) == [])
         #expect(try Self.breaches(#"\btrashItem\("#, in: shipped, allowed: ["Trash"]) == [])
     }
