@@ -201,7 +201,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     func update(obstacle: String?, to action: Selector) {
         guard let number = commands.firstIndex(where: { $0.item.action == action }), commands[number].obstacle != obstacle else { return }
         let old = commands[number]
-        commands[number] = .init(item: old.item, title: old.title, menu: old.menu, keys: old.keys, obstacle: obstacle)
+        commands[number] = .init(item: old.item, title: old.title, menu: old.menu, keys: old.keys, obstacle: obstacle, otherWords: old.otherWords)
         if isVisible { startSearch() }
     }
 
@@ -269,7 +269,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     // MARK: Searching
 
     private func search() -> PaletteSearch {
-        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.title), manual: ManualLibrary.manual)
+        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.searched), manual: ManualLibrary.manual)
     }
 
     func controlTextDidChange(_ notification: Notification) {

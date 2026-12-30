@@ -229,7 +229,7 @@ final class StoragePlace: NSObject {
     private static func problem(_ error: any Error, at path: String) -> FolderState {
         switch error {
         case StorageProblem.notOpened(_, .refused): .failed(.noPermission(byPrivacySettings: false))
-        case StorageProblem.notOpened(_, .ownCopies): .notCounted("These are FXer’s own copies for Review Changes. They share their space with your files.")
+        case StorageProblem.notOpened(_, .ownCopies): .notCounted("These are FXer’s own copies for reviewing changes. They share their space with your files.")
         case StorageProblem.notOpened: .notCounted("“\(PathTools.name(of: path))” holds other apps’ private data, and macOS would ask you about it again and again.")
         case let error as ListingError: .failed(error)
         default: .failed(.other(code: EIO))

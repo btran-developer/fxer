@@ -28,7 +28,7 @@ Space also shows code in colour, Markdown as a page and JSON laid out.
 
 ![What changed, with the preview beside it](docs/screenshots/changes.png)
 
-**⌘K goes to anything**: folders you use, files of the project, every command, or a path.
+**⌘K goes to anything**, and so does the magnifying glass in the toolbar: folders you use, files of the project, every command, or a path.
 Paste `src/main.ts:12:5` from a compiler and your editor opens at that line.
 
 ![The ⌘K palette](docs/screenshots/palette.png)

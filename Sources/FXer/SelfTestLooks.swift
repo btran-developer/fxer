@@ -188,7 +188,7 @@ extension SelfTest {
                 await check("\(name): the window keeps its width") { window.layoutIfNeeded(); return window.frame.width <= max(width, 620) && abs(browser.scene.places.view.frame.width - window.frame.width) < 0.5 }
                 await check("\(name): the toolbar keeps its title and every button") {
                     let shown = toolbar.visibleItems?.map(\.itemIdentifier.rawValue) ?? []
-                    return ["sidebar", "back", "forward", "up", "title", "view.icons", "view.list", "view.columns", "view.storage"].allSatisfy(shown.contains)
+                    return ["sidebar", "back", "forward", "up", "title", "view.icons", "view.list", "view.columns", "view.storage"].allSatisfy(shown.contains) && shown.contains("search") == (width > 700)
                 }
                 for (path, isDeep) in [(root + "/" + String(repeating: "single-sign-on-", count: 10), true), (root, false)] {
                     model.open(path)

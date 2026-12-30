@@ -5,7 +5,7 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 **Add:** something that a person would meet in daily use, with these four points. **Leave out** what is rare (less than one chance in ten) or extreme: it needs no entry.
 **Take out** what is done, and set its row to Done. A real limit that people should know is also in the limits of `features.md`.
 
-## Review Changes was never tried on files that are only in iCloud
+## To Review was never tried on files that are only in iCloud
 
 - **What happens:** unknown. By the code, such files are listed, are not downloaded, and can't be discarded.
 - **When:** a tracked project in iCloud Drive, or in Documents with “Desktop & Documents Folders” on.
@@ -73,7 +73,7 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **What happens:** after Fetch Again, a comment whose lines changed, or can't be told apart from others, isn't shown beside the code any more. It still counts, and Copy Comments has it, but nothing in FXer shows which file it is on.
 - **When:** the author changed the very lines that somebody commented on.
 - **How likely:** likely in a review with more than one round.
-- **Why it waits:** it needs a place to show such comments, thought through together with Check the Answers.
+- **Why it waits:** it needs a place to show such comments, thought through together with Answers.
 
 ## Comments on a branch don't come along when it is checked out
 

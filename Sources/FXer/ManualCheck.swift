@@ -94,10 +94,10 @@ enum ManualCheck {
 
     /// Whether the manual stays below everything else in Cmd-K, unless somebody asks a question.
     static func palette(_ manual: Manual) -> [String] {
-        let titles = MenuCommands.all().map(\.title)
+        let commands = MenuCommands.all(), titles = commands.map(\.title), searched = commands.map(\.searched)
         let folder = NSTemporaryDirectory()
-        let with = PaletteSearch(folder: folder, habits: FolderHabits(), index: nil, commands: titles, manual: manual)
-        let without = PaletteSearch(folder: folder, habits: FolderHabits(), index: nil, commands: titles)
+        let with = PaletteSearch(folder: folder, habits: FolderHabits(), index: nil, commands: searched, manual: manual)
+        let without = PaletteSearch(folder: folder, habits: FolderHabits(), index: nil, commands: searched)
         var problems: [String] = []
         for title in titles + ["new folder", "new tab", "hidden", "terminal", "copy path", "undo", "settings"] {
             let query = title.replacing("…", with: ""), new = with.run(query), old = without.run(query)

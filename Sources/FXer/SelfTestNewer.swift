@@ -446,6 +446,17 @@ extension SelfTest {
         await check("in the ordinary list not for a file that is the same") { list.selectedItems.map(\.name) == ["same.txt"] && offered() == [] }
         await select("plan.md")
         await check("but for one that changed") { list.selectedItems.map(\.name) == ["plan.md"] && offered() == ["Keep Change", "Discard Change"] }
+        await check("right-click: a changed file has only what can be done with it, in groups: \(menu())") {
+            menu() == ["Open", "Open in Editor", "Open In", "Get Info", "-", "Keep Change", "Discard Change", "Comment on File…", "-", "Rename", "Duplicate", "Compress", "Move to Trash", "-", "Cut", "Copy", "Copy As"]
+        }
+        await select("src")
+        await check("right-click: a folder can be opened in the terminal and put in the sidebar: \(menu())") { ["Open in Terminal", "Add to Sidebar"].allSatisfy(menu().contains) && !menu().contains("Comment on File…") }
+        list.table.deselectAll(nil)
+        await check("right-click: empty space has what can be done with the folder: \(menu())") {
+            menu().filter { $0 != "Paste" } == ["New Folder", "New File or Folder by Path…", "-", "Open in Editor", "Open in Terminal", "Open In", "-", "Sort By", "Copy As", "Get Info", "Add to Sidebar"]
+        }
+        await check("right-click: all of it goes to its own window") { list.table.menu?.items.flatMap { [$0] + ($0.submenu?.items ?? []) }.allSatisfy { $0.action == nil || $0.target === browser || $0.submenu != nil } == true }
+        await select("plan.md")
         browser.putBack(nil)
         await check("which is discarded from there, too") { still() && read("plan.md") == "one\ntwo\n" }
         await press("z", .command)
@@ -503,6 +514,11 @@ extension SelfTest {
         await keepingPlace(work + "/place")
         looking.close()
         func still() -> Bool { center.active.isEmpty }
+        func menu() -> [String] {
+            guard let menu = list.table.menu else { return [] }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            return menu.items.filter { !$0.isHidden }.map { $0.isSeparatorItem ? "-" : $0.title }
+        }
         /// As a right-click does, just before the menu shows.
         func offered() -> [String] {
             guard let menu = list.table.menu else { return ["no menu"] }

@@ -71,6 +71,6 @@ It is part of the app. So it __works without a connection__, and always describe
 ## Why is something dimmed?
 <!-- find: greyed out, grayed, disabled, unavailable, can't click, not available -->
 
-A dimmed command can’t run right now.
+A dimmed command can’t run right now. A right-click leaves such commands out, so its menu is short. The menu bar has them all.
 
 __To see why, press ⌘K and type its name.__ The reason is written next to it, such as “Nothing selected” or “Not in a project”.

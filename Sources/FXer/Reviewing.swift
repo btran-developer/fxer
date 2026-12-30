@@ -46,13 +46,13 @@ extension BrowserWindowController: ReviewActions {
 
     func reviewObstacle(to action: Selector) -> String? {
         if action == #selector(markAllSeen) {
-            return model.changes?.scope != .sinceLooked ? "Only in Review Changes (⌥⌘G)" : model.items.isEmpty ? "Nothing to review" : nil
+            return model.changes?.scope != .sinceLooked ? "Only in the list To Review (⌥⌘G)" : model.items.isEmpty ? "Nothing to review" : nil
         }
         guard !list.selectedItems.isEmpty else { return "Nothing selected" }
         guard let root = model.kept?.root else { return "FXer doesn’t track this folder" }
         let isAnswers = model.changes?.scope == .answers
-        if isAnswers, action != #selector(putBack) { return "Only in Review Changes (⌥⌘G)" }
-        if isAnswers, list.selectedItems.contains(where: { $0.change?.answer != nil }) { return "Not from a comment: find the file in Review Changes (⌥⌘G)" }
+        if isAnswers, action != #selector(putBack) { return "Only in the list To Review (⌥⌘G)" }
+        if isAnswers, list.selectedItems.contains(where: { $0.change?.answer != nil }) { return "Not from a comment: find the file in To Review (⌥⌘G)" }
         let changes = selectedForReview
         if changes.isEmpty { return "Nothing to review here" }
         return action == #selector(putBack) && changes.contains { KeptItem($0, in: root) == nil } ? "FXer has no earlier copy of this" : nil

@@ -17,8 +17,8 @@ extension BrowserWindowController {
             return item.isFolder ? "Only on files" : PathFormats.relative(item.path, to: model.lookedRoot) == nil ? "Not in this project" : TrashPlace.contains(model.path) ? "Not in the Trash" : nil
         }
         let count = selectedAnswers.count
-        if action == #selector(settleAllAnswered) { return model.changes?.scope != .answers ? "Only in Check the Answers (⌃⌘G)" : model.answered.count < 2 ? "Fewer than two are answered" : nil }
-        if count == 0 || count != list.selectedItems.count { return "Select a comment in Check the Answers (⌃⌘G)" }
+        if action == #selector(settleAllAnswered) { return model.changes?.scope != .answers ? "Only in the list Answers (⌃⌘G)" : model.answered.count < 2 ? "Fewer than two are answered" : nil }
+        if count == 0 || count != list.selectedItems.count { return "Select a comment in Answers (⌃⌘G)" }
         return action == #selector(reply) && count > 1 ? "Select one comment" : nil
     }
 

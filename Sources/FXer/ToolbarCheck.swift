@@ -169,7 +169,7 @@ extension SelfTest {
             await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
         }
         let pickers = toolbar.items.filter { $0.view is ViewButton }, buttons = toolbar.items.filter { $0.action != nil && !($0.view is ViewButton) }
-        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
+        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 5 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
         await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && viewButtons(window).map(\.toolTip) == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"] }
         await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
     }
@@ -187,7 +187,7 @@ extension SelfTest {
         window.layoutIfNeeded()
 
         let names = toolbar.items.filter { $0.action != nil }.map(\.itemIdentifier.rawValue)
-        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 8 && names.allSatisfy { controls(window)[$0] != nil } }
+        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 9 && names.allSatisfy { controls(window)[$0] != nil } }
         await iconsOnly(browser)
         var wrong: [String] = [], combinations = 0, everOn = Set<String>()
         for style in FolderStyle.allCases {
@@ -249,6 +249,11 @@ extension SelfTest {
         await check("toolbar: back") { model.path == folder && model.phase == .ready }
         click("forward")
         await check("toolbar: forward") { model.path == PathTools.parent(of: folder) && model.phase == .ready }
+        for opens in [true, false] {
+            click("search")
+            await check("toolbar: a click on the search \(opens ? "opens Go to Anything" : "closes it again")") { browser.palette.isVisible == opens }
+        }
+        window.makeFirstResponder(list.keyboardView)
         // Not the folder above, which nobody knows here and which the storage view would count.
         model.open(folder)
         await check("toolbar: the folder again", quiet: true) { model.path == folder && model.phase == .ready }

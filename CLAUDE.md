@@ -72,7 +72,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - Look at the app without screen recording: `scripts/snapshot.sh out.png --folder DIR [--dark] [--select NAME] [--hidden] [--real]`.
   See `DevTools.swift` for the others, such as `--soak`. An unknown option is refused, so that no test starts with the real preferences.
   Glass surfaces are painted flat there, because only the window server can draw them. `--real` asks it for our own window; the Mac must not be locked.
-- **After changing `fxer review`, comments, Check the Answers or the words for agents** (`AgentSkill`), and before a release: `scripts/build.sh --debug --out .build-agent`, then `node ../agent-test-runner/run.ts scenarios/review-comments`, with the path as it is
+- **After changing `fxer review`, comments, Answers or the words for agents** (`AgentSkill`), and before a release: `scripts/build.sh --debug --out .build-agent`, then `node ../agent-test-runner/run.ts scenarios/review-comments`, with the path as it is
   from your folder. A real Claude Code works through four made-up comments, one with a reply to an earlier answer, three times, and FXer (`ReviewStage.swift`, unseen) says what became of each. It uses about $1 of the plan at most for each run. Never beside `check.sh` or a test of Puddle or Beaky.
   `scenarios/ask-manual` asks it a question about FXer instead, which it should look up with `fxer manual`. Run that one after changing `AgentSkill` or `fxer manual`; `scenarios/fxer-commands.js` reads for both which commands were run.
   Put the result in the pull request, such as "review comments: 3 of 3". The runner isn't public. A change to it is agreed with Puddle first, whose scenarios use it too.
@@ -94,7 +94,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   `Choice`: what somebody chose and what is used while that is missing. Only a person's pick changes the first.
 - `Sources/FXCore/Search`: `FuzzyIndex` (ranking), `TreeWalker` (skips generated folders), `PaletteSearch` (all of ⌘K), `SubfolderSearch` (⌘F).
 - `Sources/FXCore/Projects`: `ProjectInfo` (what a folder belongs to, from marker files), `RunCommand`, `QuietFolders` (generated folders need evidence).
-- `Sources/FXCore/Keeping`: Review Changes, called Since You Looked until 0.7. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
+- `Sources/FXCore/Keeping`: To Review, called Since You Looked until 0.7 and Review Changes until 0.13. `KeptCopies` holds one folder as it was last seen, in copy-on-write copies, and finds changes by comparing;
   `KeptFolders` says which folders are kept, and since when one is gone (`FolderPresence`, also for comments: in doubt nothing goes). After 30 days its copies go with the daily look. `Looking` in the app shares them between tabs. `Reviewing` is the window's part. Only two moments count, the start and when a change is kept (`markSeen`), so nothing depends on noticing a change in time.
 - `Sources/FXCore/Review`: comments and the one message made of them, for any agent. `Answer` finds what became of each by comparing files: that is never stored, and only a person settles a comment. Each comment is a conversation (`ReviewComment.talk`): its first text and its number never change, `reply` waits until the next round, and `prompt` gives an agent all of it.
   `CommentStore` has one file for each folder, and 0.13.0's preferences are moved there once. A comment that an agent got goes when it is settled, 30 days after its last message, or when its folder was gone for 30 days: `Comments.tidy` looks once a day, and never takes one that is on show.
@@ -198,7 +198,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Tests/FXCoreTests/RuleTests.swift` holds the rules of this file that can be read off the source: who may delete, start programs, name the window or the app, and
   how long a file may get. Its lists should only get shorter. A new rule of that kind goes there, too.
 - An action that can't run says why: add its reason to `BrowserWindowController.obstacle(to:)`. Menus, palette and toolbar all use it.
-- The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both.
+- The palette and the shortcuts window read the menu bar. Add an action to `MainMenu` and it is in both. A right-click has only what can be done there (`ContextMenus`): nothing in it is grey, and nothing in it is missing from the menu bar.
 - The in-app test needs the keyboard. It waits when another app takes it, and ends with `STOPPED` (exit 2) if that app keeps it. So do both checks on the screen when the display is asleep or the Mac is locked.
 
 - Rows need no Tab stops: `autorecalculatesKeyViewLoop` is off, because it costs a third of the time a folder takes to show.

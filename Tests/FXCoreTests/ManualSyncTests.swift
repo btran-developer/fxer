@@ -275,7 +275,7 @@ import Testing
 
     @Test func limitsAreTheRealOnes() {
         func row(_ start: String) -> String { Self.features.first { $0.text.hasPrefix("| \(start) |") }?.text ?? "" }
-        let preview = row("Text preview"), review = row("Review Changes")
+        let preview = row("Text preview"), review = row("To Review")
         #expect(PreviewText.limit == 1_000_000 && preview.contains("first 1 MB") && Self.text.contains("shows the first 1 MB"))
         #expect(preview.contains("\(PreviewText.colourLimit / 1000) KB") && preview.contains("\(Self.number(PreviewText.lineLimit)) letters"))
         let difference = row("Differences in a list of changes")

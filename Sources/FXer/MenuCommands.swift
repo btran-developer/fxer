@@ -16,7 +16,7 @@ enum MenuCommands {
             guard let action = item.action, !item.isSeparatorItem, !item.isHidden,
                   isOurs(item) else { return [] }
             let obstacle = obstacle(to: item, action, browser)
-            return [Command(item: item, title: prefix + item.title, menu: top, keys: keys(of: item), obstacle: obstacle)]
+            return [Command(item: item, title: prefix + item.title, menu: top, keys: keys(of: item), obstacle: obstacle, otherWords: MainMenu.otherWords[action] ?? "")]
         }
     }
 
