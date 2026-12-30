@@ -82,7 +82,7 @@ public final class SubfolderSearch: Sendable {
         var items: [FileItem] = [], reported = 0, last = ContinuousClock.now
 
         func add(_ batch: [TreeWalker.Found]) -> Bool {
-            for found in batch where filter.matches(PathTools.name(of: found.path)) {
+            for found in batch where filter.matches(found.name) {
                 guard items.count < Self.limit else { return false }
                 guard var item = FolderReader.item(at: Disk.join(root, found.path)) else { continue }
                 item.location = PathTools.parent(of: found.path).flatMap { $0 == "/" ? nil : String($0.dropFirst()) }
