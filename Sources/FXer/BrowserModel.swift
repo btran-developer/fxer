@@ -52,7 +52,7 @@ final class BrowserModel {
     // MARK: Project state
 
     nonisolated enum ChangeScope {
-        case sinceCommit, lastHour, lastDay, sinceLooked, answers
+        case sinceCommit, lastHour, lastDay, sinceLooked, answers, branch
         /// Compared with the copies that FXer keeps, and not by git or by date.
         var isKept: Bool { self == .sinceLooked || self == .answers }
     }
@@ -69,6 +69,9 @@ final class BrowserModel {
         var isRunning = true
     }
     private var changeTask: Task<Void, Never>?
+    /// For the branch among the lists of changes.
+    let branchLook = BranchLook()
+    var branch: BranchLook.Found? { branchLook.found(in: project) }
     var status: GitStatus? { repository?.status }
     /// The folder around this one whose files are kept as they were last seen.
     private(set) var kept: KeptFolder?
@@ -99,6 +102,7 @@ final class BrowserModel {
         history = NavigationHistory(path)
         history.save(view)
         NotificationCenter.default.addObserver(self, selector: #selector(repositoryDidChange), name: Repository.didChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(branchesDidChange), name: Repository.branchesDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keptDidChange), name: KeptFolder.didChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(keptFoldersDidChange), name: Looking.didChange, object: nil)
     }
@@ -359,6 +363,12 @@ final class BrowserModel {
         if quiet.map(\.name) != before { delegate?.contentDidChange(.updated(selecting: nil)) } else { delegate?.projectDidChange() }
     }
 
+    /// Somebody committed, fetched or switched, maybe in another worktree. That can be about the branch on show without a word in this one's status.
+    @objc private func branchesDidChange(_ notification: Notification) {
+        guard notification.object as AnyObject? === repository, phase == .ready, let scope = changes?.scope else { return }
+        if scope == .branch { loadChanges() } else { countBranch() }
+    }
+
     func quietSettingDidChange() {
         guard phase == .ready else { return }
         applyFilter()
@@ -381,7 +391,8 @@ final class BrowserModel {
     var changeScopes: [ChangeScope] {
         let recent: [ChangeScope] = project.map { [$0.isRepository ? .sinceCommit : changes?.scope == .lastDay ? .lastDay : .lastHour] } ?? []
         let hasAnswers = changes?.scope == .answers || !Comments.shared.of(lookedRoot).listed.isEmpty
-        return recent + [.sinceLooked] + (hasAnswers ? [.answers] : [])
+        let hasBranch = changes?.scope == .branch || status?.commit != nil
+        return recent + [.sinceLooked] + (hasAnswers ? [.answers] : []) + (hasBranch ? [.branch] : [])
     }
 
     /// The one used last, unless it is empty and the other isn't.
@@ -400,7 +411,7 @@ final class BrowserModel {
 
     func showChanges(_ scope: ChangeScope) {
         guard project != nil || scope.isKept else { return }
-        Settings.reviewsFirst = scope.isKept
+        if scope != .branch { Settings.reviewsFirst = scope.isKept }
         if scope != .answers { leaveAnswers() }
         filterText = ""
         includesSubfolders = false
@@ -426,7 +437,27 @@ final class BrowserModel {
         delegate?.contentDidChange(.filtered)
     }
 
+    /// The files that a branch changes. Nil is the one that is checked out.
+    func showBranch(_ reference: String?) {
+        guard project?.isRepository == true else { return }
+        branchLook.picked = reference == status?.branch.map { "refs/heads/" + $0 } ? nil : reference
+        showChanges(.branch)
+    }
+
+    /// Remembered for this branch, unless it is the one that FXer would take anyway.
+    func setTarget(_ reference: String, usual: String?) {
+        guard let project, let branch else { return }
+        Settings.branchTargets.choose(reference == usual ? nil : reference, for: branch.branch, in: BranchLook.place(of: project))
+        showChanges(.branch)
+    }
+
+    private func countBranch() {
+        guard let project, let status, status.commit != nil else { return }
+        branchLook.count(project, status) { [weak self] in if self?.changes != nil { self?.delegate?.projectDidChange() } }
+    }
+
     private func stopChanges() {
+        branchLook.stop()
         changeTask?.cancel()
         changeTask = nil
         changes = nil
@@ -448,8 +479,10 @@ final class BrowserModel {
 
     private func loadChanges() {
         guard let scope = changes?.scope, let root = scope.isKept ? kept?.root ?? path : project?.root else { return }
-        if scope == .sinceCommit, status == nil { return } // Git is still reading, and tells when it is done.
+        if scope == .sinceCommit || scope == .branch, status == nil { return } // Git is still reading, and tells when it is done.
         changeTask?.cancel()
+        if scope == .branch { return loadBranch() }
+        countBranch()
         // Still copying, or its first look isn't over. It tells when it is.
         if scope.isKept, let kept, kept.look == nil, kept.phase == .ready { return }
         let order = order
@@ -476,19 +509,29 @@ final class BrowserModel {
                     }
                 }
             } onCancel: { stop.set() }
-            guard !Task.isCancelled, changes != nil else { return }
-            let isFirst = changes?.isRunning == true
-            changes?.items = items
-            changes?.isRunning = false
-            applyFilter()
-            // Only once the rows it takes the place of are gone.
-            var wanted: Set<String>?
-            if let after = selectionAfterwards, !items.contains(where: { after.leaving.contains($0.key) }) {
-                if items.contains(where: { $0.key == after.next }) { wanted = [after.next] }
-                selectionAfterwards = nil
-            }
-            delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: wanted))
+            if !Task.isCancelled { put(items) }
         }
+    }
+
+    private func loadBranch() {
+        guard let project, let status else { return }
+        let order = order
+        changeTask = Task { if let items = await branchLook.load(project, status, order), !Task.isCancelled { put(items) } }
+    }
+
+    private func put(_ items: [FileItem]) {
+        guard changes != nil else { return }
+        let isFirst = changes?.isRunning == true
+        changes?.items = items
+        changes?.isRunning = false
+        applyFilter()
+        // Only once the rows it takes the place of are gone.
+        var wanted: Set<String>?
+        if let after = selectionAfterwards, !items.contains(where: { after.leaving.contains($0.key) }) {
+            if items.contains(where: { $0.key == after.next }) { wanted = [after.next] }
+            selectionAfterwards = nil
+        }
+        delegate?.contentDidChange(isFirst ? .filtered : .updated(selecting: wanted))
     }
 
     // MARK: Filtering

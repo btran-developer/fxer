@@ -28,6 +28,9 @@ public struct Branches: Sendable, Equatable {
     public internal(set) var all: [Branch] = []
     /// What each remote had checked out when it was cloned: its default branch, by the remote's name.
     public internal(set) var defaults: [String: String] = [:]
+    /// None yet.
+    public static let none = Branches()
+
     /// Origin first, or whichever takes its place.
     public internal(set) var remotes: [String] = []
 
@@ -89,6 +92,9 @@ public struct Branches: Sendable, Equatable {
         }
         return ["main", "master", "trunk", "develop"].lazy.map { "refs/heads/" + $0 }.first(where: known.contains)
     }
+
+    /// Whether something at this path below the shared git folder can change what `load` says.
+    public static func isNoted(at path: String) -> Bool { path == "packed-refs" || path == "refs" || path.hasPrefix("refs/heads") || path.hasPrefix("refs/remotes") }
 
     /// When git last heard from a remote, if it has since the repository was cloned.
     /// - Parameter folders: the project's own git folder and the shared one. Each worktree notes its own fetches.

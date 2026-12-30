@@ -10,7 +10,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     let list: FileListViewController
     let sidebar = SidebarViewController()
     let palette = Palette()
-    let worktreeList = WorktreeList(), menuCounts = MenuCounts()
+    let worktreeList = WorktreeList(), branchList = BranchList(), menuCounts = MenuCounts()
+    /// What a branch goes into unless somebody chose otherwise, as the list of branches found it.
+    var usualTarget: String?
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
     let sidePreview = PreviewView()
@@ -410,7 +412,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     /// For `fxer selection`.
-    var sharedSelection: SharedSelection.Content { .init(folder: model.path, paths: selectedPaths) }
+    var sharedSelection: SharedSelection.Content { .init(folder: model.path, paths: here(list.selectedItems).eachOnce.map(\.path)) }
+    /// Without what only a branch has: at its path there is another version, or nothing.
+    private func here(_ items: [FileItem]) -> [FileItem] { items.filter { !$0.isAway } }
 
     // MARK: Trash
 
@@ -569,7 +573,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private static let whileFiltering: Set<Selector> = [
         #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview), #selector(toggleFocus),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
-        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(discardLines), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(settleAllAnswered), #selector(reply), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
+        #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(discardLines), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(settleAllAnswered), #selector(reply), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(chooseBranch), #selector(chooseTarget), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
         #selector(showInFinder), #selector(copyPath), #selector(copyProjectPath), #selector(copyShellPath), #selector(copyName), #selector(copyMarkdown),
         #selector(copyGitHubLink), #selector(checkGitHubLink), #selector(copyScreenshotPath), #selector(copyAgentNote), #selector(sortByColumn), #selector(refreshFolder), #selector(goToPlace), #selector(getInfo),
@@ -592,7 +596,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if [#selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked)].contains(action), !isEditingName { return nil }
         // In a name or another box, keys such as Cmd-Up and Cmd-Delete belong to the text.
         if textEditor != nil, !(isInFilter && window?.isKeyWindow == true && Self.whileFiltering.contains(action)) { return "Finish typing first" }
-        if let reason = storageObstacle(to: action) { return reason }
+        if let reason = storageObstacle(to: action) ?? branchObstacle(to: action) { return reason }
         let selected = list.selectedItems
         let unreadable: String? = switch model.phase {
         case .ready: list.isPassing ? "Still opening a folder" : nil
@@ -684,6 +688,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowWillClose(_ notification: Notification) {
         palette.close()
         worktreeList.close()
+        branchList.close()
         previewPanel.close()
         sidePreview.stop()
         list.stop()
@@ -725,7 +730,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private func updateInfo() {
         guard let panel = InfoPanel.current, panel.follows === self else { return }
         panel.model.run = { [weak self] in self?.run($0) }
-        panel.model.show(subjects, repository: model.project.flatMap { $0.isRepository ? $0.root : nil })
+        panel.model.show(here(subjects), repository: model.project.flatMap { $0.isRepository ? $0.root : nil })
     }
 
     // MARK: Quick Look
@@ -735,7 +740,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if QLPreviewPanel.sharedPreviewPanelExists(), panel.isVisible {
             panel.orderOut(nil)
         } else if !list.selectedItems.isEmpty {
-            previewed = list.selectedItems
+            previewed = here(list.selectedItems)
             panel.makeKeyAndOrderFront(nil)
         }
     }
@@ -746,7 +751,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         SelectionSharing.shared.change(in: self)
         guard QLPreviewPanel.sharedPreviewPanelExists(), let panel = QLPreviewPanel.shared(),
               panel.isVisible, panel.dataSource === self else { return }
-        previewed = list.selectedItems
+        previewed = here(list.selectedItems)
         panel.reloadData()
     }
 
@@ -755,7 +760,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel!) {
         MainActor.assumeIsolated {
-            previewed = list.selectedItems
+            previewed = here(list.selectedItems)
             QLPreviewPanel.shared().dataSource = self
             QLPreviewPanel.shared().delegate = self
         }

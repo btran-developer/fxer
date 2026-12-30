@@ -35,6 +35,8 @@ final class FolderBars {
         changes.onKeep = { [weak self] in self?.send(#selector(ReviewActions.markSeen)) }
         changes.onUnsee = { [weak self] in self?.send(#selector(ReviewActions.takeBackSeen)) }
         changes.onSettle = { [weak self] in self?.send(#selector(ReviewActions.settleAllAnswered)) }
+        changes.onBranch = { [weak self] in self?.send(#selector(ReviewActions.chooseBranch)) }
+        changes.onTarget = { [weak self] in self?.send(#selector(ReviewActions.chooseTarget)) }
         changes.onComments = { [weak self] in self?.send(#selector(ReviewActions.copyComments)) }
     }
 
@@ -67,12 +69,20 @@ final class FolderBars {
             case .lastHour, .lastDay: nil
             case .sinceLooked: model.kept?.look?.changes.count
             case .answers: comments.listed.count
+            case .branch: model.branch?.changes?.files.count
             }
             return (scope, count)
         }
         // Without a folder that is tracked, the list itself says what this would be.
-        let note = listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
-        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, answered: model.answered.count)
+        let note = listed.scope == .branch ? branchWords(listed, model) : listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
+        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, answered: model.answered.count, branch: listed.scope == .branch ? model.branch : nil)
+    }
+
+    private func branchWords(_ listed: BrowserModel.ChangeState, _ model: BrowserModel) -> String {
+        guard let found = model.branch, !listed.isRunning else { return "Looking…" }
+        // Without files, the message in their place says why.
+        guard let changes = found.changes, !changes.files.isEmpty else { return "" }
+        return changes.summary(names: false, uncommitted: found.isHere ? model.status?.changeCount ?? 0 : 0)
     }
 
     /// Between two projects git takes a moment to answer. The sky waits for that, and does not clear up in between.

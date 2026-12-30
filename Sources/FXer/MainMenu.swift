@@ -154,6 +154,8 @@ enum MainMenu {
             item("Settle Comment", #selector(Browser.settleComments), "m", [.command, .control]),
             item("Settle All Comments…", #selector(Browser.settleAllAnswered)),
             item("Reply…", #selector(Browser.reply), "r", [.command, .control]),
+            item("Review a Branch…", #selector(Browser.chooseBranch)),
+            item("Choose Target Branch…", #selector(Browser.chooseTarget)),
             item("Track Changes Here", #selector(Browser.keepTrack)),
             item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
             .separator(),

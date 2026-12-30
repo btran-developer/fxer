@@ -12,6 +12,8 @@ enum FolderState: Equatable {
     case privateTrash, emptyTrash
     /// Review Changes: before it was turned on here, and after.
     case notKept(String), copying(String, Int, Int), allSeen, keptUnreadable, noAnswers
+    /// A branch that changes nothing, or can't be compared.
+    case branch(BranchLook.Found.Message)
     /// The storage view: nothing takes any room, or FXer never looks in here.
     case noStorage, notCounted(String)
 }
@@ -71,6 +73,8 @@ struct FolderStateView: View {
     let widen: () -> Void
     var emptyTrash: () -> Void = {}
     var keep: () -> Void = {}
+    var chooseBranch: () -> Void = {}
+    var chooseTarget: () -> Void = {}
     var stopKeeping: () -> Void = {}
 
     var body: some View {
@@ -110,6 +114,14 @@ struct FolderStateView: View {
             case .keptUnreadable:
                 Message("FXer can’t compare this folder", icon: Theme.Icon.problem, text: "The folder or FXer’s copies can’t be read. If it stays like this, stop and start again.") {
                     Button("Stop Tracking…", action: stopKeeping)
+                }
+            case .branch(let message):
+                Message(message.title, icon: Theme.Icon.merge, text: message.text) {
+                    switch message.help {
+                    case .branch: Button("Choose Another Branch…", action: chooseBranch)
+                    case .target: Button("Choose Target Branch…", action: chooseTarget)
+                    case .again: Button("Try Again", action: retry)
+                    }
                 }
             case .noStorage:
                 Message("Nothing in here takes up space", picture: Pictures.clearSkies)

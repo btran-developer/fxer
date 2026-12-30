@@ -37,6 +37,9 @@ public struct FileItem: Sendable, Hashable, Identifiable {
     /// Listed, but no longer there.
     public var isDeleted: Bool { change?.kind == .deleted }
 
+    /// Only in a branch or an MR that isn't what the folder holds: at this path there is nothing, or another version.
+    public var isAway: Bool { change?.branch?.isHere == false }
+
     /// Tells the rows of one list apart.
     public var key: String {
         let path = location.map { $0 + "/" + name } ?? name

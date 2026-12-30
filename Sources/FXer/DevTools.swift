@@ -214,7 +214,7 @@ enum DevTools {
         if arguments.contains("--as-storage") { await SelfTest.showStorage(browser, home: folder, kind: value("--as-storage"), choosing: value("--choose")) }
         if arguments.contains("--expand") { browser.list.toggleQuiet() }
         if arguments.contains("--changes") {
-            browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
+            browser.model.showChanges(arguments.contains("--branch") ? .branch : arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
             if let number = value("--comment").flatMap({ Int($0) }), let item = browser.model.items.first(where: { $0.change?.answer?.comment.number == number }) { browser.list.selectForTest(item.key) }
@@ -299,6 +299,15 @@ enum DevTools {
             browser.showWorktrees(nil)
             try? await Task.sleep(for: .seconds(2))
         }
+        // The list of branches, with words typed into it.
+        if let text = value("--branches") {
+            browser.chooseBranch(nil)
+            try? await Task.sleep(for: .seconds(1))
+            browser.branchList.field.stringValue = text
+            browser.branchList.search()
+            browser.branchList.field.currentEditor()?.moveToEndOfDocument(nil)
+            try? await Task.sleep(for: .milliseconds(500))
+        }
         if arguments.contains("--project-menu") {
             // Only the window server draws menus, so this is the same words in the same order, not the same look.
             let menu = browser.projectMenu()
@@ -351,7 +360,7 @@ enum DevTools {
             } else {
                 drawGlass(in: frame)
             }
-            for view in [browser.palette.isVisible ? browser.palette.contentView : nil, browser.worktreeList.isVisible ? browser.worktreeList.contentView : nil] {
+            for view in [browser.palette.isVisible ? browser.palette.contentView : nil, browser.worktreeList.isVisible ? browser.worktreeList.contentView : nil, browser.branchList.isVisible ? browser.branchList.contentView : nil] {
                 guard let view, let panel = view.window, let window = browser.window else { continue }
                 draw(view).draw(in: NSRect(x: panel.frame.minX - window.frame.minX, y: panel.frame.minY - window.frame.minY,
                                            width: view.bounds.width, height: view.bounds.height),

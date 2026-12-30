@@ -27,7 +27,8 @@ enum SelfTest {
         keepTo(PathTools.parent(of: root) ?? root, browser.window)
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
-        await newer(browser, root, bin)
+        // One part alone, while working on it.
+        if CommandLine.arguments.contains("--only-branches") { await branches(browser, root + "/branches") } else { await newer(browser, root, bin) }
         print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
         return failures == 0
     }

@@ -81,8 +81,9 @@ A switch at the top chooses what you see, and the line below it says what that i
 | **Not Committed** | Everything since your last commit: your own work and your agent’s |
 | **To Review** | What changed since you last chose Keep, whoever did it. [More on this](#review-what-an-agent-changed) |
 | **Answers** | What became of the comments your agent got. It is there once you have [commented](#comment-on-lines-for-your-agent) |
+| **Branch** | What a whole branch would change. [More on this](#review-a-branch) |
 
-So __a commit empties the first list__, and __only **Keep Change** empties the second__. ⌘G opens the one of these two that you used last, or the other when that one is empty.
+So __a commit empties the first list__, and __only **Keep Change** empties the second__. ⌘G opens the one of these two that you used last, or the other when that one is empty. It never begins with **Branch**.
 
 __To see the lines that differ:__
 
@@ -93,6 +94,31 @@ __To see the lines that differ:__
 In **Not Committed**, the files are in groups: conflicts, staged, not staged and untracked.
 
 __Without git__, the switch says **Recent** instead, and lists recent files. Choose **Last Hour** or **Last Day** below it. **Done** takes you back to the folder here, too.
+
+## Review a branch
+<!-- find: branch, branches, target, base, merge, merge base, pull request, before a pull request, compare branches, remote, origin, commits, git log, diff main -->
+
+See __everything a branch would change__ in the one it goes into, before you ask anybody to merge it.
+
+1. Press ⌘G to see what changed, and click **Branch** in the switch.
+2. You see the branch you are on, and __each file its commits change__. The letter says what happened to it, and **Lines** how much.
+3. Select a file and turn on the preview with ⇧⌘P. ⌘E for [Focused Layout](#give-the-code-more-room) gives it more room.
+
+__The line above the list__ has two names, such as `fix/tide` into `origin/main`. Click one to choose another:
+
+| Name | What it is |
+| --- | --- |
+| The first | The branch to look at. **Project ▸ Review a Branch…** opens the same list |
+| The second | The target, where it would go. FXer begins with the main branch of the remote. **Project ▸ Choose Target Branch…** does the same |
+
+- __Type a part of the name__, or of who wrote the last commit. Return takes the chosen row.
+- FXer __remembers the target__ you choose for a branch.
+- Branches of a remote are __as you last fetched them__. The bottom of the list says when that was.
+- You __stay on your own branch__, whichever one you look at.
+
+__What isn’t committed is left out.__ The line above the list says how many files that is. **Not Committed** has them.
+
+__You only look here.__ These are commits, so there is no Keep, Discard, Rename or Move to Trash. If the branch isn’t the one you are on, its files don’t open either: your folder has other versions of them.
 
 ## Give the code more room
 <!-- find: focus, focused, focused layout, full width, wide, bigger, larger, expand, maximize, zoom, pop out, side by side, code review, distraction, hide sidebar -->

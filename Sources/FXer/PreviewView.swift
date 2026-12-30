@@ -11,6 +11,7 @@ final class PreviewView: NSView {
         case diff(Diff, spans: [Highlighter.Span], PreviewText.Kind)
         case quickLook(URL)
         case archive(ArchiveListing)
+        case picture(Data)
         case message(String, detail: String, symbol: String)
     }
 
@@ -37,6 +38,7 @@ final class PreviewView: NSView {
     private let message = NSTextField(wrappingLabelWithString: "")
     private let symbol = NSImageView()
     private let messageBox = NSStackView()
+    private let picture = NSImageView()
     private var quickLook: QLPreviewView?
     private let body = NSView()
     private(set) var content: Content?
@@ -120,7 +122,11 @@ final class PreviewView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        for view in [code, archive, messageBox] { fill(view) }
+        // Smaller when it has to be, and never larger than it is.
+        picture.imageScaling = .scaleProportionallyDown
+        for way in [NSLayoutConstraint.Orientation.horizontal, .vertical] { picture.setContentCompressionResistancePriority(.init(1), for: way); picture.setContentHuggingPriority(.init(1), for: way) }
+        picture.setAccessibilityLabel("Picture")
+        for view in [code, archive, messageBox, picture] { fill(view) }
         // The code has its line numbers at the divider.
         fill(proseScroll, from: CodeTextView.clearance)
         let end = bar.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
@@ -312,6 +318,11 @@ final class PreviewView: NSView {
             }
             quickLook?.previewItem = url as NSURL
             shown = quickLook ?? messageBox
+        case .picture(let data):
+            let image = NSImage(data: data)
+            picture.image = image
+            facts = [PreviewText.Kind.branch, Int64(data.count).formatted(.byteCount(style: .file))]
+            shown = picture
         case .message(let text, let more, let name):
             let styled = NSMutableAttributedString(string: text, attributes: [.font: Theme.font(13, .medium), .foregroundColor: Theme.secondary])
             if !more.isEmpty { styled.append(NSAttributedString(string: "\n" + more, attributes: [.font: Theme.font(12), .foregroundColor: Theme.secondary])) }
@@ -322,7 +333,8 @@ final class PreviewView: NSView {
             symbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         }
         if case .quickLook = new {} else { quickLook?.previewItem = nil }
-        for view in [code, proseScroll, archive, messageBox, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
+        if case .picture = new {} else { picture.image = nil }
+        for view in [code, proseScroll, archive, messageBox, picture, quickLook].compactMap(\.self) { view.isHidden = view !== shown }
         mode.isHidden = !isMarkdown
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
@@ -471,7 +483,7 @@ final class PreviewView: NSView {
 
     private nonisolated static func load(_ item: FileItem, root: String?) -> Content {
         let path = item.path
-        let isGit = item.change?.section == .staged || item.change?.section == .notStaged
+        let isOfBranch = item.change?.section.isOfBranch == true, isGit = isOfBranch || item.change?.section == .staged || item.change?.section == .notStaged
         // A comment whose lines are the same is shown in the file itself.
         let isSinceLooked = switch item.change?.section {
         case .changedSince, .goneSince: true
@@ -491,6 +503,8 @@ final class PreviewView: NSView {
             if item.isDeleted { return .message("Deleted", detail: "It was not a text file.", symbol: Theme.Icon.trash) }
             if !diff.isBinary { return .message("Same content", detail: "Only its permissions or its kind changed, or it is new and empty.", symbol: Theme.Icon.sameContent) }
         }
+        // The file on the disk can be another version than this one.
+        if isOfBranch, let file = item.change?.branch { return load(file, named: item.name) }
         if item.isDeleted { return .message("Deleted", detail: "", symbol: Theme.Icon.trash) }
         if item.isBrokenLink { return .message("The link leads nowhere", detail: SmallFile.displayable(item.linkTarget ?? ""), symbol: Theme.Icon.link) }
         var info = stat()
@@ -509,6 +523,13 @@ final class PreviewView: NSView {
         case .failure(.unreadable): return .message("It can’t be read", detail: "You may not have permission.", symbol: Theme.Icon.locked)
         case .failure: return .quickLook(url)
         }
+    }
+
+    /// What git has no lines for, as the branch has it.
+    private nonisolated static func load(_ file: BranchFile, named name: String) -> Content {
+        guard let data = file.contents() else { return .message("Not a file with lines", detail: "It is a part of another repository, or too large to show here.", symbol: Theme.Icon.special) }
+        if let type = UTType(filenameExtension: (name as NSString).pathExtension), type.conforms(to: .image), NSImage(data: data) != nil { return .picture(data) }
+        return .message("Not a text file", detail: Int64(data.count).formatted(.byteCount(style: .file)), symbol: Theme.Icon.document)
     }
 
     /// Everything that may be text is tried as text. Pictures and the like never are, though some (SVG) could be.
@@ -582,7 +603,16 @@ nonisolated extension PreviewText {
     /// Which comparison a diff shows.
     struct Kind: Sendable {
         let title: String
-        init(_ section: ChangeSection) { title = section.title }
+        /// Short, because the numbers beside it matter more.
+        static let branch = "Branch"
+        init(_ section: ChangeSection) {
+            title = switch section {
+            case .onBranch: Self.branch
+            case .inMergeRequest: "MR"
+            case .inPullRequest: "PR"
+            default: section.title
+            }
+        }
     }
 }
 

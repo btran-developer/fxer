@@ -21,7 +21,9 @@ extension ChangedFile {
     /// Blocking. A row for it, also when the file is gone.
     public func item(in root: String) -> FileItem {
         let full = Disk.join(root, path)
-        var item = FolderReader.item(at: full) ?? FileItem(path: full, name: PathTools.name(of: full), kind: "Deleted")
+        // Whatever has this name in the folder belongs to another branch.
+        let isAway = branch?.isHere == false && kind != .deleted
+        var item = isAway ? FileItem(path: full, name: PathTools.name(of: full)) : (kind == .deleted && branch != nil ? nil : FolderReader.item(at: full)) ?? FileItem(path: full, name: PathTools.name(of: full), kind: "Deleted")
         item.location = PathTools.parent(of: path).flatMap { $0 == "/" ? nil : String($0.dropFirst()) }
         item.change = self
         return item

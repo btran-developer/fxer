@@ -10,11 +10,15 @@ final class ChangesBar: NSView {
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
     var onSettle: (() -> Void)?
+    var onBranch: (() -> Void)?
+    var onTarget: (() -> Void)?
     let note = YieldingLabel(labelWithString: "")
     /// Only in the narrow form, where the rest of the window is about one file.
     let keep = BarButton()
     let done = BarButton()
     let seen = BarButton(), unsee = BarButton(), comments = BarButton(), settle = BarButton()
+    /// Instead of the words about the list, when it is about a branch.
+    let branch = BranchLine()
     let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
     private(set) var choices: [BrowserModel.ChangeScope] = []
     private var titles: [(name: String, count: String)] = []
@@ -36,6 +40,9 @@ final class ChangesBar: NSView {
             control.selectedSegmentBezelColor = Theme.accent
             control.target = self
         }
+        branch.isHidden = true
+        branch.branch.onClick = { [weak self] in self?.onBranch?() }
+        branch.target.onClick = { [weak self] in self?.onTarget?() }
         note.font = Theme.font(11.5)
         note.textColor = Theme.secondary
         note.lineBreakMode = .byTruncatingTail
@@ -91,10 +98,11 @@ final class ChangesBar: NSView {
     /// The same switch and buttons in the one form or the other.
     private func arrange() {
         NSLayoutConstraint.deactivate(wide)
-        let inRow = [choice, gap, done], inBelow = [note, gapBelow, scopes, unsee, comments, seen, settle]
-        for view in inRow + inBelow + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
+        branch.isNarrow = isNarrow
+        let inRow = [choice, gap, done], inBelow = [note, branch, gapBelow, scopes, unsee, comments, seen, settle]
+        for view in inRow + inBelow as [NSView] + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
         if isNarrow {
-            for view in [choice, lineBelowChoice, scopes] + buttons {
+            for view in [choice, lineBelowChoice, scopes, branch] + buttons {
                 view.translatesAutoresizingMaskIntoConstraints = true
                 addSubview(view)
             }
@@ -149,6 +157,12 @@ final class ChangesBar: NSView {
             scopes.frame = NSRect(x: side, y: y, width: min(size.width, room), height: size.height)
             y += size.height + 8
         }
+        if !branch.isHidden {
+            let high = branch.height(in: room)
+            branch.frame = NSRect(x: side, y: y, width: room, height: high)
+            branch.needsLayout = true
+            y += high + 8
+        }
         let shown = buttons.filter { !$0.isHidden }
         for (button, place) in zip(shown, ButtonLines.place(shown.map(\.intrinsicContentSize.width), height: Theme.buttonHeight, gap: 6, in: room)) { button.frame = place.offsetBy(dx: side, dy: y) }
         // As in the usual form, at the right end.
@@ -172,7 +186,8 @@ final class ChangesBar: NSView {
     ///   - marked: how many files the last mark was about, if it can be taken back.
     ///   - open: how many comments wait to be copied.
     ///   - answered: how many can be settled at once.
-    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0) {
+    ///   - found: the branch, if the list is about one.
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0, branch found: BranchLook.Found? = nil) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
         titles = all.map { scope, count in (scope.title, count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? "") }
@@ -183,6 +198,11 @@ final class ChangesBar: NSView {
         choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
         note.stringValue = text
         note.toolTip = text
+        branch.show(found, words: text)
+        branch.isHidden = scope != .branch
+        // Or both would share the room between them.
+        note.isHidden = scope == .branch
+        gapBelow.isHidden = scope == .branch
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
         keep.isHidden = !isNarrow || scope != .sinceLooked || count == 0
@@ -216,6 +236,7 @@ extension BrowserModel.ChangeScope {
         case .lastHour, .lastDay: "Recent"
         case .sinceLooked: "To Review"
         case .answers: "Answers"
+        case .branch: "Branch"
         }
     }
 
@@ -226,6 +247,7 @@ extension BrowserModel.ChangeScope {
         case .lastHour, .lastDay: Theme.Icon.recent
         case .sinceLooked: Theme.Icon.looked
         case .answers: Theme.Icon.askedComment
+        case .branch: Theme.Icon.merge
         }
     }
 
@@ -237,13 +259,14 @@ extension BrowserModel.ChangeScope {
         case .lastDay: "Files modified in the last day."
         case .sinceLooked: "What changed since you last chose Keep, whoever did it."
         case .answers: "What became of your comments, and what else changed since then."
+        case .branch: "All that a branch would change in the one it goes into, by its commits."
         }
     }
 
     /// The way there without the switch.
     var command: String? {
         switch self {
-        case .sinceCommit, .lastHour, .lastDay: nil
+        case .sinceCommit, .lastHour, .lastDay, .branch: nil
         case .sinceLooked: "Review Changes (⌥⌘G)"
         case .answers: "Check the Answers (⌃⌘G)"
         }

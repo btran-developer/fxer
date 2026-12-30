@@ -58,6 +58,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | About | Limit |
 | --- | --- |
 | Not Committed | Up to 5,000 files |
+| Branch | Up to 5,000 files. Only commits. Needs the commit where the branch began, which a clone of only the latest commits doesn’t have |
 | Git LFS | A ? means FXer can’t tell whether the file changed |
 | Worktrees | FXer lists them, up to 2,000, and takes you there. It doesn’t make or remove them |
 
@@ -174,9 +175,11 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Badges on folders | The languages of each project, such as JS or JS +1. Point at one to read them |
 | Go to Another Worktree | In the menu on the project’s name: the five used last |
 | All worktrees | From that menu or the Project menu, to search by typing. Shows each one’s branch, place, changes and when it was last used |
-| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review** and **Answers** |
+| Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review**, **Answers** and **Branch** |
 | What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
+| Review a Branch… | **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
+| Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files. Escape leaves it |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |

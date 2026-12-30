@@ -7,6 +7,8 @@ final class ListColumns {
     private let table: NSTableView
     /// Those that have no place in what is shown, however wide it is.
     var unwanted: Set<ItemOrder.Column> = [] { didSet { if unwanted != oldValue { fit() } } }
+    /// How many lines changed, which only a branch knows of every file at once.
+    var hasLines = false { didSet { if hasLines != oldValue { fit() } } }
     /// The names have all of the width, also when there is more of it than before. Without a header nobody could make them wider.
     var isFilled = false {
         didSet {
@@ -36,11 +38,14 @@ final class ListColumns {
         isFitting = true
         defer { isFitting = false }
         let gap = table.intercellSpacing.width
+        let lines = table.tableColumn(withIdentifier: LinesCell.columnID)
+        if let lines, lines.isHidden == hasLines { lines.isHidden = !hasLines }
+        let taken = hasLines ? (lines?.width ?? 0) + gap : 0
         let others = ListFit.order.filter { !unwanted.contains($0) }.compactMap { id in column(id).map { (id, $0.width + gap) } }
-        let shown = ListFit.shown(others, in: total - gap)
+        let shown = ListFit.shown(others, in: total - gap - taken)
         var isChanged = false
         for id in ListFit.order { if let column = column(id), column.isHidden == shown.contains(id) { column.isHidden.toggle(); isChanged = true } }
-        let left = total - gap - others.filter { shown.contains($0.0) }.map(\.1).reduce(0, +)
+        let left = total - gap - taken - others.filter { shown.contains($0.0) }.map(\.1).reduce(0, +)
         // Somebody may have made the names narrower. That stays as long as the same columns are there.
         if isChanged || isFilled || name.width > left { name.width = max(left, name.minWidth) }
     }

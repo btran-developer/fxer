@@ -78,6 +78,7 @@ final class TableRows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         addColumn(.modified, "Date Modified", width: 170, min: 90)
         addColumn(.size, "Size", width: 80, min: 60)
         addColumn(.kind, "Kind", width: 150, min: 80)
+        whole.table.addTableColumn(LinesCell.column())
         whole.table.sortDescriptors = [NSSortDescriptor(key: model.order.column.rawValue, ascending: model.order.ascending)]
         if !Settings.isEphemeral {
             whole.table.autosaveName = "files"
@@ -102,6 +103,11 @@ final class TableRows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
         let pane = pane(of: tableView)
+        if column?.identifier == LinesCell.columnID {
+            let cell = tableView.makeView(withIdentifier: LinesCell.id, owner: nil) as? LinesCell ?? LinesCell()
+            cell.show(pane.rows[row].item?.change?.branch)
+            return cell
+        }
         guard let column, let kind = ItemOrder.Column(rawValue: column.identifier.rawValue) else { return wideCell(row, pane) }
         guard let item = pane.rows[row].item else { return nil }
         if kind == .name {
@@ -203,7 +209,7 @@ final class TableRows: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     // MARK: Drag and drop
 
     func tableView(_ tableView: NSTableView, pasteboardWriterForRow row: Int) -> (any NSPasteboardWriting)? {
-        pane(of: tableView).rows[row].item.flatMap { $0.isDeleted ? nil : $0.url as NSURL }
+        pane(of: tableView).rows[row].item.flatMap { $0.isDeleted || $0.isAway ? nil : $0.url as NSURL }
     }
 
     func tableView(_ tableView: NSTableView, validateDrop info: any NSDraggingInfo, proposedRow row: Int, proposedDropOperation operation: NSTableView.DropOperation) -> NSDragOperation {

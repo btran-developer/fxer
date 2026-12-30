@@ -22,6 +22,8 @@ public struct BranchFile: Sendable, Hashable {
     /// The names of its contents before and after, nil where there is no file.
     let old: String?
     let new: String?
+    /// The branch is checked out and the file is in the project's folder. It can still differ there from what is on show, by what isn't committed.
+    public var isHere = false
 
     /// Blocking. The file as the branch has it, or as it was before when the branch deletes it. Nil when it is larger than `limit`, or no file.
     public func contents(limit: Int = 50_000_000) -> Data? {
@@ -42,6 +44,8 @@ public struct BranchChanges: Sendable, Equatable {
     }
 
     public let range: BranchRange
+    /// The target's last commit.
+    let goal: String
     public internal(set) var files: [ChangedFile] = []
     /// Those that the target doesn't have.
     public internal(set) var commits = 0
@@ -54,7 +58,8 @@ public struct BranchChanges: Sendable, Equatable {
     /// - Parameters:
     ///   - branch: a full reference, or a commit.
     ///   - store: a repository of FXer's own, where it is looked for instead of in `root`.
-    public static func load(_ branch: String, into target: String, in root: String, store: String? = nil, section: ChangeSection = .onBranch, limit: Int = 64_000_000) -> Result<BranchChanges, Problem> {
+    ///   - known: what was found before. It is the answer again when neither has moved.
+    public static func load(_ branch: String, into target: String, in root: String, store: String? = nil, section: ChangeSection = .onBranch, known: BranchChanges? = nil, limit: Int = 64_000_000) -> Result<BranchChanges, Problem> {
         let folder = store ?? root, isStore = store != nil
         let git = BranchRange(folder: folder, isStore: isStore, base: "", tip: "").git
         guard git.line(["rev-parse", "--git-dir"]) != nil else { return .failure(.unreadable) }
@@ -62,11 +67,12 @@ public struct BranchChanges: Sendable, Equatable {
         func commit(_ name: String) -> String? { name.hasPrefix("-") ? nil : git.line(["rev-parse", "--verify", "--quiet", name + "^{commit}"]) }
         guard let tip = commit(branch) else { return .failure(.noBranch) }
         guard let goal = commit(target) else { return .failure(.noTarget) }
+        if let known, known.range.folder == folder, known.range.tip == tip, known.goal == goal { return .success(known) }
         guard let found = git.run(["merge-base", goal, tip]) else { return .failure(.unreadable) }
         guard found.status == 0, let base = found.text.split(separator: "\n").first.map(String.init) else {
             return .failure(git.line(["rev-parse", "--is-shallow-repository"]) == "true" ? .shallow : .unrelated)
         }
-        var changes = BranchChanges(range: BranchRange(folder: folder, isStore: isStore, base: base, tip: tip))
+        var changes = BranchChanges(range: BranchRange(folder: folder, isStore: isStore, base: base, tip: tip), goal: goal)
         // Not `log`, which can be told by the config to check signatures with a program.
         if let written = git.run(["rev-list", "--no-commit-header", "--format=%an", "\(goal)..\(tip)"]), written.status == 0 {
             let names = written.data.split(separator: 10, omittingEmptySubsequences: false).dropLast().map { String(decoding: $0, as: UTF8.self) }
@@ -119,4 +125,25 @@ public struct BranchChanges: Sendable, Equatable {
             }
         }
     }
+}
+
+extension BranchChanges {
+    /// `4 commits by Mara Lind`, or `by Mara Lind and 2 others`.
+    /// - Parameter names: whether to say who wrote them.
+    public func commitWords(names: Bool) -> String {
+        let count = commits == 1 ? "1 commit" : "\(commits.formatted()) commits"
+        guard names, let first = authors.first.map({ SmallFile.displayable($0) }), !first.isEmpty else { return count }
+        return count + " by " + first + (authors.count == 1 ? "" : authors.count == 2 ? " and 1 other" : " and \((authors.count - 1).formatted()) others")
+    }
+
+    /// Beside the two branches.
+    /// - Parameter uncommitted: how many changed files of the folder are not among these, because they are not committed.
+    public func summary(names: Bool, uncommitted: Int) -> String {
+        [isTruncated || files.count > Self.most ? "Too many files to list all." : "", commitWords(names: names) + ".",
+         uncommitted == 0 ? "" : uncommitted == 1 ? "Leaves out 1 file you haven’t committed." : "Leaves out the \(uncommitted.formatted()) files you haven’t committed."]
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// As many as a list shows.
+    public static let most = 5_000
 }

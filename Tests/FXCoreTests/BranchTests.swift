@@ -144,3 +144,38 @@ import Testing
         #expect(cut.isTruncated && !cut.files.isEmpty && cut.files.count < 4_000)
     }
 }
+
+@Suite struct BranchWordsTests {
+    private func changes(_ files: Int, _ commits: Int, _ authors: [String]) -> BranchChanges {
+        let range = BranchRange(folder: "/r", isStore: false, base: "a", tip: "b")
+        let one = ChangedFile(path: "src/a.ts", original: nil, kind: .modified, section: .onBranch, branch: BranchFile(range: range, added: 1, removed: 0, old: nil, new: nil))
+        return BranchChanges(range: range, goal: "c", files: Array(repeating: one, count: files), commits: commits, authors: authors)
+    }
+
+    @Test func theyAddUp() {
+        #expect(changes(1, 1, ["Mara Lind"]).summary(names: true, uncommitted: 0) == "1 commit by Mara Lind.")
+        #expect(changes(1, 4, ["Mara", "Jon"]).summary(names: true, uncommitted: 1) == "4 commits by Mara and 1 other. Leaves out 1 file you haven’t committed.")
+        #expect(changes(1, 4, ["Mara", "Jon", "Sam"]).commitWords(names: true) == "4 commits by Mara and 2 others")
+        #expect(changes(1, 4, []).commitWords(names: true) == "4 commits")
+        #expect(changes(BranchChanges.most + 1, 2, ["Mara"]).summary(names: false, uncommitted: 5) == "Too many files to list all. 2 commits. Leaves out the 5 files you haven’t committed.")
+    }
+
+    /// What has the same name in the folder is another file, and nothing of it may show.
+    @Test func aFileOfAnotherBranchIsNotTheOneInTheFolder() throws {
+        let temp = try TempFolder()
+        try FileManager.default.createDirectory(atPath: temp.path + "/src", withIntermediateDirectories: true)
+        try Data("four".utf8).write(to: URL(filePath: temp.path + "/src/a.ts"))
+        var file = changes(1, 1, []).files[0]
+        #expect(file.item(in: temp.path).isAway && file.item(in: temp.path).size == nil)
+        file.branch?.isHere = true
+        #expect(!file.item(in: temp.path).isAway && file.item(in: temp.path).size == 4)
+        #expect(FolderReader.isThere("src/a.ts", in: temp.path) && !FolderReader.isThere("src/b.ts", in: temp.path))
+        // Names in a commit can be made by anybody.
+        for name in ["../" + PathTools.name(of: temp.path) + "/src/a.ts", "/etc/hosts", "src/../src/a.ts", "src//a.ts", ""] { #expect(!FolderReader.isThere(name, in: temp.path)) }
+    }
+
+    @Test func onlyWhatHoldsBranchesIsNoted() {
+        for path in ["packed-refs", "refs", "refs/heads", "refs/heads/fix/tide", "refs/remotes/origin"] { #expect(Branches.isNoted(at: path)) }
+        for path in ["objects/ab", "index", "refs/stash", "logs/refs/heads/main"] { #expect(!Branches.isNoted(at: path)) }
+    }
+}
