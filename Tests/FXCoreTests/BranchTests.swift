@@ -85,7 +85,8 @@ import Testing
         #expect(try git(folder.path, "clone", "-q", temp.path, "clone").status == 0)
         let clone = folder.path + "/clone"
         try git(clone, "remote", "add", "team", "https://example.com/b.git")
-        try git(clone, "remote", "add", "team/sea", "https://example.com/a.git")
+        // Git refuses to add this beside the other by now. A config can still have both.
+        try git(clone, "config", "remote.team/sea.url", "https://example.com/a.git")
         try git(clone, "update-ref", "refs/remotes/team/sea/main", "HEAD")
         try git(clone, "branch", "origin/main")
         try git(clone, "tag", "main-tag")
