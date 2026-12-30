@@ -462,7 +462,11 @@ final class PreviewView: NSView {
     #if DEBUG || FXER_TOOLS
     /// As if typed into the bubble, which a hidden window can't show.
     func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), shownLines, subject, instead: nil) } }
-    func commentOnFirstForTest(_ text: String) { if let row = lines.firstIndex(where: { $0.new != nil && $0.old == nil }) { commentForTest(text, on: row...row) } }
+    /// Each on a line of its own, among those that are new.
+    func commentForTest(onNew texts: [String]) {
+        let rows = lines.indices.filter { lines[$0].new != nil && lines[$0].old == nil }
+        for (index, text) in texts.enumerated() where !rows.isEmpty { let row = rows[index * rows.count / texts.count]; commentForTest(text, on: row...row) }
+    }
     /// The button in that bubble: what it says. Presses it, too.
     func discardForTest(_ chosen: ClosedRange<Int>, presses: Bool = true) -> String? {
         let button = discarding(chosen)

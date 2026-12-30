@@ -156,9 +156,11 @@ final class ChangesBar: NSView {
             label(withCounts: hasCounts)
             if choice.intrinsicContentSize.width <= room { break }
         }
-        // In the very narrowest only the chosen one has room for its name.
-        if choice.intrinsicContentSize.width > room {
-            for index in choices.indices where index != choice.selectedSegment {
+        // First the branch gives up its name, so that the others stay as they are for whoever never looks at one. In the very narrowest only the chosen one has room for it.
+        let others = choices.indices.filter { $0 != choice.selectedSegment }
+        for (without, hasCounts) in [(others.filter { choices[$0] == .branch }, true), (others.filter { choices[$0] == .branch }, false), (others, false)] where choice.intrinsicContentSize.width > room {
+            label(withCounts: hasCounts)
+            for index in without {
                 choice.setLabel("", forSegment: index)
                 choice.setImage(NSImage(systemSymbolName: choices[index].symbol, accessibilityDescription: choices[index].title), forSegment: index)
             }

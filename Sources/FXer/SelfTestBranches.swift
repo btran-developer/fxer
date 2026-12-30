@@ -222,6 +222,14 @@ private struct BranchStage {
             return panel.isVisible
         }
         panel.close()
+        model.showChanges(.sinceCommit)
+        await check("branch: while another list is on show there, only the switch’s last part gives up its name") {
+            window.layoutIfNeeded()
+            let last = bar.choice.segmentCount - 1
+            return model.changes?.scope == .sinceCommit && last >= 2 && (0..<last).allSatisfy { bar.choice.label(forSegment: $0)?.hasPrefix(bar.choices[$0].title) == true } && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
+                && bar.choice.intrinsicContentSize.width <= bar.choice.frame.width
+        }
+        model.showChanges(.branch)
         browser.toggleFocus(nil)
         await check("branch: and beside the list they are on one line again") { !browser.sides.isFocused && !line.isNarrow && line.target.frame.minY == line.branch.frame.minY }
     }

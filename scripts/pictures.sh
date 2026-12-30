@@ -146,11 +146,12 @@ scenes() { # app, where to
   shoot "$1" "$2" branch --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200
   shoot "$1" "$2" branch-dark --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200 --dark
   shoot "$1" "$2" branch-narrow --folder "$r" --changes --branch --width 580
+  shoot "$1" "$2" branch-comments --folder "$r" --changes --branch --side-preview --select horn.ts --width 1200 --remark "And in snow?|Why not stop it?"
   shoot "$1" "$2" branches --folder "$r" --branches ""
   shoot "$1" "$2" branches-dark --folder "$r" --branches "" --dark
   shoot "$1" "$2" branches-link --folder "$r" --servers "$SERVERS" --branches "https://git.example.com/sea/lighthouse/-/merge_requests/128/diffs"
-  shoot "$1" "$2" request --folder "$r" --servers "$SERVERS" --fetch 128 --side-preview --select tide.ts --width 1200 --say "Is calm right here?"
-  shoot "$1" "$2" request-focused-dark --folder "$r" --servers "$SERVERS" --fetch 128 --focus --select tide.ts --width 1000 --say "Is calm right here?" --dark
+  shoot "$1" "$2" request --folder "$r" --servers "$SERVERS" --fetch 128 --side-preview --select tide.ts --width 1200 --remark "Is calm right here?"
+  shoot "$1" "$2" request-focused-dark --folder "$r" --servers "$SERVERS" --fetch 128 --focus --select tide.ts --width 1000 --remark "Is calm right here?" --dark
   shoot "$1" "$2" request-missing --folder "$r" --servers "$SERVERS" --fetch 77
   local own="$DIR/discarding-$(basename "$2")"
   mkdir "$own" && cp -Rp "$s" "$own/"

@@ -107,6 +107,10 @@ private struct FetchStage {
         if let item = model.items.first(where: { $0.name == "pier.ts" }) { list.selectForTest(item.key) }
         await check("fetching: the preview shows a file that isn't in the folder, and says MR") { browser.sidePreview.heading.facts.first == "MR" && browser.sidePreview.code.text.string.contains("let pier = 1") }
         await check("fetching: which can't be opened from here, and it says why") { browser.obstacle(to: #selector(BrowserWindowController.openSelection))?.contains("MR 7") == true }
+        await check("fetching: nothing changes a file from here, and no arrow discards") {
+            [#selector(BrowserWindowController.trashSelection), #selector(BrowserWindowController.renameSelection), #selector(BrowserWindowController.cut(_:)), #selector(BrowserWindowController.duplicateSelection),
+             #selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines), #selector(BrowserWindowController.markSeen)].allSatisfy { browser.obstacle(to: $0) != nil } && browser.sidePreview.code.arrows.arrows.isEmpty
+        }
         request("2")
         await check("fetching: Fetch Again stands beside the names, and gets what is new") {
             if !bar.fetch.isHidden, bar.fetch.accessibilityLabel() == "Fetch Again", !browser.sidePreview.code.text.string.contains("let pier = 2"), model.branchLook.fetching == nil { SelfTest.click(bar.fetch) }
@@ -128,7 +132,11 @@ private struct FetchStage {
 
     /// On the MR: its own, never the folder's, and for nobody but the person.
     func comments() async {
-        let root = model.lookedRoot, view = browser.sidePreview
+        let root = model.lookedRoot, view = browser.sidePreview, sharing = CommentSharing.shared, work = PathTools.parent(of: base)!, files = FileManager.default
+        // The file that `fxer review` reads, with one of the folder's in it, so that it is known to be written.
+        try? files.createDirectory(atPath: work + "/told", withIntermediateDirectories: true)
+        let told = SharedComments(in: work + "/told", requests: work + "/asked")
+        func shared() -> String { files.contents(atPath: told.path).map { String(decoding: $0, as: UTF8.self) } ?? "" }
         if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
         await check("(fetching: a file with lines)", quiet: true) { view.code.text.string.contains("let b = 200") && view.canComment }
         let row = view.code.text.string.components(separatedBy: "\n").firstIndex { $0.contains("let b = 200") } ?? 0
@@ -136,6 +144,15 @@ private struct FetchStage {
         await check("fetching: a comment on it is shown at its line, and isn’t one of the folder’s") {
             view.code.marked == [row] && Comments.shared.of(root).isEmpty && Comments.shared.roots.isEmpty && model.away.map { Comments.shared.of($0.key).all.count } == 1
         }
+        let before = sharing.store
+        sharing.store = told
+        sharing.begin()
+        if let own = ReviewComment(path: "a.txt", text: "One of the folder’s") { Comments.shared.change(root) { $0.add(own) } }
+        await check("fetching: and `fxer review` tells only the folder’s") { shared().contains("One of the folder’s") && !shared().contains("Why 200?") }
+        Comments.shared.change(root) { $0 = ReviewComments() }
+        await check("(fetching: none left to tell)", quiet: true) { !shared().contains("One of the folder’s") }
+        sharing.end()
+        sharing.store = before
         await check("fetching: it can be copied, and removed") { bar.comments.accessibilityLabel() == "Copy 1 Comment" && !bar.remove.isHidden && browser.obstacle(to: #selector(BrowserWindowController.copyComments)) == nil }
         SelfTest.click(bar.comments)
         await check("fetching: the message says what it is about, and that the files here are to stay") {
