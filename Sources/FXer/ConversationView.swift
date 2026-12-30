@@ -13,6 +13,8 @@ final class ConversationView: NSView {
     private var cap: NSLayoutConstraint!
     /// The words of each message, for whoever listens to them, and for checks.
     private(set) var spoken: [String] = []
+    /// All that is words and not code.
+    var labels: [NSTextField] { messages.arrangedSubviews.compactMap { $0 as? NSTextField } }
 
     init() {
         super.init(frame: .zero)

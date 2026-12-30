@@ -125,6 +125,31 @@ extension SelfTest {
         await check("(talk: to delete it)", quiet: true) { writing() }
         click(card.takeBack)
         await check("Delete Reply brings back what was there before") { atRest() && word(1) == "Changed" && comment(1)?.reply == nil && card.talk.spoken == ["Your agent: Used the other word."] }
+        // The focused layout, with a reply half written.
+        if let clip = side.code.text.enclosingScrollView?.contentView {
+            window.layoutIfNeeded()
+            clip.scroll(to: NSPoint(x: 0, y: 90))
+            let place = side.code.text.place
+            await press("r", [.command, .control], queued: true)
+            await check("(talk: a reply before the focused layout)", quiet: true) { writing() }
+            type("Half of it")
+            window.layoutIfNeeded()
+            let before = side.code.text.place
+            browser.toggleFocus(nil)
+            await check("into the focused layout, the words and the place in the code stay") { browser.sides.isFocused && card.isWriting && card.field.words == "Half of it" && side.code.text.place == before }
+            await press("r", [.command, .control], queued: true)
+            await check("and the reply goes on") { writing() && editor?.string == "Half of it" }
+            await press("\u{1b}")
+            await check("Escape there ends only the reply") { atRest() && browser.sides.isFocused && model.changes?.scope == .answers && comment(1)?.reply == nil }
+            await press("r", [.command, .control], queued: true)
+            await check("(talk: once more in there)", quiet: true) { writing() }
+            type("Half of it")
+            browser.toggleFocus(nil)
+            await check("and out of it they stay as well") { !browser.sides.isFocused && card.isWriting && card.field.words == "Half of it" && side.code.text.place == before }
+            await press("r", [.command, .control], queued: true)
+            await press("\u{1b}")
+            await check("(talk: at rest again)", quiet: true) { atRest() && place != nil }
+        }
         // The preview goes away under it.
         await press("r", [.command, .control], queued: true)
         await check("(talk: once more)", quiet: true) { writing() }
@@ -161,7 +186,7 @@ extension SelfTest {
         func fits() -> Bool {
             window.layoutIfNeeded()
             let code = side.code.convert(side.code.bounds, to: side)
-            return side.frame.width == width && window.frame.height == height && card.bounds.contains(card.settled.convert(card.settled.bounds, to: card)) && card.talk.frame.height <= ConversationView.most.open && code.height > 150
+            return side.frame.width == width && window.frame.height == height && abs(card.settled.convert(card.settled.bounds, to: card).minY - 11) < 1 && card.talk.frame.height <= ConversationView.most.open && code.height > 150
         }
         func all(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + all($0) } }
         func boxes() -> [ConversationView.CodeBox] { all(card.talk).compactMap { $0 as? ConversationView.CodeBox } }

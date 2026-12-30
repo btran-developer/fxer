@@ -14,10 +14,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var sheet: PathSheet?
     private var previewed: [FileItem] = []
     let sidePreview = PreviewView()
-    private let sidePreviewItem: NSSplitViewItem
+    let sidePreviewItem: NSSplitViewItem
     private(set) lazy var previewWidth = PreviewWidth(sidePreviewItem, in: scene.sheet.split.splitView)
     private(set) lazy var sides = Sides(scene, preview: sidePreviewItem, width: previewWidth)
     let previewPanel = PreviewPanel()
+    /// What was at the top of the code before the focused layout and right after, for somebody who only had a look.
+    var focusPlace: (key: String?, before: TextPlace, after: TextPlace)?
     let scene: WindowScene
     private var tools: WindowToolbar?
     /// Until it is known whether a new folder is in a project.
@@ -92,7 +94,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             table.onCancel = {
                 if self?.previewPanel.isVisible == true { self?.previewPanel.close(); return true }
                 defer { FileClipboard.shared.endCut() }
-                return FileClipboard.shared.isCut || self?.list.endFilter() == true
+                return FileClipboard.shared.isCut || self?.leaveFocus() == true || self?.list.endFilter() == true
             }
             table.menu = self.map(MainMenu.context(for:))
         }
@@ -108,7 +110,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         sides.onLeave = { [weak self] in if let self, ($0.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true { self.window?.makeFirstResponder(list.keyboardView) } }
         sides.onChange = { [weak self] in self?.previewDidChange() }
-        list.onProject = { [weak self] in self?.nameFolder() }
+        sides.onWantsPlaces = { [weak self] in self?.endFocus() }
+        sidePreview.focus.onClick = { [weak self] in self?.toggleFocus(nil) }
+        list.onProject = { [weak self] in
+            self?.nameFolder()
+            self?.changesDidChange()
+        }
         scene.name.makeMenu = { [weak self] in self?.projectMenu() ?? NSMenu() }
         list.projectBar.onChanges = { [weak self] in self?.toggleChanges(nil) }
         list.projectBar.runMenu = { [weak self] in
@@ -144,6 +151,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     private func locationDidChange() {
         nameFolder()
+        changesDidChange()
         sidebar.highlight(model.path)
         AppDelegate.shared.sessionDidChange()
         SelectionSharing.shared.change(in: self)
@@ -532,6 +540,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(toggleAnswers): item.title = model.changes?.scope == .answers ? "Back to the Folder" : "Check the Answers"
         case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
+        case #selector(toggleFocus): item.state = sides.isFocused ? .on : .off
         case #selector(toggleFavourite): item.title = favourite.map(Places.paths.contains) == true ? "Remove from Sidebar" : "Add to Sidebar"
         case #selector(openInEditor): item.title = "Open in \(Launcher.shared.preferred(.editor)?.known.name ?? "Editor")"
         case #selector(openAgent): item.title = "Open \(Agents.shared.preferred?.agent.name ?? "Agent") Here"
@@ -558,7 +567,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     /// These make sense while typing in the filter, where the files are still in view.
     private static let whileFiltering: Set<Selector> = [
-        #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview),
+        #selector(showPalette), #selector(showFilter), #selector(openSelection), #selector(revealSelection), #selector(toggleQuickLook), #selector(togglePreview), #selector(toggleSidePreview), #selector(toggleFocus),
         #selector(showAsIcons), #selector(showAsList), #selector(showAsColumns), #selector(showAsStorage), #selector(viewPicked), #selector(enlargeIcons), #selector(shrinkIcons),
         #selector(toggleChanges), #selector(toggleLooked), #selector(keepTrack), #selector(stopKeepingTrack), #selector(markSeen), #selector(markAllSeen), #selector(takeBackSeen), #selector(putBack), #selector(discardLines), #selector(commentOnLines), #selector(commentOnFile), #selector(copyComments), #selector(toggleAnswers), #selector(settleComments), #selector(settleAllAnswered), #selector(reply), #selector(goToProject), #selector(runCommand), #selector(showRunMenu), #selector(showWorktrees), #selector(toggleFavourite),
         #selector(goBack), #selector(goForward), #selector(openInEditor), #selector(openInTerminal), #selector(openInApp), #selector(openAgent), #selector(openInAgent), #selector(emptyTrash),
@@ -601,6 +610,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(openInEditor), #selector(openInTerminal), #selector(openAgent), #selector(openInAgent), #selector(runCommand):
             return openingObstacle(to: action)
         case #selector(toggleChanges): return model.project == nil && model.kept == nil ? "Not in a project" : nil
+        case #selector(toggleFocus): return model.changes == nil ? "Only in a list of changes (⌘G)" : nil
         case #selector(goToProject): return model.project == nil ? "Not in a project" : nil
         case #selector(enlargeIcons), #selector(shrinkIcons):
             guard list.showsIcons else { return "Only in the icon view (⌘1)" }
@@ -616,6 +626,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(commentOnLines): return commentingPreview.canComment ? nil : answerObstacle(to: #selector(commentOnFile))
         case #selector(copyComments): return Comments.shared.of(model.lookedRoot).isEmpty ? "No comments here" : nil
         case #selector(takeBackSeen): return (model.kept?.look?.lastMarked ?? 0) == 0 ? "Nothing was kept yet" : nil
+        case #selector(showRunMenu) where sides.isFocused: return "Leave the Focused Layout first (⌘E)"
         case #selector(showRunMenu): return model.project == nil ? "Not in a project" : model.project?.commands.isEmpty == true ? "This project has no commands" : nil
         case #selector(showWorktrees): return worktreeObstacle
         case #selector(toggleFavourite): return favourite == nil ? "Select one folder" : nil
@@ -687,37 +698,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case 3: model.goBack()
         case 4: model.goForward()
         default: super.otherMouseDown(with: event)
-        }
-    }
-
-    // MARK: Preview
-
-    @objc func togglePreview(_ sender: Any?) {
-        if previewPanel.isVisible { return previewPanel.close() }
-        if list.toggleQuietIfSelected() { return }
-        guard let window, !list.selectedItems.isEmpty else { return }
-        previewPanel.show(over: window)
-        updatePreviews()
-    }
-
-    @objc func toggleSidePreview(_ sender: Any?) {
-        Settings.showsPreview = sides.togglePreview()
-        previewDidChange()
-    }
-
-    private func previewDidChange() {
-        if sidePreviewItem.isCollapsed { sidePreview.stop() }
-        updatePreviews()
-        window?.recalculateKeyViewLoop()
-    }
-
-    /// The one in front.
-    var commentingPreview: PreviewView { previewPanel.isVisible ? previewPanel.preview : sidePreviewItem.isCollapsed ? list.columnPreview : sidePreview }
-
-    private func updatePreviews() {
-        let selected = list.selectedItems
-        for (view, isShown) in [(previewPanel.preview, previewPanel.isVisible), (sidePreview, !sidePreviewItem.isCollapsed)] where isShown {
-            view.show(selected.first, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot)
         }
     }
 

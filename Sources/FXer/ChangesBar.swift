@@ -6,13 +6,23 @@ final class ChangesBar: NSView {
     var onClose: (() -> Void)?
     var onScope: ((BrowserModel.ChangeScope) -> Void)?
     var onSeen: (() -> Void)?
+    var onKeep: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
     var onSettle: (() -> Void)?
     let note = YieldingLabel(labelWithString: "")
+    /// Only in the narrow form, where the rest of the window is about one file.
+    let keep = BarButton()
+    let done = BarButton()
     let seen = BarButton(), unsee = BarButton(), comments = BarButton(), settle = BarButton()
     let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
     private(set) var choices: [BrowserModel.ChangeScope] = []
+    private var titles: [(name: String, count: String)] = []
+    private let lineBelowChoice = LineView()
+    private let row = NSStackView(), below = NSStackView(), gap = NSView(), gapBelow = NSView()
+    private var wide: [NSLayoutConstraint] = [], height: NSLayoutConstraint!
+    /// Above the narrow list of the focused layout: the switch has a line of its own, and the buttons as many as they need.
+    var isNarrow = false { didSet { if isNarrow != oldValue { arrange() } } }
 
     init() {
         super.init(frame: .zero)
@@ -47,29 +57,111 @@ final class ChangesBar: NSView {
             view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
-        let done = BarButton()
+        keep.surface = .outlined
+        keep.set("Keep")
+        keep.toolTip = "Keep Change: this file is fine as it is, and leaves the list (⇧⌘M)"
+        keep.onClick = { [weak self] in self?.onKeep?() }
         done.surface = .filled
         done.set("Done")
         done.onClick = { [weak self] in self?.onClose?() }
         done.toolTip = "Back to the folder (esc)"
-        let gap = NSView(), gapBelow = NSView()
         for view in [gap, gapBelow] { view.setContentHuggingPriority(.init(1), for: .horizontal) }
         // What can be done with the list is beside its explanation, which gives way to it: in a narrow window there is no room for both beside the switch.
-        let row = NSStackView(views: [choice, gap, done]), below = NSStackView(views: [note, gapBelow, scopes, unsee, comments, seen, settle])
-        for stack in [row, below] { stack.spacing = 10 }
+        for stack in [row, below] { stack.spacing = 10; stack.distribution = .fill }
         let line = LineView()
         for view in [row, below, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: 68),
+        height = heightAnchor.constraint(equalToConstant: Self.usualHeight)
+        wide = [
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18), row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             row.centerYAnchor.constraint(equalTo: topAnchor, constant: 20),
             below.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18), below.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
             below.centerYAnchor.constraint(equalTo: topAnchor, constant: 50),
-            line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ]
+        NSLayoutConstraint.activate([
+            height, line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor), line.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        arrange()
+    }
+
+    private static let usualHeight: CGFloat = 68
+
+    /// The same switch and buttons in the one form or the other.
+    private func arrange() {
+        NSLayoutConstraint.deactivate(wide)
+        let inRow = [choice, gap, done], inBelow = [note, gapBelow, scopes, unsee, comments, seen, settle]
+        for view in inRow + inBelow + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
+        if isNarrow {
+            for view in [choice, lineBelowChoice, scopes] + buttons {
+                view.translatesAutoresizingMaskIntoConstraints = true
+                addSubview(view)
+            }
+        } else {
+            for view in [row, below] { addSubview(view) }
+            inRow.forEach(row.addArrangedSubview)
+            inBelow.forEach(below.addArrangedSubview)
+            NSLayoutConstraint.activate(wide)
+            height.constant = Self.usualHeight
+            choice.controlSize = .regular
+            choice.font = Theme.font(12)
+        }
+        label()
+        needsLayout = true
+        window?.recalculateKeyViewLoop()
+    }
+
+    /// In the order in which somebody needs them.
+    private var buttons: [BarButton] { [keep, seen, settle, comments, unsee, done] }
+
+    override var isFlipped: Bool { true }
+
+    override func layout() {
+        if isNarrow { placeNarrow() }
+        super.layout()
+    }
+
+    private func placeNarrow() {
+        let side: CGFloat = 12, room = bounds.width - 2 * side
+        guard room > 0 else { return }
+        // With the numbers if they fit, or else smaller, or without them. They are in the tooltips as well.
+        for (size, font, hasCounts) in [(.regular, 12, true), (.small, 11, true), (.small, 11, false)] as [(NSControl.ControlSize, CGFloat, Bool)] {
+            choice.controlSize = size
+            choice.font = Theme.font(font)
+            label(withCounts: hasCounts)
+            if choice.intrinsicContentSize.width <= room { break }
+        }
+        // In the very narrowest only the chosen one has room for its name.
+        if choice.intrinsicContentSize.width > room {
+            for index in choices.indices where index != choice.selectedSegment {
+                choice.setLabel("", forSegment: index)
+                choice.setImage(NSImage(systemSymbolName: choices[index].symbol, accessibilityDescription: choices[index].title), forSegment: index)
+            }
+        }
+        // Its line goes on in the one below the preview's heading.
+        let first = PreviewView.headingHeight, size = choice.intrinsicContentSize
+        choice.frame = NSRect(x: side, y: ((first - size.height) / 2).rounded(), width: room, height: size.height)
+        lineBelowChoice.frame = NSRect(x: 0, y: first, width: bounds.width, height: 1)
+        var y = first + 8
+        if !scopes.isHidden {
+            let size = scopes.intrinsicContentSize
+            scopes.frame = NSRect(x: side, y: y, width: min(size.width, room), height: size.height)
+            y += size.height + 8
+        }
+        let shown = buttons.filter { !$0.isHidden }
+        for (button, place) in zip(shown, ButtonLines.place(shown.map(\.intrinsicContentSize.width), height: Theme.buttonHeight, gap: 6, in: room)) { button.frame = place.offsetBy(dx: side, dy: y) }
+        // As in the usual form, at the right end.
+        done.frame.origin.x = bounds.width - side - done.frame.width
+        let wanted = done.frame.maxY + 8
+        if height.constant != wanted { height.constant = wanted }
+    }
+
+    private func label(withCounts: Bool = true) {
+        for (index, title) in titles.enumerated() where index < choice.segmentCount {
+            choice.setImage(nil, forSegment: index)
+            choice.setLabel(title.name + (withCounts ? title.count : ""), forSegment: index)
+        }
     }
 
     @available(*, unavailable)
@@ -83,15 +175,18 @@ final class ChangesBar: NSView {
     func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
+        titles = all.map { scope, count in (scope.title, count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? "") }
+        label()
         for (index, (scope, count)) in all.enumerated() {
-            choice.setLabel(scope.title + (count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? ""), forSegment: index)
-            choice.setToolTip(scope.note + (scope.command.map { " " + $0 } ?? ""), forSegment: index)
+            choice.setToolTip((isNarrow ? "\(scope.title)" + (count.map { ", \($0.formatted()) in all" } ?? "") + ". " : "") + scope.note + (scope.command.map { " " + $0 } ?? ""), forSegment: index)
         }
         choice.selectedSegment = choices.firstIndex(of: scope) ?? -1
         note.stringValue = text
         note.toolTip = text
         comments.isHidden = open == 0
         comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
+        keep.isHidden = !isNarrow || scope != .sinceLooked || count == 0
+        needsLayout = true
         seen.isHidden = scope != .sinceLooked || count == 0
         settle.isHidden = scope != .answers || answered < 2
         unsee.isHidden = scope != .sinceLooked || marked == 0
@@ -121,6 +216,16 @@ extension BrowserModel.ChangeScope {
         case .lastHour, .lastDay: "Recent"
         case .sinceLooked: "To Review"
         case .answers: "Answers"
+        }
+    }
+
+    /// On it, where there is no room for words.
+    var symbol: String {
+        switch self {
+        case .sinceCommit: Theme.Icon.branch
+        case .lastHour, .lastDay: Theme.Icon.recent
+        case .sinceLooked: Theme.Icon.looked
+        case .answers: Theme.Icon.askedComment
         }
     }
 

@@ -9,8 +9,9 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project --project-menu | --worktrees     what the menu on the name says, or the list of all worktrees
-///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
+///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]] [--focus]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
+///         --focus: the changes in the focused layout
 ///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers, with --comment 2 the second one
 ///         --talk earlier | waiting | code | long [--unfold | --write "words"]: more was said about the second one. "earlier" prints "again" and waits once more
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
@@ -224,6 +225,10 @@ enum DevTools {
                 if arguments.contains("--unfold") { card.earlier.performClick(nil) }
                 if let words = value("--write") { card.write(); card.field.words = words; card.field.currentEditor()?.string = words }
             }
+        }
+        if arguments.contains("--focus") {
+            browser.toggleFocus(nil)
+            try? await Task.sleep(for: .seconds(1))
         }
         // With the pointer on the arrow of that change, or a click on it.
         if let number = (value("--point-at-arrow") ?? value("--discard")).flatMap({ Int($0) }) {

@@ -54,7 +54,11 @@ final class QuietScrollView: NSScrollView {
 
     /// Behind a table's titles AppKit puts a grey of its own, which at night is a band across the sheet.
     private func coverHeader() {
-        guard let titles = (documentView as? NSTableView)?.headerView?.superview, titles.superview === self else { return }
+        guard let titles = (documentView as? NSTableView)?.headerView?.superview, titles.superview === self else {
+            // Without titles it would cover the first row.
+            if cover.superview != nil { cover.removeFromSuperview() }
+            return
+        }
         if cover.frame != titles.frame { cover.frame = titles.frame }
         let views = subviews
         if let own = views.firstIndex(of: cover), let index = views.firstIndex(of: titles), own == index - 1 { return }

@@ -33,7 +33,8 @@ final class ProgressStrip: NSView {
         }
         height = heightAnchor.constraint(equalToConstant: 0)
         let wide = bar.widthAnchor.constraint(equalToConstant: 180)
-        wide.priority = .init(280)
+        // Below what keeps the list narrow in the focused layout, because it counts even while all of this is hidden.
+        wide.priority = .init(200)
         NSLayoutConstraint.activate([
             height, wide,
             label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),

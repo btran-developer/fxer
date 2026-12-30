@@ -19,6 +19,8 @@ public struct Diff: Sendable, Equatable {
     public var removed: Int { lines.count { $0.kind == .removed } }
 
     static let limit = 2_000_000
+    /// Longer ones are shown without colours.
+    public static let colouredLines = 5_000
 
     /// Blocking. Nil when git could not say.
     public static func load(_ file: ChangedFile, in root: String) -> Diff? {

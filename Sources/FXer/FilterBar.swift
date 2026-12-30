@@ -11,6 +11,15 @@ final class FilterBar: NSView, NSSearchFieldDelegate {
     let subfolders = NSButton(checkboxWithTitle: "Subfolders", target: nil, action: nil)
     let status = NSTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
+    private var usual: NSLayoutConstraint!, least: NSLayoutConstraint!
+    /// Beside the code in the focused layout there is no room for what the field would like.
+    var isNarrow = false {
+        didSet {
+            (usual.priority, least.constant) = isNarrow ? (.init(150), 80) : (.init(600), 140)
+            // There are only changes to filter. Even while the whole bar is hidden, it would hold the list wide.
+            if isNarrow { subfolders.isHidden = true }
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -39,11 +48,11 @@ final class FilterBar: NSView, NSSearchFieldDelegate {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        let width = field.widthAnchor.constraint(equalToConstant: 260)
-        width.priority = .init(600)
+        usual = field.widthAnchor.constraint(equalToConstant: 260)
+        usual.priority = .init(600)
+        least = field.widthAnchor.constraint(greaterThanOrEqualToConstant: 140)
         NSLayoutConstraint.activate([
-            width,
-            field.widthAnchor.constraint(greaterThanOrEqualToConstant: 140),
+            usual, least,
             heightAnchor.constraint(equalToConstant: 40),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -14),

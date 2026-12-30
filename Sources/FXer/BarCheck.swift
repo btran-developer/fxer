@@ -26,6 +26,9 @@ extension SkyCheck {
         }
         target?.isTargetForDropOperation = false
 
+        await narrowBars(browser, root + "/sky/repo", name + "the narrow list")
+        browser.model.open(root)
+
         // Ordered in, because only then rows get layers, and unseen.
         let storage = StorageCheck.Page(.disk, width: 780, height: 240), places = storage.view.places
         (storage.window.alphaValue, storage.window.ignoresMouseEvents) = (0, true)
@@ -36,6 +39,23 @@ extension SkyCheck {
         if await scrollsAway(places, name + "Storage") { for row in 0..<4 { await isWhole(places, row, true, name + "place \(row + 1) in Storage") } }
         storage.window.orderOut(nil)
         StorageCell.picture = { IconProvider.shared.icon(for: $0, whenReady: $1) }
+    }
+
+    /// The same rows beside the code in the focused layout, in the project that `weather` left with a conflict.
+    private static func narrowBars(_ browser: BrowserWindowController, _ project: String, _ what: String) async {
+        let table = browser.list.table
+        for index in 1...60 { FileManager.default.createFile(atPath: project + "/new\(index).txt", contents: Data("x\n".utf8)) }
+        browser.model.open(project)
+        await check("\(what): the project is there") { browser.model.path == project && browser.model.phase == .ready && (browser.model.status?.changes.count ?? 0) > 60 }
+        browser.model.showChanges(.sinceCommit)
+        await check("\(what): its changes are there") { browser.model.changes != nil && table.numberOfRows > 60 }
+        browser.toggleFocus(nil)
+        await check("\(what) is beside the code") { browser.sides.isFocused && browser.list.isNarrow }
+        // The first row is the title of a group.
+        if await scrollsAway(table, what) { for row in [1, 2, 4, 5] { await isWhole(table, row, true, "row \(row + 1) of " + what) } }
+        await isWhole(table, 1, false, "a row without the keyboard of " + what)
+        browser.toggleFocus(nil)
+        await check("\(what) is wide again") { !browser.sides.isFocused && !browser.list.isNarrow }
     }
 
     /// Down and back up. Without a row that went away and is used again, the rest would show nothing.
@@ -75,7 +95,7 @@ extension SkyCheck {
         return made
     }
 
-    /// What is in the layers of a row, over the page: at its left end and at three places in the middle, above the words.
+    /// What is in the layers of a row, over the page: at its left end and at three places in the middle, above the words and beside the light that glances off its other end.
     private static func dots(_ table: NSTableView, _ row: Int) -> [[Int]] {
         guard let view = table.rowView(atRow: row, makeIfNecessary: false), let clip = table.enclosingScrollView?.contentView else { return [] }
         table.window?.displayIfNeeded()
@@ -87,7 +107,7 @@ extension SkyCheck {
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         layer.render(in: context)
         let seen = min(view.bounds.width, view.convert(clip.bounds, from: clip).maxX)
-        return [8, seen * 0.3, seen * 0.5, seen * 0.7].map { x in
+        return [8, seen * 0.3, seen * 0.5, seen * 0.6].map { x in
             let dot = data + (2 * width + Int(x)) * 4
             return [Int(dot[0]), Int(dot[1]), Int(dot[2])]
         }

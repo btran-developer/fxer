@@ -126,6 +126,8 @@ final class AnswerCard: NSView {
         all.orientation = .vertical
         all.alignment = .leading
         all.spacing = 6
+        // Else nothing says that the room below the buttons belongs to the code, and now and then a card kept an empty strip there.
+        all.setHuggingPriority(.init(600), for: .vertical)
         for view in [all, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)

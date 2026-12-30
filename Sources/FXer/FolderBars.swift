@@ -12,20 +12,38 @@ final class FolderBars {
     /// What git says has changed.
     var onWeather: ((Weather) -> Void)?
     private var calming: Task<Void, Never>?
+    /// Beside the code in the focused layout: only what a review needs, in a form that fits.
+    var isNarrow = false {
+        didSet {
+            guard isNarrow != oldValue else { return }
+            changes.isNarrow = isNarrow
+            filter.isNarrow = isNarrow
+            // Hiding it isn't enough: what can't get narrower would hold the list wide all the same.
+            if isNarrow { project.removeFromSuperview() } else { add(project, at: 0) }
+        }
+    }
 
     init() {
-        for bar in [project, changes, filter] {
+        for (index, bar) in [project, changes, filter].enumerated() {
             bar.isHidden = true
-            view.addArrangedSubview(bar)
-            bar.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
+            add(bar, at: index)
         }
         view.orientation = .vertical
         view.spacing = 0
         view.setHuggingPriority(.required, for: .vertical)
-        changes.onSeen = { NSApp.sendAction(#selector(ReviewActions.markAllSeen), to: nil, from: nil) }
-        changes.onUnsee = { NSApp.sendAction(#selector(ReviewActions.takeBackSeen), to: nil, from: nil) }
-        changes.onSettle = { NSApp.sendAction(#selector(ReviewActions.settleAllAnswered), to: nil, from: nil) }
-        changes.onComments = { NSApp.sendAction(#selector(ReviewActions.copyComments), to: nil, from: nil) }
+        changes.onSeen = { [weak self] in self?.send(#selector(ReviewActions.markAllSeen)) }
+        changes.onKeep = { [weak self] in self?.send(#selector(ReviewActions.markSeen)) }
+        changes.onUnsee = { [weak self] in self?.send(#selector(ReviewActions.takeBackSeen)) }
+        changes.onSettle = { [weak self] in self?.send(#selector(ReviewActions.settleAllAnswered)) }
+        changes.onComments = { [weak self] in self?.send(#selector(ReviewActions.copyComments)) }
+    }
+
+    /// To the window that it is in, whichever is in front.
+    private func send(_ action: Selector) { view.tryToPerform(action, with: nil) }
+
+    private func add(_ bar: NSView, at index: Int) {
+        view.insertArrangedSubview(bar, at: index)
+        bar.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
     }
 
     var hasAny: Bool { [project, changes, filter].contains { !$0.isHidden } }

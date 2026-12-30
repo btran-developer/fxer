@@ -207,6 +207,8 @@ final class PlacesSplit: GripSplitViewController {
     }
 
     var isSliding: Bool { slides > 0 }
+    /// Hidden, or on its way there.
+    var isLeaving: Bool { wanted ?? side.isCollapsed }
     var sidebar: NSView { side.viewController.view }
     /// For want of room, or because there is room again. At once.
     func setSidebar(isHidden: Bool) { side.isCollapsed = isHidden }

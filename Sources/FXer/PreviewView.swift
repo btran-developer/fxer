@@ -14,6 +14,7 @@ final class PreviewView: NSView {
         case message(String, detail: String, symbol: String)
     }
 
+    static let headingHeight: CGFloat = 37
     let heading = PreviewHeading()
     var title: NSTextField { heading.title }
     let mode = {
@@ -23,6 +24,7 @@ final class PreviewView: NSView {
     }()
     let wrap = NSButton()
     let fileComment = NSButton()
+    let focus = FocusButton()
     let answerCard = AnswerCard()
     let notice = CutNotice()
     private var noticeHeight: NSLayoutConstraint!
@@ -91,7 +93,7 @@ final class PreviewView: NSView {
             guard let path = self?.shownPath, let editor = Launcher.shared.preferred(.editor) else { return }
             Task { if await Launcher.shared.open([FileLocation(path: path)], in: editor) != nil { NSSound.beep() } }
         }
-        let bar = NSStackView(views: [heading, fileComment, wrap, mode])
+        let bar = NSStackView(views: [heading, fileComment, wrap, mode, focus])
         bar.spacing = 8
         let line = LineView()
 
@@ -129,7 +131,7 @@ final class PreviewView: NSView {
         noticeHeight = notice.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             notice.topAnchor.constraint(equalTo: line.bottomAnchor), notice.leadingAnchor.constraint(equalTo: leadingAnchor), notice.trailingAnchor.constraint(equalTo: trailingAnchor), noticeHeight,
-            heading.heightAnchor.constraint(equalTo: bar.heightAnchor), bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : 37),
+            heading.heightAnchor.constraint(equalTo: bar.heightAnchor), bar.topAnchor.constraint(equalTo: isPanel || isColumn ? topAnchor : safeAreaLayoutGuide.topAnchor), bar.heightAnchor.constraint(equalToConstant: isPanel ? 32 : Self.headingHeight),
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             answerCard.topAnchor.constraint(equalTo: notice.bottomAnchor), answerCard.leadingAnchor.constraint(equalTo: leadingAnchor), answerCard.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -482,7 +484,7 @@ final class PreviewView: NSView {
             guard let diff = isSinceLooked ? Diff.load(from: change.kept?.copy ?? "", to: item.isDeleted ? nil : path) : Diff.load(change, in: root ?? "/") else { return .message("No difference to show", detail: "Git gave no answer.", symbol: Theme.Icon.unknown) }
             if !diff.lines.isEmpty {
                 let language = Language.of(fileName: item.name)
-                let spans = diff.lines.count > 5_000 ? [] : Highlighter.spans(in: diff, language: language)
+                let spans = diff.lines.count > Diff.colouredLines ? [] : Highlighter.spans(in: diff, language: language)
                 return .diff(diff, spans: spans, PreviewText.Kind(change.section))
             }
             if let original = change.original { return .message("Moved, not changed", detail: "It was \(SmallFile.displayable(original)).", symbol: Theme.Icon.moved) }

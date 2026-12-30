@@ -109,6 +109,36 @@ import Testing
         #expect(PreviewShare.besideList(nil, in: 3000) == 720)
         #expect(PreviewShare.besideColumns(nil, in: 1000) == ColumnLayout.previewWidth(in: 1000))
     }
+
+    @Test func focusedTheCodeComesFirst() {
+        #expect(PreviewShare.focusedList(nil, in: 1200) == 236)
+        // Half a screen, and the narrowest window.
+        #expect(PreviewShare.focusedList(nil, in: 720) == 236)
+        #expect(PreviewShare.focusedList(nil, in: 580) == 180)
+        #expect(PreviewShare.focusedList(300, in: 1200) == 300)
+        #expect(PreviewShare.focusedList(300, in: 700) == 260)
+        #expect(PreviewShare.focusedList(20, in: 1200) == 180)
+        #expect(PreviewShare.focusedList(900, in: 2000) == 420)
+        #expect(PreviewShare.focusedList(nil, in: 0) == 180)
+    }
+}
+
+@Suite struct ButtonLinesTests {
+    private func lines(_ widths: [CGFloat], in total: CGFloat) -> [CGRect] { ButtonLines.place(widths, height: 24, gap: 6, in: total) }
+
+    @Test func whatFitsIsInOneLine() {
+        #expect(lines([50, 60, 70], in: 192) == [CGRect(x: 0, y: 0, width: 50, height: 24), CGRect(x: 56, y: 0, width: 60, height: 24), CGRect(x: 122, y: 0, width: 70, height: 24)])
+        #expect(lines([], in: 100).isEmpty)
+    }
+
+    @Test func theRestGoesBelow() {
+        #expect(lines([50, 60, 70], in: 191).map(\.origin) == [CGPoint(x: 0, y: 0), CGPoint(x: 56, y: 0), CGPoint(x: 0, y: 30)])
+    }
+
+    @Test func oneThatIsTooWideHasALineOfItsOwn() {
+        #expect(lines([50, 300, 40], in: 200) == [CGRect(x: 0, y: 0, width: 50, height: 24), CGRect(x: 0, y: 30, width: 200, height: 24), CGRect(x: 0, y: 60, width: 40, height: 24)])
+        #expect(lines([50], in: 0) == [CGRect(x: 0, y: 0, width: 0, height: 24)])
+    }
 }
 
 @Suite struct EachOnceTests {
