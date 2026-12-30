@@ -241,6 +241,16 @@ import Testing
         #expect(StorageRepository(root: temp.path).status(ignoring: ["src dir/build"])?.isIgnored("src dir/build") == false)
         try outside.file("copy", bytes: 3)
         #expect(Diff.load(from: outside.path + "/copy", to: temp.path + "/src dir/ä #1?.txt") != nil)
+        // What a branch changes.
+        try git(temp.path, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "filter.evil.clean=", "-c", "filter.evil.process=", "commit", "--allow-empty", "-qm", "more")
+        try? FileManager.default.removeItem(atPath: mark)
+        #expect(Branches.load(temp.path)?.all.count == 1)
+        let tree = try BranchChanges.load("HEAD", into: "HEAD~1", in: temp.path).get(), first = try git(temp.path, "rev-list", "--max-parents=0", "HEAD").output.trimmingCharacters(in: .whitespacesAndNewlines)
+        #expect(tree.commits == 1 && tree.authors == ["T"])
+        let range = BranchRange(folder: temp.path, isStore: false, base: "4b825dc642cb6eb9a060e54bf8d69288fbee4904", tip: first)
+        var file = ChangedFile(path: "src dir/ä #1?.txt", original: nil, kind: .added, section: .onBranch)
+        file.branch = BranchFile(range: range, old: nil, new: try git(temp.path, "rev-parse", "\(first):src dir/ä #1?.txt").output.trimmingCharacters(in: .whitespacesAndNewlines))
+        #expect(Diff.load(file, in: temp.path) != nil && file.branch?.contents() != nil)
         #expect(!Disk.exists(mark), "\((try? String(contentsOfFile: mark, encoding: .utf8)) ?? "")")
     }
 
