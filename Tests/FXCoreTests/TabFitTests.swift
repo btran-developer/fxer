@@ -13,7 +13,12 @@ import Foundation
     }
 
     @Test func theFirstOnesStayAndTheRestIsInTheMenu() {
-        #expect(fit(four, 0, 254) == TabFit(shown: [0, 1, 2], menu: .more))
+        // Three names and “More” take 255, and all four without it 305.
+        let wide: [CGFloat] = [80, 60, 45, 90]
+        #expect(fit(wide, 0, 305) == TabFit(shown: [0, 1, 2, 3], menu: .none))
+        #expect(fit(wide, 0, 304) == TabFit(shown: [0, 1, 2], menu: .more))
+        #expect(fit(wide, 0, 255) == TabFit(shown: [0, 1, 2], menu: .more))
+        #expect(fit(wide, 0, 254) == TabFit(shown: [0, 1], menu: .more))
         #expect(fit(four, 0, 200) == TabFit(shown: [0, 1], menu: .more))
     }
 

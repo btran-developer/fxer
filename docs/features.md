@@ -185,7 +185,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Fetch the MR Again | **Fetch Again** beside the names, or ⌘R in the list of branches. Gets the latest version of an MR or PR |
 | Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
-| Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files, with the other lists above it and what you can do below it. Escape leaves it |
+| Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list. Escape leaves it |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
