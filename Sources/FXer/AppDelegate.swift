@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Theme.use(Settings.theme)
         ManualLibrary.load()
         // Before the self-test, which needs it as well.
-        OperationCenter.shared.onFilesChanged = { [weak self] in self?.refreshAll() }
+        OperationCenter.shared.onFilesChanged = { [weak self] in self?.controllers.forEach { $0.filesDidChange() } }
         #if DEBUG || FXER_TOOLS
         if DevTools.runIfAsked() { return }
         #endif
@@ -184,8 +184,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             try? await Task.sleep(for: .milliseconds(50))
         }
     }
-
-    func refreshAll() { controllers.forEach { $0.list.allModels.forEach { $0.refresh() } } }
 
     @objc func checkForUpdates(_ sender: Any?) { Updates.check() }
 

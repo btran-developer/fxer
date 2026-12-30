@@ -13,6 +13,8 @@ final class CodeView: NSView {
 
     static let lineHeight: CGFloat = 18
     private static let inset: CGFloat = 8
+    /// Letters that are laid out in about 20 ms: some 2,000 lines.
+    private static let quick = 60_000
     static let font = Theme.code(12)
     let text = CodeTextView(usingTextLayoutManager: false)
     let scroll = QuietScrollView()
@@ -100,7 +102,11 @@ final class CodeView: NSView {
         }
         guard wraps, scroll.frame.width != width else { return }
         guard let place, let manager = text.layoutManager, place.letter < manager.numberOfGlyphs else { return scroll.contentView.scroll(to: .zero) }
-        // About there at once, and exactly there when all is laid out.
+        // Usually exactly there at once. In a long text about there, and exactly when all is laid out, or dragging the divider would stutter.
+        if text.textStorage?.length ?? 0 <= Self.quick {
+            text.layOut()
+            return text.go(to: place)
+        }
         let row = manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: place.letter), effectiveRange: nil)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, row.minY + Self.inset + place.inside)))
         meant = place
@@ -154,6 +160,9 @@ final class CodeView: NSView {
             return own.isEmpty ? nil : .init(lines: lines, rows: own.map { .init(top: $0.y - area.minY, bottom: $0.y + $0.height - area.minY, tint: text.lines[$0.line].tint ?? Theme.page) })
         })
     }
+
+    /// What somebody reads. For a moment after another width, a long text shows only a guess of that.
+    var place: TextPlace? { meant ?? text.place }
 
     #if DEBUG || FXER_TOOLS
     /// As it is written beside the line at the top.
