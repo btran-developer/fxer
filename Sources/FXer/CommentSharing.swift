@@ -56,7 +56,7 @@ final class CommentSharing {
             let wasAll = Comments.shared.of(root).isAllSaid
             Comments.shared.change(root) { $0.say(words.text, about: words.number) }
             let comments = Comments.shared.of(root)
-            if !wasAll, comments.isAllSaid { NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "said": comments.asked.count]) }
+            if !wasAll, comments.isAllSaid { NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": root, "said": comments.lastRound.count]) }
         }
         for root in wanted where handing[root] == nil {
             guard let message = Comments.shared.of(root).message(in: root), message.isNew else { continue }

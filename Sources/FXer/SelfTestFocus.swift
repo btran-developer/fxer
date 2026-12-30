@@ -500,13 +500,13 @@ private struct FocusStage {
         /// Every line of the card, one below the other, none cut and none outside.
         func isWhole() -> Bool {
             window.layoutIfNeeded()
-            let texts = [card.words, card.said, card.story], inCard = card.convert(card.bounds, to: nil)
+            let texts = [card.words] + card.talk.labels + [card.story], inCard = card.convert(card.bounds, to: nil)
             return !card.isHiddenOrHasHiddenAncestor && texts.allSatisfy { text in
                 let own = text.convert(text.bounds, to: nil)
                 return !text.isHiddenOrHasHiddenAncestor && inCard.insetBy(dx: -1, dy: -1).contains(own) && (text.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: own.width, height: 10_000)).height ?? 0) <= own.height + 1
-            } && card.said.frame.maxY <= card.words.frame.minY && card.story.frame.maxY <= card.said.frame.minY && [card.settled, card.again].allSatisfy { $0.visibleRect.contains($0.bounds) && $0.bounds.width > 20 }
+            } && card.talk.frame.maxY <= card.words.frame.minY && card.story.frame.maxY <= card.talk.frame.minY && [card.settled, card.answer].allSatisfy { $0.visibleRect.contains($0.bounds) && $0.bounds.width > 20 }
         }
-        await check("focus: an agent’s own words come to the comment, whole, above the code") { card.words.stringValue == "1. “Say it in words.”" && card.said.stringValue == "Your agent:  " + words && isWhole() && view.code.frame.height > 200 && fits }
+        await check("focus: an agent’s own words come to the comment, whole, above the code") { card.words.stringValue == "1. “Say it in words.”" && card.talk.spoken == ["Your agent: " + words] && isWhole() && view.code.frame.height > 200 && fits }
         NotificationCenter.default.post(name: Comments.didChange, object: nil, userInfo: ["root": base, "said": 2])
         await check("focus: the message about it takes more lines of the narrow list, and moves no edge") {
             list.pathBar.shownText.hasPrefix("Your agent answered all 2 comments.") && fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 && list.pathBar.frame.height > height && list.pathBar.frame.height < 100
@@ -529,7 +529,7 @@ private struct FocusStage {
         // Its button asks whichever window is in use, and here none is.
         browser.settleComments(nil)
         await check("focus: settling it goes on to the next answer, and the layout stays") { isFocused && Comments.shared.of(base).asked.count == 1 && list.selectedItems.count == 1 && Set(list.selectedItems.map(\.key)) != next }
-        Comments.shared.change(base) { comments in for comment in comments.all { comments.change(comment.id, to: "") } }
+        Comments.shared.change(base) { $0.settle(Set($0.all.map(\.id))) }
         browser.endFocus()
         model.endChanges()
         Looking.shared.scriptedAnswer = { true }

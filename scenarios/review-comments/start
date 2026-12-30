@@ -1,5 +1,5 @@
 #!/bin/bash
-# Opens a debug build with three comments on the project, where nobody sees it. The runner sets PROJECT and RUN, and stops the app at the end.
+# Opens a debug build with four comments on the project, one of them talked over before, where nobody sees it. The runner sets PROJECT and RUN, and stops the app at the end.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$(cd "$here/../.." && pwd)/.build-agent"

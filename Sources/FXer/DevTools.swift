@@ -13,6 +13,7 @@ import FXCore
 ///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
 ///         --focus: the changes in the focused layout
 ///         --answers 5: also gives three comments on the --select file to a pretend agent, prints "copied", leaves 5 seconds to answer them, and shows Check the Answers, with --comment 2 the second one
+///         --talk earlier | waiting | code | long [--unfold | --write "words"]: more was said about the second one. "earlier" prints "again" and waits once more
 ///     FXer --snapshot out.png --folder /some/folder --welcome | --settings
 ///     FXer --snapshot out.png --folder /some/folder --manual rename [--find text] [--focused] [--width 620] [--height 660]     the beginning of a topic's or chapter's title
 ///     FXer --check-manual docs/commands.txt [--accept]     compares the menus with that list and the manual, and tries its links and search; needs no keyboard
@@ -175,6 +176,7 @@ enum DevTools {
                 comments.say("Shorter now: I took out what nobody called.", about: 1)
                 comments.say("Uses the harbour’s own range again, from its settings. Without one there, it stays at the usual value.", about: 2)
             }
+            if let kind = CommandLine.arguments.firstIndex(of: "--talk").map({ CommandLine.arguments[$0 + 1] }) { await SelfTest.talk(kind, in: folder, waiting: seconds) }
         }
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))
@@ -215,7 +217,14 @@ enum DevTools {
             browser.model.showChanges(arguments.contains("--answers") ? .answers : arguments.contains("--looked") ? .sinceLooked : arguments.contains("--recent") ? .lastHour : .sinceCommit)
             try? await Task.sleep(for: .seconds(1))
             if let select, let row = browser.model.items.firstIndex(where: { $0.name == select }) { browser.list.selectForTest(browser.model.items[row].key) }
-            if let number = value("--comment").flatMap({ Int($0) }), let item = browser.model.items.first(where: { $0.change?.answer?.comment.given?.number == number }) { browser.list.selectForTest(item.key) }
+            if let number = value("--comment").flatMap({ Int($0) }), let item = browser.model.items.first(where: { $0.change?.answer?.comment.number == number }) { browser.list.selectForTest(item.key) }
+            // The conversation unfolded, or a reply being written.
+            if arguments.contains("--unfold") || arguments.contains("--write") {
+                try? await Task.sleep(for: .milliseconds(700))
+                let card = browser.sidePreview.answerCard
+                if arguments.contains("--unfold") { card.earlier.performClick(nil) }
+                if let words = value("--write") { card.write(); card.field.words = words; card.field.currentEditor()?.string = words }
+            }
         }
         if arguments.contains("--focus") {
             browser.toggleFocus(nil)

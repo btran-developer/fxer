@@ -408,6 +408,8 @@ enum Theme {
         static let comment = "text.bubble.fill"
         static let addComment = "plus.bubble.fill"
         static let askedComment = "text.bubble"
+        static let foldedMessages = "arrowtriangle.right.fill"
+        static let openMessages = "arrowtriangle.down.fill"
         static let columns = "rectangle.split.3x1"
         static let command = "command"
         static let desktop = "menubar.dock.rectangle"

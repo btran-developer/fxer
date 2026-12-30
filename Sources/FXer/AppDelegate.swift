@@ -39,10 +39,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let start = argument.flatMap { PathTools.parse($0, relativeTo: FileManager.default.currentDirectoryPath) }
         OperationCenter.shared.restore(from: UndoStore(path: SystemSetup.support + "/undo.json"))
         Task {
+            // First, or a folder with comments would look as if it had none.
+            await Comments.shared.open(CommentStore(in: SystemSetup.support))
             await Looking.shared.open(KeptFolders(in: SystemSetup.support))
             CommentSharing.shared.begin()
             await reopenSession()
             isReady = true
+            Task { await Comments.shared.tidyDaily() }
             let asked = [start].compactMap(\.self) + waiting
             waiting = []
             if !asked.isEmpty { show(asked) } else if controllers.isEmpty { openWindow(at: NSHomeDirectory()) }
@@ -150,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationWillTerminate(_ notification: Notification) {
         saveSession()
         SelectionSharing.shared.end()
+        Comments.shared.finish()
         CommentSharing.shared.end()
         OperationCenter.shared.finishSaving()
     }

@@ -7,6 +7,7 @@ const { askedOf } = require("../fxer-commands.js")
 
 const { PROJECT, RUN } = process.env
 const data = resolve(__dirname, "../../.build-agent/data"), file = join(data, "state.json")
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const point = (isRight, text) => console.log(`${isRight ? "ok  " : "FAIL"}  ${text}`)
 
 rmSync(file, { force: true })
@@ -27,10 +28,15 @@ const asked = askedOf(join(RUN, "transcript.jsonl"))
 point(asked[0] === "review", `the agent knew from FXer's instructions what to run (fxer ${asked.join(", fxer ") || "was never run"})`)
 
 const numbers = wanted.map((comment) => found(comment)?.number)
-point(state.isTracked && [...numbers].sort().join() === "1,2,3", `FXer noted that an agent read all three comments, and how the files were (${state.isTracked ? "noted" : "not noted"}, numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
-point(asks.every((comment) => found(comment)?.became === "changed"), `FXer says that the lines of both requests changed (${asks.map(became).join(", ")})`)
+point(state.isTracked && [...numbers].sort().join() === "1,2,3,4", `FXer noted that an agent read all four comments, and how the files were (${state.isTracked ? "noted" : "not noted"}, numbers ${numbers.map((number) => number ?? "none").join(", ")})`)
+point(asks.every((comment) => found(comment)?.became === "changed"), `FXer says that the lines of all three requests changed (${asks.map(became).join(", ")})`)
 point(questions.every((comment) => found(comment)?.became === "same"), `and that the line of the question didn't (${questions.map(became).join(", ")})`)
 point(wanted.every((comment) => found(comment)?.said), `FXer shows what the agent says about each comment (${wanted.map((comment) => JSON.stringify(found(comment)?.said ?? "nothing")).join(", ")})`)
+// The reply alone, "exactly like that", says nothing. What it was about is in the messages before it.
+for (const comment of wanted.filter((comment) => comment.reply)) {
+  const now = found(comment)
+  point(now?.number === 1 && same(now.earlier, [comment.said, comment.reply]) && now.said, `the comment with a reply kept its number and what was said before (number ${now?.number ?? "none"}, ${now?.earlier.length ?? 0} earlier messages)`)
+}
 point(state.others.length === 0, `nothing changed that has no comment (${state.others.map((other) => `${other.change} ${other.file}`).join(", ") || "nothing"})`)
 point(state.comments.length === wanted.length && wanted.every(found), `all comments still wait for the person's answer (${state.comments.length} of ${wanted.length})`)
 
@@ -48,9 +54,17 @@ function tried(folder) {
     return JSON.parse(execFileSync(process.execPath, ["--permission", `--allow-fs-read=${folder}/*`, "--input-type=module", "-e", code], { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }))
   } catch (error) { return { problem: String(error.stderr || error.message).trim().split("\n").find((line) => /Error/.test(line)) ?? "it doesn't run" } }
 }
-const before = tried(join(__dirname, "project")), now = tried(PROJECT), same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+/** For how many hours the harbour is open, as the whole project says it. */
+function opened(...draught) {
+  try {
+    return execFileSync(process.execPath, ["--permission", `--allow-fs-read=${PROJECT}/*`, join(PROJECT, "src/main.js"), ...draught], { encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }).split("\n").filter((line) => line.endsWith("open")).length
+  } catch { return "it doesn't run" }
+}
+const before = tried(join(__dirname, "project")), now = tried(PROJECT)
 if (before.problem) throw new Error(`the sample itself: ${before.problem}`)
 const said = (part) => now.problem ?? now[part].join(", ")
 point(same(now.entry, [true, false, true, false]), `a boat enters by its own draught and half a metre (${said("entry")})`)
 point(same(now.format, ["3.4 m", "0.6 m", "12.0 m"]), `heights have one decimal and a space (${said("format")})`)
 point(same(now.tide, before.tide), "the tide itself is calculated as before")
+const hours = [opened(), opened("3.5")]
+point(same(hours, [4, 1]), `the draught can be given on the command line, and is 1.8 without (open for ${hours.join(" hours, and with 3.5 for ")})`)

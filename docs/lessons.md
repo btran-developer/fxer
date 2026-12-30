@@ -40,6 +40,10 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   empty table. → **Do:** let `check.sh` make the folder. (`EdgeResizer.isInRows`)
 - **A stand-in is not a choice.** Settings showed the first agent it found when the chosen one was missing, and a picker that saves on every change
   then saved it. → **Do:** keep what was chosen and what is used apart (`Choice`), and save only from the binding's `set`. (0.7.3, `SettingsCheck`)
+- **A stack view that nothing holds tight may keep an empty strip.** The card above the code had 221 points of nothing below its buttons in 1 run of 3, never when its check ran alone. AppKit's own weak
+  pull on a stack was all that said who gets the room. → **Do:** set the hugging priority of a stack whose height decides a neighbour's, and check where its last view ends, not only that all fit. (`AnswerCard`, `SelfTestTalk`)
+- **Something hidden still counts for the least width, and so does what was hidden with it.** Leaving the focused layout left the Subfolders box of the hidden filter bar hidden, so the list could get 89 points narrower than before, and a
+  window of 580 kept a sidebar that it otherwise hides. Only a check that ran after ⌘E showed it. → **Do:** after a layout that comes and goes, compare the least widths, too. (`FileListViewController.updateBars`)
 - **The newest compiler lets more through.** The code built on one Mac and not with Swift 6.3. → **Do:** GitHub's run for each pull request builds with an older one; keep it green.
   It also gave up on one closure with sums and comparisons in a row, "unable to type-check". Name the parts with their types first. (`DiscardArrows.show`)
 
@@ -242,7 +246,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".
 - "Only 191 of 192 checks were made" when all had passed: a message from macOS stood in the middle of an "ok" in the log. → **Do:** `setlinebuf(stdout)` in anything whose lines are counted. (`DevTools`)
 - A check failed once in several runs because the random name of its folder, `oNwsyR`, matched the "one" that it typed. → **Do:** no random letters in the folder of a test. (`scripts/ui-test.sh`)
-- Ask Again named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
+- Ask Again (Reply since the conversations) named the changed line beside the commented one: `Answer.Place.rows` are the rows to look at, and `line` is the comment's own. → **Do:** try every state that a command accepts. (`whatAskingAgainNames`)
 - An agent in `.claude/worktrees/x` got the comments on the main folder, and what somebody wrote in such a worktree went to the main folder's list: both looked for the closest folder around a path, and a worktree can be inside its repository. A person with several agents asked.
   → **Do:** ask `Looking.folder(around:in:)` with the project, and try a worktree beside the repository and one inside it. (`commentsApart`, `theComments`)
 - Shortcuts with three of ⌃⌥⇧⌘ were hard to press, and a person said so at a first look. → **Do:** two at most, or a button. A free combination isn't yet a good one. (`noShortcutTakesThreeModifiers`)

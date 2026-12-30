@@ -72,7 +72,7 @@ extension SelfTest {
         model.showChanges(.answers)
         await check("so its answers can be told") { model.items.map { $0.change?.answer.map { $0.number + $0.word } } == ["1. Changed"] }
         model.endChanges()
-        for root in [harbor, night] { Comments.shared.change(root) { comments in for comment in comments.all { comments.change(comment.id, to: "") } } }
+        for root in [harbor, night] { Comments.shared.change(root) { comments in for comment in comments.all { comments.change(comment.id, to: "") }; comments.settle(Set(comments.all.map(\.id))) } }
         looking.scriptedAnswer = { true }
         for root in [night, harbor] {
             model.open(root)

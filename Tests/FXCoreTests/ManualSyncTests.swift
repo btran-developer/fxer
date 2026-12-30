@@ -207,7 +207,7 @@ import Testing
     /// Controls that explain themselves where they are. Everything else is in the manual.
     private static let plainEnough: Set = [
         // Answers to a question that says what each does.
-        "Start", "Keep Working", "Stop and Quit", "Use “fxer”", "Keep “fx”", "Leave It", "Use FXer Again", "Continue", "Open System Settings", "Open Trash in Finder", "Open in Finder", "Save", "Settled",
+        "Start", "Keep Working", "Stop and Quit", "Use “fxer”", "Keep “fx”", "Leave It", "Use FXer Again", "Continue", "Open System Settings", "Open Trash in Finder", "Open in Finder", "Save", "Settled", "Delete Reply",
         // Offered in an empty folder, beside the words that say why.
         "Show Hidden Files", "Search Subfolders", "Go to Nearest Folder",
         // The other half of a switch that is explained, and the welcome screen's own offer.
@@ -256,7 +256,7 @@ import Testing
         "returnRenames": "| Return key", "editor": "| Editor and terminal", "terminal": "| Editor and terminal", "scenery": "| Scenery: ", "theme": "| Theme: ", "tracksAgents": "| Track changes in a project",
         "agent": "| AI agent |", "ownAgents": "| Add Your Own…", "habits": "| Recent folders", "showsHidden": "| Hidden files", "quietFolders": "Quiet Folders in Projects", "showsPreview": "| Preview beside the list",
         "style": "| List |", "iconSize": "Larger Icons", "wrapsCode": "| Long lines", "previewShare": "| Column widths", "favourites": "| Your own places", "order": "| Sort |", "session": "| Tabs and windows",
-        "comments": "| Comment |", "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "countsAsked": "Count Them Too", "foldersRead": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
+        "oldComments": nil, "reviewsFirst": "whichever you used last", "keepsOldCommand": nil, "hasWelcomed": nil, "countsAsked": "Count Them Too", "foldersRead": nil, "windowFrame": nil, "lastFolder": nil, "loginPath": nil, "knownAgentNotes": nil, "isEphemeral": nil, "macDisplay": nil, "shownScenery": nil,
     ]
 
     @Test func everySettingIsInTheManual() throws {

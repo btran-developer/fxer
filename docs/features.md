@@ -68,6 +68,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Review Changes | Goes back to what you last kept, not to steps in between |
 | Its size | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list |
 | What it leaves out | Git’s own files, other worktrees, empty folders and what tools make, such as `node_modules` |
+| How long copies stay | Until you choose Stop Tracking Changes, or 30 days after the folder is gone |
 | What it lists but can’t discard | Files over 1 GB, and those that were only in iCloud |
 | Discarding lines | Only in changed text files. Not in new, deleted or staged ones, over 20 MB, or where only the beginning of the difference is shown |
 | What it doesn’t notice | A name that only changed between small and capital letters, and a change of permissions alone |
@@ -75,6 +76,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
 | Comments and branches | They belong to the folder and stay when you switch its branch. Your agent is told on which one you wrote them |
 | Comments, once more | The last ones can be handed over again until there are new ones |
+| How long comments stay | Until you settle them. One that your agent got goes after 30 days in which nobody said anything, and so do those in a folder that was gone for 30 days |
+| What an answer shows | Bold words, lists and code. Everything else stays plain text |
 | Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right |
 | What counts as changed | Not lines that only moved. Nearby means that at most one unchanged line is in between |
 | When it can’t tell | Files that Review Changes leaves out or can’t copy, text over 20 MB, and lines that had changed already when your agent got the comments |
@@ -86,7 +89,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | `fxer selection` | Only while FXer is open, and only the window you used last. A name with a line break in it is printed in quotes |
 | `fxer review` | Only while FXer is open, and in the folder of the project or below |
 | `fxer review` in a sandbox | An agent that may not write to temporary folders is told to ask you to click **Copy Comments** |
-| `fxer answer` | Only while FXer is open, up to 1,000 characters, and in the folder of the project or below. Your agent’s last words count |
+| `fxer answer` | Only while FXer is open, up to 2,000 characters, and in the folder of the project or below. Your agent’s last words count |
 | `fxer manual` | Finds words as the manual writes them, in English. Works while FXer is closed, too |
 | “Show in Finder” in other apps | Some apps always use Finder. Some notice only after a logout |
 | Network disks | Changes may need ⌘R |
@@ -189,7 +192,9 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
-| Settle Comment, Ask Again | ⌃⌘M when it is fine, ⌃⌘R when it isn’t |
+| Settle Comment | ⌃⌘M when it is fine |
+| Settle All Comments | **Settle All** above the answers, or the Project menu. Every comment that was answered or whose lines changed |
+| Reply | ⌃⌘R, or **Reply…** above the file. Each comment is a conversation, and your agent gets all of it |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
 | Run | ⌥⌘R. The project’s own commands, in your terminal, only when you pick one. Warp gets it on the clipboard |

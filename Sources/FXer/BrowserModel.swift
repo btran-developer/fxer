@@ -380,7 +380,7 @@ final class BrowserModel {
     /// What there is to choose from here, in the order of the switch.
     var changeScopes: [ChangeScope] {
         let recent: [ChangeScope] = project.map { [$0.isRepository ? .sinceCommit : changes?.scope == .lastDay ? .lastDay : .lastHour] } ?? []
-        let hasAnswers = changes?.scope == .answers || !Comments.shared.of(lookedRoot).asked.isEmpty
+        let hasAnswers = changes?.scope == .answers || !Comments.shared.of(lookedRoot).listed.isEmpty
         return recent + [.sinceLooked] + (hasAnswers ? [.answers] : [])
     }
 
@@ -413,7 +413,7 @@ final class BrowserModel {
 
     /// With the last comment settled, the round is over once somebody leaves it.
     private func leaveAnswers() {
-        guard changes?.scope == .answers, let kept, kept.look?.round != nil, Comments.shared.of(kept.root).asked.isEmpty else { return }
+        guard changes?.scope == .answers, let kept, kept.look?.round != nil, Comments.shared.of(kept.root).listed.isEmpty else { return }
         kept.forget(asked: [], ends: true)
     }
 
@@ -441,6 +441,9 @@ final class BrowserModel {
         selectionAfterwards = next.map { (leaving, $0.key) }
     }
 
+    /// Comments that somebody can be done with: an agent answered, or something changed, and no reply waits.
+    var answered: Set<UUID> { Set((changes?.items ?? []).compactMap(\.change?.answer).filter { $0.state != .waiting && ($0.comment.said != nil || $0.state.isChange) }.map(\.comment.id)) }
+
     func commentsDidChange() { if changes?.scope == .answers { loadChanges() } }
 
     private func loadChanges() {
@@ -450,7 +453,7 @@ final class BrowserModel {
         // Still copying, or its first look isn't over. It tells when it is.
         if scope.isKept, let kept, kept.look == nil, kept.phase == .ready { return }
         let order = order
-        let look = kept?.look, asked = kept == nil ? [] : Comments.shared.of(root).asked
+        let look = kept?.look, asked = kept == nil ? [] : Comments.shared.of(root).listed
         let listed = (scope == .sinceLooked ? kept?.look?.changes ?? [] : status?.changes ?? []).prefix(5_000)
         changeTask = Task {
             let stop = Flag()

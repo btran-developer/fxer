@@ -9,11 +9,12 @@ final class ChangesBar: NSView {
     var onKeep: (() -> Void)?
     var onUnsee: (() -> Void)?
     var onComments: (() -> Void)?
+    var onSettle: (() -> Void)?
     let note = YieldingLabel(labelWithString: "")
     /// Only in the narrow form, where the rest of the window is about one file.
     let keep = BarButton()
     let done = BarButton()
-    let seen = BarButton(), unsee = BarButton(), comments = BarButton()
+    let seen = BarButton(), unsee = BarButton(), comments = BarButton(), settle = BarButton()
     let choice = NSSegmentedControl(), scopes = NSSegmentedControl(labels: ["Last Hour", "Last Day"], trackingMode: .selectOne, target: nil, action: nil)
     private(set) var choices: [BrowserModel.ChangeScope] = []
     private var titles: [(name: String, count: String)] = []
@@ -43,12 +44,16 @@ final class ChangesBar: NSView {
         seen.set("Keep All")
         seen.toolTip = "Everything is fine as it is. The list starts anew"
         seen.onClick = { [weak self] in self?.onSeen?() }
+        settle.surface = .outlined
+        settle.set("Settle All")
+        settle.toolTip = "Every comment that was answered, or whose lines changed, is fine. FXer asks first"
+        settle.onClick = { [weak self] in self?.onSettle?() }
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
         comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (seen, 300), (settle, 300), (comments, 310), (choice, 320)] as [(NSView, Float)] {
             view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -86,7 +91,7 @@ final class ChangesBar: NSView {
     /// The same switch and buttons in the one form or the other.
     private func arrange() {
         NSLayoutConstraint.deactivate(wide)
-        let inRow = [choice, gap, done], inBelow = [note, gapBelow, scopes, unsee, comments, seen]
+        let inRow = [choice, gap, done], inBelow = [note, gapBelow, scopes, unsee, comments, seen, settle]
         for view in inRow + inBelow + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
         if isNarrow {
             for view in [choice, lineBelowChoice, scopes] + buttons {
@@ -108,7 +113,7 @@ final class ChangesBar: NSView {
     }
 
     /// In the order in which somebody needs them.
-    private var buttons: [BarButton] { [keep, seen, comments, unsee, done] }
+    private var buttons: [BarButton] { [keep, seen, settle, comments, unsee, done] }
 
     override var isFlipped: Bool { true }
 
@@ -166,7 +171,8 @@ final class ChangesBar: NSView {
     ///   - all: what the switch offers, each with how many there are, if that is known.
     ///   - marked: how many files the last mark was about, if it can be taken back.
     ///   - open: how many comments wait to be copied.
-    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int) {
+    ///   - answered: how many can be settled at once.
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
         titles = all.map { scope, count in (scope.title, count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? "") }
@@ -182,6 +188,7 @@ final class ChangesBar: NSView {
         keep.isHidden = !isNarrow || scope != .sinceLooked || count == 0
         needsLayout = true
         seen.isHidden = scope != .sinceLooked || count == 0
+        settle.isHidden = scope != .answers || answered < 2
         unsee.isHidden = scope != .sinceLooked || marked == 0
         unsee.set(marked == 1 ? "1 kept. Review again" : "\(marked.formatted()) kept. Review again", colour: Theme.secondary)
         unsee.toolTip = "List again what you kept last"

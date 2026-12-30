@@ -17,6 +17,8 @@ enum ReviewStage {
         let lines: Int?
         let text: String
         let isQuestion: Bool?
+        /// What an agent said about it earlier, and what the person replied. The agent that comes now knows of that only from FXer.
+        let said: String?, reply: String?
     }
 
     private struct State: Encodable {
@@ -27,6 +29,8 @@ enum ReviewStage {
             let became: String
             /// What the agent told FXer about it.
             let said: String?
+            /// What was said before that, by both.
+            let earlier: [String]
         }
         struct Other: Encodable { let file: String, change: String }
         /// Whether FXer can tell what changed at all.
@@ -42,8 +46,6 @@ enum ReviewStage {
         guard let root = PathTools.realPath(folder), let data = PathTools.realPath(data) else { fail("no such folder") }
         if let other = running() { fail("a debug copy is open already, as process \(other)") }
         NSApp.setActivationPolicy(.prohibited)
-        // Before anything asks for them.
-        Settings.comments = [:]
         Settings.tracksAgents = true
         addComments(comments, in: root)
         tellAgents(in: root)
@@ -91,7 +93,14 @@ enum ReviewStage {
                 new = ReviewComment(path: one.file, lines: Array(all[places[0]...].prefix(one.lines ?? 1)), text: one.text, isQuestion: one.isQuestion == true)
             } else { new = ReviewComment(path: one.file, text: one.text, isQuestion: one.isQuestion == true) }
             guard let new else { fail("an empty comment on \(one.file)") }
-            Comments.shared.change(root) { $0.add(new) }
+            Comments.shared.change(root) { comments in
+                comments.add(new)
+                guard let said = one.said, let reply = one.reply else { return }
+                // These come first in the list, so that nothing else is handed over with them.
+                guard comments.open.count == 1, comments.handOver() != nil, let number = comments.all.last?.number else { fail("the comments with a reply come first") }
+                comments.say(said, about: number)
+                comments.reply(to: new.id, reply)
+            }
         }
     }
 
@@ -117,7 +126,7 @@ enum ReviewStage {
             isTracked: look?.round != nil,
             comments: rows.compactMap(\.answer).map { answer in
                 let comment = answer.comment
-                return .init(file: comment.path, place: comment.placeName, text: comment.text, isQuestion: comment.isQuestion, number: comment.given?.number, became: "\(answer.state)", said: comment.said)
+                return .init(file: comment.path, place: comment.placeName, text: comment.text, isQuestion: comment.isQuestion, number: comment.given?.number, became: "\(answer.state)", said: comment.said, earlier: (comment.talk ?? []).dropLast(comment.said == nil ? 0 : 1).map(\.text))
             },
             others: others.map { .init(file: $0.path, change: $0.kind.letter) })
     }

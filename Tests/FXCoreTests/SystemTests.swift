@@ -337,7 +337,7 @@ import Testing
         let shared = SharedComments(in: temp.path + "/Library/Application Support/FXer", requests: temp.path + "/requests"), root = work + "/app"
         let isMade = shared.makeFolder(), isMadeTwice = shared.makeFolder()
         #expect(isMade && !isMadeTwice)
-        let also = "\nGive each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'\n"
+        let also = "\nGive each answer to FXer as well, which shows it with my comment. Run this same command with the number and your words: fxer answer 1 'what you did'. Keep it to a sentence or two. With code or quotes in it, pipe it in: fxer answer 1 <<'END'\n"
         let message = "1. a.ts, line 3\n   > =x\\n|\n\n   Größer.\n"
         shared.write([.init(root: root, isNew: false, message: message), .init(root: root + "/inner", isNew: false, message: "inner\n")])
         #expect(Stamp.mode(shared.path) == 0o600)
@@ -384,7 +384,11 @@ import Testing
         #expect(try say("app/.claude/worktrees/night", "2", "x") == (1, "fxer: no comment here waits for an answer\n"))
         #expect(try say("apple", "2", "x") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
         #expect(try say("app", "src").output.hasPrefix("fxer: which comment?") && say("app", "2", piping: " \n").output.hasPrefix("fxer: what is your answer?"))
-        #expect(try say("app", "2", String(repeating: "x", count: 1_001)).output.hasPrefix("fxer: the answer is too long") && heard.all.count == 2)
+        #expect(try say("app", "2", String(repeating: "x", count: 2_001)).output.hasPrefix("fxer: the answer has 2001 characters, and FXer shows up to 2000.") && heard.all.count == 2)
+        // Characters and not bytes, in whatever language the shell runs. Code keeps its empty lines, and the room at the beginning of each.
+        let code = "  if a {\n\n\tb(\"$x\")\n  }", long = String(repeating: "ß", count: 2_000)
+        for answer in [try say("app", "2", long), try say("app", "2", piping: code + "\n\n")] { #expect(answer == (0, "FXer shows your answer with comment 2\n")) }
+        #expect(heard.all.suffix(2) == [.init(root: root, answer: .init(number: 2, text: long + "\n")), .init(root: root, answer: .init(number: 2, text: code + "\n"))])
         // Settled but for an older one: nothing to read, though that can still be answered.
         #expect(try run("app/inner") == (1, "fxer: there are no comments in FXer about the files in \(root)/inner\n") && say("app/inner", "1", "x").status == 0)
         withExtendedLifetime(bell) {}
