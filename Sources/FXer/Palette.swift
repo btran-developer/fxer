@@ -187,12 +187,27 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         parent?.makeKey()
     }
 
+    /// The press of the mouse that closed it. On the button that opens it, the same press comes up a moment later and would open it again.
+    private var closingPress: Int?
+
+    func close(by press: Int?) {
+        closingPress = press
+        close()
+    }
+
+    func wasClosed(by event: NSEvent?) -> Bool {
+        // macOS gives the way down and the way up of one press the same number. Asking another kind of event for it throws.
+        guard let event, event.type == .leftMouseUp, let closingPress else { return false }
+        return event.eventNumber == closingPress
+    }
+
     /// Clicking another FXer window closes it. Switching to another app and back does not.
     @objc private func lostKeyboard() {
+        let event = NSApp.currentEvent, press = event?.type == .leftMouseDown ? event?.eventNumber : nil
         Task {
             guard NSApp.isActive, panel.isVisible, !panel.isKeyWindow, panel.attachedSheet == nil else { return }
             let next = NSApp.keyWindow
-            close()
+            close(by: press)
             if let next, next !== panel { next.makeKey() }
         }
     }

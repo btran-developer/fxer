@@ -238,7 +238,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     @objc func showPalette(_ sender: Any?) {
         if palette.isVisible { return palette.close() }
-        guard let window else { return }
+        guard let window, !palette.wasClosed(by: NSApp.currentEvent) else { return }
         // Commands are about the files, so the list gets the keyboard back from the filter first.
         if isInFilter { window.makeFirstResponder(list.keyboardView) }
         findProject()

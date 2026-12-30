@@ -455,7 +455,10 @@ extension SelfTest {
         await check("right-click: empty space has what can be done with the folder: \(menu())") {
             menu().filter { $0 != "Paste" } == ["New Folder", "New File or Folder by Path…", "-", "Open in Editor", "Open in Terminal", "Open In", "-", "Sort By", "Copy As", "Get Info", "Add to Sidebar"]
         }
-        await check("right-click: all of it goes to its own window") { list.table.menu?.items.flatMap { [$0] + ($0.submenu?.items ?? []) }.allSatisfy { $0.action == nil || $0.target === browser || $0.submenu != nil } == true }
+        await check("right-click: all of it goes to its own window") {
+            let entries = list.table.menu?.items ?? [], inner = entries.compactMap(\.submenu).flatMap(\.items)
+            return !entries.isEmpty && (entries + inner).allSatisfy { $0.action == nil || $0.target === browser || $0.submenu != nil }
+        }
         await select("plan.md")
         browser.putBack(nil)
         await check("which is discarded from there, too") { still() && read("plan.md") == "one\ntwo\n" }

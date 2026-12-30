@@ -344,7 +344,8 @@ enum DevTools {
         if arguments.contains("--context-menu") || arguments.contains("--menu") {
             // Git, and what was found in the project, decide what is in there.
             try? await Task.sleep(for: .seconds(3))
-            guard let menu = value("--menu").flatMap({ name in NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.title == name } }) ?? browser.list.table.menu else { fail("no such menu") }
+            let name = value("--menu")
+            guard let menu = name == nil ? browser.list.table.menu : NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { $0.title == name }) else { fail("no such menu") }
             if menu === browser.list.table.menu { browser.window?.makeFirstResponder(browser.list.table) }
             menu.delegate?.menuNeedsUpdate?(menu)
             for item in menu.items where item.action.map(browser.responds) == true { item.isEnabled = browser.validateMenuItem(item) }

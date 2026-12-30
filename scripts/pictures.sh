@@ -111,7 +111,7 @@ scenes() { # app, where to
   shoot "$1" "$2" project-menu --folder "$LONG" --project-menu
   shoot "$1" "$2" worktrees --folder "$LONG" --worktrees
   # New after 0.13.0: what a right-click offers on a changed file and on empty space, and the menu for reviewing. The apps are those of this Mac.
-  shoot "$1" "$2" right-click-file --folder "$s" --context-menu --select README.md
+  shoot "$1" "$2" right-click-file --folder "$s" --changes --context-menu --select tide.ts
   shoot "$1" "$2" right-click-empty --folder "$s" --context-menu
   shoot "$1" "$2" review-menu --folder "$s" --menu Review
   # New after 0.10.0: the other themes.
