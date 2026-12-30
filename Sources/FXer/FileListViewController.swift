@@ -49,7 +49,7 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
     var configure: ((FileTableView) -> Void)? { didSet { configure?(whole.table) } }
     /// Whether a file is already shown beside the list.
     var isPreviewed: (() -> Bool)?
-    let pathBar = PathBar()
+    private(set) lazy var pathBar = PathBar(bars.changes.foot)
     private lazy var listColumns = ListColumns(whole.table, in: whole.scroll)
     private let progress = ProgressStrip()
     var onLocationChange: (() -> Void)?
@@ -550,7 +550,8 @@ final class FileListViewController: NSViewController, BrowserModelDelegate, Colu
         if selected > 0 {
             let size = files.compactMap(\.size).reduce(0, +)
             let suffix = size > 0 ? " · " + size.formatted(.byteCount(style: .file)) : ""
-            pathBar.show(counts: "\(selected.formatted()) of \(total.formatted()) selected" + suffix)
+            let short = "\(selected.formatted()) of \(total.formatted())"
+            pathBar.show(counts: short + " selected" + suffix, short: short)
         } else {
             pathBar.show(counts: total == 1 ? "1 item" : "\(total.formatted()) items")
         }

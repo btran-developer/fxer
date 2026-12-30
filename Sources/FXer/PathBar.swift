@@ -2,6 +2,7 @@ import AppKit
 import FXCore
 
 /// Always at the bottom: where you are, every step clickable, and how many items there are.
+/// In the focused layout `foot` can be in place of all that. A message then comes above it for a moment, so that no button moves.
 final class PathBar: NSView {
     var onPick: ((String) -> Void)? { didSet { steps.onPick = onPick } }
 
@@ -27,15 +28,21 @@ final class PathBar: NSView {
             status.maximumNumberOfLines = isNarrow ? 5 : 1
             status.preferredMaxLayoutWidth = 0
             status.setContentHuggingPriority(isNarrow ? .init(1) : .required, for: .horizontal)
+            settle()
             needsLayout = true
         }
     }
-    private var messageTask: Task<Void, Never>?
+    private let words = NSLayoutGuide()
+    private let foot: ReviewFoot
+    /// While a foot has buttons, only a message needs a line of its own.
+    private var spoken: [NSLayoutConstraint] = [], quiet: NSLayoutConstraint!
+    private var messageTask: Task<Void, Never>? { didSet { settle() } }
     private(set) var countText = ""
     /// What stands there now, which can be a message for a moment.
     var shownText: String { status.stringValue }
 
-    init() {
+    init(_ foot: ReviewFoot = ReviewFoot()) {
+        self.foot = foot
         super.init(frame: .zero)
         steps.setContentHuggingPriority(.init(1), for: .horizontal)
         status.font = Theme.digits(11)
@@ -58,8 +65,10 @@ final class PathBar: NSView {
         size.trackFillColor = Theme.accentLine
         NotificationCenter.default.addObserver(self, selector: #selector(sizeDidChange), name: Settings.iconSizeDidChange, object: nil)
 
+        addLayoutGuide(words)
+        foot.onHeight = { [weak self] in self?.settle() }
         let line = LineView()
-        for view in [steps, sun, status, size, line] {
+        for view in [steps, sun, status, size, foot, line] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -73,8 +82,9 @@ final class PathBar: NSView {
             steps.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             steps.topAnchor.constraint(equalTo: topAnchor), steps.bottomAnchor.constraint(equalTo: bottomAnchor),
             sun.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -5),
-            sun.centerYAnchor.constraint(equalTo: centerYAnchor),
-            status.centerYAnchor.constraint(equalTo: centerYAnchor),
+            words.topAnchor.constraint(equalTo: topAnchor), foot.topAnchor.constraint(equalTo: words.bottomAnchor), foot.bottomAnchor.constraint(equalTo: bottomAnchor),
+            foot.leadingAnchor.constraint(equalTo: leadingAnchor), foot.trailingAnchor.constraint(equalTo: trailingAnchor),
+            sun.centerYAnchor.constraint(equalTo: words.centerYAnchor), status.centerYAnchor.constraint(equalTo: words.centerYAnchor),
         ])
         wide = [
             heightAnchor.constraint(equalToConstant: 30), steps.trailingAnchor.constraint(equalTo: status.leadingAnchor, constant: -30),
@@ -82,9 +92,11 @@ final class PathBar: NSView {
         ]
         textStart = status.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14)
         // As high as ever, unless the words need more.
-        let usual = heightAnchor.constraint(equalToConstant: 30)
+        let usual = words.heightAnchor.constraint(equalToConstant: 30)
         usual.priority = .init(700)
-        narrow = [usual, textStart, heightAnchor.constraint(greaterThanOrEqualToConstant: 30), status.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 8)]
+        narrow = [textStart]
+        spoken = [usual, words.heightAnchor.constraint(greaterThanOrEqualToConstant: 30), status.topAnchor.constraint(greaterThanOrEqualTo: words.topAnchor, constant: 8)]
+        quiet = words.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate(wide)
     }
 
@@ -99,13 +111,25 @@ final class PathBar: NSView {
         super.layout()
     }
 
+    /// Which of both is on show, or both: the words and the foot.
+    private func settle() {
+        guard quiet != nil else { return }
+        let isQuiet = isNarrow && !foot.isEmpty && messageTask == nil
+        status.isHidden = isQuiet
+        guard quiet.isActive != isQuiet || spoken[0].isActive != (isNarrow && !isQuiet) else { return }
+        NSLayoutConstraint.deactivate(spoken + [quiet])
+        if isNarrow { NSLayoutConstraint.activate(isQuiet ? [quiet] : spoken) }
+    }
+
     @objc private func sizePicked() { Settings.iconSize = size.doubleValue }
     @objc private func sizeDidChange() { if size.doubleValue != Settings.iconSize { size.doubleValue = Settings.iconSize } }
 
     func show(path: String) { steps.show(PathTools.crumbs(for: path)) }
 
-    func show(counts text: String) {
+    /// - Parameter short: the same for the foot, which has less room.
+    func show(counts text: String, short: String? = nil) {
         countText = text
+        foot.show(count: short ?? text)
         if messageTask == nil { status.stringValue = text }
     }
 

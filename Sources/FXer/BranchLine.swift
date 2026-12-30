@@ -7,7 +7,7 @@ final class BranchLine: NSView {
     let branch = NameButton(), target = NameButton()
     let into = NSTextField(labelWithString: "into"), words = YieldingLabel(labelWithString: "")
     var isNarrow = false { didSet { if isNarrow != oldValue { formWords() } } }
-    /// For the narrow form: what a button at the right of the words takes.
+    /// For the narrow form: how wide the words of a button are, which ends the last line or has one of its own.
     var beside: CGFloat = 0
     private var facts: [String] = []
     private static let gap: CGFloat = 8
@@ -123,17 +123,22 @@ final class BranchLine: NSView {
             branch.frame = NSRect(x: 0, y: 0, width: min(width, branch.full), height: height)
             put(into, at: start, width: middle, y: below, height: height)
             target.frame = NSRect(x: second, y: below, width: max(0, min(width - second, target.full)), height: height)
-            let text = wordsHeight(in: place.width)
-            words.frame = NSRect(x: -2, y: (place.midY - text / 2).rounded(), width: place.width + 4, height: text)
+            words.frame = NSRect(x: -2, y: place.minY, width: place.width + 4, height: place.height)
         }
-        return place.maxY
+        return beside > 0 ? max(place.maxY, buttonPlace(in: width).maxY - 2) : place.maxY
     }
 
-    /// For the narrow form: the line or lines of the words, as high as the button beside them.
-    func wordsPlace(in width: CGFloat) -> NSRect {
-        let names = hasTarget && !isOneLine(in: width) ? 2 * Theme.buttonHeight + 6 : Theme.buttonHeight
-        let room = max(0, width - (beside > 0 ? beside + 6 : 0)), high = max(wordsHeight(in: room), beside > 0 ? Theme.buttonHeight : 0)
-        return NSRect(x: 0, y: names + (high == 0 ? 0 : 6), width: room, height: high)
+    /// For the narrow form: the line or lines of the words.
+    private func wordsPlace(in width: CGFloat) -> NSRect {
+        let names = hasTarget && !isOneLine(in: width) ? 2 * Theme.buttonHeight + 6 : Theme.buttonHeight, high = wordsHeight(in: width)
+        return NSRect(x: 0, y: names + (high == 0 ? 0 : 6), width: max(0, width), height: high)
+    }
+
+    /// For the narrow form: where the button goes. At the end of the last line, if that leaves room for it, or else below.
+    func buttonPlace(in width: CGFloat) -> NSRect {
+        let place = wordsPlace(in: width), line = Theme.lineButtonHeight, last = ((words.stringValue.components(separatedBy: "\n").last ?? "") as NSString).size(withAttributes: [.font: words.font ?? Theme.font(11.5)])
+        let isBeside = place.height > 0 && last.width + 4 + 2 * Self.gap + beside <= width
+        return NSRect(x: isBeside ? width - beside : 0, y: isBeside ? (place.maxY - last.height / 2 - line / 2).rounded() : place.maxY + (place.height > 0 ? 1 : 6), width: beside, height: line)
     }
 
     private func wordsHeight(in width: CGFloat) -> CGFloat {

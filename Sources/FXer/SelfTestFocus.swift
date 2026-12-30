@@ -28,6 +28,7 @@ extension SelfTest {
         await stage.newFiles(base)
         await stage.review(work + "/kept")
         await stage.answers(work + "/answers")
+        await tabs(browser, work + "/tabs")
 
         await check("focus: nothing of it stays in the settings") { Settings.showsPreview && Settings.previewShare == 0.4 }
         Settings.previewShare = share
@@ -543,8 +544,8 @@ private struct FocusStage {
         await check("focus: the message about it takes more lines of the narrow list, and moves no edge") {
             list.pathBar.shownText.hasPrefix("Your agent answered all 2 comments.") && fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 && list.pathBar.frame.height > height && list.pathBar.frame.height < 100
         }
-        await check("focus: and goes again", quiet: true) { list.pathBar.shownText == list.pathBar.countText && list.pathBar.frame.height == height }
-        await check("focus: Your Comments and its number are there, with ×") { [bar.choice, bar.done].allSatisfy { !$0.isHiddenOrHasHiddenAncestor && bar.bounds.contains($0.frame) } && bar.choice.selectedSegment == bar.choice.segmentCount - 1 }
+        await check("focus: and goes again, with Settle All at the foot now that both are answered") { list.pathBar.shownText == list.pathBar.countText && height == 30 && list.pathBar.frame.height == 40 && bar.settle.isDescendant(of: list.pathBar) && !bar.settle.isHidden }
+        await check("focus: Answers is there, with ×") { [bar.tabs, bar.done].allSatisfy { !$0.isHiddenOrHasHiddenAncestor && bar.bounds.contains($0.frame) } && bar.tabs.stop?.title == "Answers" && bar.tabs.stop?.isHidden == false }
 
         // The card is as high as its words need, which is another height in another width.
         scrollCode(900)
@@ -570,58 +571,6 @@ private struct FocusStage {
         Looking.shared.scriptedAnswer = nil
     }
 
-    // MARK: What is above the list
-
-    /// With everything that can be there, by the frames of its parts: × never moves, the right ends are one column, and nothing covers another part or is cut.
-    func barLines(_ bar: ChangesBar) async {
-        guard let split = browser.scene.sheet.split.splitView as? GripSplitView else { return }
-        let all: [(BrowserModel.ChangeScope, Int?)] = [(.sinceCommit, 5), (.sinceLooked, 3), (.answers, 2), (.branch, 1234)]
-        func show(_ scope: BrowserModel.ChangeScope, marked: Int = 0, comments: Int = 0, answered: Int = 0, _ branch: BranchLine.Content? = nil) {
-            bar.show(scope, of: all, note: "", count: 3, marked: marked, comments: comments, answered: answered, branch: branch, isAway: branch?.fetching != .no && branch != nil)
-        }
-        let long = "feat/a-very-long-branch-name-that-goes-on-and-on"
-        let states: [(String, () -> Void)] = [
-            ("Not Committed", { show(.sinceCommit) }), ("Not Committed with a comment", { show(.sinceCommit, comments: 1) }), ("Last Day", { show(.lastDay, comments: 2) }),
-            ("To Review", { show(.sinceLooked) }), ("To Review with all", { show(.sinceLooked, marked: 1234, comments: 12) }), ("Answers", { show(.answers, comments: 1, answered: 2) }),
-            ("a branch", { show(.branch, comments: 1, .init(branch: "fix/tide", target: "main", facts: ["3 commits.", "Leaves out the 5 files you haven’t committed."])) }),
-            ("a long branch", { show(.branch, .init(branch: long, target: "origin/" + long, facts: ["14 commits by Mara Lind and 2 others."])) }),
-            ("an MR", { show(.branch, comments: 1234, .init(branch: "MR 128", target: "origin/main", facts: ["6 commits by Mara Lind.", "Fetched just now."], fetching: .possible)) }),
-            ("an MR that comes", { show(.branch, comments: 1, .init(branch: "MR 128", target: "origin/main", facts: ["Fetching… 40%"], fetching: .running)) }),
-            ("an MR that didn’t come", { show(.branch, comments: 1, .init(branch: "MR 128", target: "origin/main", facts: ["No MR 128 on origin.", "This is as it was fetched before."], fetching: .possible)) }),
-        ]
-        let frame = split.arrangedSubviews[0].frame.width
-        for width in [PreviewShare.focusedLists.lowerBound, PreviewShare.usualFocusedList, 340] {
-            split.setPosition(width, ofDividerAt: 0)
-            var wrong: [String] = [], closes: Set<CGFloat> = []
-            for (name, state) in states {
-                state()
-                window.layoutIfNeeded()
-                let line = bar.branch, names = line.isHidden ? [] : ([line.branch, line.target, line.into, line.words] as [NSView]).map { $0.convert($0.alignmentRect(forFrame: $0.bounds), to: bar) }
-                let buttons = [bar.done, bar.fetch, bar.remove, bar.keep, bar.seen, bar.settle, bar.comments, bar.unsee].filter { !$0.isHidden }, round = [bar.done, bar.fetch, bar.remove].filter { !$0.isHidden }
-                let parts = buttons.map(\.frame) + [bar.choice.frame] + (bar.scopes.isHidden ? [] : [bar.scopes.frame]) + names
-                closes.insert(bar.done.frame.minY)
-                if !parts.allSatisfy({ bar.bounds.insetBy(dx: 4, dy: 0).contains($0) }) { wrong.append(name + ": outside") }
-                if parts.indices.contains(where: { one in parts.indices.contains { $0 > one && parts[$0].insetBy(dx: 1, dy: 1).intersects(parts[one].insetBy(dx: 1, dy: 1)) } }) { wrong.append(name + ": one over another") }
-                if !buttons.allSatisfy({ $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && $0.accessibilityLabel()?.isEmpty == false && $0.toolTip?.isEmpty == false }) { wrong.append(name + ": cut, or without words") }
-                if !round.allSatisfy({ $0.frame.size == NSSize(width: Theme.buttonHeight, height: Theme.buttonHeight) && $0.frame.maxX == bar.bounds.width - 12 }) { wrong.append(name + ": not one column") }
-                if !line.isHidden, let cell = line.words.cell, cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: line.words.frame.width, height: 1_000)).height > line.words.frame.height + 1 { wrong.append(name + ": words cut") }
-                if (parts.map(\.maxY).max() ?? 0) + 20 < bar.bounds.height { wrong.append(name + ": an empty row") }
-                if name == "Not Committed", bar.bounds.height != PreviewView.headingHeight + 1 { wrong.append(name + ": something below the switch") }
-            }
-            await check("focus: above a list \(Int(width)) wide × stays where it is, the right ends are one column, and nothing is cut or covered\(wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; "))") { wrong.isEmpty && closes.count == 1 }
-        }
-        split.setPosition(PreviewShare.usualFocusedList, ofDividerAt: 0)
-        bar.show(.sinceCommit, of: [(.sinceCommit, 5), (.sinceLooked, 0), (.branch, 7)], note: "", count: 5, marked: 0, comments: 0)
-        window.layoutIfNeeded()
-        let first = (0..<2).map { bar.choice.label(forSegment: $0) ?? "" }
-        bar.show(.sinceLooked, of: [(.sinceCommit, 5), (.sinceLooked, 2), (.branch, 7)], note: "", count: 2, marked: 0, comments: 0)
-        window.layoutIfNeeded()
-        let second = (0..<2).map { bar.choice.label(forSegment: $0) ?? "" }
-        await check("focus: at its usual width both names are on the switch, whichever is on show, and how many aren’t committed: \(first + second)") { first == ["Not Committed  5", "To Review"] && second == ["Not Committed", "To Review"] }
-        split.setPosition(frame, ofDividerAt: 0)
-        bar.show(.sinceLooked, of: [(.sinceCommit, 1234), (.sinceLooked, 1234), (.answers, 12)], note: "", count: 1234, marked: 1234, comments: 12)
-    }
-
     // MARK: Finishing a review
 
     func review(_ base: String) async {
@@ -640,24 +589,22 @@ private struct FocusStage {
         await select("one.ts")
         func whole(_ buttons: [NSView]) -> Bool {
             window.layoutIfNeeded()
-            return buttons.allSatisfy { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && bar.bounds.contains($0.frame) }
-                && !buttons.indices.contains { one in buttons.indices.contains { $0 > one && buttons[$0].frame.intersects(buttons[one].frame) } }
+            return buttons.allSatisfy { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && $0.superview?.bounds.contains($0.frame) == true }
+                && !buttons.indices.contains { one in buttons.indices.contains { $0 > one && buttons[$0].superview === buttons[one].superview && buttons[$0].frame.intersects(buttons[one].frame) } }
         }
-        await check("focus: Keep, Keep All and × are there and whole") { whole([bar.choice, bar.keep, bar.seen, bar.done]) }
+        await check("focus: Keep, Keep All and × are there and whole") { whole([bar.tabs, bar.keep, bar.seen, bar.done]) }
         SelfTest.click(bar.keep)
         await check("focus: Keep takes one file off the list and goes on to the next") { model.items.count == 2 && list.selectedItems.count == 1 && isFocused }
-        await check("focus: with the way back it takes more lines, and nothing is squeezed") { whole([bar.choice, bar.keep, bar.seen, bar.unsee, bar.done]) }
+        await check("focus: with the way back it takes more lines, and nothing is squeezed") { whole([bar.tabs, bar.keep, bar.seen, bar.unsee, bar.done]) }
         bar.show(.sinceLooked, of: [(.sinceCommit, 1234), (.sinceLooked, 1234), (.answers, 12)], note: "", count: 1234, marked: 1234, comments: 12)
         await check("focus: nor with everything there can be, at the least width, too") {
             guard let split = browser.scene.sheet.split.splitView as? GripSplitView else { return false }
             split.setPosition(PreviewShare.focusedLists.lowerBound, ofDividerAt: 0)
-            return whole([bar.keep, bar.seen, bar.comments, bar.done]) && bar.unsee.frame.maxX <= bar.bounds.maxX && fits
+            return whole([bar.keep, bar.seen, bar.comments, bar.done]) && bar.unsee.frame.maxX <= bar.foot.bounds.maxX && fits
         }
-        await check("focus: there the switch names the one that is chosen, and the others have a symbol") {
-            bar.choice.intrinsicContentSize.width <= bar.choice.frame.width && bar.choice.label(forSegment: 1) == "To Review" && bar.choice.image(forSegment: 0) != nil && bar.choice.image(forSegment: 1) == nil
-        }
+        await check("focus: there the chosen list has its name, and the others are in the menu") { bar.tabs.stop?.title == "To Review" && bar.tabs.fit.shown == [1] && bar.tabs.fit.menu == .more }
         await check("focus: and the letters are at the end of their rows") { nameFills }
-        await barLines(bar)
+        await SelfTest.reviewBars(browser)
         await SelfTest.everyButton("the focused layout", window, atLeast: 10)
         list.updateBars()
         SelfTest.click(bar.seen)
