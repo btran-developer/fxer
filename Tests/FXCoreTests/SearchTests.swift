@@ -36,6 +36,14 @@ import Testing
     }
 }
 
+@Suite struct FoundTests {
+    @Test func nameIsTheLastPart() {
+        for path in ["date.ts", "src/utils/date.test.ts", "a b/ü.txt", "src/\u{301}x.txt"] {
+            #expect(Array(TreeWalker.Found(path: path, isFolder: false).name.utf8) == Array(path.utf8.split(separator: UInt8(ascii: "/")).last!))
+        }
+    }
+}
+
 @Suite struct PaletteTests {
     private func setUp() throws -> (TempFolder, PaletteSearch) {
         let temp = try TempFolder()
