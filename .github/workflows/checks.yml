@@ -1,15 +1,14 @@
 name: Checks
 
-# GitHub's Macs cost ten times what its Linux machines do, and all private repositories of one owner share 12 dollars a month: about 190 minutes.
-# So once for each release, when its pull request is opened or stops being a draft, and not again for each push. Everything else is checked by scripts/check.sh on a Mac.
+# For every pull request, and again for each push to it. FXer is public, so GitHub's Macs are free here, five at a time. In a private repository they cost ten times what its Linux machines do.
+# A newer push stops the run of the one before. A draft waits until it is ready.
 # What this finds that the Mac doesn't: code that an older Swift refuses, and faults of a slow Mac with a small display.
-# In a public repository these Macs are free: then this can run for every pull request again.
 #
 # `sky` took 6 of 14 minutes here and never found anything. `edges` and `pace` depend on the machine's speed and display. A release needs all of them on a Mac anyway.
 # To run it again, or for another branch: gh workflow run checks.yml --ref BRANCH
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, synchronize, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -21,9 +20,10 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name == 'workflow_dispatch' || (!github.event.pull_request.draft && startsWith(github.event.pull_request.title, 'chore(release)'))
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
     runs-on: macos-26
-    timeout-minutes: 15
+    # Usually 9, but a slow Mac was once stopped at 15.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - name: Newest Xcode
