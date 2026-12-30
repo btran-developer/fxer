@@ -610,6 +610,14 @@ private struct FocusStage {
             }
             await check("focus: above a list \(Int(width)) wide × stays where it is, the right ends are one column, and nothing is cut or covered\(wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; "))") { wrong.isEmpty && closes.count == 1 }
         }
+        split.setPosition(PreviewShare.usualFocusedList, ofDividerAt: 0)
+        bar.show(.sinceCommit, of: [(.sinceCommit, 5), (.sinceLooked, 0), (.branch, 7)], note: "", count: 5, marked: 0, comments: 0)
+        window.layoutIfNeeded()
+        let first = (0..<2).map { bar.choice.label(forSegment: $0) ?? "" }
+        bar.show(.sinceLooked, of: [(.sinceCommit, 5), (.sinceLooked, 2), (.branch, 7)], note: "", count: 2, marked: 0, comments: 0)
+        window.layoutIfNeeded()
+        let second = (0..<2).map { bar.choice.label(forSegment: $0) ?? "" }
+        await check("focus: at its usual width both names are on the switch, whichever is on show, and how many aren’t committed: \(first + second)") { first == ["Not Committed  5", "To Review"] && second == ["Not Committed", "To Review"] }
         split.setPosition(frame, ofDividerAt: 0)
         bar.show(.sinceLooked, of: [(.sinceCommit, 1234), (.sinceLooked, 1234), (.answers, 12)], note: "", count: 1234, marked: 1234, comments: 12)
     }
