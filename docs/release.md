@@ -1,11 +1,15 @@
 # Releasing FXer
 
-One command, and a yes:
+One command, a merge and a yes:
 
     scripts/ship.sh
 
-It raises the version by what the commits say, runs the checks that are still missing, builds and signs the app, makes the download and the signed feed, and saves all of it as a draft on GitHub that only you can see.
-It downloads the draft again to compare it, shows what people will read, and asks. After a yes it brings the version to `main` with its tag, publishes, looks whether the feed is the new one, and tells Homebrew.
+1. **The number.** It raises the version by what the commits say, and opens a pull request `chore(release): …` with it. Merge that when its checks have passed, then `git pull`. When a pull request has raised the number already, this step falls away.
+2. **The draft.** The same command, run again, runs the checks that are still missing, builds and signs the app, makes the download and the signed feed, and saves all of it as a draft on GitHub that only you can see.
+   It downloads the draft again to compare it, shows what people will read, and asks.
+3. **After a yes** it gives the version its tag, publishes, looks whether the feed is the new one, and tells Homebrew.
+
+It never pushes to `main`, so it also works while GitHub refuses whatever hasn't passed its checks, from the owner, too. It refuses to build anything that isn't in `main`.
 
 What no test can try, such as a real mouse, an external disk or iCloud, is in the [checklist](daily-use-checklist.md). Before a release, go through what belongs to the changes.
 

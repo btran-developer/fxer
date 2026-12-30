@@ -40,6 +40,7 @@ case "$1 $2" in
   "release create") mkdir "$HUB/draft"; echo "$3" > "$HUB/draft/tag"; for a in "$@"; do [[ "$a" == */files/* ]] && cp "$a" "$HUB/draft/"; done; true ;;
   "release download") mkdir -p "$7"; cp "$HUB/draft/"* "$7/"; if [[ -n "${FAKE_BAD:-}" ]]; then echo x >> "$7/Made.dmg"; fi ;;
   "release edit") rm -rf "$HUB/public"; mv "$HUB/draft" "$HUB/public" ;;
+  "pr create") echo "$*" > "$HUB/asked" ;;
   "repo clone") git clone -q "$HUB/tap.git" "$4" ;;
   *) echo "gh $*" >&2; exit 1 ;;
 esac
@@ -76,13 +77,22 @@ says() { grep -qF -- "$1" "$T/said"; }
 # By a pipe, because Linux takes no argument as long as one of these.
 commit() { echo "$1" >> notes; git add -A; printf "%s\n" "$1" | git commit -qF -; }
 version() { sed -E 's/.*<string>(.*)<.*/\1/' scripts/Info.plist; }
+# What a person does on GitHub, and then git pull.
+push() { git push -q origin HEAD:main; }
+merge() { git fetch -q origin "chore/release-$1" && git merge -q --ff-only FETCH_HEAD && push && git push -q origin ":chore/release-$1"; }
 there() { git -C "$T/remote.git" rev-parse -q --verify "$1" 2> /dev/null; }
 
 ship; ok "nothing new is no version" '[[ $status -ne 0 ]] && says "nothing new"'
-commit "fix(list): keep the row"; first="$(there main)"
+commit "fix(list): keep the row"
+ship; ok "what isn't in GitHub's main is no version" '[[ $status -ne 0 && ! -d "$HUB/draft" ]] && says "by a pull request" && ! there chore/release-0.1.1'
+push; first="$(there main)"
 FAKE_PRIVATE=true ship; ok "a private place for downloads is refused before anything changes" '[[ $status -ne 0 && "$(version)" == 0.1.0 ]] && says "public"'
 FAKE_SIGNED_OUT=1 ship; ok "and so is a gh that isn't signed in" '[[ $status -ne 0 && "$(version)" == 0.1.0 ]]'
 echo x > stray; ship; rm stray; ok "and so is something that isn't committed" '[[ $status -ne 0 ]] && says "committed"'
+ship; ok "a new number goes to GitHub as a pull request, and main stays" '[[ $status -eq 0 && "$(there main)" == "$first" && ! -d "$HUB/draft" ]] && grep -q -- "--head chore/release-0.1.1 --title chore(release): 0.1.1" "$HUB/asked" && git -C "$T/remote.git" show chore/release-0.1.1:scripts/Info.plist | grep "0\.1\.1" > /dev/null'
+ok "nothing changes here for it" '[[ "$(version)" == 0.1.0 && "$(git rev-parse HEAD)" == "$first" && -z "$(git status --porcelain)" && "$(git worktree list | wc -l)" -eq 1 ]]'
+ship; ok "and it isn't asked for twice" '[[ $status -ne 0 ]] && says "already"'
+merge 0.1.1; first="$(there main)"
 FAKE_FAULT=1 ship; ok "a failing check stops it, with no draft" '[[ $status -ne 0 && ! -d "$HUB/draft" ]]'
 ok "a fix raises the last number" '[[ "$(version)" == 0.1.1 ]]'
 FAKE_CERT=Other ship; ok "another certificate stops it" '[[ $status -ne 0 && ! -d "$HUB/draft" ]] && says "permissions"'
@@ -91,7 +101,7 @@ FAKE_BAD=1 ship; ok "a draft that came back changed can't be published" '[[ $sta
 ship; ok "then it makes a draft, over the one that is there, and raises nothing twice" '[[ $status -eq 0 && -d "$HUB/draft" && "$(version)" == 0.1.1 ]]'
 ok "and stops, because nobody said yes" '[[ ! -d "$HUB/public" && "$(there main)" == "$first" ]] && ! there v0.1.1 && says "Nothing is published"'
 ok "what people read is in words, without the type" 'says "**Mended**" && says "- List: keep the row"'
-ship --publish; ok "published: main, the tag, the download and Homebrew" '[[ $status -eq 0 && "$(there main)" == "$(git rev-parse HEAD)" && "$(there v0.1.1)" == "$(git rev-parse HEAD)" && -d "$HUB/public" ]] && git -C "$HUB/tap.git" show main:Casks/made.rb | grep "version \"0.1.1\"" > /dev/null'
+ship --publish; ok "published: the tag, the download and Homebrew" '[[ $status -eq 0 && "$(there main)" == "$first" && "$(there v0.1.1)" == "$(git rev-parse HEAD)" && -d "$HUB/public" ]] && git -C "$HUB/tap.git" show main:Casks/made.rb | grep "version \"0.1.1\"" > /dev/null'
 ok "its commit has the address of this repository, not the Mac's usual one" '[[ "$(git -C "$HUB/tap.git" log -1 --format="%ae %ce" main)" == "public@example.com public@example.com" ]]'
 ok "the entry has the sum of the download" 'git -C "$HUB/tap.git" show main:Casks/made.rb | grep "$(cut -d" " -f1 "$HUB/public/Made.dmg.sha256")" > /dev/null'
 ok "the entry takes off macOS's mark in the way that Homebrew keeps" 'git -C "$HUB/tap.git" show main:Casks/made.rb > "$T/entry" && grep -qF "postflight_steps do" "$T/entry" && ! grep -q "postflight do" "$T/entry" && grep -qF "\"{{appdir}}/Made.app\"" "$T/entry"'
@@ -99,18 +109,25 @@ ship --publish; ok "not twice" '[[ $status -ne 0 ]]'
 commit "fix: one"; commit "feat(view): show more"; commit "docs: a page"; commit "fix(release): sweep up"
 # More than fits into a pipe, after the word that decides: whoever stops reading there makes git fail.
 commit "docs: $(printf 'x%.0s' {1..200000})"
+push; ship; merge 0.2.0
 ship; ok "something new raises the middle number" '[[ $status -eq 0 && "$(version)" == 0.2.0 ]] && says "- View: show more" && says "- One" && ! says "a page"'
 ok "and nobody reads what was done to the release itself" '! says "weep up"'
-commit "fix: late"
+commit "fix: late"; push
 ship --publish; ok "a commit after the draft stops it" '[[ $status -ne 0 ]] && says "after the draft" && ! there v0.2.0'
 ship; echo x >> .build-ship/0.2.0/files/Made.dmg
 ship --publish; ok "and so does a download that changed" '[[ $status -ne 0 ]] && ! there v0.2.0'
 ship; mv "$T/remote.git/refs/heads/main" "$T/kept" 2> /dev/null || true
 printf '#!/bin/bash\nexit 1\n' > "$T/remote.git/hooks/pre-receive"; chmod +x "$T/remote.git/hooks/pre-receive"
 [[ ! -f "$T/kept" ]] || mv "$T/kept" "$T/remote.git/refs/heads/main"
-ship --publish; ok "when GitHub refuses main, nothing is out" '[[ $status -ne 0 ]] && ! there v0.2.0 && [[ -d "$HUB/draft" ]] && ! git rev-parse -q --verify v0.2.0 > /dev/null'
-rm "$T/remote.git/hooks/pre-receive"; mv "$HUB/tap.git" "$HUB/gone"
-ship --publish; ok "without Homebrew's place it is out all the same, and says so" '[[ $status -eq 0 && "$(there v0.2.0)" == "$(git rev-parse HEAD)" ]] && says "Homebrew"'
+ship --publish; ok "when GitHub refuses the tag, nothing is out" '[[ $status -ne 0 ]] && ! there v0.2.0 && [[ -d "$HUB/draft" ]] && ! git rev-parse -q --verify v0.2.0 > /dev/null'
+rm "$T/remote.git/hooks/pre-receive"
+# As GitHub does once checks are required, for its owner, too.
+cat > "$T/remote.git/hooks/update" <<'S'
+#!/bin/bash
+[[ "$1" != refs/heads/main ]]
+S
+chmod +x "$T/remote.git/hooks/update"; mv "$HUB/tap.git" "$HUB/gone"
+ship --publish; ok "with main closed to every push, and without Homebrew's place, it is out all the same, and says so" '[[ $status -eq 0 && "$(there v0.2.0)" == "$(git rev-parse HEAD)" ]] && says "Homebrew"'
 
 echo "$made checks, $wrong failed"
 [[ $wrong -eq 0 ]]
