@@ -1,0 +1,83 @@
+# What each picture of scripts/pictures.sh shows, in the words of the page "What changed". NAME: WORDS. The order here is the order there.
+# The start says which part of the app it is. scripts/what-changed-test.sh fails while one has no words.
+list: The list of files
+list-dark: The list of files, dark
+list-in-use: The list, in a window that is in use
+list-in-use-dark: The list, in a window that is in use, dark
+no-sidebar: The list without the sidebar
+narrow: The list in the smallest window
+half-screen: Half of a small screen, with the preview
+hidden-files: The list with hidden files, and folders opened in place
+long-list: The list, with very long names
+long-list-narrow: The list in the smallest window, with very long names
+long-list-wide-dark: The list in a wide window, with very long names, dark
+columns: Columns
+columns-dark: Columns, dark
+long-columns: Columns, with very long names
+long-columns-wide: Columns in a wide window, with very long names
+icons: Icons
+long-icons-narrow: Icons in the smallest window, with very long names
+preview: The preview of a text
+preview-code-dark: The preview of code, dark
+long-preview: The preview of a file with a very long name
+changes: The list of changes
+long-changes-narrow: The list of changes in the smallest window, with very long names
+changes-focused: The focused layout of a review
+changes-focused-half-dark: The focused layout of a review, in half of a small screen, dark
+lines: The changes in a file, with arrows to discard each
+lines-pointed-dark: The pointer on an arrow that discards a change, dark
+lines-discarded: After one change was discarded
+lines-narrow: The changes in a file, in half of a small screen
+lines-no-wrap: The changes in a file, without wrapped lines
+lines-bubble: The bubble for a comment
+lines-bubble-dark: The bubble for a comment, dark
+branch: Reviewing a branch
+branch-dark: Reviewing a branch, dark
+branch-narrow: Reviewing a branch in the smallest window
+branch-comments: Reviewing a branch, with comments
+branches: Choosing a branch
+branches-dark: Choosing a branch, dark
+branches-link: Pasting the link of a merge request
+request: Reviewing a merge request
+request-focused-dark: The focused layout with a merge request, dark
+request-missing: A merge request that isn't there
+info: Get Info
+long-info: Get Info of a file with a very long name
+palette: Searching with ⌘K
+long-palette-narrow: Searching with ⌘K in the smallest window, with very long names
+filter: Filtering, with subfolders
+empty: An empty folder
+tabs: Tabs
+same-tabs: Two tabs with the same name
+long-tabs: Tabs with very long names, dark
+deep: The names in the toolbar, in a folder further down
+deep-dark: The names in the toolbar, in a folder further down, dark
+project-menu: The project's menu
+worktrees: The list of worktrees
+settings: Settings
+shortcuts: The list of shortcuts
+welcome: The welcome
+manual: The manual
+scenery-soft: The theme After the rain, soft
+scenery-off: The theme After the rain, with the scenery off
+full-screen-sky: The theme After the rain in full screen
+dusk: The theme Before nightfall
+dusk-dark: The theme Before nightfall, dark
+dusk-clear-tabs: The theme Before nightfall, nothing to commit, with tabs
+dusk-no-sidebar: The theme Before nightfall without the sidebar
+dusk-narrow: The theme Before nightfall in the smallest window
+dusk-storm: The theme Before nightfall with a conflict
+dusk-off: The theme Before nightfall with the scenery off
+dusk-full-screen-sky: The theme Before nightfall in full screen
+dusk-settings-dark: Settings in the theme Before nightfall, dark
+dusk-welcome: The welcome in the theme Before nightfall
+door: The theme Beyond the door
+door-dark: The theme Beyond the door, dark
+door-clear-tabs: The theme Beyond the door, nothing to commit, with tabs
+door-no-sidebar: The theme Beyond the door without the sidebar
+door-narrow: The theme Beyond the door in the smallest window
+door-storm: The theme Beyond the door with a conflict
+door-off: The theme Beyond the door with the scenery off
+door-full-screen-sky: The theme Beyond the door in full screen
+door-settings-dark: Settings in the theme Beyond the door, dark
+door-welcome: The welcome in the theme Beyond the door
