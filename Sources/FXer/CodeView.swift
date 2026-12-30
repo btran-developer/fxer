@@ -34,6 +34,11 @@ final class CodeView: NSView {
     /// Where each line begins in the text.
     private var starts: [Int] = []
     private(set) var wraps = false
+    private var settling: Task<Void, Never>?
+    /// The place is being set, and not by somebody who scrolls.
+    private var isPlacing = false
+    /// The place that belongs at the top after another width, until all is laid out. What is there meanwhile moves with every guess.
+    private var meant: TextPlace?
 
     init() {
         super.init(frame: .zero)
@@ -48,6 +53,7 @@ final class CodeView: NSView {
         text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         text.textContainer?.widthTracksTextView = false
         text.textContainer?.size = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        // So a long file opens at once. `layOut` then replaces the guesses.
         text.layoutManager?.allowsNonContiguousLayout = true
         text.setAccessibilityLabel("Preview")
         text.rows = { [weak self] in self?.rows(in: $0) ?? [] }
@@ -72,10 +78,10 @@ final class CodeView: NSView {
             arrows.topAnchor.constraint(equalTo: topAnchor), arrows.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         scroll.contentView.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         // With lines that wrap, another width moves every line below.
         text.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.frameDidChangeNotification, object: text)
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.frameDidChangeNotification, object: text)
     }
 
     @available(*, unavailable)
@@ -83,20 +89,57 @@ final class CodeView: NSView {
 
     /// Another width wraps lines elsewhere. The line at the top stays there.
     override func layout() {
-        let width = scroll.frame.width, top = scroll.contentView.bounds.minY
-        let first = wraps && top > 0 ? rows(in: NSRect(x: 0, y: top, width: 1, height: 1)).first : nil
+        let width = scroll.frame.width, isDown = wraps && scroll.contentView.bounds.minY > 0
+        let place = isDown ? meant ?? text.place : nil
+        isPlacing = true
         super.layout()
-        defer { placeArrows() }
+        defer {
+            isPlacing = false
+            placeArrows()
+            if !text.isLaidOut { layOutSoon() }
+        }
         guard wraps, scroll.frame.width != width else { return }
-        let line = first.flatMap { $0.y > 0 && starts.indices.contains($0.line) ? starts[$0.line] : nil } ?? 0
-        guard line > 0, let manager = text.layoutManager, line < manager.numberOfGlyphs else { return scroll.contentView.scroll(to: .zero) }
-        let place = manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: line), effectiveRange: nil).minY + Self.inset
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, place + top - (first?.y ?? top))))
+        guard let place, let manager = text.layoutManager, place.letter < manager.numberOfGlyphs else { return scroll.contentView.scroll(to: .zero) }
+        // About there at once, and exactly there when all is laid out.
+        let row = manager.lineFragmentRect(forGlyphAt: manager.glyphIndexForCharacter(at: place.letter), effectiveRange: nil)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, row.minY + Self.inset + place.inside)))
+        meant = place
     }
 
-    @objc private func scrolled() {
+    @objc private func scrolled(_ news: Notification) {
+        // Another width has its turn once it stays, or dragging the divider would lay out a long file at every step.
+        if !isPlacing {
+            // The text gets another height by itself, too. Only scrolling means another place.
+            if news.name == NSView.boundsDidChangeNotification { meant = nil }
+            if scroll.contentView.bounds.minY > 0 { layOut() }
+        }
         gutter.needsDisplay = true
         placeArrows()
+    }
+
+    /// macOS guesses how high the lines are that nobody has seen yet. In a long file that never comes right by itself: the numbers are beside
+    /// other lines than their own, and what is on show moves when the text is written again. So all of it is laid out as soon as somebody scrolls,
+    /// or stays for a moment. That takes 20 ms for 2,000 lines.
+    private func layOut() {
+        settling?.cancel()
+        settling = nil
+        let place = meant ?? (text.isLaidOut ? nil : text.place)
+        meant = nil
+        guard place != nil || !text.isLaidOut else { return }
+        isPlacing = true
+        text.layOut()
+        if let place { text.go(to: place) }
+        isPlacing = false
+        gutter.needsDisplay = true
+        placeArrows()
+    }
+
+    private func layOutSoon() {
+        settling?.cancel()
+        settling = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            if !Task.isCancelled { self?.layOut() }
+        }
     }
 
     private func placeArrows() {
@@ -111,6 +154,11 @@ final class CodeView: NSView {
             return own.isEmpty ? nil : .init(lines: lines, rows: own.map { .init(top: $0.y - area.minY, bottom: $0.y + $0.height - area.minY, tint: text.lines[$0.line].tint ?? Theme.page) })
         })
     }
+
+    #if DEBUG || FXER_TOOLS
+    /// As it is written beside the line at the top.
+    var numberAtTop: String? { rows(in: NSRect(x: 0, y: scroll.contentView.bounds.minY, width: 1, height: 1)).first.flatMap { text.lines.indices.contains($0.line) ? text.lines[$0.line].number : nil } }
+    #endif
 
     /// While one is under way, what is on show is about to be another difference.
     func holdArrows(_ isHeld: Bool) { arrows.isHidden = isHeld }
@@ -173,6 +221,24 @@ final class CodeView: NSView {
     ///   - keepsPlace: for the same file with news, which should not jump to its top.
     ///   - changes: lines that stand together, for `onDiscard`, which gets those whose arrow was clicked.
     func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool, changes: [ClosedRange<Int>] = [], onDiscard: ((ClosedRange<Int>) -> Void)? = nil) {
+        if keepsPlace, meant != nil { layOut() }
+        meant = nil
+        isPlacing = true
+        if keepsPlace { text.keepPlace { fill(source, spans, lines, changes, onDiscard) } } else {
+            fill(source, spans, lines, changes, onDiscard)
+            scroll.contentView.scroll(to: .zero)
+        }
+        isPlacing = false
+        layOutSoon()
+        gutter.needsDisplay = true
+        text.needsDisplay = true
+        holdArrows(false)
+        // From the start, or one of another file that had the same lines would stay where it was.
+        arrows.show([])
+        placeArrows()
+    }
+
+    private func fill(_ source: String, _ spans: [Highlighter.Span], _ lines: [Line], _ changes: [ClosedRange<Int>], _ onDiscard: ((ClosedRange<Int>) -> Void)?) {
         (self.changes, self.onDiscard) = (changes, onDiscard)
         gutter.pointed = nil
         let style = NSMutableParagraphStyle()
@@ -201,13 +267,6 @@ final class CodeView: NSView {
         gutter.hasOld = hasOld
         gutter.column = CGFloat(digits) * 7 + 8
         gutterWidth.constant = gutter.column * (hasOld ? 2 : 1) + (hasOld || lines.contains { $0.sign != nil } ? 20 : 8)
-        if !keepsPlace { scroll.contentView.scroll(to: .zero) }
-        gutter.needsDisplay = true
-        text.needsDisplay = true
-        holdArrows(false)
-        // From the start, or one of another file that had the same lines would stay where it was.
-        arrows.show([])
-        placeArrows()
     }
 
     private final class Gutter: NSView {

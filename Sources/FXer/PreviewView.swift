@@ -258,8 +258,11 @@ final class PreviewView: NSView {
         case .markdown(let rendered, let source):
             isMarkdown = true
             if showsSource { fallthrough }
-            prose.textStorage?.setAttributedString(Markdown.render(rendered))
-            if !keepsPlace { proseScroll.contentView.scroll(to: .zero) }
+            func fill() { prose.textStorage?.setAttributedString(Markdown.render(rendered)) }
+            if keepsPlace { prose.keepPlace(fill) } else {
+                fill()
+                proseScroll.contentView.scroll(to: .zero)
+            }
             facts = source.notes
             shown = proseScroll
         case .text:
