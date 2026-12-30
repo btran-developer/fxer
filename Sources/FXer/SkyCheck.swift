@@ -27,6 +27,18 @@ enum SkyCheck {
         for _ in 0..<2 { browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil) }
         try? await Task.sleep(for: .seconds(1))
         await check("asked twice in a hurry, they stay") { places?.splitViewItems.first?.isCollapsed == false && browser.sidebar.view.convert(browser.sidebar.view.bounds, to: nil).minX == 0 && browser.sidebar.view.frame.width >= 184 }
+        // It slides, and then the window can't be seen anymore or movement is switched off, so that the next one is done at once.
+        for isHidden in [false, true] {
+            if isHidden { browser.scene.places.setSidebar(isHidden: true) }
+            browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
+            let wasStill = Motion.isStill
+            Motion.isStill = true
+            browser.list.table.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
+            Motion.isStill = wasStill
+            try? await Task.sleep(for: .seconds(1))
+            await check("asked for the opposite while they slide and nobody can see it, the places \(isHidden ? "stay away" : "stay")") { !browser.scene.places.isSliding && places?.splitViewItems.first?.isCollapsed == isHidden }
+            browser.scene.places.setSidebar(isHidden: false)
+        }
         // Tiled or dragged narrow right after that, when they may still slide.
         if let window = browser.window {
             let frame = window.frame
