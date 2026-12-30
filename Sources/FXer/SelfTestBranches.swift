@@ -353,10 +353,10 @@ private struct BranchStage {
         }
         panel.close()
         model.showChanges(.sinceCommit)
-        await check("branch: while another list is on show there, the switch names that one, and × is where it was") {
+        await check("branch: while another list is on show there, only the switch’s last part gives up its name, and × is where it was") {
             window.layoutIfNeeded()
             let last = bar.choice.segmentCount - 1
-            return model.changes?.scope == .sinceCommit && last >= 2 && bar.choice.label(forSegment: 0)?.hasPrefix("Not Committed") == true && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
+            return model.changes?.scope == .sinceCommit && last >= 2 && (0..<last).allSatisfy { bar.choice.label(forSegment: $0)?.hasPrefix(bar.choices[$0].title) == true } && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
                 && bar.choice.intrinsicContentSize.width <= bar.choice.frame.width && bar.choice.frame.maxX < bar.done.frame.minX && bar.done.frame.maxX == bar.bounds.width - 12 && bar.frame.height == PreviewView.headingHeight + 1
         }
         model.showChanges(.branch)
