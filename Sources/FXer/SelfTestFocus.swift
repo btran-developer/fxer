@@ -93,13 +93,13 @@ private struct FocusStage {
         window.layoutIfNeeded()
     }
 
-    func select(_ name: String) { if let item = model.items.first(where: { $0.name == name }) { list.selectForTest(item.key) } }
+    func select(_ name: String) async { await SelfTest.pick(browser, name) }
 
     /// In the list of changes, with one file on show, and not focused.
     func begin(_ name: String = "a.ts") async {
         if model.changes == nil { model.showChanges(.sinceCommit) }
         await check("(focus: the changes)", quiet: true) { model.changes?.isRunning == false && model.items.contains { $0.name == name } }
-        select(name)
+        await select(name)
         window.makeFirstResponder(list.keyboardView)
         await check("(focus: one of them)", quiet: true) { !isFocused && list.selectedItems.map(\.name) == [name] && (item.isCollapsed || browser.sidePreview.title.stringValue == SmallFile.displayable(name)) }
     }
@@ -222,7 +222,7 @@ private struct FocusStage {
         await check("focus: with the same line at the top (\(top() ?? "none")), and the way back below") { top() == above && !view.discarded.isHidden && !view.discarded.undo.isHidden && inWindow(view).contains(inWindow(view.discarded.undo)) }
         SelfTest.click(view.discarded.undo)
         await check("focus: Undo there brings it back") { center.active.isEmpty && read() == Self.new && isFocused && view.discarded.isHidden && arrows().contains { $0.lines == last.lines } && top() == above }
-        SelfTest.click(arrows().last)
+        SelfTest.click(arrows().first { $0.lines == last.lines })
         await check("(focus: discarded again)", quiet: true) { center.active.isEmpty && read() == less && !view.discarded.isHidden && top() == above }
 
         // The bubble itself needs a window on the screen. What is in it takes Escape for itself.
@@ -446,7 +446,7 @@ private struct FocusStage {
             let asked = clickNumber(height)
             await check("focus: a click on a number there asks about line \(expected + 1)\(asked == expected...expected ? "" : ", not \(String(describing: asked))")") { asked == expected...expected }
         }
-        select("quay.md")
+        await select("quay.md")
         await check("focus: new Markdown begins with its lines, too") { isFocused && view.title.stringValue == "quay.md" && view.mode.selectedSegment == 1 && looksNew(302) }
         await check("focus: with Read, Source and the button beside each other") {
             window.layoutIfNeeded()
@@ -457,7 +457,7 @@ private struct FocusStage {
         await check("focus: Read makes it a page there, and the button stays") { isFocused && view.code.isHidden && !button.isHiddenOrHasHiddenAncestor }
         await SelfTest.press("\u{1b}")
         await check("focus: Escape leaves the layout from the page, which stays one") { !isFocused && model.changes != nil && view.title.stringValue == "quay.md" && view.code.isHidden }
-        select("quay.ts")
+        await select("quay.ts")
         await check("(focus: back at the new file)", quiet: true) { view.title.stringValue == "quay.ts" && looksNew(300) }
         scrollCode(2500)
         let third = place
@@ -490,7 +490,7 @@ private struct FocusStage {
         model.showChanges(.answers)
         browser.toggleFocus(nil)
         await check("(focus: the answers)", quiet: true) { isFocused && model.items.contains { $0.change?.answer?.comment.given?.number == 1 && $0.change?.answer?.state == .changed } }
-        list.selectForTest(model.items.first { $0.change?.answer?.comment.given?.number == 1 }?.key ?? "")
+        await SelfTest.pick(browser, "the first comment") { $0.items.first { $0.change?.answer?.comment.given?.number == 1 } }
         let words = "Uses the harbour’s own range again, from its settings. Without one there, it stays at the usual value, which is what the other places do as well."
         // Without messages, which can be higher than the counts.
         await check("(focus: the counts)", quiet: true) { list.pathBar.shownText == list.pathBar.countText }
@@ -553,7 +553,7 @@ private struct FocusStage {
         await check("focus: with nothing to review it fits as well") { isFocused && fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 }
         for name in ["one.ts", "two.ts", "three.ts"] { files.createFile(atPath: base + "/" + name, contents: Data("let a = 2\n".utf8)) }
         await check("(focus: three changes)", quiet: true) { model.items.count == 3 }
-        select("one.ts")
+        await select("one.ts")
         func whole(_ buttons: [NSView]) -> Bool {
             window.layoutIfNeeded()
             return buttons.allSatisfy { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && bar.bounds.contains($0.frame) }
