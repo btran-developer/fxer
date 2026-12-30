@@ -36,6 +36,11 @@ public struct FileItem: Sendable, Hashable, Identifiable {
 
     /// Listed, but no longer there.
     public var isDeleted: Bool { change?.kind == .deleted }
+    /// Looks at the disk: a list can be from just before a file went away.
+    public var isMissingNow: Bool {
+        var info = stat()
+        return lstat(path, &info) != 0 && errno == ENOENT
+    }
 
     /// Only in a branch or an MR that isn't what the folder holds: at this path there is nothing, or another version.
     public var isAway: Bool { change?.branch?.isHere == false }
