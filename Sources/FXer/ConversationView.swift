@@ -7,10 +7,13 @@ import FXCore
 final class ConversationView: NSView {
     /// The newest exchange alone, and with all that was said before.
     static let most: (usual: CGFloat, open: CGFloat) = (220, 320)
+    /// About two lines. For less than that nobody should have to scroll.
+    static let slack: CGFloat = 40
     let scroll = QuietScrollView()
     private let messages = NSStackView()
     private var shown: (earlier: [ReviewComment.Message], newest: [ReviewComment.Message])?
     private var cap: NSLayoutConstraint!
+    private var limit = ConversationView.most.usual
     /// The words of each message, for whoever listens to them, and for checks.
     private(set) var spoken: [String] = []
     /// All that is words and not code.
@@ -24,9 +27,11 @@ final class ConversationView: NSView {
         messages.setHuggingPriority(.init(490), for: .vertical)
         messages.translatesAutoresizingMaskIntoConstraints = false
         let page = FlippedView()
+        page.onHeight = { [weak self] in self?.allow($0) }
         page.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(messages)
         scroll.drawsBackground = false
+        scroll.fadesAtOnce = true
         scroll.automaticallyAdjustsContentInsets = false
         scroll.documentView = page
         scroll.translatesAutoresizingMaskIntoConstraints = false
@@ -59,12 +64,19 @@ final class ConversationView: NSView {
         }
         for message in newest { add(message, isEarlier: false) }
         spoken = (earlier + newest).map { ($0.isMine ? "You: " : "Your agent: ") + $0.text }
-        cap.constant = earlier.isEmpty ? Self.most.usual : Self.most.open
+        limit = earlier.isEmpty ? Self.most.usual : Self.most.open
+        allow(scroll.documentView?.frame.height ?? 0)
         layoutSubtreeIfNeeded()
         // The newest is what somebody goes on from. By itself it is read from its beginning.
         let page = scroll.documentView?.frame.height ?? 0
         scroll.contentView.scroll(to: NSPoint(x: 0, y: earlier.isEmpty ? 0 : max(0, page - scroll.contentView.bounds.height)))
         scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// How high the words are depends on the width, too.
+    private func allow(_ height: CGFloat) {
+        let new = height <= limit + Self.slack ? limit + Self.slack : limit
+        if cap.constant != new { cap.constant = new }
     }
 
     private func fill(_ view: NSView) {
@@ -139,6 +151,7 @@ final class ConversationView: NSView {
     /// Lines as they were written, on a quiet ground. Long ones scroll sideways.
     final class CodeBox: NSView {
         let scroll = QuietScrollView()
+        static let corner: CGFloat = 6
 
         init(_ code: String, language: Language, colour: NSColor) {
             super.init(frame: .zero)
@@ -158,6 +171,7 @@ final class ConversationView: NSView {
             scroll.hasHorizontalScroller = true
             scroll.verticalScrollElasticity = .none
             scroll.fadeColour = Theme.code
+            scroll.corner = Self.corner
             scroll.drawsBackground = false
             scroll.automaticallyAdjustsContentInsets = false
             scroll.documentView = page
@@ -174,9 +188,18 @@ final class ConversationView: NSView {
 
         override func draw(_ dirtyRect: NSRect) {
             Theme.code.setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+            NSBezierPath(roundedRect: bounds, xRadius: Self.corner, yRadius: Self.corner).fill()
         }
     }
 
-    private final class FlippedView: NSView { override var isFlipped: Bool { true } }
+    private final class FlippedView: NSView {
+        var onHeight: ((CGFloat) -> Void)?
+        override var isFlipped: Bool { true }
+
+        override func setFrameSize(_ size: NSSize) {
+            let isNew = size.height != frame.height
+            super.setFrameSize(size)
+            if isNew { onHeight?(size.height) }
+        }
+    }
 }
