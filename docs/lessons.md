@@ -234,6 +234,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** put text that comes later into the item's words, behind a tab with its place from the start, and look at the real menu. (0.10.0, `NSMenuItem.show(count:)`)
 - With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac, and 2 of 344 when the display went off in the middle. → **Do:** look at when the display went off before looking for a fault (`pmset -g log`).
   A run that begins on a locked Mac is without movement and says so (`runHidden`): run it again before a release if it does.
+- A button that opens a panel can't close it with a second click by asking whether it is visible: pressing the mouse already takes the keyboard from the panel, which closes it, and the same press then opens it again as it comes up.
+  A hidden window never loses the keyboard, so a check of two plain clicks passed. Read in the code and tried with a made-up loss of the keyboard, not on the screen. → **Do:** remember which press closed it. (`Palette.wasClosed`, `ToolbarCheck`)
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files
