@@ -456,6 +456,8 @@ enum Theme {
         static let special = "gearshape"
         static let storage = "chart.pie"
         static let stop = "xmark.circle.fill"
+        static let stopFetching = "stop.fill"
+        static let close = "xmark"
         static let tick = "checkmark"
         static let trash = "trash"
         static let unclear = "questionmark"

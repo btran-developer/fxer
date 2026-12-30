@@ -341,10 +341,10 @@ private struct BranchStage {
         select("tide.ts")
         await check("(branch: a file on show)", quiet: true) { browser.sidePreview.heading.facts.first == "Branch" }
         browser.toggleFocus(nil)
-        await check("branch: in the focused layout both names have a line of their own, and all fits") {
+        await check("branch: in the focused layout both names are on one line if they are whole there, or on two, and all fits") {
             window.layoutIfNeeded()
             let inside = [line.branch, line.into, line.target, line.words].allSatisfy { $0.frame.maxX <= line.bounds.width + 3 && $0.frame.maxY <= line.bounds.height + 0.5 }
-            return browser.sides.isFocused && line.isNarrow && line.target.frame.minY >= line.branch.frame.maxY && line.words.frame.minY >= line.target.frame.maxY && line.words.frame.height > 10 && inside
+            return browser.sides.isFocused && line.isNarrow && (line.branch.full + line.into.frame.width + line.target.full + 8 <= line.bounds.width + 4) == (line.target.frame.minY == line.branch.frame.minY) && line.words.frame.minY >= line.target.frame.maxY && line.words.frame.height > 10 && inside
                 && bar.convert(line.frame, to: nil).width > 100 && list.table.tableColumn(withIdentifier: LinesCell.columnID)?.isHidden == true
         }
         await check("branch: where their list opens as well") {
@@ -353,11 +353,11 @@ private struct BranchStage {
         }
         panel.close()
         model.showChanges(.sinceCommit)
-        await check("branch: while another list is on show there, only the switch’s last part gives up its name") {
+        await check("branch: while another list is on show there, the switch names that one, and × is where it was") {
             window.layoutIfNeeded()
             let last = bar.choice.segmentCount - 1
-            return model.changes?.scope == .sinceCommit && last >= 2 && (0..<last).allSatisfy { bar.choice.label(forSegment: $0)?.hasPrefix(bar.choices[$0].title) == true } && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
-                && bar.choice.intrinsicContentSize.width <= bar.choice.frame.width
+            return model.changes?.scope == .sinceCommit && last >= 2 && bar.choice.label(forSegment: 0)?.hasPrefix("Not Committed") == true && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
+                && bar.choice.intrinsicContentSize.width <= bar.choice.frame.width && bar.choice.frame.maxX < bar.done.frame.minX && bar.done.frame.maxX == bar.bounds.width - 12 && bar.frame.height == PreviewView.headingHeight + 1
         }
         model.showChanges(.branch)
         browser.toggleFocus(nil)

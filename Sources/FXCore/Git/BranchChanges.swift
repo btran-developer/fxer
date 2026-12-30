@@ -138,10 +138,13 @@ extension BranchChanges {
 
     /// Beside the two branches.
     /// - Parameter uncommitted: how many changed files of the folder are not among these, because they are not committed.
-    public func summary(names: Bool, uncommitted: Int) -> String {
+    public func summary(names: Bool, uncommitted: Int) -> String { facts(names: names, uncommitted: uncommitted).joined(separator: " ") }
+
+    /// Each a sentence, for where they are one below the other.
+    public func facts(names: Bool, uncommitted: Int) -> [String] {
         [isTruncated || files.count > Self.most ? "Too many files to list all." : "", commitWords(names: names) + ".",
          uncommitted == 0 ? "" : uncommitted == 1 ? "Leaves out 1 file you haven’t committed." : "Leaves out the \(uncommitted.formatted()) files you haven’t committed."]
-            .filter { !$0.isEmpty }.joined(separator: " ")
+            .filter { !$0.isEmpty }
     }
 
     /// As many as a list shows.

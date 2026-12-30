@@ -188,6 +188,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   (after 0.13.0, `QuietScrollView.cover`, `FolderBars.isNarrow`, `PathBar.isNarrow`)
 - A third part on the switch above a list of changes didn't fit in the focused layout, and “To Review” turned into an eye there, also for whoever never looks at a branch. Every check passed. Only the pictures of the old scenes showed it.
   → **Do:** when a bar gets one more part, the new one gives way first. And look at every old picture that changed, not only at the new ones. (`ChangesBar.placeNarrow`)
+- Each button above the narrow list was right by itself, and together they were five rows with ragged ends, and one of them held only Done. It took a person to see it. → **Do:** lay a bar out as columns and not as buttons one after the other, and look at it with everything on show at once.
+  `focus: above a list …` measures that for all it can show, in three widths. (`ChangesBar.placeNarrow`)
 - “The same line at the top” failed although the code was right: long text is laid out only where somebody looks, so the height above is a guess, and the same 3,000 points were another line a moment later.
   → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
   Going to a letter had the same fault: the code landed some rows off, and only "exactly the same place" in a second file showed it, because the first check allowed for the whole wrapped line.
