@@ -258,13 +258,35 @@ private struct BranchStage {
         // So that all lines are in the difference, before and after.
         write("src/tide.ts", tide("last").replacingOccurrences(of: " of the tide", with: " of the tide "))
         await check("(branch: every line)", quiet: true) { text.string.contains("line 400 of the tide \n") }
-        SelfTest.scroll(text, to: 0.8)
-        let above = SelfTest.top(text), aside = base + "-aside.ts", files = FileManager.default
-        try? files.moveItem(atPath: base + "/src/tide.ts", toPath: aside)
-        await check("(branch: away for a moment)", quiet: true) { model.items.contains { $0.name == "tide.ts" && $0.isDeleted } && !text.string.contains("line 400 of the tide \n") }
-        try? files.moveItem(atPath: aside, toPath: base + "/src/tide.ts")
-        await check("(branch: back again)", quiet: true) { text.string.contains("line 400 of the tide \n") }
-        await check("To Review: a file that is away for a moment comes back at the line that somebody reads, \(above ?? "none")") { above?.hasPrefix("line ") == true && SelfTest.top(text) == above }
+        // Each line is there twice, removed and added, and only the added ones go away with the file.
+        func row() -> Int? { window.layoutIfNeeded(); return text.place.map { (text.string as NSString).substring(to: $0.letter).filter { $0 == "\n" }.count } }
+        let aside = base + "-aside.ts", files = FileManager.default
+        for scope in [BrowserModel.ChangeScope.sinceLooked, .sinceCommit] {
+            model.showChanges(scope)
+            await check("(branch: every line, \(scope.title))", quiet: true) { model.changes?.scope == scope && names.contains("tide.ts") }
+            select("tide.ts")
+            for scrolls in [false, true] {
+                await check("(branch: on show, \(scope.title))", quiet: true) { view.title.stringValue == "tide.ts" && text.string.contains("line 400 of the tide \n") && hasArrows() }
+                // Before that its height is a guess, and with it which line this is.
+                text.layOut()
+                SelfTest.scroll(text, to: 0.8)
+                let read = row()
+                await check("(branch: an added line at the top, \(scope.title), \(read ?? 0))", quiet: true) { read.map { $0 > 410 } == true }
+                try? files.moveItem(atPath: base + "/src/tide.ts", toPath: aside)
+                await check("(branch: away for a moment, \(scope.title))", quiet: true) { model.items.contains { $0.name == "tide.ts" && $0.isDeleted } && !text.string.contains("line 400 of the tide \n") }
+                if scrolls { SelfTest.scroll(text, to: 0.3) }
+                let between = SelfTest.top(text)
+                try? files.moveItem(atPath: aside, toPath: base + "/src/tide.ts")
+                await check("(branch: back again, \(scope.title))", quiet: true) { text.string.contains("line 400 of the tide \n") && hasArrows() }
+                if scrolls {
+                    await check("\(scope.title): unless somebody scrolled in the meantime") { between?.hasPrefix("line ") == true && row().map { $0 < 402 } == true && SelfTest.top(text) == between }
+                } else {
+                    await check("\(scope.title): a file that is away for a moment comes back at the line that somebody reads") { row() == read }
+                }
+            }
+        }
+        model.showChanges(.sinceLooked)
+        await check("(branch: to review again)", quiet: true) { model.changes?.scope == .sinceLooked && names.contains("tide.ts") }
 
         // An answer shows the lines it is about, also when it is asked for twice.
         if let own = ReviewComment(path: "src/tide.ts", lines: [.init(old: nil, new: 301, text: "line 300 of the tide ")], text: "Why?") { Comments.shared.change(base) { $0.add(own) } }

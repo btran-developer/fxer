@@ -226,14 +226,25 @@ final class CodeView: NSView {
         return found
     }
 
+    /// What somebody read before the file was gone, and where its removed lines were put instead.
+    private var beforeGone: (text: String, place: TextPlace, instead: TextPlace?)?
+
     /// - Parameters:
     ///   - keepsPlace: for the same file with news, which should not jump to its top.
+    ///   - isGone: the file was deleted, maybe only until another one is in its place. The line that somebody read can be missing in what it shows,
+    ///     so when the file is back it counts from before that, unless somebody scrolled.
     ///   - changes: lines that stand together, for `onDiscard`, which gets those whose arrow was clicked.
-    func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool, changes: [ClosedRange<Int>] = [], onDiscard: ((ClosedRange<Int>) -> Void)? = nil) {
+    func show(_ source: String, spans: [Highlighter.Span], lines: [Line], keepsPlace: Bool, isGone: Bool = false, changes: [ClosedRange<Int>] = [], onDiscard: ((ClosedRange<Int>) -> Void)? = nil) {
         if keepsPlace, meant != nil { layOut() }
         meant = nil
         isPlacing = true
-        if keepsPlace { text.keepPlace { fill(source, spans, lines, changes, onDiscard) } } else {
+        let old = !keepsPlace ? nil : beforeGone.flatMap { $0.instead == text.place ? ($0.text, $0.place) : nil } ?? text.place.map { (text.string, $0) }
+        beforeGone = nil
+        if let old {
+            fill(source, spans, lines, changes, onDiscard)
+            text.go(to: old.1, of: old.0)
+            if isGone { beforeGone = (old.0, old.1, text.place) }
+        } else if keepsPlace { fill(source, spans, lines, changes, onDiscard) } else {
             fill(source, spans, lines, changes, onDiscard)
             scroll.contentView.scroll(to: .zero)
         }

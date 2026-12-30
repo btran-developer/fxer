@@ -320,7 +320,7 @@ final class PreviewView: NSView {
                 )
             }
             self.lines = diff.lines.map { .init(old: $0.old, new: $0.new, text: $0.text) }
-            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
+            code.show(diff.lines.map(\.shown).joined(separator: "\n"), spans: spans, lines: lines, keepsPlace: keepsPlace, isGone: source?.change.kind == .deleted, changes: diff.changes, onDiscard: canDiscard(diff) ? { [weak self] in self?.discard($0) } : nil)
             facts = [kind.title, "+\(diff.added.formatted())  −\(diff.removed.formatted())"]
             if diff.isTruncated { cut = "Only the beginning of the difference is shown" }
             shown = code
