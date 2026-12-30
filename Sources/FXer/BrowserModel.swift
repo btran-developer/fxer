@@ -388,6 +388,15 @@ final class BrowserModel {
     /// What Review Changes is about here, kept or not yet: the project, or else the folder.
     var lookedRoot: String { kept?.root ?? project?.root ?? path }
 
+    /// What is on show when it isn't in the folder: another branch, or a merge request.
+    var away: AwaySubject? {
+        guard changes?.scope == .branch, let project, let branch, !branch.isHere else { return nil }
+        return AwaySubject(branch.request.map { .request(remote: $0.remote, number: $0.number) } ?? .branch(branch.branch), in: BranchLook.place(of: project))
+    }
+
+    /// Whose comments are on show.
+    var commentsRoot: String { away?.key ?? lookedRoot }
+
     /// What there is to choose from here, in the order of the switch.
     var changeScopes: [ChangeScope] {
         let recent: [ChangeScope] = project.map { [$0.isRepository ? .sinceCommit : changes?.scope == .lastDay ? .lastDay : .lastHour] } ?? []

@@ -13,6 +13,8 @@ extension SelfTest {
         stage.make()
         await stage.asks()
         await stage.shows()
+        await stage.comments()
+        await stage.commentsHere()
         await stage.fails()
         await stage.narrow()
         await stage.stops()
@@ -107,7 +109,7 @@ private struct FetchStage {
         await check("fetching: which can't be opened from here, and it says why") { browser.obstacle(to: #selector(BrowserWindowController.openSelection))?.contains("MR 7") == true }
         request("2")
         await check("fetching: Fetch Again stands beside the names, and gets what is new") {
-            if !bar.fetch.isHidden, bar.fetch.title == "Fetch Again", !browser.sidePreview.code.text.string.contains("let pier = 2"), model.branchLook.fetching == nil { SelfTest.click(bar.fetch) }
+            if !bar.fetch.isHidden, bar.fetch.accessibilityLabel() == "Fetch Again", !browser.sidePreview.code.text.string.contains("let pier = 2"), model.branchLook.fetching == nil { SelfTest.click(bar.fetch) }
             return browser.sidePreview.code.text.string.contains("let pier = 2")
         }
         browser.chooseTarget(nil)
@@ -122,6 +124,56 @@ private struct FetchStage {
         await check("fetching: one that is here can be seen again without the network") { panel.rows.contains { if case .request(let request) = $0 { request.number == 7 } else { false } } }
         if let row = panel.rows.firstIndex(where: { if case .request = $0 { true } else { false } }) { panel.choose(row) }
         await check("fetching: into what was chosen for it") { names.count == 2 && line.target.button.title.hasPrefix("origin/calm") }
+    }
+
+    /// On the MR: its own, never the folder's, and for nobody but the person.
+    func comments() async {
+        let root = model.lookedRoot, view = browser.sidePreview
+        if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
+        await check("(fetching: a file with lines)", quiet: true) { view.code.text.string.contains("let b = 200") && view.canComment }
+        let row = view.code.text.string.components(separatedBy: "\n").firstIndex { $0.contains("let b = 200") } ?? 0
+        view.commentForTest("Why 200?", on: row...row)
+        await check("fetching: a comment on it is shown at its line, and isn’t one of the folder’s") {
+            view.code.marked == [row] && Comments.shared.of(root).isEmpty && Comments.shared.roots.isEmpty && model.away.map { Comments.shared.of($0.key).all.count } == 1
+        }
+        await check("fetching: it can be copied, and removed") { bar.comments.accessibilityLabel() == "Copy 1 Comment" && !bar.remove.isHidden && browser.obstacle(to: #selector(BrowserWindowController.copyComments)) == nil }
+        SelfTest.click(bar.comments)
+        await check("fetching: the message says what it is about, and that the files here are to stay") {
+            guard let text = FileClipboard.shared.pasteboard.string(forType: .string) else { return false }
+            return text.hasPrefix("My review comments on MR 7 (Mara Lind), into origin/calm:") && text.contains("Please change nothing here") && text.contains("Why 200?") && text.contains("src/tide.ts, line 2")
+        }
+        await check("fetching: afterwards it is still there, and no agent is waited for") { !bar.comments.isHidden && view.code.marked == [row] && model.away.map { Comments.shared.of($0.key).listed.isEmpty } == true && !model.changeScopes.contains(.answers) }
+        model.showBranch(nil)
+        await check("fetching: the own branch has none of it") { names.count == 3 && bar.comments.isHidden && bar.remove.isHidden }
+        if let request = BranchLook.store?.requests(of: base + "/.git").first { model.showRequest(request) }
+        await check("fetching: and with the MR it is back") { names.count == 2 && !bar.comments.isHidden }
+        let scripted = Looking.shared.scriptedAnswer
+        Looking.shared.scriptedAnswer = { false }
+        browser.removeComments(nil)
+        try? await Task.sleep(for: .milliseconds(100))
+        await check("fetching: Cancel keeps it") { !bar.comments.isHidden }
+        Looking.shared.scriptedAnswer = { true }
+        await check("fetching: Remove takes it away") { if !bar.remove.isHidden { SelfTest.click(bar.remove) }; return bar.comments.isHidden && model.away.map { Comments.shared.of($0.key).isEmpty } == true }
+        Looking.shared.scriptedAnswer = scripted
+    }
+
+    /// On the branch that is checked out: the folder's own, by the lines of its files.
+    func commentsHere() async {
+        let root = model.lookedRoot, view = browser.sidePreview, file = base + "/src/tide.ts", before = FileManager.default.contents(atPath: file)
+        FileManager.default.createFile(atPath: file, contents: Data("// not committed\nlet a = 10\nlet b = 2\nlet c = 3\n".utf8))
+        model.showBranch(nil)
+        await check("(fetching: the own branch)", quiet: true) { names.count == 3 }
+        if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
+        await check("(fetching: its file)", quiet: true) { view.heading.facts.first == "Branch" && view.code.text.string.contains("let c = 3") && view.canComment }
+        let row = view.code.text.string.components(separatedBy: "\n").firstIndex { $0.contains("let c = 3") } ?? 0
+        view.commentForTest("Is c used?", on: row...row)
+        await check("fetching: a comment on the own branch is the folder’s, with the number that its line has there") {
+            Comments.shared.of(root).open.first?.first == 4 && view.code.marked == [row] && bar.comments.accessibilityLabel() == "Copy 1 Comment" && bar.remove.isHidden
+        }
+        Comments.shared.change(root) { $0 = ReviewComments() }
+        FileManager.default.createFile(atPath: file, contents: before)
+        if let request = BranchLook.store?.requests(of: base + "/.git").first { model.showRequest(request) }
+        await check("(fetching: the MR again)", quiet: true) { names.count == 2 }
     }
 
     func fails() async {
@@ -144,6 +196,7 @@ private struct FetchStage {
     }
 
     func narrow() async {
+        await crowded()
         if let item = model.items.first(where: { $0.name == "pier.ts" }) { list.selectForTest(item.key) }
         await check("(fetching: a file on show)", quiet: true) { browser.sidePreview.heading.facts.first == "MR" }
         browser.toggleFocus(nil)
@@ -153,6 +206,24 @@ private struct FetchStage {
                 && [line.branch, line.target, line.words].allSatisfy { $0.frame.maxX <= line.bounds.width + 3 && $0.frame.maxY <= line.bounds.height + 0.5 }
         }
         browser.toggleFocus(nil)
+    }
+
+    /// Beside the list, with all the buttons there are.
+    func crowded() async {
+        guard let window = browser.window, let away = model.away, let comment = ReviewComment(path: "pier.ts", text: "x") else { return }
+        let frame = window.frame
+        Comments.shared.change(away.key) { $0.add(comment) }
+        for width in [1200, 900, 700, 580] as [CGFloat] {
+            window.setFrame(NSRect(origin: frame.origin, size: NSSize(width: width, height: frame.height)), display: true)
+            await check("fetching: in a window \(Int(width)) wide both names can be read, and no button covers another") {
+                window.layoutIfNeeded()
+                let buttons = [bar.remove, bar.fetch, bar.comments].map { $0.convert($0.bounds, to: bar) }.sorted { $0.minX < $1.minX }, names = line.convert(line.bounds, to: bar)
+                return line.branch.button.title.hasPrefix("MR 7") && line.target.button.title.hasPrefix("origin/calm") && names.maxX <= buttons[0].minX && zip(buttons, buttons.dropFirst()).allSatisfy { $0.maxX <= $1.minX }
+                    && buttons[2].maxX <= bar.bounds.width && line.words.frame.maxX <= line.bounds.width + 4 && [bar.remove, bar.fetch, bar.comments].allSatisfy { $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && ($0 === bar.remove || $0.frame.height == Theme.buttonHeight) && $0.accessibilityLabel()?.isEmpty == false }
+            }
+        }
+        window.setFrame(frame, display: true)
+        Comments.shared.change(away.key) { $0 = ReviewComments() }
     }
 
     func stops() async {

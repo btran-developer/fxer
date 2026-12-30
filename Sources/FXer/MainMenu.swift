@@ -150,6 +150,7 @@ enum MainMenu {
             item("Comment…", #selector(Browser.commentOnLines), "c", [.command, .control]),
             item("Comment on File…", #selector(Browser.commentOnFile)),
             item("Copy Comments for Agent", #selector(Browser.copyComments)),
+            item("Remove Comments…", #selector(Browser.removeComments)),
             item("Check the Answers", #selector(Browser.toggleAnswers), "g", [.command, .control]),
             item("Settle Comment", #selector(Browser.settleComments), "m", [.command, .control]),
             item("Settle All Comments…", #selector(Browser.settleAllAnswered)),

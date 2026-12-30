@@ -207,7 +207,7 @@ final class ColumnBrowser {
         let item = selected.count == 1 ? selected[0] : nil
         let folder = item.flatMap { $0.isFolder ? $0.path : nil }
         let preview: NSView? = host.isFilePreviewed ? nil : self.preview, isFile = item != nil && folder == nil
-        if preview == nil { self.preview.stop() } else { self.preview.show(item, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot) }
+        if preview == nil { self.preview.stop() } else { self.preview.show(item, in: model.project?.root, count: selected.count, reviewed: model.lookedRoot, away: model.away) }
         if let folder, let next = after.first, next.path == folder {
             after.dropFirst().forEach { $0.stop(sparing: model) }
             view.show(before + [next], active: active, preview: preview, needsPreview: false)

@@ -39,6 +39,7 @@ final class FolderBars {
         changes.onTarget = { [weak self] in self?.send(#selector(ReviewActions.chooseTarget)) }
         changes.onFetch = { [weak self] in self?.send(#selector(ReviewActions.fetchReviewAgain)) }
         changes.onStop = { [weak self] in self?.send(#selector(ReviewActions.stopFetching)) }
+        changes.onRemove = { [weak self] in self?.send(#selector(ReviewActions.removeComments)) }
         changes.onComments = { [weak self] in self?.send(#selector(ReviewActions.copyComments)) }
     }
 
@@ -62,7 +63,7 @@ final class FolderBars {
     }
 
     private func show(_ listed: BrowserModel.ChangeState, of model: BrowserModel) {
-        let count = Set(listed.items.map(\.path)).count
+        let count = Set(listed.items.map(\.path)).count, away = model.away
         let look = listed.scope.isKept ? model.kept?.look : nil, comments = Comments.shared.of(model.lookedRoot)
         let isCut = look.map { $0.isCut || $0.changes.count > 5_000 } ?? (model.status?.isTruncated == true)
         let choices = model.changeScopes.map { scope in
@@ -77,7 +78,7 @@ final class FolderBars {
         }
         // Without a folder that is tracked, the list itself says what this would be.
         let note = listed.scope == .branch ? branchWords(listed, model) : listed.scope == .sinceLooked && model.kept == nil ? "" : listed.isRunning ? "Looking…" : (isCut ? "Too many to list all. " : "") + listed.scope.note
-        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: comments.open.count, answered: model.answered.count, branch: listed.scope == .branch ? branchLine(model, note) : nil)
+        changes.show(listed.scope, of: choices, note: note, count: count, marked: look?.lastMarked ?? 0, comments: away.map { Comments.shared.of($0.key).all.count } ?? comments.open.count, answered: model.answered.count, branch: listed.scope == .branch ? branchLine(model, note) : nil, isAway: away != nil)
     }
 
     private func branchLine(_ model: BrowserModel, _ words: String) -> BranchLine.Content {

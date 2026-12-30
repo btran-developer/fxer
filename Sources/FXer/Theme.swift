@@ -402,6 +402,8 @@ enum Theme {
         static let applications = "square.grid.2x2"
         static let branch = "arrow.triangle.branch"
         static let merge = "arrow.triangle.merge"
+        static let fetch = "arrow.clockwise"
+        static let remove = "trash"
         static let clear = "sun.max.fill"
         static let rain = "cloud.rain.fill"
         static let storm = "cloud.bolt.fill"

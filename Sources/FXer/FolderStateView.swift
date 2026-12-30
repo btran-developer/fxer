@@ -184,8 +184,7 @@ private struct CommandToTry: View {
         HStack(spacing: 10) {
             Text(command).font(Font(Theme.code(12))).foregroundStyle(Theme.paint(Theme.text)).textSelection(.enabled).lineLimit(1).truncationMode(.middle).help(command)
             Button(isCopied ? "Copied" : "Copy") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(command, forType: .string)
+                FileClipboard.shared.put(text: command)
                 isCopied = true
             }
             .controlSize(.small)

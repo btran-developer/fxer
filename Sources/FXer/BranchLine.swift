@@ -42,6 +42,7 @@ final class BranchLine: NSView {
         target.show(new.target, role: "Goes into", help: "Choose another branch that it goes into")
         words.stringValue = new.words
         words.toolTip = new.help ?? new.words
+        toolTip = words.toolTip
         // Where a merge request goes isn't known before it is here.
         hasTarget = new.target != nil || new.fetching == .no && new.branch == nil
         for view in [into, target] { view.isHidden = !hasTarget }
@@ -56,11 +57,12 @@ final class BranchLine: NSView {
     private func placeInLine() {
         let height = Theme.buttonHeight, y = ((bounds.height - height) / 2).rounded(), middle = into.intrinsicContentSize.width.rounded(.up)
         // How many commits is worth more than the last letters of a long name.
-        let least = words.stringValue.isEmpty ? 0 : min(words.intrinsicContentSize.width.rounded(.up), 130) + 12
+        let names = hasTarget ? middle + 2 * Self.gap + usual(target) : 0
+        let least = min(leastWords, max(0, bounds.width - names - usual(branch)))
         guard hasTarget else {
             let first = min(branch.full, max(0, bounds.width - least)), start = first + 12
             branch.frame = NSRect(x: 0, y: y, width: first, height: height)
-            return put(words, at: start, width: max(0, bounds.width - start), y: y, height: height)
+            return putWords(at: start, y, height)
         }
         let room = max(0, bounds.width - middle - 2 * Self.gap - least)
         var (first, second) = (branch.full, target.full)
@@ -73,7 +75,22 @@ final class BranchLine: NSView {
         put(into, at: first + Self.gap, width: middle, y: y, height: height)
         target.frame = NSRect(x: first + middle + 2 * Self.gap, y: y, width: second, height: height)
         let start = target.frame.maxX + 12
-        put(words, at: start, width: max(0, bounds.width - start), y: y, height: height)
+        putWords(at: start, y, height)
+    }
+
+    private var leastWords: CGFloat { words.stringValue.isEmpty ? 0 : min(words.intrinsicContentSize.width.rounded(.up), 130) + 12 }
+    /// As much of a name as is worth more than the words beside it.
+    private func usual(_ name: NameButton) -> CGFloat { min(name.full, 170) }
+
+    /// What both names need on one line, so that they can still be read.
+    func least(withWords: Bool) -> CGFloat {
+        usual(branch) + (hasTarget ? usual(target) + into.intrinsicContentSize.width.rounded(.up) + 2 * Self.gap : 0) + (withWords ? leastWords : 0)
+    }
+
+    /// A few letters of them say nothing, and the tooltip of the names' line has them all.
+    private func putWords(at start: CGFloat, _ y: CGFloat, _ height: CGFloat) {
+        let room = max(0, bounds.width - start)
+        put(words, at: start, width: room < min(60, words.intrinsicContentSize.width) ? 0 : room, y: y, height: height)
     }
 
     private func put(_ label: NSTextField, at x: CGFloat, width: CGFloat, y: CGFloat, height: CGFloat) {

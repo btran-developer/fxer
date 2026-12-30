@@ -63,6 +63,9 @@ final class BarButton: NSButton, Repaintable {
         return NSSize(width: size.width + (surface == .none ? 10 : 20), height: Theme.buttonHeight)
     }
 
+    /// AppKit would make a drawn button higher than its neighbours when there is only a picture in it.
+    override var alignmentRectInsets: NSEdgeInsets { surface == .none ? super.alignmentRectInsets : NSEdgeInsets() }
+
     override var wantsUpdateLayer: Bool { false }
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {

@@ -311,6 +311,8 @@ enum DevTools {
             if arguments.contains("--focus") { browser.toggleFocus(nil) }
             try? await Task.sleep(for: .seconds(arguments.contains("--while-fetching") ? 0 : 1))
         }
+        // A comment on the first line that a branch changes there.
+        if let words = value("--say") { browser.sidePreview.commentOnFirstForTest(words); try? await Task.sleep(for: .seconds(0.5)) }
         // The list of branches, with words typed into it.
         if let text = value("--branches") {
             browser.chooseBranch(nil)

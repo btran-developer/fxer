@@ -76,6 +76,8 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Comments | On lines only in text, on a whole file always |
 | Comments on lines | Not where FXer shows other lines than the file has, as in JSON formatted for reading. Its differences take them |
 | Comments and branches | They belong to the folder and stay when you switch its branch. Your agent is told on which one you wrote them |
+| Comments on another branch or an MR | Kept by themselves. No agent gets them and there are no answers. They go 30 days after you last copied them, or when you remove them |
+| MR or PR | From https and ssh, by GitHub’s and GitLab’s numbers. One that was merged shows no files. What was fetched goes 30 days after you last opened it |
 | Comments, once more | The last ones can be handed over again until there are new ones |
 | How long comments stay | Until you settle them. One that your agent got goes after 30 days in which nobody said anything, and so do those in a folder that was gone for 30 days |
 | What an answer shows | Bold words, lists and code. Everything else stays plain text |
@@ -195,6 +197,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
+| Remove Comments… | **Remove…** above the files of an MR, or of a branch that you aren’t on. Takes away all you wrote about it, and asks first |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment | ⌃⌘M when it is fine |

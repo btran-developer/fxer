@@ -31,8 +31,8 @@ final class Comments {
         for (root, comments) in early { change(root) { for comment in comments.all { $0.add(comment) } } }
     }
 
-    /// The folders with comments on what is in them.
-    var roots: [String] { Array(byRoot.keys) }
+    /// The folders with comments on what is in them. What is about a branch or a merge request elsewhere is never among them, so that no agent gets it.
+    var roots: [String] { byRoot.keys.filter { AwaySubject($0) == nil } }
 
     func of(_ root: String) -> ReviewComments { byRoot[root] ?? ReviewComments() }
 
@@ -95,6 +95,7 @@ final class Comments {
             // Nobody leaves the answers here, which would end the round.
             if of(root).listed.isEmpty { Looking.shared.folders.first { $0.root == root }?.forget(asked: [], ends: true) }
         }
+        for root in byRoot.keys where AwaySubject(root) != nil { change(root) { $0.remove($0.expired(now).subtracting(held.values)) } }
         guard let store else { return }
         for root in await Self.onDisk({ store.overdue(now: now) }) where Set(of(root).all.map(\.id)).isDisjoint(with: held.values) { change(root) { $0 = ReviewComments() } }
     }
@@ -122,7 +123,7 @@ final class Comments {
     func edit(file path: String, in root: String, at place: NSRect, of view: NSView) {
         let there = of(root).all.first { $0.path == path && $0.isAboutFile }
         if let there, there.number != nil { return CommentEditor.reply(to: there, in: root, at: place, of: view) }
-        CommentEditor.show(there, about: "The whole file", at: place, of: view) { text, isQuestion in
+        CommentEditor.show(there, about: "The whole file", isAway: AwaySubject(root) != nil, at: place, of: view) { text, isQuestion in
             Self.shared.change(root) { comments in
                 if let there { comments.change(there.id, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: path, text: text, isQuestion: isQuestion) { comments.add(new) }
             }
@@ -148,11 +149,15 @@ final class CommentEditor: NSViewController, NSPopoverDelegate, NSTextFieldDeleg
 
     /// - Parameters:
     ///   - comment: the one to change, if there is one already.
+    ///   - isAway: it isn't about files in the folder.
     ///   - discard: the title of the button that discards the lines instead, and what it does.
     ///   - onEnd: gets the words and whether they are only a question. Without words, the comment goes. Not called when nothing should change.
-    static func show(_ comment: ReviewComment?, about lines: String, at rect: NSRect, of view: NSView, discard: (title: String, run: () -> Void)? = nil, onEnd: @escaping (String, Bool) -> Void) {
+    static func show(_ comment: ReviewComment?, about lines: String, isAway: Bool = false, at rect: NSRect, of view: NSView, discard: (title: String, run: () -> Void)? = nil, onEnd: @escaping (String, Bool) -> Void) {
         guard let window = view.window, window.isVisible else { return }
-        CommentEditor(comment, about: lines, discard: discard, onEnd: onEnd).show(at: rect, of: view)
+        let editor = CommentEditor(comment, about: lines, discard: discard, onEnd: onEnd)
+        // No agent gets it from here, so nothing would come of the tick.
+        if isAway { (editor.question.isHidden, editor.field.placeholderString) = (true, "What do you want to say about it?") }
+        editor.show(at: rect, of: view)
     }
 
     /// Where no card is on show that has a field for it. The first words stay as an agent got them.

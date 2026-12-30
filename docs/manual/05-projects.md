@@ -118,6 +118,8 @@ __The line above the list__ has two names, such as `fix/tide` into `origin/main`
 
 __What isn’t committed is left out.__ The line above the list says how many files that is. **Not Committed** has them.
 
+__Comments__ on the branch you are on are the folder’s own, as in the other lists, so your agent gets them. On any other branch they [stay with that branch](#review-an-mr-or-pr).
+
 __You only look here.__ These are commits, so there is no Keep, Discard, Rename or Move to Trash. If the branch isn’t the one you are on, its files don’t open either: your folder has other versions of them.
 
 ## Review an MR or PR
@@ -132,6 +134,15 @@ See what somebody else’s merge request or pull request would change, __without
 - **Fetch Again** beside the names gets the latest version. In the list of branches ⌘R does, for the row that is chosen.
 - FXer begins with the main branch as its target. If it goes into another one, __click the second name__ and choose that.
 - **Stop** ends the fetching. Nothing is changed by that.
+
+__To comment__, click a line’s number, as in any list of changes. **Copy Comments** takes them along as one message that begins with the MR and its author.
+
+- __FXer posts nothing.__ You paste the message where it belongs.
+- They stay after copying. **Remove…** takes them all away, and asks first. By themselves they go 30 days after you last copied them.
+- __Your agent doesn’t get them__ with `fxer review`, and the message tells it to change nothing in your folder.
+- After **Fetch Again**, a comment is shown only where its lines are certain. The message has all of them.
+
+The same holds for a [branch](#review-a-branch) that isn’t the one you are on.
 
 __Your project stays as it is.__ What was fetched is in a folder of FXer’s own, and your repository gets no branch and no commit from it. It goes by itself when you haven’t opened it for 30 days.
 

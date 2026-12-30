@@ -60,6 +60,8 @@ final class PreviewView: NSView {
     /// In Check the Answers: the comment that this is about, and the rows to look at.
     private var answer: Answer?
     private var answerRows: AnswerRows?
+    /// While it is of a branch.
+    private var shownLines: ShownLines?
     /// The rows to look at, and the one that the comment is about. They differ when only something beside it changed.
     private typealias AnswerRows = (rows: ClosedRange<Int>, own: Int)
     /// Beside the columns, where the next column already shows what is in a folder.
@@ -172,11 +174,12 @@ final class PreviewView: NSView {
     /// - Parameters:
     ///   - root: the project's, for diffs.
     ///   - reviewed: the folder whose files can be commented on.
-    func show(_ item: FileItem?, in root: String?, count: Int = 1, reviewed: String? = nil) {
+    ///   - away: what the comments are about instead, when that isn't in the folder.
+    func show(_ item: FileItem?, in root: String?, count: Int = 1, reviewed: String? = nil, away: AwaySubject? = nil) {
         work?.cancel()
         // Until the new file is on show, nobody may comment on the one before under its name.
         var subject: (root: String, path: String)?
-        if let item, let reviewed, let path = PathFormats.relative(item.path, to: reviewed) { subject = (reviewed, path) }
+        if let item, let reviewed, let path = away == nil ? PathFormats.relative(item.path, to: reviewed) : item.change?.path { subject = (away?.key ?? reviewed, path) }
         if subject?.root != self.subject?.root || subject?.path != self.subject?.path { self.subject = nil }
         leaveDiscarded(for: item?.path)
         guard let item, count == 1 else {
@@ -207,19 +210,23 @@ final class PreviewView: NSView {
             mode.selectedSegment = showsSource ? 1 : 0
         }
         work = Task {
-            let (content, rows) = await withCheckedContinuation { continuation in
+            let (content, rows, shown) = await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let content = Self.load(item, root: root)
-                    continuation.resume(returning: (content, Self.rows(of: item, in: content, reviewed)))
+                    // A comment has the numbers of the file in the folder, which can be another version.
+                    let shown = item.change?.branch.flatMap { ShownLines($0, folder: away == nil ? item.path : nil) }
+                    continuation.resume(returning: (content, Self.rows(of: item, in: content, reviewed), shown))
                 }
             }
             guard !Task.isCancelled else { return }
             title.stringValue = SmallFile.displayable(item.name)
             title.toolTip = item.path
             self.subject = subject
+            shownLines = shown
             isNew = item.change?.isWhollyNew == true
             source = item.change.flatMap { change in (change.kept == nil ? root : reviewed).map { (change, item.path, $0) } }
             fileComment.isHidden = subject == nil || item.isFolder
+            fileComment.toolTip = away == nil ? "Comment on the whole file for your agent" : "Comment on the whole file"
             show(answer, rows, in: reviewed)
             display(content, keepsPlace: isSame)
             // With a little of what is around them.
@@ -364,7 +371,7 @@ final class PreviewView: NSView {
     /// The row on show that a comment belongs to. The lines of the one in question may say something else by now.
     private func place(of comment: ReviewComment) -> Int? {
         if comment.id == answer?.comment.id, let own = answerRows?.own, own < lines.count { return own }
-        return comment.place(in: lines)
+        return shownLines.map { $0.place(of: comment, in: lines) } ?? comment.place(in: lines)
     }
 
     @objc func commentOnFile() {
@@ -392,7 +399,7 @@ final class PreviewView: NSView {
         if let there, there.number != nil {
             return answerCard.shows(there.id) ? answerCard.write() : CommentEditor.reply(to: there, in: subject.root, at: place, of: code.numbers, discard: discarding(chosen))
         }
-        CommentEditor.show(there, about: words, at: place, of: code.numbers, discard: discarding(chosen)) { Self.save($0, isQuestion: $1, about, subject, instead: there?.id) }
+        CommentEditor.show(there, about: words, isAway: AwaySubject(subject.root) != nil, at: place, of: code.numbers, discard: discarding(chosen)) { [shownLines] in Self.save($0, isQuestion: $1, about, shownLines, subject, instead: there?.id) }
     }
 
     // MARK: Discarding lines
@@ -445,15 +452,17 @@ final class PreviewView: NSView {
         if bridgesNext { (discardedPath, bridgesNext) = (path, false) } else { discardedPath = nil; discarded.hide() }
     }
 
-    private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ subject: (root: String, path: String), instead: UUID?) {
+    private static func save(_ text: String, isQuestion: Bool, _ about: [ReviewComment.Line], _ shown: ShownLines?, _ subject: (root: String, path: String), instead: UUID?) {
+        let (about, blob) = shown?.noted(about) ?? (about, nil)
         Comments.shared.change(subject.root) { comments in
-            if let instead { comments.change(instead, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: subject.path, lines: about, text: text, isQuestion: isQuestion) { comments.add(new) }
+            if let instead { comments.change(instead, to: text, isQuestion: isQuestion) } else if let new = ReviewComment(path: subject.path, lines: about, text: text, isQuestion: isQuestion, blob: blob) { comments.add(new) }
         }
     }
 
     #if DEBUG || FXER_TOOLS
     /// As if typed into the bubble, which a hidden window can't show.
-    func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), subject, instead: nil) } }
+    func commentForTest(_ text: String, isQuestion: Bool = false, on chosen: ClosedRange<Int>) { if let subject { Self.save(text, isQuestion: isQuestion, Array(lines[chosen]), shownLines, subject, instead: nil) } }
+    func commentOnFirstForTest(_ text: String) { if let row = lines.firstIndex(where: { $0.new != nil && $0.old == nil }) { commentForTest(text, on: row...row) } }
     /// The button in that bubble: what it says. Presses it, too.
     func discardForTest(_ chosen: ClosedRange<Int>, presses: Bool = true) -> String? {
         let button = discarding(chosen)

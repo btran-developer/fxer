@@ -70,6 +70,34 @@ extension BrowserWindowController {
 
     private var wishAgain: ForgeWish? { model.changes?.scope == .branch ? model.branchLook.fetching?.wish ?? model.branch?.request?.wish : nil }
 
+    // MARK: Comments on what isn't in the folder
+
+    /// One message, for whoever should get it. They stay, because nobody can tell from here what becomes of them.
+    func copyAwayComments() {
+        guard let found = model.branch, let away = model.away else { return }
+        var comments: [ReviewComment] = []
+        Comments.shared.change(away.key) { comments = $0.copyAll() }
+        guard !comments.isEmpty else { return }
+        FileClipboard.shared.put(text: ReviewComment.prompt(comments, about: found.branchTitle, isRequest: found.request != nil, by: found.request?.author, into: found.targetTitle))
+        list.pathBar.flash("\(comments.count == 1 ? "1 comment" : "\(comments.count.formatted()) comments") copied. FXer sends them nowhere: paste them where they belong", isGood: true)
+    }
+
+    @objc func removeComments(_ sender: Any?) {
+        guard let window, let away = model.away, let title = model.branch?.branchTitle else { return }
+        let ids = Set(Comments.shared.of(away.key).all.map(\.id))
+        guard !ids.isEmpty else { return }
+        let alert = NSAlert()
+        alert.messageText = ids.count == 1 ? "Remove your comment?" : "Remove \(ids.count.formatted()) comments?"
+        alert.informativeText = "What you wrote about “\(PathFormats.shortened(title, to: 60))” is deleted here. Nothing else changes."
+        alert.addButton(withTitle: "Remove")
+        alert.addButton(withTitle: "Cancel")
+        Task {
+            let isWanted = if let scripted = Looking.shared.scriptedAnswer { scripted() } else { await alert.beginSheetModal(for: window) == .alertFirstButtonReturn }
+            // What was written while the question stood there is not among them.
+            if isWanted { Comments.shared.change(away.key) { $0.remove(ids) } }
+        }
+    }
+
     // MARK: Why not
 
     /// What acts on the file in the folder, which can be another version than the one on show, or none.
@@ -90,6 +118,7 @@ extension BrowserWindowController {
         }
         if action == #selector(fetchReviewAgain) { return wishAgain == nil ? "Only while you look at an MR or PR" : model.branchLook.fetching?.isRunning == true ? "It is being fetched now" : nil }
         if action == #selector(stopFetching) { return model.branchLook.fetching?.isRunning == true ? nil : "Nothing is being fetched" }
+        if action == #selector(removeComments) { return model.away == nil ? "Only for a branch or MR that isn’t checked out" : Comments.shared.of(model.commentsRoot).isEmpty ? "No comments here" : nil }
         guard model.changes?.scope == .branch else { return nil }
         if Self.onlyInTheFolder.contains(action) { return "Go back to the folder first: this list shows commits" }
         if action == #selector(putBack) || action == #selector(discardLines) { return "These are commits, which FXer doesn’t change" }

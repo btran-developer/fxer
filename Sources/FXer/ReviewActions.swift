@@ -14,4 +14,5 @@ import Foundation
     func chooseTarget(_ sender: Any?)
     func fetchReviewAgain(_ sender: Any?)
     func stopFetching(_ sender: Any?)
+    func removeComments(_ sender: Any?)
 }

@@ -14,9 +14,14 @@ final class ChangesBar: NSView {
     var onTarget: (() -> Void)?
     var onFetch: (() -> Void)?
     var onStop: (() -> Void)?
+    var onRemove: (() -> Void)?
+    /// For comments that no agent answers, so that nothing else takes them away.
+    let remove = BarButton()
     /// For a merge request. While it comes, the same button stops it.
     let fetch = BarButton()
     private var isFetching = false
+    /// How many comments the button copies.
+    private var copied = 0
     let note = YieldingLabel(labelWithString: "")
     /// Only in the narrow form, where the rest of the window is about one file.
     let keep = BarButton()
@@ -48,6 +53,8 @@ final class ChangesBar: NSView {
         branch.isHidden = true
         branch.branch.onClick = { [weak self] in self?.onBranch?() }
         branch.target.onClick = { [weak self] in self?.onTarget?() }
+        remove.toolTip = "Remove all your comments on it. FXer asks first"
+        remove.onClick = { [weak self] in self?.onRemove?() }
         fetch.surface = .outlined
         fetch.isHidden = true
         fetch.onClick = { [weak self] in if let self { isFetching ? onStop?() : onFetch?() } }
@@ -66,9 +73,8 @@ final class ChangesBar: NSView {
         unsee.onClick = { [weak self] in self?.onUnsee?() }
         comments.surface = .filled
         comments.onClick = { [weak self] in self?.onComments?() }
-        comments.toolTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
         // Even while this bar is hidden, what can't get narrower keeps the window wide.
-        for (view, priority) in [(unsee, 250), (seen, 300), (settle, 300), (comments, 310), (fetch, 315), (choice, 320)] as [(NSView, Float)] {
+        for (view, priority) in [(unsee, 250), (remove, 260), (seen, 300), (settle, 300), (comments, 310), (fetch, 315), (choice, 320)] as [(NSView, Float)] {
             view.isHidden = view !== choice
             view.setContentCompressionResistancePriority(.init(priority), for: .horizontal)
         }
@@ -101,13 +107,14 @@ final class ChangesBar: NSView {
         arrange()
     }
 
+    private static let copyTip = "Copy all comments as one message, to paste into your agent. A connected agent gets them by itself: say “go through my FXer comments”"
     private static let usualHeight: CGFloat = 68
 
     /// The same switch and buttons in the one form or the other.
     private func arrange() {
         NSLayoutConstraint.deactivate(wide)
         branch.isNarrow = isNarrow
-        let inRow = [choice, gap, done], inBelow = [note, branch, gapBelow, scopes, unsee, fetch, comments, seen, settle]
+        let inRow = [choice, gap, done], inBelow = [note, branch, gapBelow, scopes, unsee, remove, fetch, comments, seen, settle]
         for view in inRow + inBelow as [NSView] + [keep, row, below, lineBelowChoice] { view.removeFromSuperview() }
         if isNarrow {
             for view in [choice, lineBelowChoice, scopes, branch] + buttons {
@@ -124,12 +131,13 @@ final class ChangesBar: NSView {
             choice.font = Theme.font(12)
         }
         label()
+        fit()
         needsLayout = true
         window?.recalculateKeyViewLoop()
     }
 
     /// In the order in which somebody needs them.
-    private var buttons: [BarButton] { [keep, seen, settle, fetch, comments, unsee, done] }
+    private var buttons: [BarButton] { [keep, seen, settle, fetch, comments, remove, unsee, done] }
 
     override var isFlipped: Bool { true }
 
@@ -195,7 +203,8 @@ final class ChangesBar: NSView {
     ///   - open: how many comments wait to be copied.
     ///   - answered: how many can be settled at once.
     ///   - found: the branch, if the list is about one.
-    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0, branch found: BranchLine.Content? = nil) {
+    ///   - isAway: the comments aren't about files in the folder.
+    func show(_ scope: BrowserModel.ChangeScope, of all: [(BrowserModel.ChangeScope, Int?)], note text: String, count: Int, marked: Int, comments open: Int, answered: Int = 0, branch found: BranchLine.Content? = nil, isAway: Bool = false) {
         choices = all.map(\.0)
         choice.segmentCount = all.count
         titles = all.map { scope, count in (scope.title, count.map { $0 == 0 ? "" : "  \($0.formatted())" } ?? "") }
@@ -210,13 +219,14 @@ final class ChangesBar: NSView {
         branch.isHidden = scope != .branch
         isFetching = found?.fetching == .running
         fetch.isHidden = found == nil || found?.fetching == .no
-        fetch.set(isFetching ? "Stop" : "Fetch Again")
         fetch.toolTip = isFetching ? "Stop fetching. Nothing changes" : "Get the latest version of it from the server"
         // Or both would share the room between them.
         note.isHidden = scope == .branch
         gapBelow.isHidden = scope == .branch
         comments.isHidden = open == 0
-        comments.set(open == 1 ? "Copy 1 Comment" : "Copy \(open.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
+        remove.isHidden = open == 0 || !isAway
+        comments.toolTip = isAway ? "Copy your comments as one message, to paste where they belong. FXer sends it nowhere" : Self.copyTip
+        copied = open
         keep.isHidden = !isNarrow || scope != .sinceLooked || count == 0
         needsLayout = true
         seen.isHidden = scope != .sinceLooked || count == 0
@@ -226,6 +236,34 @@ final class ChangesBar: NSView {
         unsee.toolTip = "List again what you kept last"
         scopes.isHidden = scope != .lastHour && scope != .lastDay
         scopes.selectedSegment = scope == .lastDay ? 1 : 0
+        fit()
+    }
+
+    /// Beside two names there isn't always room for the words on the buttons. They are in the tooltips as well.
+    private func fit() {
+        for crowd in 0...2 {
+            comments.set(crowd == 2 ? copied.formatted() : copied == 1 ? "Copy 1 Comment" : "Copy \(copied.formatted()) Comments", symbol: Theme.Icon.comment, colour: Theme.accentLine)
+            if crowd == 2 { comments.setAccessibilityLabel(copied == 1 ? "Copy 1 Comment" : "Copy \(copied.formatted()) Comments") }
+            name(fetch, isFetching ? "Stop" : "Fetch Again", symbol: crowd > 0 && !isFetching ? Theme.Icon.fetch : nil)
+            name(remove, "Remove…", symbol: crowd > 0 ? Theme.Icon.remove : nil)
+            if isNarrow || branch.isHidden || bounds.width == 0 { return }
+            let shown = [remove, fetch, comments].filter { !$0.isHidden }.map { $0.intrinsicContentSize.width + 10 }.reduce(0, +)
+            if branch.least(withWords: crowd == 0) + shown + 32 <= bounds.width { return }
+        }
+    }
+
+    private func name(_ button: BarButton, _ text: String, symbol: String?) {
+        button.set(symbol == nil ? text : "", colour: button === remove ? Theme.secondary : Theme.text)
+        button.image = symbol.flatMap(BarButton.small)
+        button.imagePosition = symbol == nil ? .imageLeading : .imageOnly
+        button.contentTintColor = Theme.secondary
+        button.setAccessibilityLabel(text)
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+        let isOther = size.width != frame.width
+        super.setFrameSize(size)
+        if isOther { fit() }
     }
 
     @objc private func choose() { if choices.indices.contains(choice.selectedSegment) { onScope?(choices[choice.selectedSegment]) } }
