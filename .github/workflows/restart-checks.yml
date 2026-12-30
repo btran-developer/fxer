@@ -1,0 +1,30 @@
+name: Restart checks
+
+# When GitHub has no Mac free for 15 minutes, it cancels the job, and a check that a merge needs is red for no fault of the change. This starts it again; scripts/restart-checks.sh says when, and how often.
+# It runs on a Linux machine, with main's own copy of the script and never with code of the pull request, because it may start and stop runs.
+#
+# For another app: copy this file, scripts/restart-checks.sh and scripts/restart-checks-test.sh as they are, and name its workflows here.
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+# One at a time for each run: it stays with the run until that has ended.
+concurrency:
+  group: restart-${{ github.event.workflow_run.id }}
+
+jobs:
+  restart:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/restart-checks.sh ${{ github.event.workflow_run.id }}
+        env:
+          GH_TOKEN: ${{ github.token }}

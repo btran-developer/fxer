@@ -252,6 +252,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   its own. (`AgentSkillTests`)
 - `cancellingMidwayLeavesNothing` failed once on GitHub's Mac: the task that should cancel got its turn only after 300 MB were moved, because other tests filled the pool. → **Do:** let a test that must act in the middle of something do it from a `Thread` of its own.
 - A file whose comment was settled came back as changed without a comment. The hidden check found it, the design had missed it. → **Do:** for each thing that can leave a list, ask which other list it falls into.
+- GitHub counts a job that was skipped as passed. The checks skipped themselves for drafts, so as a condition for merging they would have let a change through that nothing had tried. → **Do:** no `if` on a job that a merge needs. (`noRequiredCheckSkipsItself`)
+- A red run without a log: GitHub had no Mac free for 15 minutes. The job is then `cancelled` with no steps, as when somebody stops it, and only its annotation says "not acquired by Runner". A job that runs out of time is `cancelled`, too.
+  → **Do:** start again only what says so, and never a run in which something else failed. (`restart-checks.sh`)
 - `#require(x.mutating())` doesn't compile, because the macro holds `x` in a constant. It cost two runs on GitHub. → **Do:** call it on a line of its own and give `#require` the result.
 - What the preview shows is not always what the file has: JSON is laid out afresh, long lines are cut. Comments took their numbers from there, and "Changed" was said of
   lines that nobody had compared. A review found both, after all checks had passed. → **Do:** ask `PreviewText.hasOwnLines` before using a line number, and have a state for "can't tell".

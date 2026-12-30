@@ -114,6 +114,17 @@ import Testing
         #expect(try Self.breaches(#"\bimport (AppKit|SwiftUI)\b"#, in: shipped.filter { $0.name == "BrowserModel" }) == [])
     }
 
+    /// GitHub lets a change into main once the job `checks` has passed, and counts a job that was skipped as passed. A run that filters leave out never ends, and then nothing can be merged.
+    @Test func noRequiredCheckSkipsItself() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: ".github/workflows/checks.yml")
+        let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        // The name that GitHub's settings ask for.
+        #expect(lines.contains("  checks:"))
+        #expect(lines.contains("  pull_request:"))
+        let skips = try Regex(#"^    (if|needs|name):|^\s+(types|paths|paths-ignore|branches|branches-ignore):|continue-on-error"#)
+        #expect(lines.filter { $0.contains(skips) } == [])
+    }
+
     /// Long files are where unrelated things get tangled. The one that is long already may not grow further: take something out first.
     @Test func filesStayShort() {
         let most = ["BrowserWindowController": 810]
