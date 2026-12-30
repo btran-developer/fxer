@@ -166,6 +166,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - Fetch Again emptied the list for a moment before it filled it again, so the preview went to the first file, and to its top. A check of the first file alone never shows that. → **Do:** when there is news for what is on show, put the new rows in place of the old ones; and in a check,
   select something other than the first row. (after 0.13.0, `BrowserModel.fetch`)
 - The preview noted a file as shown when it began to read it. Asked again before it was there, it kept the place of the file before. → **Do:** note what is on show when it is. (after 0.13.0, `PreviewView.keyOnShow`)
+- For 150 ms after another width the code stood hundreds of lines away, and ⌘E or a check that asked for the place then got that guess. → **Do:** ask `CodeView.place`, which knows the line that is meant, never the text itself. (after 0.13.0)
+- Right after Undo the difference from before was still on show. The change below had moved up into the place of the one that was brought back, so a click on its arrow was about lines that had moved, and nothing was discarded.
+  → **Do:** what acts on lines on show waits after a change of files until they are read again. (`PreviewView.filesDidChange`)
+- Discarding and Undo put another file in place of the first, and for an instant there is none. Read just then, the file was in the group of deleted ones, where its row has another key, and nothing was selected afterwards. → **Do:** a row that changed its group is still the same file. (`Pane.selectedKeys(in:)`)
+- Stop Tracking waited for the look at the folder that was under way, and with it for the rest after it, which is twice as long as the look. On a slow Mac nothing happened for more than ten seconds. → **Do:** before waiting for a task, cancel it, so that its pauses end. (`Looking.remove`)
+- macOS notes the widths of columns a moment after they change, and reads that note when `autosaveTableColumns` is switched on. Leaving the focused layout could so bring back older widths. → **Do:** switch it on first, then set the widths. (`FileListViewController.restore`)
 - Opening the preview in the narrowest window made that wider, and opening the sidebar there did nothing: it was hidden again at once for want of room. → **Do:** when two things take turns, try each command for both. (`Sides.didToggle`)
 - The filter bar takes 417 points also while it is hidden, because its field wishes 260 at a priority of 600. The least width of 380 given to the list never counts, and the preview alone needs 698 instead of 661.
   → **Do:** measure what a part really needs, and print it in the check. (`FilterBar`, `PreviewShare.leastForList`)
@@ -307,6 +313,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   (after 0.13.0, `StoragePlace.trashWasEmptied`)
 - A check selected a row once, before a slow Mac showed it, and asked for the preview anew every 50 ms, which each time stopped the one that was coming. It gave up, left its folder tracked, and six checks after it failed, too. → **Do:** select with `SelfTest.pick`, ask again only after a while,
   and tidy up also after giving up. A slow Mac is `taskpolicy -b` with a few busy loops beside it: that repeated GitHub's failure at the first try. (`SelfTestLines`)
+- A check clicked a button in the same moment in which the card above it got shorter. The window had not laid it out yet, so the click went to where the button had been. It failed in 10 of 20 runs on a slow Mac. → **Do:** click with `SelfTest.click`, which lays out first.
+- The window of the hidden checks was unknown to the app, so nobody told it when an operation had changed files, and it looked again later than a real one. → **Do:** give a check's window what the app gives its own. (`SelfTest.runHidden`)
+- Several runs at once in the background class (`taskpolicy -b`) are the best slow Mac: 20 runs of three parts, four at a time, took 25 minutes and repeated every failure that GitHub had shown.
 - Stopping a test script can leave its app running. → **Do:** find it by `--self-test` and stop only that one.
 - Test runs that shared the real preferences changed the saved tabs and recent folders. → **Do:** only debug builds, through the scripts.
 - The manual's check passed with a shortcut that belonged to another command: it asked only whether some command has it. It also never looked at buttons, settings, limits, or the shortcuts

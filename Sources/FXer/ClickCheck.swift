@@ -99,6 +99,8 @@ extension SelfTest {
     /// In the middle.
     static func click(_ view: NSView?) {
         guard let view, let window = view.window else { return }
+        // What somebody clicks is where they see it. Before a layout that is due, it would be where it was, and the click beside it.
+        window.layoutIfNeeded()
         click(at: view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil), in: window)
     }
 

@@ -445,6 +445,14 @@ final class PreviewView: NSView {
         discarded.show(wish.diff.changes.contains(wish.rows) ? "Change discarded" : count == 1 ? "1 line discarded" : "\(count) lines discarded", isLast: isLast, onUndo: onUndo)
     }
 
+    /// The difference on show may be from before that, and its arrows about lines that have moved. So they wait for the new one, which every list of changes shows after looking again.
+    func filesDidChange() {
+        guard case .diff? = content, shownKey != nil else { return }
+        // Also one that is on its way may be from before.
+        work?.cancel()
+        code.holdArrows(true)
+    }
+
     /// - Parameter why: nil when it was said elsewhere.
     func couldNotDiscard(_ wish: LineDiscard.Wish, _ why: String?) {
         code.holdArrows(false)
