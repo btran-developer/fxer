@@ -5,7 +5,19 @@ import FXCore
 /// Discarding only some lines of a change: the arrows, the bubble's button, the command, and Undo below the lines.
 extension SelfTest {
     static func discardingLines(_ browser: BrowserWindowController, _ base: String) async {
-        let files = FileManager.default, model = browser.model, list = browser.list, center = OperationCenter.shared, looking = Looking.shared
+        let looking = Looking.shared, view = PreviewView()
+        await discardLines(browser, base, view)
+        // Also when it gave up halfway, or everything that follows would fail, too.
+        view.stop()
+        browser.model.endChanges()
+        looking.scriptedAnswer = { true }
+        browser.stopKeepingTrack(nil)
+        await check("(lines: tracked no more)", quiet: true) { looking.folders.isEmpty && browser.model.changes == nil }
+        looking.scriptedAnswer = nil
+    }
+
+    private static func discardLines(_ browser: BrowserWindowController, _ base: String, _ view: PreviewView) async {
+        let files = FileManager.default, model = browser.model, list = browser.list, center = OperationCenter.shared
         let old = (1...30).map { "line \($0)\n" }.joined()
         let new = old.replacingOccurrences(of: "line 3\n", with: "THREE\nand more\n").replacingOccurrences(of: "line 20\n", with: "TWENTY\n")
         func write(_ name: String, _ text: String) { files.createFile(atPath: base + "/" + name, contents: Data(text.utf8)) }
@@ -25,7 +37,6 @@ extension SelfTest {
         await check("every preview of the window can discard lines") { [browser.sidePreview, browser.previewPanel.preview, list.columnPreview].allSatisfy { $0.onDiscard != nil } }
 
         // One of its own, because the window's may be folded away, and then has no arrows to click.
-        let view = PreviewView()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 640), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = view
@@ -33,10 +44,15 @@ extension SelfTest {
         func arrows() -> [DiscardArrow] { view.layoutSubtreeIfNeeded(); return view.code.arrows.isHiddenOrHasHiddenAncestor ? [] : view.code.arrows.arrows }
         /// The window's own does this by itself.
         func look(_ name: String, _ count: Int) async {
-            if let item = model.items.first(where: { $0.name == name }) { list.selectForTest(item.key) }
+            await pick(browser, name)
             view.show(list.selectedItems.first, in: nil, reviewed: base)
+            var asked = ContinuousClock.now
             await check("(lines: \(name) with \(count))", quiet: true) {
-                view.show(list.selectedItems.first, in: nil, reviewed: base)
+                // The file may have changed since. But whoever asks again stops the answer that is on its way.
+                if arrows().count != count, ContinuousClock.now - asked > .milliseconds(700) {
+                    view.show(list.selectedItems.first, in: nil, reviewed: base)
+                    asked = .now
+                }
                 return list.selectedItems.map(\.name) == [name] && arrows().count == count
             }
         }
@@ -119,12 +135,6 @@ extension SelfTest {
         await check("with its last change gone, a file leaves the list, and the next one is selected") { still() && read("b.txt") == "one\n" && model.items.map(\.name) == ["a.txt"] && list.selectedItems.map(\.name) == ["a.txt"] }
         view.show(list.selectedItems.first, in: nil, reviewed: base)
         await check("Undo is still there then") { arrows().count == 3 && !view.discarded.isHidden }
-        view.stop()
-        browser.toggleLooked(nil)
-        looking.scriptedAnswer = { true }
-        browser.stopKeepingTrack(nil)
-        await check("(lines: tracked no more)", quiet: true) { looking.folders.isEmpty && model.changes == nil }
-        looking.scriptedAnswer = nil
     }
 }
 #endif
