@@ -2,11 +2,14 @@ import AppKit
 import FXCore
 
 /// `fix/tide ⌄ into origin/main ⌄  4 commits.` Both names are buttons that open the list of branches.
-/// Beside the list they are on one line. In the narrow form each has a line of its own, and the words are below.
+/// Beside the list they are on one line. In the narrow form the words are below them, each fact on a line of its own, and so is each name when both don’t fit on one.
 final class BranchLine: NSView {
     let branch = NameButton(), target = NameButton()
     let into = NSTextField(labelWithString: "into"), words = YieldingLabel(labelWithString: "")
-    var isNarrow = false { didSet { if isNarrow != oldValue { words.maximumNumberOfLines = isNarrow ? 3 : 1; words.lineBreakMode = isNarrow ? .byWordWrapping : .byTruncatingTail; words.cell?.wraps = isNarrow; needsLayout = true } } }
+    var isNarrow = false { didSet { if isNarrow != oldValue { formWords() } } }
+    /// For the narrow form: how wide the words of a button are, which ends the last line or has one of its own.
+    var beside: CGFloat = 0
+    private var facts: [String] = []
     private static let gap: CGFloat = 8
     private var hasTarget = true
 
@@ -31,7 +34,8 @@ final class BranchLine: NSView {
         enum Fetch { case no, possible, running }
         /// Nil while git is asked for the first time.
         var branch: String?, target: String?
-        var words = ""
+        /// About them, each a sentence.
+        var facts: [String] = []
         /// More about them, where there is no room for it.
         var help: String?
         var fetching = Fetch.no
@@ -40,12 +44,24 @@ final class BranchLine: NSView {
     func show(_ new: Content) {
         branch.show(new.branch, role: "Branch", help: "Choose another branch, or an MR by its number or link")
         target.show(new.target, role: "Goes into", help: "Choose another branch that it goes into")
-        words.stringValue = new.words
-        words.toolTip = new.help ?? new.words
+        facts = new.facts
+        formWords()
+        words.toolTip = new.help ?? facts.joined(separator: " ")
         toolTip = words.toolTip
         // Where a merge request goes isn't known before it is here.
         hasTarget = new.target != nil || new.fetching == .no && new.branch == nil
         for view in [into, target] { view.isHidden = !hasTarget }
+        needsLayout = true
+    }
+
+    private func formWords() {
+        words.maximumNumberOfLines = isNarrow ? 5 : 1
+        words.lineBreakMode = isNarrow ? .byWordWrapping : .byTruncatingTail
+        words.cell?.wraps = isNarrow
+        words.cell?.truncatesLastVisibleLine = true
+        // One below the other they need no full stops.
+        let text = isNarrow ? facts.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }.joined(separator: "\n") : facts.joined(separator: " ")
+        if words.stringValue != text { words.stringValue = text }
         needsLayout = true
     }
 
@@ -100,17 +116,37 @@ final class BranchLine: NSView {
 
     /// For the narrow form: how high it is at this width.
     func height(in width: CGFloat, places: Bool = false) -> CGFloat {
-        let height = Theme.buttonHeight, middle = into.intrinsicContentSize.width.rounded(.up), start = middle + Self.gap
-        let text = words.stringValue.isEmpty || width <= 0 ? 0 : (words.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width + 4, height: 1_000)).height ?? 0).rounded(.up)
-        let names = hasTarget ? 2 * height + 6 : height
+        let height = Theme.buttonHeight, middle = into.intrinsicContentSize.width.rounded(.up), gap = Self.gap / 2
+        let place = wordsPlace(in: width)
         if places {
+            let isLine = isOneLine(in: width), below = isLine ? 0 : height + 6, start = isLine ? branch.full + gap : 0, second = start + middle + (isLine ? gap : Self.gap)
             branch.frame = NSRect(x: 0, y: 0, width: min(width, branch.full), height: height)
-            put(into, at: 0, width: middle, y: height + 6, height: height)
-            target.frame = NSRect(x: start, y: height + 6, width: max(0, min(width - start, target.full)), height: height)
-            words.frame = NSRect(x: -2, y: names + 6, width: width + 4, height: text)
+            put(into, at: start, width: middle, y: below, height: height)
+            target.frame = NSRect(x: second, y: below, width: max(0, min(width - second, target.full)), height: height)
+            words.frame = NSRect(x: -2, y: place.minY, width: place.width + 4, height: place.height)
         }
-        return names + (text == 0 ? 0 : 6 + text)
+        return beside > 0 ? max(place.maxY, buttonPlace(in: width).maxY - 2) : place.maxY
     }
+
+    /// For the narrow form: the line or lines of the words.
+    private func wordsPlace(in width: CGFloat) -> NSRect {
+        let names = hasTarget && !isOneLine(in: width) ? 2 * Theme.buttonHeight + 6 : Theme.buttonHeight, high = wordsHeight(in: width)
+        return NSRect(x: 0, y: names + (high == 0 ? 0 : 6), width: max(0, width), height: high)
+    }
+
+    /// For the narrow form: where the button goes. At the end of the last line, if that leaves room for it, or else below.
+    func buttonPlace(in width: CGFloat) -> NSRect {
+        let place = wordsPlace(in: width), line = Theme.lineButtonHeight, last = ((words.stringValue.components(separatedBy: "\n").last ?? "") as NSString).size(withAttributes: [.font: words.font ?? Theme.font(11.5)])
+        let isBeside = place.height > 0 && last.width + 4 + 2 * Self.gap + beside <= width
+        return NSRect(x: isBeside ? width - beside : 0, y: isBeside ? (place.maxY - last.height / 2 - line / 2).rounded() : place.maxY + (place.height > 0 ? 1 : 6), width: beside, height: line)
+    }
+
+    private func wordsHeight(in width: CGFloat) -> CGFloat {
+        words.stringValue.isEmpty || width <= 0 ? 0 : (words.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: width + 4, height: 1_000)).height ?? 0).rounded(.up)
+    }
+
+    /// Whether both names are whole beside each other.
+    private func isOneLine(in width: CGFloat) -> Bool { hasTarget && branch.full + into.intrinsicContentSize.width.rounded(.up) + Self.gap + target.full <= width }
 }
 
 /// A name with an arrow. A long one loses its middle here, and not by AppKit, which would first let it grow over the rounded ends.

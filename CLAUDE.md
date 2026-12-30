@@ -139,6 +139,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Sides` hides the sidebar or the preview where a window is too narrow for both, and brings it back, by `RoomForSides` (core, tested). It measures: the split view may be wider than the window until something gave way.
   So never hold the window wide with a least width; what doesn't fit is found by `places.view` being wider than the window.
   It also holds the focused layout of a list of changes (⌘E): what was there before is kept in `Sides.Before` and in `PreviewWidth`, never in the settings. The window's part is in `Previewing`; `isNarrow` of the list, its bars and the footer is their form for it.
+  There `ChangesTabs` has the names of the lists, by `TabFit` (core, tested), never as symbols, and `ReviewFoot`, inside `PathBar`, what can be done. The buttons are `ChangesBar`’s own in both forms.
   Whatever ends a list of changes ends it, by `changesDidChange`. `SelfTestFocus` checks it.
 - In full screen the toolbar is in a window of AppKit's. `FullScreenSky` lays a second `SkyView` in it, and both paint their part of one sky (`SkyView.part`).
 - `ListColumns` leaves out columns of the list that have no room (`ListFit`), `PreviewWidth` gives the preview beside the list its share, the usual one or what somebody chose by dragging (`PreviewShare` in the core, for the columns, too), `PreviewHeading` its line of words.
@@ -150,7 +151,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `Places` is the sidebar's favourites, with undo of its own until the next change of files.
 - The window, from back to front: `SkyView` (painted sky, clouds from `Resources/Clouds`, placed by `Artwork`), the sidebar, and the sheet that holds everything else. `WindowScene.swift` puts them together. `Weather` in FXCore says what the sky shows.
 - `scripts/identity.sh`, where it exists, makes this copy a trial: another name, bundle identifier, preferences and undo folder. Delete the file to build FXer itself.
-- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `SelfTestPlace.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
+- `DevTools.swift`, `SelfTest.swift`, `ToolbarCheck.swift`, `ViewButtonsCheck.swift`, `Guarding.swift`, `SettingsCheck.swift`, `ThemeCheck.swift`, `SelfTestLooks.swift`, `SelfTestLines.swift`, `SelfTestHeader.swift`, `SelfTestFolded.swift`, `SelfTestStorage.swift`, `SelfTestSides.swift`, `SelfTestFocus.swift`, `SelfTestTabs.swift`, `SelfTestBranches.swift`, `SelfTestFetching.swift`, `SelfTestTalk.swift`, `SelfTestComments.swift`, `SelfTestPlace.swift`, `StorageCheck.swift`, `BarCheck.swift`, `ReviewStage.swift`, `ClickCheck.swift` and `SkyCheck.swift` are compiled only with `DEBUG` or `FXER_TOOLS`.
 
 ## Rules for changing files
 

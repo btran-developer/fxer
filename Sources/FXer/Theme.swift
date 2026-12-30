@@ -324,6 +324,8 @@ enum Theme {
     static let rowCorner: CGFloat = 7
     static let rowInset: CGFloat = 6
     static let buttonHeight: CGFloat = 24
+    /// Of one that is a word in a line of small text.
+    static let lineButtonHeight: CGFloat = 18
 
     static let rowHeight: CGFloat = 26
     static let rowIcon: CGFloat = 18
@@ -456,6 +458,7 @@ enum Theme {
         static let special = "gearshape"
         static let storage = "chart.pie"
         static let stop = "xmark.circle.fill"
+        static let close = "xmark"
         static let tick = "checkmark"
         static let trash = "trash"
         static let unclear = "questionmark"

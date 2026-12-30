@@ -187,7 +187,12 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   And a footer with two wishes for its height took half of the window, in one width only. → **Do:** take a bar out of the hierarchy instead of hiding it, give each height one winner, and look at every new layout in two widths before writing its checks.
   (after 0.13.0, `QuietScrollView.cover`, `FolderBars.isNarrow`, `PathBar.isNarrow`)
 - A third part on the switch above a list of changes didn't fit in the focused layout, and “To Review” turned into an eye there, also for whoever never looks at a branch. Every check passed. Only the pictures of the old scenes showed it.
-  → **Do:** when a bar gets one more part, the new one gives way first. And look at every old picture that changed, not only at the new ones. (`ChangesBar.placeNarrow`)
+  → **Do:** when a bar gets one more part, the new one gives way first. And look at every old picture that changed, not only at the new ones. (`ChangesTabs`)
+- Each button above the narrow list was right by itself, and together they were five rows with ragged ends, and one of them held only Done. It took a person to see it. → **Do:** look at a bar with everything on show at once.
+  Tidied into columns, it mixed words and symbols, and the same person asked why one list is a word and its neighbour a sign. → **Do:** say all of one kind in words, and put what has no room into a menu with its name. What can be done is below the list, where it may come and go without moving a file.
+  `focus: around a list …` measures that for all it can show, in four widths. (`ChangesTabs`, `ReviewFoot`)
+- A message in place of the buttons at the foot would take Keep away from under the pointer each time that somebody clicks it. → **Do:** let a message have a line of its own above them. (`PathBar.settle`)
+- A colour read from a picture by `cacheDisplay` has the numbers of the display and says that it is calibrated, so it is never equal to the one in `Theme`. → **Do:** paint the wanted colour into another picture of the same kind, and compare those. (`SelfTestTabs.colours`)
 - “The same line at the top” failed although the code was right: long text is laid out only where somebody looks, so the height above is a guess, and the same 3,000 points were another line a moment later.
   → **Do:** remember a letter and not a height, and in a check lay all of the text out before scrolling. (after 0.13.0, `TextPlace`)
   Going to a letter had the same fault: the code landed some rows off, and only "exactly the same place" in a second file showed it, because the first check allowed for the whole wrapped line.
@@ -312,6 +317,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   two scenes that look alike. (`pictures.sh`)
 - Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
   date, commits too. (`pictures.sh`)
+- Of 81 pictures of the very same app, four differed on GitHub's Mac: the three of the welcome, where macOS drew the app's icon in another way for each copy, and one that showed the name of its own folder.
+  → **Do:** after a change of `pictures.sh`, compare a version with itself, and let both versions show the same paths. (`pictures.sh`, `DevTools`)
 - The pictures of work done after 0.8.0 were compared with 0.7.3, because the version number is only raised at the next release. Nine differences that were
   nothing new could have hidden a real one. → **Do:** ask git which release came before, not `Info.plist`. (`pictures.sh`)
 - The display went to sleep in the middle of the check with the real pointer, and 85 of 395 failed: a pointer that a check moves doesn't count as somebody at the Mac.

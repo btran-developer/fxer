@@ -28,6 +28,7 @@ extension SelfTest {
         await stage.newFiles(base)
         await stage.review(work + "/kept")
         await stage.answers(work + "/answers")
+        await tabs(browser, work + "/tabs")
 
         await check("focus: nothing of it stays in the settings") { Settings.showsPreview && Settings.previewShare == 0.4 }
         Settings.previewShare = share
@@ -137,7 +138,7 @@ private struct FocusStage {
         let first = place
         SelfTest.click(button)
         await check("focus: a click gives the code nearly everything, \(Int(codeWidth)) of \(Int(window.frame.width)), and the list \(Int(listWidth))") {
-            isFocused && browser.scene.places.isSidebarHidden && !item.isCollapsed && abs(listWidth - PreviewShare.usualFocusedList) < 1 && codeWidth > window.frame.width * 0.8 && fits
+            isFocused && browser.scene.places.isSidebarHidden && !item.isCollapsed && abs(listWidth - PreviewShare.usualFocusedList) < 1 && codeWidth > window.frame.width - PreviewShare.usualFocusedList - 20 && fits
         }
         await check("focus: the button is lit, and says how to leave") { button.state == .on && button.toolTip?.contains("Leave") == true }
         let table = list.table
@@ -543,8 +544,8 @@ private struct FocusStage {
         await check("focus: the message about it takes more lines of the narrow list, and moves no edge") {
             list.pathBar.shownText.hasPrefix("Your agent answered all 2 comments.") && fits && abs(listWidth - PreviewShare.usualFocusedList) < 1 && list.pathBar.frame.height > height && list.pathBar.frame.height < 100
         }
-        await check("focus: and goes again", quiet: true) { list.pathBar.shownText == list.pathBar.countText && list.pathBar.frame.height == height }
-        await check("focus: Your Comments and its number are there, with Done") { [bar.choice, bar.done].allSatisfy { !$0.isHiddenOrHasHiddenAncestor && bar.bounds.contains($0.frame) } && bar.choice.selectedSegment == bar.choice.segmentCount - 1 }
+        await check("focus: and goes again, with Settle All at the foot now that both are answered") { list.pathBar.shownText == list.pathBar.countText && height == 30 && list.pathBar.frame.height == 40 && bar.settle.isDescendant(of: list.pathBar) && !bar.settle.isHidden }
+        await check("focus: Answers is there, with ×") { [bar.tabs, bar.done].allSatisfy { !$0.isHiddenOrHasHiddenAncestor && bar.bounds.contains($0.frame) } && bar.tabs.stop?.title == "Answers" && bar.tabs.stop?.isHidden == false }
 
         // The card is as high as its words need, which is another height in another width.
         scrollCode(900)
@@ -588,23 +589,22 @@ private struct FocusStage {
         await select("one.ts")
         func whole(_ buttons: [NSView]) -> Bool {
             window.layoutIfNeeded()
-            return buttons.allSatisfy { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && bar.bounds.contains($0.frame) }
-                && !buttons.indices.contains { one in buttons.indices.contains { $0 > one && buttons[$0].frame.intersects(buttons[one].frame) } }
+            return buttons.allSatisfy { !$0.isHiddenOrHasHiddenAncestor && $0.frame.width >= $0.intrinsicContentSize.width - 0.5 && $0.superview?.bounds.contains($0.frame) == true }
+                && !buttons.indices.contains { one in buttons.indices.contains { $0 > one && buttons[$0].superview === buttons[one].superview && buttons[$0].frame.intersects(buttons[one].frame) } }
         }
-        await check("focus: Keep, Keep All and Done are there and whole") { whole([bar.choice, bar.keep, bar.seen, bar.done]) }
+        await check("focus: Keep, Keep All and × are there and whole") { whole([bar.tabs, bar.keep, bar.seen, bar.done]) }
         SelfTest.click(bar.keep)
         await check("focus: Keep takes one file off the list and goes on to the next") { model.items.count == 2 && list.selectedItems.count == 1 && isFocused }
-        await check("focus: with the way back it takes more lines, and nothing is squeezed") { whole([bar.choice, bar.keep, bar.seen, bar.unsee, bar.done]) }
+        await check("focus: with the way back it takes more lines, and nothing is squeezed") { whole([bar.tabs, bar.keep, bar.seen, bar.unsee, bar.done]) }
         bar.show(.sinceLooked, of: [(.sinceCommit, 1234), (.sinceLooked, 1234), (.answers, 12)], note: "", count: 1234, marked: 1234, comments: 12)
         await check("focus: nor with everything there can be, at the least width, too") {
             guard let split = browser.scene.sheet.split.splitView as? GripSplitView else { return false }
             split.setPosition(PreviewShare.focusedLists.lowerBound, ofDividerAt: 0)
-            return whole([bar.keep, bar.seen, bar.comments, bar.done]) && bar.unsee.frame.maxX <= bar.bounds.maxX && fits
+            return whole([bar.keep, bar.seen, bar.comments, bar.done]) && bar.unsee.frame.maxX <= bar.foot.bounds.maxX && fits
         }
-        await check("focus: there the switch names the one that is chosen, and the others have a symbol") {
-            bar.choice.intrinsicContentSize.width <= bar.choice.frame.width && bar.choice.label(forSegment: 1) == "To Review" && bar.choice.image(forSegment: 0) != nil && bar.choice.image(forSegment: 1) == nil
-        }
+        await check("focus: there the chosen list has its name, and the others are in the menu") { bar.tabs.stop?.title == "To Review" && bar.tabs.fit.shown == [1] && bar.tabs.fit.menu == .more }
         await check("focus: and the letters are at the end of their rows") { nameFills }
+        await SelfTest.reviewBars(browser)
         await SelfTest.everyButton("the focused layout", window, atLeast: 10)
         list.updateBars()
         SelfTest.click(bar.seen)

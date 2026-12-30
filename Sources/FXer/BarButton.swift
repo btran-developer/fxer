@@ -8,6 +8,10 @@ final class BarButton: NSButton, Repaintable {
     enum Surface { case none, outlined, filled, accent }
     /// What it lies on while the pointer is elsewhere.
     var surface = Surface.none { didSet { updateLayer(); invalidateIntrinsicContentSize() } }
+    /// Without a surface: between its edge and its words.
+    static let air: CGFloat = 7
+    /// A circle with only a symbol in it.
+    var isRound = false { didSet { if isRound != oldValue { invalidateIntrinsicContentSize() } } }
     var isOn = false { didSet { updateLayer(); setAccessibilityValue(isOn ? "on" : nil) } }
     private var isHovered = false { didSet { updateLayer() } }
 
@@ -30,7 +34,7 @@ final class BarButton: NSButton, Repaintable {
     required init?(coder: NSCoder) { fatalError() }
 
     func set(_ text: String, symbol: String? = nil, colour: NSColor = Theme.text) {
-        write(text, surface == .accent ? Theme.onAccent : colour == Theme.secondary ? Theme.secondary : Theme.text)
+        write(text, surface == .accent ? Theme.onAccent : colour == Theme.secondary || (symbol == nil && colour == Theme.accentLine) ? colour : Theme.text)
         guard let symbol else { return }
         image = Self.small(symbol)
         contentTintColor = colour
@@ -59,6 +63,7 @@ final class BarButton: NSButton, Repaintable {
     }
 
     override var intrinsicContentSize: NSSize {
+        if isRound { return NSSize(width: Theme.buttonHeight, height: Theme.buttonHeight) }
         let size = super.intrinsicContentSize
         return NSSize(width: size.width + (surface == .none ? 10 : 20), height: Theme.buttonHeight)
     }

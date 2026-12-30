@@ -111,9 +111,9 @@ import Testing
     }
 
     @Test func focusedTheCodeComesFirst() {
-        #expect(PreviewShare.focusedList(nil, in: 1200) == 236)
+        #expect(PreviewShare.focusedList(nil, in: 1200) == 264)
         // Half a screen, and the narrowest window.
-        #expect(PreviewShare.focusedList(nil, in: 720) == 236)
+        #expect(PreviewShare.focusedList(nil, in: 720) == 264)
         #expect(PreviewShare.focusedList(nil, in: 580) == 180)
         #expect(PreviewShare.focusedList(300, in: 1200) == 300)
         #expect(PreviewShare.focusedList(300, in: 700) == 260)

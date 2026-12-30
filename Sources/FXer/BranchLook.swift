@@ -231,5 +231,5 @@ extension BranchLook.Fetching {
     var help: String? { problem.map { [$0.title + ".", $0.text, $0.command ?? ""].filter { !$0.isEmpty }.joined(separator: " ") } }
 
     /// Beside the names, while the files from last time are still there.
-    var words: String { problem.map { $0.title + ". This is as it was fetched before." } ?? "Fetching…" + (percent.map { " \($0)%" } ?? "") }
+    var words: [String] { problem.map { [$0.title + ".", "This is as it was fetched before."] } ?? ["Fetching…" + (percent.map { " \($0)%" } ?? "")] }
 }

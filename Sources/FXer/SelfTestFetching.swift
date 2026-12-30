@@ -250,9 +250,10 @@ private struct FetchStage {
         if let item = model.items.first(where: { $0.name == "pier.ts" }) { list.selectForTest(item.key) }
         await check("(fetching: a file on show)", quiet: true) { browser.sidePreview.heading.facts.first == "MR" }
         browser.toggleFocus(nil)
-        await check("fetching: in the focused layout the names, the words and Fetch Again fit, one below the other") {
+        await check("fetching: in the focused layout the words are below the names, and Fetch Again, in words too, ends their last line or has one of its own") {
             browser.window?.layoutIfNeeded()
-            return browser.sides.isFocused && !bar.fetch.isHidden && bar.fetch.frame.minY >= line.frame.maxY && bar.fetch.frame.maxX <= bar.bounds.width && bar.done.frame.maxY < bar.bounds.height
+            let words = line.convert(line.words.frame, to: bar), last = bar.fetch.frame.minY >= words.maxY || abs(bar.fetch.frame.maxY - words.maxY) <= 4 && bar.fetch.frame.maxX > words.maxX
+            return browser.sides.isFocused && !bar.fetch.isHidden && bar.fetch.title == "Fetch Again" && bar.fetch.image == nil && last && line.words.stringValue.contains("\n") && bar.fetch.frame.maxY < bar.bounds.height
                 && [line.branch, line.target, line.words].allSatisfy { $0.frame.maxX <= line.bounds.width + 3 && $0.frame.maxY <= line.bounds.height + 0.5 }
         }
         browser.toggleFocus(nil)
