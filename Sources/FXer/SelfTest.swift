@@ -30,7 +30,7 @@ enum SelfTest {
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
         // One part alone, while working on it.
-        if CommandLine.arguments.contains("--only-branches") { await branches(browser, root + "/branches") } else { await newer(browser, root, bin) }
+        if CommandLine.arguments.contains("--only-branches") { await branches(browser, root + "/branches") } else if CommandLine.arguments.contains("--only-focus") { await Looking.shared.open(KeptFolders(in: root + "-support")); await focus(browser, root + "/focus") } else { await newer(browser, root, bin) }
         print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
         return failures == 0
     }

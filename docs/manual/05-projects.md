@@ -131,7 +131,7 @@ See what somebody else’s merge request or pull request would change, __without
 2. __Type its number, or paste its link__ from GitHub or GitLab.
 3. Press Return on **Fetch and review**. Git gets it from the server, and its files come up as in any [branch](#review-a-branch).
 
-- **Fetch Again** beside the names gets the latest version. In the focused layout it is a round arrow. In the list of branches ⌘R does, for the row that is chosen.
+- **Fetch Again** beside the names gets the latest version. In the list of branches ⌘R does, for the row that is chosen.
 - FXer begins with the main branch as its target. If it goes into another one, __click the second name__ and choose that.
 - **Stop** ends the fetching. Nothing is changed by that.
 
@@ -156,7 +156,9 @@ __Git signs in as it does in your terminal__, by ssh or with the password it has
 __Press ⌘E__ in any list of changes, or click the arrows at the right end above the code. That is **Focused Layout**: the code gets nearly all of the window.
 
 - The sidebar hides, and the list becomes a narrow column of file names.
-- The arrow keys still go from file to file. **Keep** and **Copy Comments** stay above the list, and the × there does what **Done** does.
+- The names of the [lists](#see-what-changed) are above it. Click one, or go from one to the next with ← and → while the keyboard is on them. **More** has those without room.
+- The arrow keys still go from file to file. **Keep**, **Keep All** and **Copy Comments** are below the list.
+- The × above the list does what **Done** does.
 - The small arrows that [discard one change](#discard-only-some-lines) are there, too.
 - To make the list wider, drag the line between it and the code. Double-click the line to go back.
 
@@ -306,7 +308,7 @@ __FXer can tell that lines changed, but not that they are right.__ It compares t
 
 Good to know:
 
-- __Fine with most of them?__ **Settle All** above the list settles every comment that was answered or whose lines changed. It asks first. Comments with a reply that waits stay.
+- __Fine with most of them?__ **Settle All** settles every comment that was answered or whose lines changed. It asks first. Comments with a reply that waits stay.
 - __Hand over your comments when the agent has stopped.__ Whatever it still changes after that counts as changed since then.
 - Handing them over keeps nothing. For everything that is still to review, choose **To Review** in the switch: it [lists the same files](#review-what-an-agent-changed) as before.
 - This needs a tracked folder. If a project isn’t tracked yet, tracking starts when you hand over your first comments there, unless you turned that off in Settings.

@@ -14,7 +14,7 @@ public enum PreviewShare {
     }
 
     /// In the focused layout, where the code has all the rest: how wide the list of files is, and how narrow or wide somebody can drag it.
-    /// Wide enough for “Not Committed 5” and “To Review” beside each other in the switch above it, with the × (`ChangesBar.placeNarrow`).
+    /// Wide enough for “Not Committed”, “To Review” and “Branch” beside each other above it, with the × (`ChangesTabs`).
     public static let usualFocusedList: CGFloat = 264, focusedLists: ClosedRange<CGFloat> = 180...420
     /// What the code has before the list gets its full width.
     static let leastForCode: CGFloat = 440

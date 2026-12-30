@@ -353,11 +353,10 @@ private struct BranchStage {
         }
         panel.close()
         model.showChanges(.sinceCommit)
-        await check("branch: while another list is on show there, only the switch’s last part gives up its name, and × is where it was") {
+        await check("branch: while another list is on show there, all have their names, and nothing is between them and the files") {
             window.layoutIfNeeded()
-            let last = bar.choice.segmentCount - 1
-            return model.changes?.scope == .sinceCommit && last >= 2 && (0..<last).allSatisfy { bar.choice.label(forSegment: $0)?.hasPrefix(bar.choices[$0].title) == true } && bar.choice.label(forSegment: last) == "" && bar.choice.image(forSegment: last) != nil
-                && bar.choice.intrinsicContentSize.width <= bar.choice.frame.width && bar.choice.frame.maxX < bar.done.frame.minX && bar.done.frame.maxX == bar.bounds.width - 12 && bar.frame.height == PreviewView.headingHeight + 1
+            return model.changes?.scope == .sinceCommit && bar.tabs.items.count >= 3 && bar.tabs.tabs.map(\.title) == bar.choices.map(\.title) && bar.tabs.stop?.title == "Not Committed" && (bar.tabs.fit.menu == .none) == (bar.tabs.items.count == 3)
+                && bar.tabs.frame.maxX - 6 < bar.done.frame.minX && bar.done.frame.maxX == bar.bounds.width - 12 && bar.frame.height == PreviewView.headingHeight + 1
         }
         model.showChanges(.branch)
         browser.toggleFocus(nil)

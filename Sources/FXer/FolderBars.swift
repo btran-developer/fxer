@@ -55,6 +55,7 @@ final class FolderBars {
 
     func update(_ model: BrowserModel) {
         changes.isHidden = model.changes == nil
+        changes.foot.isHidden = model.changes == nil
         if let known = model.project { project.show(known, status: model.status, looked: model.kept?.look?.changes.count, shows: model.changes?.scope) }
         // While git is still looking, there is a bar for what it will say: otherwise everything below would jump.
         project.isHidden = model.project == nil || (project.isEmpty && model.repository?.hasAnswered == true)

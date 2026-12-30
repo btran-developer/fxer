@@ -185,7 +185,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Fetch the MR Again | **Fetch Again** beside the names, or ⌘R in the list of branches. Gets the latest version of an MR or PR |
 | Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
-| Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files. Escape leaves it |
+| Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list of files, with the other lists above it and what you can do below it. Escape leaves it |
 | Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
@@ -196,12 +196,12 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Comment on File | Right-click, or ⌃⌘C when no lines are on show. For “Remove this”, also for pictures and deleted files |
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
-| Copy Comments for Agent | **Copy Comments** above the changes. All comments as one message, with files and lines. For agents that aren’t connected |
+| Copy Comments for Agent | **Copy Comments** above the changes, or below them in Focused Layout. All comments as one message, with files and lines. For agents that aren’t connected |
 | Remove Comments… | **Remove…** above the files of an MR, or of a branch that you aren’t on. Takes away all you wrote about it, and asks first |
 | Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
 | Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment | ⌃⌘M when it is fine |
-| Settle All Comments | **Settle All** above the answers, or the Project menu. Every comment that was answered or whose lines changed |
+| Settle All Comments | **Settle All** above the answers, below them in Focused Layout, or in the Project menu. Every comment that was answered or whose lines changed |
 | Reply | ⌃⌘R, or **Reply…** above the file. Each comment is a conversation, and your agent gets all of it |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
