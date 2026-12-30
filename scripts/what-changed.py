@@ -308,7 +308,7 @@ def pictures_part(folder, found, base, head):
     if tiny: parts.append(f'<details><summary>{count(len(tiny), "picture")} with a difference that is hard to see: {html.escape("; ".join(words.get(n, n) for n in tiny))}</summary>{"".join(entry(n) for n in tiny)}</details>')
     same = sum(1 for e in found.values() if e["how"] == "same")
     if broken: parts.insert(0, f'<p class="warn"><b>{count(len(broken), "picture")} could not be compared:</b> {html.escape("; ".join(words.get(n, n) for n in broken))}.</p>')
-    parts.append(f'<p class="note">{count(same, "picture")} of {len(found)} look exactly as before. Pictures don’t show movement, real glass, sound, or what happens after a click.</p>')
+    parts.append(f'<p class="note">{same:,} of {len(found):,} pictures look exactly as before. Pictures don’t show movement, real glass, sound, or what happens after a click.</p>')
     return "".join(parts), {"changed": len(plainly), "new": len(new), "tiny": len(tiny), "broken": len(broken), "same": same, "all": len(found), "left_out": page.left_out}
 
 
