@@ -22,7 +22,7 @@ public struct ItemOrder: Sendable, Equatable {
     /// Ties are settled by name, A to Z.
     public func sorted(_ items: [FileItem]) -> [FileItem] {
         let keys = items.map { NaturalOrder.Key($0.name) }
-        let foldersFirst = foldersFirst
+        let foldersFirst = foldersFirst, kinds = column == .kind ? Self.places(of: items) : []
         let order = items.indices.sorted { a, b in
             let x = items[a], y = items[b]
             if foldersFirst, x.isFolder != y.isFolder { return x.isFolder }
@@ -30,7 +30,7 @@ public struct ItemOrder: Sendable, Equatable {
             case .name: .orderedSame
             case .modified: Self.compare(x.modified, y.modified)
             case .size: Self.compare(x.size ?? -1, y.size ?? -1)
-            case .kind: x.kind == y.kind ? .orderedSame : x.kind.localizedStandardCompare(y.kind)
+            case .kind: Self.compare(kinds[a], kinds[b])
             }
             if primary != .orderedSame {
                 return (primary == .orderedAscending) == ascending
@@ -39,6 +39,18 @@ public struct ItemOrder: Sendable, Equatable {
             return column == .name && !ascending ? byName == .orderedDescending : byName == .orderedAscending
         }
         return order.map { items[$0] }
+    }
+
+    /// Where the kind of each comes among all kinds. There are few of them, and the system's comparison is slow, so it is asked about each only once.
+    private static func places(of items: [FileItem]) -> [Int] {
+        var place: [String: Int] = [:], last: String?, next = 0
+        for kind in Set(items.map(\.kind)).sorted(by: { $0.localizedStandardCompare($1) == .orderedAscending }) {
+            // Two that differ and yet compare as the same leave the order to the names.
+            if let last, last.localizedStandardCompare(kind) != .orderedSame { next += 1 }
+            place[kind] = next
+            last = kind
+        }
+        return items.map { place[$0.kind]! }
     }
 
     private static func compare<T: Comparable>(_ a: T, _ b: T) -> ComparisonResult {

@@ -8,6 +8,8 @@ public struct TreeWalker: Sendable {
         /// Relative to the root: `src/utils/date.ts`.
         public let path: String
         public let isFolder: Bool
+        /// Asked for every file at every letter somebody types, so it only cuts, and by bytes, because an accent can join the slash before it.
+        var name: String { path.utf8.lastIndex(of: UInt8(ascii: "/")).map { String(decoding: path.utf8[path.utf8.index(after: $0)...], as: UTF8.self) } ?? path }
 
         public init(path: String, isFolder: Bool) {
             self.path = path
