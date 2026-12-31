@@ -155,9 +155,13 @@ scenes() { # app, where to
   shoot "$1" "$2" request-missing --folder "$r" --servers "$SERVERS" --fetch 77
 }
 # Changes its folder, so each version gets a copy. The path is on show, so both copies are at the same place, one after the other.
+# So is the time of the change, down to "2 seconds ago". The file gets the date of all the others back as soon as the click has written it, well before the picture.
 discard() { # app, where to
   rm -rf "$DIR/discarding" && mkdir "$DIR/discarding" && cp -Rp "$SAMPLE" "$DIR/discarding/"
+  while [[ -d "$DIR/discarding" ]]; do find "$DIR/discarding/lighthouse/src" -type f -newermt 2025-01-03 -exec touch -t 202501021030 {} +; sleep 0.2; done 2> /dev/null &
+  local dating=$!
   shoot "$1" "$2" lines-discarded --folder "$DIR/discarding/lighthouse" --changes --side-preview --select tide.ts --width 1200 --discard 0
+  kill "$dating"; wait "$dating" 2> /dev/null || true
 }
 
 rm -rf "$OUT/pictures"
