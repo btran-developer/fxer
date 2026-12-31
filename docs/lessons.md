@@ -380,6 +380,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **In a narrow preview, a click on the number of a line that wraps sometimes did nothing.** With `allowsNonContiguousLayout`, macOS answers which letters are at a place by a guess, until those lines are laid out, and the guess was a line far below. The next question got the right answer, so every look into it hid the fault.
   → **Do:** `ensureLayout` for an area before asking what is in it. A check that first asks where the line is lays it out by that, so click several times after asking once. (`SelfTestComments`, lines that wrap)
+  That was not enough: right after the file changed, the area itself is at a guessed height, and a click was taken for a line up to three below.
+  → **Do:** find what was clicked among all rows on show, the same way as they are drawn, and never by asking for one point.
+- **In a window about 890 points wide the preview trembled for ever**, once a list of changes had been open: between two widths and with every line wrapped anew. The bars above the list need more than its usual least width. Asking for the preview's usual width made the split view wider than the window,
+  macOS took that back, and both looked like another width, so it was asked for again. Every check passed; once in eleven runs a click was lost, because the text moved under it.
+  → **Do:** ignore the news that one's own change makes. And a check that fails once has a cause: log what moves, instead of running it again. (`PreviewWidth`, `half a screen: … comes to rest`)
 
 - **A message at the bottom moved the preview's edge, and moved it back two seconds later.** It didn't hold the window wide, but it was stronger than the dividers inside it, and it may only take a part of the bar, so the list had to be as wide as that asked for.
   → **Do:** give whatever shows a text of any length less resistance than every divider beside it (260), not only than the window (500). (`SelfTestNewer`, "no message moves its edge")

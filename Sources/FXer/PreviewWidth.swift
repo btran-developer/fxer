@@ -6,6 +6,7 @@ import FXCore
 final class PreviewWidth {
     private let split: NSSplitView, item: NSSplitViewItem
     private var total: CGFloat = 0
+    private var isSetting = false
     /// In the focused layout the list has a width of its own, and the preview the rest. That is nobody's choice of a share.
     private var isFocused = false
     /// Dragged there, and kept for this tab only.
@@ -54,7 +55,7 @@ final class PreviewWidth {
     }
 
     private func follow() {
-        guard !item.isCollapsed, split.bounds.width != total else { return }
+        guard !isSetting, !item.isCollapsed, split.bounds.width != total else { return }
         total = split.bounds.width
         // Not during AppKit's own layout, which would go on with the old width.
         RunLoop.main.perform(inModes: [.common]) { [weak self] in MainActor.assumeIsolated { self?.set() } }
@@ -77,6 +78,10 @@ final class PreviewWidth {
         let wanted = PreviewShare.besideList(Settings.previewShare, in: split.bounds.width)
         // The one that was dragged is there already.
         guard abs(item.viewController.view.frame.width - wanted) > 0.5 else { return }
+        // Bars above the list can need more room than the list. Then this makes the split view wider for a moment, until macOS takes that back.
+        // Taken for another width of the window, it would be tried again for ever.
+        isSetting = true
+        defer { isSetting = false }
         split.setPosition(split.bounds.width - split.dividerThickness - wanted, ofDividerAt: 0)
     }
 }
