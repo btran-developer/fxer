@@ -79,6 +79,7 @@ expect("the manual's old and new words stand under their topic", page.manual_cha
 event = {"pull_request": {"number": 7, "title": "fix: <img src=x>", "html_url": "https://example.com/7", "body": "<!-- x\ny -->\n_Requested by **B**_\n\n## Why\n\nIt <script>alert(1)</script> **works**.\n\nMore.\n\n🤖 made"}}
 html, said = page.write_page("comment", "change", event=event)
 expect("missing pictures of a changed app are never taken for “nothing changed”", "❌ **What you see**" in said and "nobody knows" in said, said)
+expect("a known reason for missing pictures is said, and still not taken for nothing changed", "❌ **What you see** | No Mac |" in page.write_page("comment", "change", why_none="No Mac")[1])
 expect("what somebody wrote can't become part of the page", "<script" not in html and "<img" not in html and "&lt;script&gt;alert(1)" in html)
 expect("the author's first paragraph is there, without what goes before", "<b>works</b>" in html and "Requested by" not in html and "More." not in html)
 expect("a number of checks that fell is said", "the rules behind the app: from 11 to 9" in html)

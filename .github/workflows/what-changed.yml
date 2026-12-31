@@ -80,9 +80,12 @@ jobs:
       - run: scripts/what-changed.py checks "$SHA" checks.json --wait 45
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
-          scripts/what-changed.py page HEAD^1 "$SHA" --pictures pictures --checks checks.json --event "$GITHUB_EVENT_PATH" --out "$PAGE" --summary words.md
+          scripts/what-changed.py page HEAD^1 "$SHA" --pictures pictures --checks checks.json --event "$GITHUB_EVENT_PATH" --no-pictures "$WHY_NONE" --out "$PAGE" --summary words.md
           cat words.md >> "$GITHUB_STEP_SUMMARY"
-        env: { PAGE: "what-changed-${{ github.event.pull_request.number }}.html" }
+        env:
+          PAGE: "what-changed-${{ github.event.pull_request.number }}.html"
+          # A newer push ends this job as well, so what is left is a Mac that never came, or, seldom, one that took over an hour.
+          WHY_NONE: "${{ needs.pictures.result == 'cancelled' && 'No pictures yet, most likely because GitHub had no Mac free. They start again by themselves, four times at most' || '' }}"
       # Not packed, so that a click opens it in the browser, on a phone, too.
       - id: page
         uses: actions/upload-artifact@v7
