@@ -318,8 +318,8 @@ extension BrowserModel.ChangeScope {
     var command: String? {
         switch self {
         case .sinceCommit, .lastHour, .lastDay, .branch: nil
-        case .sinceLooked: "Review Changes (⌥⌘G)"
-        case .answers: "Check the Answers (⌃⌘G)"
+        case .sinceLooked: "To Review (⌥⌘G)"
+        case .answers: "Answers (⌃⌘G)"
         }
     }
 }

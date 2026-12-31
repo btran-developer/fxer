@@ -9,7 +9,7 @@
 FXer finds the editors and terminals on your Mac and starts with the first one.
 
 - __To choose your own__, open Settings (⌘,).
-- __For a one-time choice__, use **File ▸ Open In**.
+- __For a one-time choice__, use **File ▸ Open In**. With a right-click, **Open In** has your agents and Finder, too.
 
 ## Copy a path
 <!-- find: pathname, clipboard, relative path, shell, markdown link, github link, url, quote, escape -->
@@ -37,7 +37,7 @@ __⇧⌘C copies the full path.__ **Edit ▸ Copy As** has other forms, and so d
 | `fxer main.ts` | Show a file, selected in its folder |
 | `fxer selection` | Print the full path of each item selected in FXer |
 | `fxer review` | Print your [comments](05-projects.md#comment-on-lines-for-your-agent) on the project here, for your agent. They then count as handed over |
-| `fxer answer 2 'Rounds up now.'` | For agents: show an answer with your comment 2, in [Check the Answers](05-projects.md#check-the-answers) |
+| `fxer answer 2 'Rounds up now.'` | For agents: show an answer with your comment 2, in [Answers](05-projects.md#check-the-answers) |
 | `fxer manual rename` | Print the pages of this manual about something. `fxer manual` alone lists all pages |
 | `fxer show main.ts` | The same as `fxer main.ts`, spelled out for scripts and [AI agents](05-projects.md#let-an-agent-see-what-you-selected) |
 

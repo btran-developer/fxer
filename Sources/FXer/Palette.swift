@@ -187,12 +187,27 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
         parent?.makeKey()
     }
 
+    /// The press of the mouse that closed it. On the button that opens it, the same press comes up a moment later and would open it again.
+    private var closingPress: Int?
+
+    func close(by press: Int?) {
+        closingPress = press
+        close()
+    }
+
+    func wasClosed(by event: NSEvent?) -> Bool {
+        // macOS gives the way down and the way up of one press the same number. Asking another kind of event for it throws.
+        guard let event, event.type == .leftMouseUp, let closingPress else { return false }
+        return event.eventNumber == closingPress
+    }
+
     /// Clicking another FXer window closes it. Switching to another app and back does not.
     @objc private func lostKeyboard() {
+        let event = NSApp.currentEvent, press = event?.type == .leftMouseDown ? event?.eventNumber : nil
         Task {
             guard NSApp.isActive, panel.isVisible, !panel.isKeyWindow, panel.attachedSheet == nil else { return }
             let next = NSApp.keyWindow
-            close()
+            close(by: press)
             if let next, next !== panel { next.makeKey() }
         }
     }
@@ -201,7 +216,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     func update(obstacle: String?, to action: Selector) {
         guard let number = commands.firstIndex(where: { $0.item.action == action }), commands[number].obstacle != obstacle else { return }
         let old = commands[number]
-        commands[number] = .init(item: old.item, title: old.title, menu: old.menu, keys: old.keys, obstacle: obstacle)
+        commands[number] = .init(item: old.item, title: old.title, menu: old.menu, keys: old.keys, obstacle: obstacle, otherWords: old.otherWords)
         if isVisible { startSearch() }
     }
 
@@ -269,7 +284,7 @@ final class Palette: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NSTab
     // MARK: Searching
 
     private func search() -> PaletteSearch {
-        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.title), manual: ManualLibrary.manual)
+        PaletteSearch(folder: folder, habits: Settings.habits, index: index, commands: commands.map(\.searched), manual: ManualLibrary.manual)
     }
 
     func controlTextDidChange(_ notification: Notification) {

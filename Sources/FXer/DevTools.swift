@@ -9,6 +9,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder --filter text [--subfolders]
 ///     FXer --snapshot out.png --folder /some/folder --shortcuts
 ///     FXer --snapshot out.png --folder /some/project --project-menu | --worktrees     what the menu on the name says, or the list of all worktrees
+///     FXer --snapshot out.png --folder /some/project --context-menu [--select name] | --menu Review     what a right-click on that file or on empty space offers, or a menu of the menu bar
 ///     FXer --snapshot out.png --folder /some/project [--columns | --icons [--icon-size 160]] [--expand] [--changes [--recent | --looked [--keep 5]] [--focus]] [--side-preview | --panel | --info [--sum]] [--width 1200] [--height 700] [--from /some]
 ///         --keep 5: keeps track of the folder, prints "keeping" and leaves 5 seconds to change something in it
 ///         --focus: the changes in the focused layout
@@ -340,6 +341,16 @@ enum DevTools {
             try? await Task.sleep(for: .seconds(3))
             frame = MenuSketch(menu)
         }
+        if arguments.contains("--context-menu") || arguments.contains("--menu") {
+            // Git, and what was found in the project, decide what is in there.
+            try? await Task.sleep(for: .seconds(3))
+            let name = value("--menu")
+            guard let menu = name == nil ? browser.list.table.menu : NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { $0.title == name }) else { fail("no such menu") }
+            if menu === browser.list.table.menu { browser.window?.makeFirstResponder(browser.list.table) }
+            menu.delegate?.menuNeedsUpdate?(menu)
+            for item in menu.items where item.action.map(browser.responds) == true { item.isEnabled = browser.validateMenuItem(item) }
+            frame = MenuSketch(menu)
+        }
         if arguments.contains("--real") {
             guard let window = arguments.contains("--panel") ? browser.previewPanel : arguments.contains("--info") ? InfoPanel.shared : browser.palette.isVisible ? browser.palette.contentView.window : frame?.window else { fail("no window") }
             // Takes the keyboard for a moment, so only when nobody is using the Mac.
@@ -378,7 +389,7 @@ enum DevTools {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
         frame.effectiveAppearance.performAsCurrentDrawingAppearance {
-            if bubble != nil || arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
+            if bubble != nil || arguments.contains("--as-full-screen") || arguments.contains("--project-menu") || arguments.contains("--context-menu") || arguments.contains("--menu") || arguments.contains("--shortcuts") || arguments.contains("--panel") || arguments.contains("--welcome") || arguments.contains("--settings") {
                 NSColor.windowBackgroundColor.setFill()
                 frame.bounds.fill()
                 // Over the fill, and not instead of it: the bubble has no ground of its own.
@@ -677,7 +688,7 @@ private final class MenuSketch: NSView {
 
     init(_ menu: NSMenu) {
         shown = menu
-        super.init(frame: NSRect(x: 0, y: 0, width: max(320, menu.size.width), height: menu.items.map(Self.height).reduce(12, +)))
+        super.init(frame: NSRect(x: 0, y: 0, width: max(320, menu.size.width), height: menu.items.filter { !$0.isHidden }.map(Self.height).reduce(12, +)))
         appearance = NSApp.appearance
     }
 
@@ -691,7 +702,7 @@ private final class MenuSketch: NSView {
         Theme.palette.setFill()
         bounds.fill()
         var y: CGFloat = 6
-        for item in shown.items {
+        for item in shown.items where !item.isHidden {
             let height = Self.height(item)
             defer { y += height }
             if item.isSeparatorItem {
@@ -702,7 +713,7 @@ private final class MenuSketch: NSView {
             let words: [NSAttributedString.Key: Any] = [.font: item.isSectionHeader ? Theme.font(11, .semibold) : Theme.font(13), .foregroundColor: item.isEnabled && !item.isSectionHeader ? Theme.text : Theme.secondary]
             if item.state == .on { ("✓" as NSString).draw(at: NSPoint(x: 10, y: y + 4), withAttributes: words) }
             (item.name as NSString).draw(at: NSPoint(x: item.isSectionHeader ? 14 : 26, y: y + 4), withAttributes: words)
-            let right = (item.count ?? (item.keyEquivalent.isEmpty ? "" : "⇧⌘↑")) as NSString
+            let right = (item.count ?? (item.submenu != nil ? "▸" : MenuCommands.keys(of: item))) as NSString
             let quiet: [NSAttributedString.Key: Any] = [.font: Theme.font(11), .foregroundColor: Theme.secondary]
             right.draw(at: NSPoint(x: bounds.width - 14 - right.size(withAttributes: quiet).width, y: y + 5), withAttributes: quiet)
         }

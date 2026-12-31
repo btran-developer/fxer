@@ -81,26 +81,6 @@ F2 | File ▸ Rename
 ⌥⌘L | Go ▸ Downloads
 ⌘K | Go ▸ Go to Anything… | *
 ⇧⌘G | Go ▸ Go to Folder… | Go to anything
-⌘G | Project ▸ Show Changes | see what changed;number of changes;list of changes;any list of
-⌥⌘G | Project ▸ Review Changes | what it changed;what it changes;is done, press;since you last
-⇧⌘M | Project ▸ Keep Change
-- | Project ▸ Keep All Changes
-- | Project ▸ Review Kept Changes Again
-- | Project ▸ Discard Change
-- | Project ▸ Discard Selected Lines
-⌃⌘C | Project ▸ Comment…
-- | Project ▸ Comment on File… | whole file
-- | Project ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
-- | Project ▸ Remove Comments…
-⌃⌘G | Project ▸ Check the Answers | what became of
-⌃⌘M | Project ▸ Settle Comment | Fine now
-- | Project ▸ Settle All Comments…
-⌃⌘R | Project ▸ Reply… | Not right yet
-- | Project ▸ Review a Branch or MR…
-- | Project ▸ Choose Target Branch…
-- | Project ▸ Fetch the MR Again
-- | Project ▸ Track Changes Here
-- | Project ▸ Stop Tracking Changes…
 ⇧⌘↑ | Project ▸ Go to Project Root | top folder of the project
 - | Project ▸ Go to Another Worktree…
 ⌥⌘R | Project ▸ Choose a Command to Run… | Run
@@ -108,6 +88,26 @@ F2 | File ▸ Rename
 - | Project ▸ Move Generated Folders to Trash…
 - | Project ▸ Connect AI Agents…
 - | Project ▸ Copy Note for Agents
+⌘G | Review ▸ Show Changes | see what changed;number of changes;list of changes;any list of
+⌥⌘G | Review ▸ To Review | what it changed;what it changes;is done, press;since you last
+⌃⌘G | Review ▸ Answers | what became of
+- | Review ▸ Branch or MR…
+⇧⌘M | Review ▸ Keep Change
+- | Review ▸ Keep All Changes
+- | Review ▸ Review Kept Changes Again
+- | Review ▸ Discard Change
+- | Review ▸ Discard Selected Lines
+⌃⌘C | Review ▸ Comment…
+- | Review ▸ Comment on File… | whole file
+⌃⌘R | Review ▸ Reply… | Not right yet
+⌃⌘M | Review ▸ Settle Comment | Fine now
+- | Review ▸ Settle All Comments…
+- | Review ▸ Copy Comments for Agent | copy comments;copy the comments;copy all comments;ask for the comments;fxer review
+- | Review ▸ Remove Comments…
+- | Review ▸ Choose Target Branch…
+- | Review ▸ Fetch the MR Again
+- | Review ▸ Track Changes Here
+- | Review ▸ Stop Tracking Changes…
 ⌃⇧⇥ | Window ▸ Show Previous Tab | the one before;Switch tabs
 ⌃⇥ | Window ▸ Show Next Tab | next tab;Switch tabs
 ⇧⌘[ | Window ▸ Show Previous Tab | the one before;Switch tabs
@@ -116,7 +116,10 @@ F2 | File ▸ Rename
 - | Help ▸ Welcome to FXer
 ⌘/ | Help ▸ Keyboard Shortcuts | every shortcut
 gone | Ask Again
+gone | Check the Answers
 gone | Comment on Lines
 gone | Mark as Seen
+gone | Review Changes
+gone | Review a Branch or MR
 gone | Since You Looked
 gone | What Changed

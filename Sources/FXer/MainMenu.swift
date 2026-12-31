@@ -12,6 +12,11 @@ enum MainMenu {
     /// The tag of the palette's own items, which it leaves out of its list.
     static let isPalette = 7
 
+    /// What somebody may type in ⌘K for a command whose name is short because of the menu around it.
+    static let otherWords: [Selector: String] = [
+        #selector(Browser.toggleLooked): "Review Changes", #selector(Browser.toggleAnswers): "Check the Answers to Comments", #selector(Browser.chooseBranch): "Review a Merge Request or Pull Request",
+    ]
+
     static func make() -> NSMenu {
         let main = NSMenu()
         func add(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
@@ -84,14 +89,6 @@ enum MainMenu {
             item("Filter", #selector(Browser.showFilter), "f"),
         ])
 
-        let sort = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: "")
-        sort.submenu = NSMenu(title: "Sort By")
-        let columns: [(ItemOrder.Column, String)] = [(.name, "Name"), (.modified, "Date Modified"), (.size, "Size"), (.kind, "Kind")]
-        for (index, (column, title)) in columns.enumerated() {
-            let entry = item(title, #selector(Browser.sortByColumn), "\(index + 1)", [.command, .control])
-            entry.representedObject = column.rawValue
-            sort.submenu?.addItem(entry)
-        }
         let theme = NSMenuItem(title: "Theme", action: nil, keyEquivalent: "")
         theme.submenu = NSMenu(title: "Theme")
         for value in WindowTheme.allCases {
@@ -118,7 +115,7 @@ enum MainMenu {
             .separator(),
             item("Show Hidden Files", #selector(AppDelegate.toggleHiddenFiles), ".", [.command, .shift]),
             item("Quiet Folders in Projects", #selector(AppDelegate.toggleQuietFolders)),
-            sort,
+            sortBy(withKeys: true),
             foldersFirst(),
             item("Refresh", #selector(Browser.refreshFolder), "r"),
             .separator(),
@@ -140,27 +137,6 @@ enum MainMenu {
         run.submenu = runMenu
         runMenu.delegate = runDelegate
         _ = add("Project", [
-            item("Show Changes", #selector(Browser.toggleChanges), "g"),
-            item("Review Changes", #selector(Browser.toggleLooked), "g", [.command, .option]),
-            item("Keep Change", #selector(Browser.markSeen), "m", [.command, .shift]),
-            item("Keep All Changes", #selector(Browser.markAllSeen)),
-            item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
-            item("Discard Change", #selector(Browser.putBack)),
-            item("Discard Selected Lines", #selector(Browser.discardLines)),
-            item("Comment…", #selector(Browser.commentOnLines), "c", [.command, .control]),
-            item("Comment on File…", #selector(Browser.commentOnFile)),
-            item("Copy Comments for Agent", #selector(Browser.copyComments)),
-            item("Remove Comments…", #selector(Browser.removeComments)),
-            item("Check the Answers", #selector(Browser.toggleAnswers), "g", [.command, .control]),
-            item("Settle Comment", #selector(Browser.settleComments), "m", [.command, .control]),
-            item("Settle All Comments…", #selector(Browser.settleAllAnswered)),
-            item("Reply…", #selector(Browser.reply), "r", [.command, .control]),
-            item("Review a Branch or MR…", #selector(Browser.chooseBranch)),
-            item("Choose Target Branch…", #selector(Browser.chooseTarget)),
-            item("Fetch the MR Again", #selector(Browser.fetchReviewAgain)),
-            item("Track Changes Here", #selector(Browser.keepTrack)),
-            item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
-            .separator(),
             item("Go to Project Root", #selector(Browser.goToProject), up, [.command, .shift]),
             item("Go to Another Worktree…", #selector(Browser.showWorktrees)),
             .separator(),
@@ -171,6 +147,34 @@ enum MainMenu {
             .separator(),
             item("Connect AI Agents…", #selector(AppDelegate.showSettings)),
             item("Copy Note for Agents", #selector(Browser.copyAgentNote)),
+        ])
+
+        _ = add("Review", [
+            // Opens the list that was used last, so it has no list's name. The others are called what the switch above the changes calls them.
+            item("Show Changes", #selector(Browser.toggleChanges), "g"),
+            item("To Review", #selector(Browser.toggleLooked), "g", [.command, .option]),
+            item("Answers", #selector(Browser.toggleAnswers), "g", [.command, .control]),
+            item("Branch or MR…", #selector(Browser.chooseBranch)),
+            .separator(),
+            item("Keep Change", #selector(Browser.markSeen), "m", [.command, .shift]),
+            item("Keep All Changes", #selector(Browser.markAllSeen)),
+            item("Review Kept Changes Again", #selector(Browser.takeBackSeen)),
+            item("Discard Change", #selector(Browser.putBack)),
+            item("Discard Selected Lines", #selector(Browser.discardLines)),
+            .separator(),
+            item("Comment…", #selector(Browser.commentOnLines), "c", [.command, .control]),
+            item("Comment on File…", #selector(Browser.commentOnFile)),
+            item("Reply…", #selector(Browser.reply), "r", [.command, .control]),
+            item("Settle Comment", #selector(Browser.settleComments), "m", [.command, .control]),
+            item("Settle All Comments…", #selector(Browser.settleAllAnswered)),
+            item("Copy Comments for Agent", #selector(Browser.copyComments)),
+            item("Remove Comments…", #selector(Browser.removeComments)),
+            .separator(),
+            item("Choose Target Branch…", #selector(Browser.chooseTarget)),
+            item("Fetch the MR Again", #selector(Browser.fetchReviewAgain)),
+            .separator(),
+            item("Track Changes Here", #selector(Browser.keepTrack)),
+            item("Stop Tracking Changes…", #selector(Browser.stopKeepingTrack)),
         ])
 
         NSApp.windowsMenu = add("Window", [
@@ -276,7 +280,19 @@ enum MainMenu {
 
     private static let copyAsDelegate = CopyAsDelegate()
 
-    private static func copyAs(withKeys: Bool) -> NSMenuItem {
+    static func sortBy(withKeys: Bool) -> NSMenuItem {
+        let holder = NSMenuItem(title: "Sort By", action: nil, keyEquivalent: ""), menu = NSMenu(title: "Sort By")
+        let columns: [(ItemOrder.Column, String)] = [(.name, "Name"), (.modified, "Date Modified"), (.size, "Size"), (.kind, "Kind")]
+        for (index, (column, title)) in columns.enumerated() {
+            let entry = item(title, #selector(Browser.sortByColumn), withKeys ? "\(index + 1)" : "", [.command, .control])
+            entry.representedObject = column.rawValue
+            menu.addItem(entry)
+        }
+        holder.submenu = menu
+        return holder
+    }
+
+    static func copyAs(withKeys: Bool) -> NSMenuItem {
         let holder = NSMenuItem(title: "Copy As", action: nil, keyEquivalent: ""), menu = NSMenu(title: "Copy As")
         menu.items = [
             item("Full Path", #selector(Browser.copyPath), withKeys ? "c" : "", [.command, .shift]),
@@ -294,6 +310,31 @@ enum MainMenu {
     /// Whether there is a GitHub link takes a moment to find out, so it is asked when the menu opens.
     private final class CopyAsDelegate: NSObject, NSMenuDelegate {
         func menuWillOpen(_ menu: NSMenu) { NSApp.sendAction(#selector(Browser.checkGitHubLink), to: nil, from: menu) }
+    }
+
+    /// One item for each editor or terminal on this Mac.
+    static func appItems(_ role: KnownApp.Role) -> [NSMenuItem] {
+        Launcher.shared.apps(role).map { app in
+            let entry = item(app.known.name, #selector(Browser.openInApp))
+            entry.representedObject = app.known.id
+            entry.image = icon(ofFile: app.path)
+            return entry
+        }
+    }
+
+    static func icon(ofFile path: String) -> NSImage {
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        icon.size = NSSize(width: 16, height: 16)
+        return icon
+    }
+
+    /// One for each agent on this Mac.
+    static func agentItems() -> [NSMenuItem] {
+        Agents.shared.found.map { found in
+            let entry = item(found.agent.name, #selector(Browser.openInAgent))
+            entry.representedObject = found.agent.name
+            return entry
+        }
     }
 
     private static let openInDelegate = OpenInDelegate()
@@ -316,18 +357,8 @@ enum MainMenu {
         }
 
         @objc func fill() {
-            func items(_ role: KnownApp.Role) -> [NSMenuItem] {
-                Launcher.shared.apps(role).map { app in
-                    let entry = item(app.known.name, #selector(Browser.openInApp))
-                    entry.representedObject = app.known.id
-                    let icon = NSWorkspace.shared.icon(forFile: app.path)
-                    icon.size = NSSize(width: 16, height: 16)
-                    entry.image = icon
-                    return entry
-                }
-            }
             for menu in menus {
-                let editors = items(.editor), terminals = items(.terminal)
+                let editors = appItems(.editor), terminals = appItems(.terminal)
                 menu.items = editors + (editors.isEmpty || terminals.isEmpty ? [] : [.separator()]) + terminals
                 if menu.items.isEmpty { menu.addItem(NSMenuItem(title: "No editors or terminals found", action: nil, keyEquivalent: "")) }
             }
@@ -358,76 +389,19 @@ enum MainMenu {
 
         @objc func fill() {
             for menu in menus {
-                let agents = Agents.shared.found.map { found in
-                    let entry = item(found.agent.name, #selector(Browser.openInAgent))
-                    entry.representedObject = found.agent.name
-                    return entry
-                }
+                let agents = agentItems()
                 menu.items = (agents.isEmpty ? [NSMenuItem(title: "No agents found", action: nil, keyEquivalent: "")] : agents)
                     + [.separator(), item("Add Your Own…", #selector(AppDelegate.showSettings))]
             }
         }
     }
 
-    /// What a context menu leaves out when it makes no sense for the files at hand.
-    fileprivate static let isOptional = 8
-
-    private static func onlyWhenPossible(_ item: NSMenuItem) -> NSMenuItem {
-        item.tag = isOptional
-        return item
-    }
-
-    static func context(for browser: BrowserWindowController) -> NSMenu {
-        let menu = NSMenu()
-        menu.delegate = browser
-        menu.items = [
-            item("Open", #selector(Browser.openSelection)),
-            item("Preview", #selector(Browser.togglePreview)),
-            item("Open in Editor", #selector(Browser.openInEditor)),
-            item("Open in Terminal", #selector(Browser.openInTerminal)),
-            openIn(),
-            openInAgent(),
-            item("Show in Finder", #selector(Browser.showInFinder)),
-            item("Get Info", #selector(Browser.getInfo)),
-            onlyWhenPossible(item("Keep Change", #selector(Browser.markSeen))),
-            onlyWhenPossible(item("Discard Change", #selector(Browser.putBack))),
-            onlyWhenPossible(item("Settle Comment", #selector(Browser.settleComments))),
-            onlyWhenPossible(item("Reply…", #selector(Browser.reply))),
-            onlyWhenPossible(item("Comment on File…", #selector(Browser.commentOnFile))),
-            .separator(),
-            item("Rename", #selector(Browser.renameSelection)),
-            item("Duplicate", #selector(Browser.duplicateSelection)),
-            item("Compress", #selector(Browser.compressSelection)),
-            onlyWhenPossible(item("Extract", #selector(Browser.extractSelection))),
-            item("Move to Trash", #selector(Browser.trashSelection)),
-            .separator(),
-            item("Cut", #selector(NSText.cut(_:))),
-            item("Copy", #selector(NSText.copy(_:))),
-            item("Paste", #selector(NSText.paste(_:))),
-            copyAs(withKeys: false),
-            .separator(),
-            item("New Folder", #selector(Browser.newFolder)),
-            item("Add to Sidebar", #selector(Browser.toggleFavourite)),
-        ]
-        return menu
-    }
-
-    private static func item(
+    static func item(
         _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.identifier = ours
         if !key.isEmpty { item.keyEquivalentModifierMask = modifiers }
         return item
-    }
-}
-
-/// The context menu asks its own window: while another app is in front, as a terminal is, AppKit finds no window to ask, and a right-click works all the same.
-extension BrowserWindowController: NSMenuDelegate {
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        for item in menu.items where item.tag == MainMenu.isOptional {
-            item.target = self
-            item.isHidden = obstacle(to: item.action) != nil
-        }
     }
 }

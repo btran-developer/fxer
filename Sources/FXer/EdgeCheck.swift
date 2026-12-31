@@ -640,9 +640,11 @@ enum EdgeCheck {
             check("\(name): gone 60, 150, 500 and 1500 ms later", !seen.contains(true))
             if seen.contains(true) { print("     \(seen.map { $0 ? "still" : "-" }.joined(separator: " ")), for FXer \(NSCursor.current.image.size), at \(NSEvent.mouseLocation)") }
         }
-        check("words: all four titles are there", table.tableColumns.count == 4 && !table.tableColumns.contains(where: \.isHidden))
+        // Lines has no title here: only the list of a branch's changes shows it.
+        let shown = table.tableColumns.indices.filter { !table.tableColumns[$0].isHidden }
+        check("words: all four titles are there", shown.map { table.tableColumns[$0].identifier.rawValue } == ["name", "modified", "size", "kind"])
         if let titles = table.headerView {
-            for column in 0..<table.numberOfColumns {
+            for column in shown {
                 for isDragged in [false, true] {
                     for isSlow in [true, false] {
                         let name = "border after \(table.tableColumns[column].title), \(isDragged ? "dragged" : "only touched"), then \(isSlow ? "slowly" : "in one jump") to the rows"

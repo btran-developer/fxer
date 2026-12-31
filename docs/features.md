@@ -66,7 +66,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 
 | About | Limit |
 | --- | --- |
-| Review Changes | Goes back to what you last kept, not to steps in between |
+| To Review | Goes back to what you last kept, not to steps in between |
 | Its size | Up to 50,000 files in a folder on the Mac’s own disk, and 5,000 in the list |
 | What it leaves out | Git’s own files, other worktrees, empty folders and what tools make, such as `node_modules` |
 | How long copies stay | Until you choose Stop Tracking Changes, or 30 days after the folder is gone |
@@ -81,9 +81,9 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Comments, once more | The last ones can be handed over again until there are new ones |
 | How long comments stay | Until you settle them. One that your agent got goes after 30 days in which nobody said anything, and so do those in a folder that was gone for 30 days |
 | What an answer shows | Bold words, lists and code. Everything else stays plain text |
-| Check the Answers | Only in tracked folders. Tells that lines changed, not that they are right |
+| Answers | Only in tracked folders. Tells that lines changed, not that they are right |
 | What counts as changed | Not lines that only moved. Nearby means that at most one unchanged line is in between |
-| When it can’t tell | Files that Review Changes leaves out or can’t copy, text over 20 MB, and lines that had changed already when your agent got the comments |
+| When it can’t tell | Files that **To Review** leaves out or can’t copy, text over 20 MB, and lines that had changed already when your agent got the comments |
 
 ### Other apps and disks
 
@@ -106,7 +106,7 @@ The signs are ⌘ Command, ⇧ Shift, ⌃ Control, ⌥ Option, ⌫ Delete and �
 | Go up | ⌘↑ or the ↑ button, with the folder you came from selected |
 | Back and forward | ⌘[ and ⌘], with selection and scroll position |
 | Jump to a name | Type its first letters |
-| Go to anything | ⌘K or ⇧⌘G: folders, files, commands, paths, manual |
+| Go to anything | ⌘K, ⇧⌘G or the magnifying glass in the toolbar: folders, files, commands, paths, manual |
 | FXer Manual | ⌥⌘/, or start with `?` in ⌘K |
 | Open at a line | `src/main.ts:12:5` in ⌘K |
 | Show in its folder | ⌘Return, in ⌘K or in results |
@@ -180,28 +180,28 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Show Changes | ⌘G. One place with a switch: **Not Committed**, **To Review**, **Answers** and **Branch** |
 | What ⌘G opens | The list of changes, at **Not Committed** or **To Review**: whichever you used last, or the other when that one is empty |
 | Not Committed | Everything since the last commit, your own work and your agent’s. Without git, **Recent** has the files from the last hour or day |
-| Review a Branch or MR… | **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
+| Branch or MR… | Review menu, or **Branch** in the switch. Every file a branch would change in its target, with the number of lines. Also for branches you aren’t on |
 | Review an MR or PR | Type its number or paste its link in the list of branches. Your branches and files stay as they are |
 | Fetch the MR Again | **Fetch Again** beside the names, or ⌘R in the list of branches. Gets the latest version of an MR or PR |
 | Choose Target Branch… | Where the branch would go. FXer begins with the remote’s main branch and remembers what you choose |
 | Difference | Space or ⇧⌘P in any list of changes |
 | Focused Layout | ⌘E in any list of changes, or the arrows above the code. The code gets nearly all of the window, beside a narrow list. Escape leaves it |
-| Review Changes | ⌥⌘G, or **To Review** in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
+| To Review | ⌥⌘G, or in the switch. What is new, changed or deleted since you last chose Keep, whoever did it. With or without git |
 | Track Changes Here | Starts it by hand. By itself it starts with an agent in a project. **Stop Tracking Changes** deletes FXer’s copies |
 | Keep Change | ⇧⌘M. **Keep All Changes** takes the whole list, and **Review Kept Changes Again** lists the last ones again |
-| Discard Change | Project menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
+| Discard Change | Review menu or right-click, wherever the file is listed. Brings the file back as you last kept it. ⌘Z takes that back |
 | Discard one change | The arrow beside it in the preview. **Undo** is right below |
-| Discard Selected Lines | Drag over their numbers in the preview and click **Discard Lines**, or select their text and use the Project menu |
+| Discard Selected Lines | Drag over their numbers in the preview and click **Discard Lines**, or select their text and use the Review menu |
 | Comment | ⌃⌘C, or click a line number in the preview |
 | Comment on File | Right-click, or ⌃⌘C when no lines are on show. For “Remove this”, also for pictures and deleted files |
 | Just Asking | Below the words of a comment. The agent is told to answer and to change nothing |
 | Let an agent read your comments | Say “go through my FXer comments”. The agent runs `fxer review` |
 | Copy Comments for Agent | **Copy Comments** above the changes, or below them in Focused Layout. All comments as one message, with files and lines. For agents that aren’t connected |
 | Remove Comments… | **Remove…** above the files of an MR, or of a branch that you aren’t on. Takes away all you wrote about it, and asks first |
-| Check the Answers | ⌃⌘G, or **Answers** in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
-| Your agent’s own answer | Below your comment in **Check the Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
+| Answers | ⌃⌘G, or in the switch above the changes. What became of each comment your agent got, with its lines before and after, and what else changed |
+| Your agent’s own answer | Below your comment in **Answers**, once your agent is connected. The agent runs `fxer answer`. It never settles a comment |
 | Settle Comment | ⌃⌘M when it is fine |
-| Settle All Comments | **Settle All** above the answers, below them in Focused Layout, or in the Project menu. Every comment that was answered or whose lines changed |
+| Settle All Comments | **Settle All** above the answers, below them in Focused Layout, or in the Review menu. Every comment that was answered or whose lines changed |
 | Reply | ⌃⌘R, or **Reply…** above the file. Each comment is a conversation, and your agent gets all of it |
 | Generated folders | Folded into one row with their size. View ▸ Quiet Folders in Projects turns it off |
 | Clean up | Project ▸ Move Generated Folders to Trash |
@@ -214,7 +214,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Open in Editor | ⇧⌘E |
 | Open in Terminal | ⇧⌘T |
 | Open Agent Here | ⌃⌘A. Starts your AI agent in your terminal, in this folder |
-| Open In Agent | File menu or right-click: every known agent on this Mac |
+| Open In Agent | File menu, or **Open In** with a right-click: every known agent on this Mac |
 | Add Your Own… | Settings: another agent, by name and command |
 | Let an agent see your selection | Say “look at what I selected in FXer”. The agent runs `fxer selection` |
 | Ask your agent about FXer | Say “how do I … in FXer?” The agent runs `fxer manual` and answers from this manual |
@@ -225,7 +225,7 @@ Known by git, or by the files of Node, Swift, Rust, Go, Python, Java, Ruby, .NET
 | Open In | File menu or right-click: every known editor and terminal on this Mac |
 | Copy the full path | ⇧⌘C |
 | Copy As | Path in Project, Path for the Shell, File Name, Markdown Link, GitHub Link |
-| Show in Finder | File menu or right-click |
+| Show in Finder | File menu, or **Open In** with a right-click |
 | The `fxer` command | Settings ▸ Connect |
 | “Show in Finder” in other apps | Settings. Off until you turn it on |
 | Dock icon | Drop a folder on it |

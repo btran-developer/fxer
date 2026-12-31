@@ -111,7 +111,7 @@ private struct FetchStage {
         /// By their own words: in a folder that is tracked, nothing else would hold these back.
         func saysWhy() -> Bool {
             [#selector(BrowserWindowController.putBack), #selector(BrowserWindowController.discardLines)].allSatisfy { browser.obstacle(to: $0) == "These are commits, which FXer doesn’t change" }
-                && [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.markAllSeen)].allSatisfy { browser.obstacle(to: $0) == "Only in Review Changes (⌥⌘G)" }
+                && [#selector(BrowserWindowController.markSeen), #selector(BrowserWindowController.markAllSeen)].allSatisfy { browser.obstacle(to: $0) == "Only in the list To Review (⌥⌘G)" }
         }
         await check("fetching: nothing changes a file from here, and no arrow discards") {
             [#selector(BrowserWindowController.trashSelection), #selector(BrowserWindowController.renameSelection), #selector(BrowserWindowController.cut(_:)), #selector(BrowserWindowController.duplicateSelection),

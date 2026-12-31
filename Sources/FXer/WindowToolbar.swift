@@ -4,7 +4,7 @@ import FXCore
 /// The toolbar of a window of files. It only knows what its buttons send, and to whom; whether one can run is asked of the target, by AppKit.
 final class WindowToolbar: NSObject, NSToolbarDelegate {
     struct Actions {
-        let toggleSidebar, back, forward, up, pickView: Selector
+        let toggleSidebar, back, forward, up, pickView, search: Selector
     }
 
     let toolbar = NSToolbar(identifier: "browser")
@@ -14,6 +14,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     private var style: FolderStyle
     private var viewButtons: [ViewButton] = []
     private weak var gap: PlacesGap?
+    private weak var search: NSToolbarItem?
 
     init(scene: WindowScene, style: FolderStyle, target: AnyObject, actions: Actions) {
         self.scene = scene
@@ -44,10 +45,12 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         static let views = FolderStyle.allCases.map { NSToolbarItem.Identifier("view." + $0.rawValue) }
         static let places = NSToolbarItem.Identifier("places")
         static let title = NSToolbarItem.Identifier("title")
+        static let search = NSToolbarItem.Identifier("search")
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace] + Tool.views
+        // The space gives the search a glass of its own: it is no fifth view.
+        [Tool.sidebar, Tool.places, Tool.back, Tool.forward, Tool.up, Tool.title, .flexibleSpace] + Tool.views + [.space, Tool.search]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -62,6 +65,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
         case Tool.up: tool(id, "Enclosing Folder", Theme.Icon.up, "⌘↑", actions.up)
         case Tool.places: placesTool()
         case Tool.title: titleTool()
+        case Tool.search: searchTool()
         default: Tool.views.firstIndex(of: id).map { viewTool(id, FolderStyle.allCases[$0]) }
         }
     }
@@ -95,7 +99,20 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     /// For the name, beside the buttons, which always are as wide. With less than this left over, AppKit folds the four views into a menu.
     private func makeRoom() {
         let places = scene.places, start = places.isSidebarHidden ? 136 : places.splitView.arrangedSubviews[0].frame.maxX
-        scene.name.follow(places.splitView.bounds.width - start - 318)
+        let room = places.splitView.bounds.width - start - 318, isTight = room - Theme.searchRoom < Theme.shortestName
+        scene.name.follow(isTight ? room : room - Theme.searchRoom)
+        guard search != nil else { return }
+        for item in toolbar.items where item === search || item.itemIdentifier == .space { if item.isHidden != isTight { item.isHidden = isTight } }
+    }
+
+    /// In a narrow window it goes before the folder's name does, because ⌘K does the same.
+    private func searchTool() -> NSToolbarItem {
+        let item = tool(Tool.search, "Go to Anything", Theme.Icon.search, "⌘K", actions.search)
+        item.visibilityPriority = .high
+        search = item
+        // The toolbar doesn't have it yet.
+        Task { [weak self] in self?.makeRoom() }
+        return item
     }
 
     private func titleTool() -> NSToolbarItem {

@@ -122,7 +122,7 @@ extension BrowserWindowController {
         guard model.changes?.scope == .branch else { return nil }
         if Self.onlyInTheFolder.contains(action) { return "Go back to the folder first: this list shows commits" }
         if action == #selector(putBack) || action == #selector(discardLines) { return "These are commits, which FXer doesn’t change" }
-        if action == #selector(markSeen) || action == #selector(markAllSeen) { return "Only in Review Changes (⌥⌘G)" }
+        if action == #selector(markSeen) || action == #selector(markAllSeen) { return "Only in the list To Review (⌥⌘G)" }
         guard Self.onTheFile.contains(action), list.selectedItems.contains(where: \.isAway) else { return nil }
         return model.branch?.isHere == true ? "This file isn’t in your folder" : "Your folder has another version: this one is only in “\(model.branch?.branchTitle ?? "the branch")”"
     }
