@@ -276,6 +276,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   the merge itself. (50b8977, b4fe3d1)
 - `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
   its own. (`AgentSkillTests`)
+- `theComments` failed once on GitHub's Mac: `fxer answer` ends when its request is gone, a moment before the listener in the test has noted the words. → **Do:** wait for what another thread notes, with a limit, and don't take the end of a program for it.
 - `cancellingMidwayLeavesNothing` failed once on GitHub's Mac: the task that should cancel got its turn only after 300 MB were moved, because other tests filled the pool. → **Do:** let a test that must act in the middle of something do it from a `Thread` of its own.
 - A file whose comment was settled came back as changed without a comment. The hidden check found it, the design had missed it. → **Do:** for each thing that can leave a list, ask which other list it falls into.
 - GitHub counts a job that was skipped as passed. The checks skipped themselves for drafts, so as a condition for merging they would have let a change through that nothing had tried. → **Do:** no `if` on a job that a merge needs. (`noRequiredCheckSkipsItself`)
@@ -319,6 +320,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   two scenes that look alike. (`pictures.sh`)
 - Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
   date, commits too. (`pictures.sh`)
+- `gh api …/logs` works here and failed on GitHub's own machine: a newer `gh` refuses text with colours unless `--allow-escape-sequences` is given, which an older one doesn't know. The page waited 45 minutes for checks that had passed.
+  → **Do:** try both, and stop asking after a few answers that are no answers. (`what-changed.py`)
+- A pull request that conflicts with main gets no run at all, so neither checks nor a new page, and GitHub says so nowhere but in `mergeable`. → **Do:** after a push without a run, look there first. (pull request 20)
+- Of 81 pictures of the very same app, four differed on GitHub's Mac: the three of the welcome, where macOS drew the app's icon in another way for each copy, and one that showed the name of its own folder. Mended, that one differed again in one run of two: the list showed when its file was changed, to the minute. Setting the file's date back didn't help, because the list doesn't always read it again.
+  → **Do:** after a change of `pictures.sh`, compare a version with itself, and let both versions show the same paths and no time of now. (`pictures.sh`, `DevTools`)
 - The pictures of work done after 0.8.0 were compared with 0.7.3, because the version number is only raised at the next release. Nine differences that were
   nothing new could have hidden a real one. → **Do:** ask git which release came before, not `Info.plist`. (`pictures.sh`)
 - The display went to sleep in the middle of the check with the real pointer, and 85 of 395 failed: a pointer that a check moves doesn't count as somebody at the Mac.
