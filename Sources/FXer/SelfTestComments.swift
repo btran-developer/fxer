@@ -180,6 +180,23 @@ extension SelfTest {
         }
         await check("every click on the number of a line that wraps counts\(lost.isEmpty ? "" : ", but not \(lost.count) of \(clicks): \(lost.prefix(4).joined(separator: "; "))")") { clicks == 72 && lost.isEmpty }
         window.setFrame(NSRect(origin: window.frame.origin, size: NSSize(width: 1200, height: 700)), display: true)
+        // For a moment after the file changed, all heights are a guess, and drawing the window would hide that. So the numbers get these clicks themselves.
+        let code = browser.sidePreview.code, usual = code.onLines
+        var wrong: [String] = []
+        for line in 0..<6 {
+            let place = code.reveal(line), wanted = line...line
+            for y in stride(from: place.minY + 9, to: place.maxY, by: 18) {
+                var asked: ClosedRange<Int>?
+                code.onLines = { lines, _ in asked = lines }
+                if let storage = code.text.textStorage { storage.setAttributedString(NSAttributedString(attributedString: storage)) }
+                let point = code.numbers.convert(NSPoint(x: place.midX, y: y), to: nil)
+                code.numbers.mouseDown(with: mouse(.leftMouseDown, point, window, 1))
+                code.numbers.mouseUp(with: mouse(.leftMouseUp, point, window, 1))
+                if asked != wanted { wrong.append("line \(line + 1), \(asked.map { "\($0)" } ?? "nothing")") }
+            }
+        }
+        code.onLines = usual
+        await check("and so it does right after the file changed\(wrong.isEmpty ? "" : ", but not \(wrong.joined(separator: "; "))")") { wrong.isEmpty }
 
         model.endChanges()
         browser.toggleSidePreview(nil)
