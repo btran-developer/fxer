@@ -20,7 +20,7 @@ For $at, compared with main.
 
 $(cat "$3")
 
-<sub>Written by a script from the change itself. You need to be signed in to GitHub, and the page is kept for 90 days.</sub>" ;;
+<sub>Written by a script from the change itself. You need to be signed in to GitHub, and the page is kept for 30 days.</sub>" ;;
   failed) text="**What changed in FXer:** the page for $at could not be made. [What went wrong]($run)." ;;
   *) echo "begin, done or failed" >&2; exit 2 ;;
 esac

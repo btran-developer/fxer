@@ -60,6 +60,8 @@ jobs:
           path: .build-pictures/pictures
           include-hidden-files: true
           if-no-files-found: error
+          # Over 100 MB each time, and only the page is made of them.
+          retention-days: 3
 
   page:
     needs: [begin, pictures]
@@ -93,6 +95,7 @@ jobs:
           path: what-changed-${{ github.event.pull_request.number }}.html
           archive: false
           if-no-files-found: error
+          retention-days: 30
       - if: env.MAY_WRITE == 'true'
         run: scripts/what-changed-comment.sh done "$URL" words.md
         env: { GH_TOKEN: "${{ github.token }}", URL: "${{ steps.page.outputs.artifact-url }}" }

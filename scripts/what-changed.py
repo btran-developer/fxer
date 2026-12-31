@@ -303,7 +303,7 @@ def pictures_part(folder, found, base, head):
         paths = [Path(folder, side, name + ".png") for side in ("before", "now")]
         if page.bytes + sum(p.stat().st_size for p in paths if p.exists()) > MOST_BYTES:
             page.left_out += 1
-            return f'<article><h3>{title}</h3><p class="none">Changed, but left out here because the page got too large. It is in the file “pictures” of the same run.</p></article>'
+            return f'<article><h3>{title}</h3><p class="none">Changed, but left out here because the page got too large. It is in the file “pictures” of the same run, for three days.</p></article>'
         before, one = page.picture(paths[0], "Before", area if name in known else None)
         now, two = page.picture(paths[1], "After", area if name in known else None)
         return f'<article id="{name}"><h3>{title}</h3>{note}<div class="pair">{before}{now}</div>{page.closer(one, two, area) if name in known else ""}</article>'
