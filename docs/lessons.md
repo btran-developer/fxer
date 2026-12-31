@@ -104,6 +104,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and they draw the mark themselves. (0.12.0, `ViewButtonsCheck`)
 - A window that is never shown is never in use, and AppKit draws some controls differently there: the chosen one of those buttons was softly grey in 59 pictures and every check, and bright blue with a white symbol on the screen. Only one real picture showed it.
   → **Do:** look at a new control in a window in use as well, with `--in-use`, and measure its colours there, not only whether something is drawn. (0.12.0, `SelfTest.drawnInUse`)
+- The symbol of a lit `NSButton` was black on blue, since 0.13.0 at the latest: with a `bezelColor`, macOS paints it black as soon as `contentTintColor` is set, even to white, and white by itself when it isn't. Pictures of a window that isn't in use have a grey button and hide it.
+  → **Do:** give a button with a `bezelColor` no `contentTintColor`, and look at it with `--in-use`. (0.14.0, `FocusStage.litButtons`)
 - Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
   (0.12.0, `ViewButton.hitTest`)
 - Chosen rows showed only the two ends of their bar, or in Storage none of it, once they had scrolled away and back; so did a folder with files over it. A row that draws nothing by `wantsUpdateLayer` gets a layer in the table's colour
