@@ -154,8 +154,14 @@ private struct FocusStage {
         guard let picture = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return 0 }
         button.cacheDisplay(in: button.bounds, to: picture)
         let wide = picture.pixelsWide, high = picture.pixelsHigh
-        return (wide / 4 ..< wide * 3 / 4).flatMap { x in (high / 4 ..< high * 3 / 4).compactMap { picture.colorAt(x: x, y: $0)?.usingColorSpace(.deviceRGB) } }
-            .filter { $0.alphaComponent > 0.9 }.map { min($0.redComponent, $0.greenComponent, $0.blueComponent) }.max() ?? 0
+        var most: CGFloat = 0
+        for x in wide / 4 ..< wide * 3 / 4 {
+            for y in high / 4 ..< high * 3 / 4 {
+                guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), colour.alphaComponent > 0.9 else { continue }
+                most = max(most, min(colour.redComponent, colour.greenComponent, colour.blueComponent))
+            }
+        }
+        return most
     }
 
     func thereAndBack() async {
