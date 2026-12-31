@@ -32,7 +32,7 @@ jobs:
       app: ${{ steps.app.outputs.app }}
     steps:
       - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 2 }
       - if: env.MAY_WRITE == 'true'
         run: scripts/what-changed-comment.sh begin
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -47,12 +47,12 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 2 }
       - name: Newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
       - run: |
           set -o pipefail
-          FXER_UNSEEN=1 scripts/pictures.sh 0ce2f44 | tee pictures.log
+          FXER_UNSEEN=1 scripts/pictures.sh HEAD^1 | tee pictures.log
           mv pictures.log .build-pictures/pictures/
       - uses: actions/upload-artifact@v7
         with:
@@ -73,14 +73,14 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 2 }
       - if: needs.pictures.result == 'success'
         uses: actions/download-artifact@v8
         with: { name: pictures, path: pictures }
       - run: scripts/what-changed.py checks "$SHA" checks.json --wait 45
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: |
-          scripts/what-changed.py page 0ce2f44 "$SHA" --pictures pictures --checks checks.json --event "$GITHUB_EVENT_PATH" --out "$PAGE" --summary words.md
+          scripts/what-changed.py page HEAD^1 "$SHA" --pictures pictures --checks checks.json --event "$GITHUB_EVENT_PATH" --out "$PAGE" --summary words.md
           cat words.md >> "$GITHUB_STEP_SUMMARY"
         env: { PAGE: "what-changed-${{ github.event.pull_request.number }}.html" }
       # Not packed, so that a click opens it in the browser, on a phone, too.
