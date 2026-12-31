@@ -54,6 +54,7 @@ git("init", "-q", "-b", "main"); commit("base")
 put("notes.md", "b\n"); put("scripts/checks.txt", "unit 11\nhidden 5\n"); commit("notes")
 expect("notes are not the app", not any(page.is_app(p) for _, p, _ in page.files("base", "notes")))
 expect("a new script counts as the app until somebody says otherwise", page.is_app("scripts/new-thing.sh") and page.is_app("docs/manual/01.md") and page.is_app("Resources/x.png"))
+expect("a script for pictures needs new ones, and no word in the manual", page.is_app("scripts/pictures.sh") and not page.is_shipped("scripts/pictures.sh") and page.is_shipped("scripts/fxer"))
 html, said = page.write_page("base", "notes")
 expect("without a change of the app, missing pictures are right", "The app is untouched" in html and "❌" not in said, said)
 expect("and nothing is risky", "Nothing in the risky places" in said, said)
@@ -89,6 +90,13 @@ passed = {"state": "success", "url": "https://example.com/run", **page.read_log(
 html, said = page.write_page("comment", "change", checks=passed)
 expect("checks that passed on this version", "✅ **Checks** | All 17 checks" in said, said)
 expect("a step that made fewer than noted is marked", "5 checks (fewer than noted)" in html)
+def old_gh(path, *more):
+    if more: raise subprocess.CalledProcessError(1, "gh")
+    return log
+def new_gh(path, *more):
+    if not more: raise subprocess.CalledProcessError(1, "gh")
+    return "\x1b[36;1m" + log
+for page.github in (old_gh, new_gh): expect("a log with colours is read, by " + page.github.__name__, len(page.read_log(page.log_of("x"))["steps"]) == 2)
 html, said = page.write_page("comment", "change", checks={**passed, "base": "0" * 40})
 expect("checks of the same commit on an older main are not those of this version", "👀 **Checks**" in said and "isn’t surely this one" in said, said)
 html, said = page.write_page("comment", "change", checks={"state": "failure", **page.read_log(log.replace("ok    hidden", "FAIL  hidden"))})

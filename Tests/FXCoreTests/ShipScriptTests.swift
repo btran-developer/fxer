@@ -9,7 +9,7 @@ import Testing
     @Test func onlyAMissingMacStartsTheChecksAgain() throws { try run("restart-checks-test.sh", says: "12 checks, 0 failed") }
 
     /// The page that FXer's owner reads before a merge. What it leaves out, nobody asks about.
-    @Test func thePageSaysWhatChangedAndWhatIsNotKnown() throws { try run("what-changed-test.sh", says: "30 checks, 0 failed") }
+    @Test func thePageSaysWhatChangedAndWhatIsNotKnown() throws { try run("what-changed-test.sh", says: "33 checks, 0 failed") }
 
     /// With macOS's own tools, a made-up home and throwaway certificates.
     @Test func theCertificateMovesAndItsKeyStays() throws { try run("signing-test.sh", says: "19 checks, 0 failed") }

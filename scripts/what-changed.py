@@ -22,6 +22,9 @@ NOT_THE_APP = re.compile(r"^(Tests/|scenarios/|design/|\.github/|docs/(?!manual/
 # Checks that sit among the app's files, but not in a release.
 CHECKS_IN_APP = re.compile(r"^Sources/FXer/(SelfTest\w*|\w+Check|DevTools|Guarding|ReviewStage)\.swift$|^Sources/FXCore/Storage/StorageSample\.swift$")
 
+# What only pictures and samples are made with. The pictures have to be taken again for it, but nobody gets it.
+FOR_PICTURES = re.compile(r"^scripts/(pictures\.(sh|txt)|compare-pictures\.swift|snapshot\.sh|sample-[\w-]+\.sh|long-names\.sh|make-worktree-sample\.sh)$")
+
 # What deserves a closer look, by where it is. TITLE, WHAT CAN GO WRONG, FILES. scripts/what-changed-test.sh fails when a line here fits no file any more.
 RISKS = [
     ("Moving, replacing and deleting files", "A fault here could lose somebody's files.",
@@ -69,7 +72,7 @@ def is_app(path):
 
 
 def is_shipped(path):
-    return is_app(path) and not CHECKS_IN_APP.match(path)
+    return is_app(path) and not CHECKS_IN_APP.match(path) and not FOR_PICTURES.match(path)
 
 
 def count(number, one, many=None):
@@ -137,8 +140,14 @@ def noted(commit):
     return {name: int(number) for name, number in re.findall(r"^([\w-]+) (\d+)$", show(commit, "scripts/checks.txt"), re.M)}
 
 
-def github(path):
-    return subprocess.run(["gh", "api", path], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+def github(path, *more):
+    return subprocess.run(["gh", "api", path, *more], check=True, stdout=subprocess.PIPE).stdout.decode("utf-8", "replace")
+
+
+def log_of(path):
+    # A log has colours in it. Newer versions of gh hand it out only with a flag that older ones refuse. Nothing here shows it on a terminal.
+    try: return github(path, "--allow-escape-sequences")
+    except subprocess.CalledProcessError: return github(path)
 
 
 def find_checks(sha, wait):
@@ -153,7 +162,7 @@ def find_checks(sha, wait):
                 run = max(runs, key=lambda run: run["id"])
                 found = {"state": run["conclusion"] or "running", "url": run["html_url"]}
                 if found["state"] not in ("running", "cancelled"):
-                    found.update(read_log(github(f"repos/{repository}/actions/jobs/{run['id']}/logs")))
+                    found.update(read_log(log_of(f"repos/{repository}/actions/jobs/{run['id']}/logs")))
                     return found
         except (subprocess.CalledProcessError, ValueError, KeyError) as error:
             print(f"GitHub gave no answer: {error}", file=sys.stderr, flush=True)

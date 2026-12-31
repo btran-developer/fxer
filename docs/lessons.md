@@ -317,6 +317,9 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   two scenes that look alike. (`pictures.sh`)
 - Two versions photographed at the same moment show the same "51 seconds ago", until one is a second late. → **Do:** give everything in a sample a fixed
   date, commits too. (`pictures.sh`)
+- `gh api …/logs` works here and failed on GitHub's own machine: a newer `gh` refuses text with colours unless `--allow-escape-sequences` is given, which an older one doesn't know. The page waited 45 minutes for checks that had passed.
+  → **Do:** try both, and stop asking after a few answers that are no answers. (`what-changed.py`)
+- A pull request that conflicts with main gets no run at all, so neither checks nor a new page, and GitHub says so nowhere but in `mergeable`. → **Do:** after a push without a run, look there first. (pull request 20)
 - Of 81 pictures of the very same app, four differed on GitHub's Mac: the three of the welcome, where macOS drew the app's icon in another way for each copy, and one that showed the name of its own folder.
   → **Do:** after a change of `pictures.sh`, compare a version with itself, and let both versions show the same paths. (`pictures.sh`, `DevTools`)
 - The pictures of work done after 0.8.0 were compared with 0.7.3, because the version number is only raised at the next release. Nine differences that were
