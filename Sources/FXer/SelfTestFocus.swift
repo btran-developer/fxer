@@ -102,7 +102,8 @@ private struct FocusStage {
         await check("(focus: the changes)", quiet: true) { model.changes?.isRunning == false && model.items.contains { $0.name == name } }
         await select(name)
         window.makeFirstResponder(list.keyboardView)
-        await check("(focus: one of them)", quiet: true) { !isFocused && list.selectedItems.map(\.name) == [name] && (item.isCollapsed || browser.sidePreview.title.stringValue == SmallFile.displayable(name)) }
+        // On the screen the sidebar slides, and until it is there nothing has its width.
+        await check("(focus: one of them)", quiet: true) { !isFocused && !browser.scene.places.isSliding && list.selectedItems.map(\.name) == [name] && (item.isCollapsed || browser.sidePreview.title.stringValue == SmallFile.displayable(name)) }
     }
 
     var nameFills: Bool {
