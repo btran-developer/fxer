@@ -149,15 +149,19 @@ extension SelfTest {
             browser.toggleFocus(nil)
             await check("and out of it they stay as well") { !browser.sides.isFocused && card.isWriting && card.field.words == "Half of it" && side.code.text.place == before }
             await press("r", [.command, .control], queued: true)
+            // The keys above wait in the queue, and Escape doesn't: without this it comes first, to the list, and ends the list of changes.
+            await check("(talk: the reply goes on out of it)", quiet: true) { writing() }
             await press("\u{1b}")
             await check("(talk: at rest again)", quiet: true) { atRest() && place != nil }
         }
-        // The preview that Space opens is a panel, which Space and Escape close. Not while somebody writes in it. It isn't opened here, only given the keys.
+        // The preview that Space opens is a panel, which Space and Escape close. Not while somebody writes in it. In a hidden window it isn't opened, only given the keys.
         let panel = browser.previewPanel, there = panel.preview.answerCard, closings = Closings()
         let watch = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel, queue: nil) { _ in closings.count += 1 }
         func key(_ letters: String, _ code: UInt16) {
             if let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber, context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) { panel.sendEvent(event) }
         }
+        // On the screen it is: of a panel that was open before and isn't now, macOS doesn't say that it closes.
+        if !isHidden { panel.show(over: window) }
         panel.preview.show(list.selectedItems.first, in: nil, reviewed: base)
         await check("the preview that Space opens has the conversation, too") { !there.isHidden && there.words.stringValue == card.words.stringValue && !there.answer.isHidden }
         there.write()

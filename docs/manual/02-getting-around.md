@@ -21,7 +21,7 @@ To select by name, type its first letters while the list has the keyboard.
 ## Go to anything by name
 <!-- find: command palette, jump, quick open, search, spotlight, path, recent folders, cmd k -->
 
-__Press ⌘K and type a few letters.__ They don’t have to be next to each other: `usrdat` finds `userData.ts`.
+__Press ⌘K__, or click the magnifying glass at the right end of the toolbar, and __type a few letters.__ They don’t have to be next to each other: `usrdat` finds `userData.ts`.
 
 You get:
 
@@ -30,6 +30,8 @@ You get:
 - your open tabs
 - every command in the menus
 - pages of this manual
+
+In a narrow window the magnifying glass gives way to the folder’s name. ⌘K always works.
 
 Then press one of these:
 

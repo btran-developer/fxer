@@ -169,9 +169,68 @@ extension SelfTest {
             await check("toolbar: a right-click there offers nothing in the \(what): \(offered) from \(views.count) views") { !views.isEmpty && offered.isEmpty }
         }
         let pickers = toolbar.items.filter { $0.view is ViewButton }, buttons = toolbar.items.filter { $0.action != nil && !($0.view is ViewButton) }
-        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 4 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
+        await check("toolbar: every button has a tooltip with its keys, and a name") { buttons.count == 5 && pickers.count == 4 && (buttons + pickers).allSatisfy { $0.toolTip?.contains("⌘") == true && !$0.label.isEmpty } }
         await check("toolbar: also on what AppKit made of them") { buttons.allSatisfy { controls(window)[$0.itemIdentifier.rawValue]?.superview?.toolTip == $0.toolTip } && viewButtons(window).map(\.toolTip) == ["Icons (⌘1)", "List (⌘2)", "Columns (⌘3)", "Storage (⌘4)"] }
         await check("toolbar: and Run") { browser.list.projectBar.run.toolTip?.contains("⌥⌘R") == true && browser.list.projectBar.run.accessibilityLabel() == "Run" }
+    }
+
+    /// The search has a glass of its own beside that of the views, takes only room that the name can spare, and goes before anything lands in AppKit's menu for what doesn't fit.
+    private static func searchRoom(_ browser: BrowserWindowController, _ work: String) async {
+        guard let window = browser.window, let toolbar = window.toolbar else { return }
+        let before = (window.frame, browser.model.path), long = work + "/toolbar/" + String(repeating: "a-long-name-", count: 15)
+        try? FileManager.default.createDirectory(atPath: long, withIntermediateDirectories: true)
+        browser.model.open(long)
+        await check("toolbar: a folder with a long name", quiet: true) { browser.model.path == long && browser.model.phase == .ready }
+        func all(_ view: NSView) -> [NSView] { view.isHidden ? [] : [view] + view.subviews.flatMap(all) }
+        func place(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
+        let name = browser.scene.name, whole = ["sidebar", "back", "forward", "up", "title"] + FolderStyle.allCases.map { "view.\($0)" }
+        /// What is wrong at this width, and how much the views stand further in for the search.
+        func look() -> (wrong: String?, isShown: Bool, room: CGFloat) {
+            window.layoutIfNeeded()
+            let shown = toolbar.visibleItems?.map(\.itemIdentifier.rawValue) ?? [], isShown = shown.contains("search")
+            let glasses = all(window.contentView?.superview ?? NSView()).filter { "\(Swift.type(of: $0))".contains("ToolbarPlatterView") }.map(place).sorted { $0.minX < $1.minX }
+            guard let up = controls(window)["up"].map(place), let views = viewButtons(window).first.map(place), let glass = glasses.first(where: { $0.contains(NSPoint(x: views.midX, y: views.midY)) }) else { return ("no glass was found", isShown, 0) }
+            let room = window.frame.width - glass.maxX - 10
+            if let missing = whole.first(where: { !shown.contains($0) }) { return ("\(missing) is in the menu", isShown, room) }
+            if toolbar.items.contains(where: { !$0.isHidden && !shown.contains($0.itemIdentifier.rawValue) }) { return ("something is in the menu", isShown, room) }
+            if abs(place(name).minX - up.maxX - 10) > 1 { return ("the name begins at \(place(name).minX), \(place(name).minX - up.maxX) after the buttons", isShown, room) }
+            if place(name).maxX > glass.minX { return ("the name reaches the views", isShown, room) }
+            if isShown {
+                guard let search = controls(window)["search"].map(place), let own = glasses.last, own.contains(NSPoint(x: search.midX, y: search.midY)) else { return ("the search has no glass", isShown, room) }
+                if own.minX - glass.maxX < 12 || abs(own.width - own.height) > 2 { return ("the glass of the search is \(own), and that of the views ends at \(glass.maxX)", isShown, room) }
+                // A name that is cut ends at a whole letter, so it can be a letter shorter than its room.
+                if place(name).width < Theme.shortestName - 16 { return ("the name has only \(place(name).width)", isShown, room) }
+            }
+            return (nil, isShown, room)
+        }
+        for isHidden in [false, true] {
+            if browser.scene.places.isSidebarHidden != isHidden { browser.toggleSidebar(nil) }
+            for width in [580, 700, 980, 1800] as [CGFloat] {
+                window.setFrame(NSRect(x: before.0.minX, y: before.0.minY, width: width, height: 600), display: true)
+                // The name hears of its new room from the run loop.
+                try? await Task.sleep(for: .milliseconds(150))
+                let how = "\(Int(width)) wide with the sidebar \(isHidden ? "hidden" : "shown")"
+                await check("toolbar: the search has its place, \(how)") { look().wrong == nil && look().isShown == (width > 620) && abs(look().room - (width > 620 ? Theme.searchRoom : 0)) < 1 }
+                let found = look()
+                print("      \(how): the name is \(place(name).width) wide, the views stand \(found.room) further in\(found.wrong.map { ", " + $0 } ?? "")")
+            }
+            // Every width on the way, narrower and wider again, because the search comes and goes there.
+            var wrong: [String] = [], changes = 0, last = true, least = CGFloat.infinity
+            for width in Array(stride(from: CGFloat(760), through: 580, by: -3)) + Array(stride(from: CGFloat(580), through: 760, by: 3)) {
+                window.setFrame(NSRect(x: before.0.minX, y: before.0.minY, width: width, height: 600), display: true)
+                try? await Task.sleep(for: .milliseconds(30))
+                let found = look()
+                if let why = found.wrong { wrong.append("\(Int(width)): \(why)") }
+                if found.isShown { least = min(least, place(name).width) }
+                if found.isShown != last { (changes, last) = (changes + 1, found.isShown) }
+            }
+            await check("toolbar: at every width it is whole, with the sidebar \(isHidden ? "hidden" : "shown")\(wrong.isEmpty ? "" : ": \(wrong.count) wrong, such as \(wrong[0])")") { wrong.isEmpty && changes == 2 }
+            print("      the name is at least \(least) wide beside the search")
+        }
+        if browser.scene.places.isSidebarHidden { browser.toggleSidebar(nil) }
+        window.setFrame(before.0, display: true)
+        browser.model.open(before.1)
+        await check("toolbar: the folder as before", quiet: true) { browser.model.path == before.1 && browser.model.phase == .ready }
     }
 
     static func toolbars(_ browser: BrowserWindowController, _ work: String) async {
@@ -187,7 +246,7 @@ extension SelfTest {
         window.layoutIfNeeded()
 
         let names = toolbar.items.filter { $0.action != nil }.map(\.itemIdentifier.rawValue)
-        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 8 && names.allSatisfy { controls(window)[$0] != nil } }
+        await check("toolbar: buttons found: \(names.joined(separator: ", "))") { names.count == 9 && names.allSatisfy { controls(window)[$0] != nil } }
         await iconsOnly(browser)
         var wrong: [String] = [], combinations = 0, everOn = Set<String>()
         for style in FolderStyle.allCases {
@@ -249,6 +308,20 @@ extension SelfTest {
         await check("toolbar: back") { model.path == folder && model.phase == .ready }
         click("forward")
         await check("toolbar: forward") { model.path == PathTools.parent(of: folder) && model.phase == .ready }
+        for opens in [true, false] {
+            click("search")
+            await check("toolbar: a click on the search \(opens ? "opens Go to Anything" : "closes it again")") { browser.palette.isVisible == opens }
+        }
+        click("search")
+        // On the screen the window takes the keyboard as the mouse goes down. That closes it, and the same press must not open it again as it comes up.
+        if let button = controls(window)["search"], browser.palette.isVisible {
+            Self.click(at: button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil), in: window, whileDown: { browser.palette.close(by: clicksSoFar) })
+        }
+        await check("toolbar: a press that closed it doesn’t open it again") { clicksSoFar > 0 && !browser.palette.isVisible }
+        click("search")
+        await check("toolbar: and the next one does", quiet: true) { browser.palette.isVisible }
+        browser.palette.close()
+        window.makeFirstResponder(list.keyboardView)
         // Not the folder above, which nobody knows here and which the storage view would count.
         model.open(folder)
         await check("toolbar: the folder again", quiet: true) { model.path == folder && model.phase == .ready }
@@ -259,6 +332,7 @@ extension SelfTest {
         list.setStyle(.list)
         window.makeFirstResponder(list.keyboardView)
 
+        await searchRoom(browser, work)
         await viewButtonsWork(browser)
         await viewButtonsLook(browser)
         window.makeFirstResponder(list.keyboardView)

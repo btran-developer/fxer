@@ -234,6 +234,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** put text that comes later into the item's words, behind a tab with its place from the start, and look at the real menu. (0.10.0, `NSMenuItem.show(count:)`)
 - With the display off nothing slides, so checks that wait for the end of a slide fail: `hidden` failed 3 of 300 for that reason on a locked Mac, and 2 of 344 when the display went off in the middle. → **Do:** look at when the display went off before looking for a fault (`pmset -g log`).
   A run that begins on a locked Mac is without movement and says so (`runHidden`): run it again before a release if it does.
+- A button that opens a panel can't close it with a second click by asking whether it is visible: pressing the mouse already takes the keyboard from the panel, which closes it, and the same press then opens it again as it comes up.
+  A hidden window never loses the keyboard, so a check of two plain clicks passed. Read in the code and tried with a made-up loss of the keyboard, not on the screen. → **Do:** remember which press closed it. (`Palette.wasClosed`, `ToolbarCheck`)
 - An alert's button called Cancel gets only Escape; Return does nothing until its key is set. (`TrashPlace`)
 
 ## Files
@@ -328,6 +330,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - The display went to sleep in the middle of the check with the real pointer, and 85 of 395 failed: a pointer that a check moves doesn't count as somebody at the Mac.
   → **Do:** run what needs the screen under `caffeinate -d`, and end with STOPPED when nobody could see a window. When many failures begin at one moment, look into `pmset -g log` first. (`check.sh`, `SelfTest.darkness`)
 - A new check passed in a hidden window and failed on the screen: only there the sidebar slides, and a click during the slide turned it around. → **Do:** wait for `isSliding` to end. (`SelfTestSides`)
+- Four parts merged after 0.12.0 had only run in hidden windows, and on the screen 64 checks failed for four mistakes of their own: Escape was sent directly after keys that waited in the queue, so it came first; widths were measured while the sidebar slid;
+  a panel was closed that had never been opened; and the border of a hidden column was dragged. → **Do:** run `screen` and `edges-on-screen` before a branch with new checks is merged, not only before a release; between a queued key and the next one, check what the first did. (`SelfTestTalk`, `SelfTestFocus`, `EdgeCheck`)
 - A window that was made narrow while the places slid in grew again when they were there. The change had passed on a locked Mac, where nothing slides. → **Do:** run `sky` and `screen` with the Mac awake after changing `Sides`. (`Sides.widthBefore`)
 - A check pulled at the borders of two columns that were hidden: an earlier part had dragged the preview wide, and that is remembered for every window now. It had passed only while those drags failed. → **Do:** let each part of a check set what it relies on, and check first that it is there. (`EdgeCheck.leftoversOnScreen`)
 - Whether the screen is locked: `CGSSessionScreenIsLocked` in `ioreg -n Root -d1`, not `IOConsoleLocked`.

@@ -108,8 +108,8 @@ __The line above the list__ has two names, such as `fix/tide` into `origin/main`
 
 | Name | What it is |
 | --- | --- |
-| The first | The branch to look at. **Project ▸ Review a Branch or MR…** opens the same list |
-| The second | The target, where it would go. FXer begins with the main branch of the remote. **Project ▸ Choose Target Branch…** does the same |
+| The first | The branch to look at. **Review ▸ Branch or MR…** opens the same list |
+| The second | The target, where it would go. FXer begins with the main branch of the remote. **Review ▸ Choose Target Branch…** does the same |
 
 - __Type a part of the name__, or of who wrote the last commit. Return takes the chosen row.
 - FXer __remembers the target__ you choose for a branch.
@@ -127,7 +127,7 @@ __You only look here.__ These are commits, so there is no Keep, Discard, Rename 
 
 See what somebody else’s merge request or pull request would change, __without leaving your branch__.
 
-1. Choose **Project ▸ Review a Branch or MR…**
+1. Choose **Review ▸ Branch or MR…**
 2. __Type its number, or paste its link__ from GitHub or GitLab.
 3. Press Return on **Fetch and review**. Git gets it from the server, and its files come up as in any [branch](#review-a-branch).
 
@@ -172,7 +172,7 @@ It also works with the preview off, and ends by itself when you leave the list o
 __Press ⌃⌘A__ (Control, Command and A). Your agent starts in your terminal, in the selected folder or in the one you are in.
 
 - __Which agent?__ FXer finds the agents on your Mac and uses the one you used last. If that one can’t be found, it uses another until it is back, and Settings says so.
-- __To pick another__, choose **File ▸ Open In Agent**, or right-click a folder.
+- __To pick another__, choose **File ▸ Open In Agent**, or right-click a folder and look in **Open In**.
 - __If yours isn’t listed__, open Settings (⌘,) and click **Add Your Own…** Give it a name and the command you would type in a terminal.
 
 __FXer never switches off the questions an agent asks before it acts.__ It also refuses options of your own agent that it knows switch them off.
@@ -192,19 +192,19 @@ FXer __works with any agent__, because it watches the files and not the tool.
 
 __To tell an agent about a file__, [let it see your selection](#let-an-agent-see-what-you-selected), or press ⇧⌘C and paste the path. **Edit ▸ Copy As ▸ Path in Project** gives the short one.
 
-__To take back what an agent did__, use [Review Changes](#review-what-an-agent-changed), the agent or git. ⌘Z in FXer undoes only what you did in FXer.
+__To take back what an agent did__, use [To Review](#review-what-an-agent-changed), the agent or git. ⌘Z in FXer undoes only what you did in FXer.
 
 ## Review what an agent changed
 <!-- find: review, review changes, keep, discard, reject, accept, restore, put back, undo, take back, rewind, checkpoint, snapshot, history, backup, version, agent, ai, claude code, codex, cursor, amp, track, keep track, since you looked, seen, mark as seen -->
 
 You ask an agent for one thing, and it changes twelve files. Were they all meant?
 
-**Review Changes** lists __only what changed__ since you last chose Keep, whoever did it. You keep or discard each file. Git shows them mixed with your own unfinished work, and leaves out files such as `.env`.
+**To Review** lists __only what changed__ since you last chose Keep, whoever did it. You keep or discard each file. Git shows them mixed with your own unfinished work, and leaves out files such as `.env`.
 
 It works with every agent, and without git, too.
 
 1. __Start your agent__ in a project with ⌃⌘A. FXer tracks the project from then on. That is all there is to set up.
-2. When the agent is done, press ⌥⌘G, **Review Changes**. You see each file that is new, changed or deleted.
+2. When the agent is done, press ⌥⌘G, **To Review**. You see each file that is new, changed or deleted.
 3. Turn on the preview with ⇧⌘P, or give the code nearly all of the window with ⌘E, [Focused Layout](#give-the-code-more-room). Go through the files with ↓. You see the lines that differ.
 4. __Fine as it is?__ Press ⇧⌘M, **Keep Change**. The file leaves the list, and returns only when it changes again. **Keep All** takes the whole list at once.
 5. __Not what you wanted?__ Right-click it and choose **Discard Change**. That file is again as it was before the agent, and all others stay. ⌘Z takes that back.
@@ -218,7 +218,7 @@ __When you discard:__
 
 __If you start your agent elsewhere__, or the folder is no project, go there __before__ it starts and type “track” in ⌘K. **Track Changes Here** does the same by hand. FXer can’t know what was there earlier.
 
-__If you kept something too early__, choose **Project ▸ Review Kept Changes Again**. It lists again what you kept last. “3 kept. Review again” above the list does the same.
+__If you kept something too early__, choose **Review ▸ Review Kept Changes Again**. It lists again what you kept last. “3 kept. Review again” above the list does the same.
 
 > __Keep what is good before you ask for the next thing.__ FXer remembers the state you last kept, and not the steps in between. If an agent changes a file five times before you look, you can go back to the start, but not to the third version.
 
@@ -226,7 +226,7 @@ __About the copies FXer keeps for this:__
 
 - They stay __inside your Mac only__, where no other user can read them. This includes files with secrets, such as `.env`.
 - They take almost no space at first, because they share it with your files until those change.
-- **Project ▸ Stop Tracking Changes…** deletes the copies and leaves your files alone.
+- **Review ▸ Stop Tracking Changes…** deletes the copies and leaves your files alone.
 - __If a tracked folder is gone for 30 days__, its copies go, too. Settings shows the day. A folder on a disk that isn’t connected doesn’t count as gone.
 - Settings (⌘,) lists all tracked folders. There you can also turn off that tracking starts with an agent.
 - __They don’t replace a backup__: they are on the same disk as your files.
@@ -240,7 +240,7 @@ Most of a file is fine, and one change in it isn’t. __Take back that one__, an
 2. __Click the small arrow__ at the right end of a change. Those lines are again as they were.
 3. __Changed your mind?__ Click **Undo** below the lines, or press ⌘Z.
 
-__For only some lines of a change__, drag over their numbers and click **Discard Lines** in the bubble. You can also select them in the text and choose **Project ▸ Discard Selected Lines**.
+__For only some lines of a change__, drag over their numbers and click **Discard Lines** in the bubble. You can also select them in the text and choose **Review ▸ Discard Selected Lines**.
 
 A changed line counts twice: once as it was, and once as it is. __Mark both__ to put it back. With only the new one, the line goes.
 
@@ -318,7 +318,7 @@ Good to know:
 
 Each comment is a small conversation. __Reply until it is right__, and your agent gets all that was said before.
 
-1. In [Check the Answers](#check-the-answers) (⌃⌘G), select the comment.
+1. In [Answers](#check-the-answers) (⌃⌘G), select the comment.
 2. __Press ⌃⌘R__, or click **Reply…** above the file.
 3. __Write, and press Return.__ Option-Return starts a new line, and Escape leaves everything as it was.
 4. Go to your agent and __say “go through my FXer comments”__ again.
@@ -358,7 +358,7 @@ __What your agent can do then:__
 | --- | --- |
 | `fxer selection` | Get the full path of each selected file |
 | `fxer review` | Read [your comments](#comment-on-lines-for-your-agent) |
-| `fxer answer 2 'Rounds up now.'` | Tell you in [Check the Answers](#check-the-answers) what it did about your comment 2 |
+| `fxer answer 2 'Rounds up now.'` | Tell you in [Answers](#check-the-answers) what it did about your comment 2 |
 | `fxer show report.md` | Bring a file up in FXer for you |
 | `fxer manual rename` | Look something up in this manual, when you [ask how FXer works](01-start.md#ask-fxer-how-to-do-something) |
 

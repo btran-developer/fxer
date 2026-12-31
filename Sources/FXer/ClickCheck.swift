@@ -60,7 +60,9 @@ extension SelfTest {
         if let frame = window.contentView?.superview, let hit = frame.hitTest(frame.convert(point, from: nil)) { pretend(#selector(NSView.acceptsFirstMouse), Swift.type(of: hit)) }
     }
 
-    private static var clicksSoFar = 0, wasPressed = false
+    /// The number of the last click, as macOS counts them.
+    private(set) static var clicksSoFar = 0
+    private static var wasPressed = false
     private static var waiting: (() -> Void)?
 
     /// - Parameters:

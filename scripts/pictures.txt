@@ -41,6 +41,9 @@ branches-link: Pasting the link of a merge request
 request: Reviewing a merge request
 request-focused-dark: The focused layout with a merge request, dark
 request-missing: A merge request that isn't there
+right-click-file: The menu of a right-click on a changed file
+right-click-empty: The menu of a right-click on empty space
+review-menu: The Review menu
 info: Get Info
 long-info: Get Info of a file with a very long name
 palette: Searching with ⌘K

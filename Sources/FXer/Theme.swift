@@ -318,6 +318,8 @@ enum Theme {
     static let sheetMargin: CGFloat = 8
     /// Each of the four for the view, so that the mark is the same on all: the four are as wide as macOS's own control for them would be.
     static let viewButton: CGFloat = 40
+    /// What the search button and the space before it take from the folder's name in the toolbar, and how long that has to stay.
+    static let searchRoom: CGFloat = 53, shortestName: CGFloat = 120
     /// On the chosen one, as macOS marks a part of its own control for a choice.
     static let viewMarkSize = NSSize(width: 34, height: 28)
     static let viewMark = NSColor.quaternaryLabelColor

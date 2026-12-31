@@ -59,7 +59,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.edges.attach()
         window.delegate = self
         let tools = WindowToolbar(scene: scene, style: list.style, target: self, actions: .init(
-            toggleSidebar: #selector(toggleSidebar), back: #selector(goBack), forward: #selector(goForward), up: #selector(goUp), pickView: #selector(viewPicked)))
+            toggleSidebar: #selector(toggleSidebar), back: #selector(goBack), forward: #selector(goForward), up: #selector(goUp), pickView: #selector(viewPicked), search: #selector(showPalette)))
         self.tools = tools
         window.toolbar = tools.toolbar
         window.toolbarStyle = .unified
@@ -238,7 +238,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     @objc func showPalette(_ sender: Any?) {
         if palette.isVisible { return palette.close() }
-        guard let window else { return }
+        guard let window, !palette.wasClosed(by: NSApp.currentEvent) else { return }
         // Commands are about the files, so the list gets the keyboard back from the filter first.
         if isInFilter { window.makeFirstResponder(list.keyboardView) }
         findProject()
@@ -540,8 +540,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             let selected = selectedPaths
             item.title = selected.count > 1 ? "Compress \(selected.count) Items" : "Compress"
         case #selector(toggleChanges): item.title = model.changes != nil ? "Back to the Folder" : "Show Changes"
-        case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "Review Changes"
-        case #selector(toggleAnswers): item.title = model.changes?.scope == .answers ? "Back to the Folder" : "Check the Answers"
+        case #selector(toggleLooked): item.title = model.changes?.scope == .sinceLooked ? "Back to the Folder" : "To Review"
+        case #selector(toggleAnswers): item.title = model.changes?.scope == .answers ? "Back to the Folder" : "Answers"
         case #selector(getInfo): item.title = InfoPanel.isOpen ? "Hide Info" : "Get Info"
         case #selector(toggleSidePreview): item.title = sidePreviewItem.isCollapsed ? "Show Preview Beside the List" : "Hide Preview Beside the List"
         case #selector(toggleFocus): item.state = sides.isFocused ? .on : .off
