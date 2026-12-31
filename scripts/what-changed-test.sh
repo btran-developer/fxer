@@ -117,6 +117,9 @@ expect("the page loads nothing", not re.search(r'(src|href)="(?!https://example|
 page.MOST_BYTES = 1
 html, said = page.write_page("comment", "change", folder=shots)
 expect("a picture without room is named all the same", html.count("left out here") == 3 and "1 picture looks different" in said)
+# By these words the workflow keeps the pictures that the page sends people to, and takes away all others.
+where = "in the file “pictures” of the same run"
+expect("and the workflow keeps it", where in html and where in (scripts.parent / ".github/workflows/what-changed.yml").read_text(encoding="utf-8"))
 page.MOST_BYTES = 30_000_000
 (shots / "pictures.log").write_text("same  icons.png\nsame  list.png\nFAIL  list.png: the same picture as icons.png, so it checks nothing\n0 of 2 pictures changed\n")
 html, said = page.write_page("comment", "change", folder=shots)
