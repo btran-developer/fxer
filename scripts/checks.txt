@@ -1,5 +1,5 @@
 edges-on-screen 396
-screen 820
+screen 1137
 manual 73
 hidden 916
 edges 1780
