@@ -6,7 +6,7 @@ name: Restart checks
 # For another app: copy this file, scripts/restart-checks.sh and scripts/restart-checks-test.sh as they are, and name its workflows here.
 on:
   workflow_run:
-    workflows: [Checks]
+    workflows: [Checks, What changed]
     types: [completed]
 
 permissions:

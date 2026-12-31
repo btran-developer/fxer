@@ -37,7 +37,7 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
 - `!` before the colon marks what takes something away or changes a habit, such as another shortcut: `feat(review)!: open all changes with ⌘G`. The body says what people do instead.
 - `Backlog: 7` at the end names the item, if there is one. Never write `[skip ci]`: GitHub then waits for checks that never begin, and the pull request can't be merged.
 - A pull request's title has the same form, and so does the first line of the commit that merges it. Bringing main or another branch into yours keeps git's own "Merge …".
-- A pull request that changes what somebody sees shows a picture of before and one of after, taken of the same thing: `scripts/pictures.sh` makes such pairs, `scripts/snapshot.sh` single ones.
+- A pull request that changes what somebody sees shows a picture of before and one of after, taken of the same thing: `scripts/pictures.sh` makes such pairs, `scripts/snapshot.sh` single ones. The page “What changed” has only the scenes of `pictures.sh`, so what those don't show still needs its own pair.
 - A release is `chore(release): 0.12.0`. Its pull request stays a draft until nothing more is meant to change. `scripts/ship.sh` opens one by itself when the number is still the old one. A `feat` in it raises the middle number, and only `fix` and the like the last one.
 
 ## Names of branches
@@ -66,6 +66,9 @@ By [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Older
   Never run `--publish` without the owner's own yes for that version. What is about FXer alone is in `scripts/ship.conf`, so that Beaky and Puddle can use the same script.
 - With `FXER_UNSEEN=1` a debug or tools build shows none of its windows, so checks and flat pictures don't disturb anybody at the Mac. `check.sh` sets it.
 - `scripts/pictures.sh [REF]` takes the same pictures with the last release and with this version. Look at every CHANGED one before a release: each must be something you meant.
+- **Each pull request gets a page, “What changed”**, by `.github/workflows/what-changed.yml` and `scripts/what-changed.py`: pictures that differ from main, tests added, edited or removed, GitHub's checks and the risky places, all for exactly that version.
+  A comment leads to it, and FXer's owner reads it before a merge. So read the comment first, or the page where you can open it, and explain in the pull request whatever is there and wasn't asked for. Its words for a picture are in `scripts/pictures.txt`: a new scene needs a line there.
+  A new place where a fault would cost much goes into `RISKS`.
 - `scripts/ui-test.sh --without-keyboard` runs the checks of `SelfTestNewer.swift` in a window that is never shown, also while the Mac is locked.
 - Use the scripts, not bare `swift build`: with only the Command Line Tools, SwiftPM's default build system
   fails, Swift Testing is off the search path, and the SDK must be pinned to macOS 26.

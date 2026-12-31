@@ -1,0 +1,123 @@
+name: What changed
+
+# A page for each pull request that shows in pictures and plain words what it changes in the app, for whoever says yes to a merge without reading code.
+# scripts/what-changed.py writes it, and a comment in the pull request leads to it. Nothing here is required for a merge: that is the job `checks` in checks.yml, whose result the page shows.
+#
+# The page is about exactly what a merge would make: the pull request together with main (HEAD), compared with main (HEAD^1).
+# When GitHub has no Mac free, restart-checks.yml starts it again. The page is then made anew, too.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: what-changed-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SHA: ${{ github.event.pull_request.head.sha }}
+  PULL: ${{ github.event.pull_request.number }}
+  # A pull request from somebody else's copy may not write here. Its page is only in the run then.
+  MAY_WRITE: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+
+jobs:
+  begin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    outputs:
+      app: ${{ steps.app.outputs.app }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 2 }
+      - if: env.MAY_WRITE == 'true'
+        run: scripts/what-changed-comment.sh begin
+        env: { GH_TOKEN: "${{ github.token }}" }
+      # Without a change of the app every picture would be the same.
+      - id: app
+        run: echo "app=$(scripts/what-changed.py app HEAD^1 HEAD)" >> "$GITHUB_OUTPUT"
+
+  pictures:
+    needs: begin
+    if: needs.begin.outputs.app == 'yes'
+    runs-on: macos-26
+    timeout-minutes: 60
+    outputs:
+      kept: ${{ steps.kept.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 2 }
+      - name: Newest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)"
+      - run: |
+          set -o pipefail
+          FXER_UNSEEN=1 scripts/pictures.sh HEAD^1 | tee pictures.log
+          mv pictures.log .build-pictures/pictures/
+      - id: kept
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: .build-pictures/pictures
+          include-hidden-files: true
+          if-no-files-found: error
+          # Over 100 MB each time. The job `tidy` takes them away as soon as the page has what it needs of them.
+          retention-days: 3
+
+  page:
+    needs: [begin, pictures]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: write
+    outputs:
+      whole: ${{ steps.write.outputs.whole }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 2 }
+      - if: needs.pictures.result == 'success'
+        uses: actions/download-artifact@v8
+        with: { name: pictures, path: pictures }
+      - run: scripts/what-changed.py checks "$SHA" checks.json --wait 45
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - id: write
+        run: |
+          scripts/what-changed.py page HEAD^1 "$SHA" --pictures pictures --checks checks.json --event "$GITHUB_EVENT_PATH" --no-pictures "$WHY_NONE" --out "$PAGE" --summary words.md
+          cat words.md >> "$GITHUB_STEP_SUMMARY"
+          grep -q "in the file “pictures” of the same run" "$PAGE" || echo "whole=yes" >> "$GITHUB_OUTPUT"
+        env:
+          PAGE: "what-changed-${{ github.event.pull_request.number }}.html"
+          # A newer push ends this job as well, so what is left is a Mac that never came, or, seldom, one that took over an hour.
+          WHY_NONE: "${{ needs.pictures.result == 'cancelled' && 'No pictures yet, most likely because GitHub had no Mac free. They start again by themselves, four times at most' || '' }}"
+      # Not packed, so that a click opens it in the browser, on a phone, too.
+      - id: page
+        uses: actions/upload-artifact@v7
+        with:
+          path: what-changed-${{ github.event.pull_request.number }}.html
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+      - if: env.MAY_WRITE == 'true'
+        run: scripts/what-changed-comment.sh done "$URL" words.md
+        env: { GH_TOKEN: "${{ github.token }}", URL: "${{ steps.page.outputs.artifact-url }}" }
+      - if: failure() && env.MAY_WRITE == 'true'
+        run: scripts/what-changed-comment.sh failed
+        env: { GH_TOKEN: "${{ github.token }}" }
+
+  # A job of its own, because it may delete, and so runs no script of the pull request. After a failure, or when the page had no room for all, the pictures stay their three days.
+  tidy:
+    needs: [pictures, page]
+    if: ${{ !cancelled() && needs.page.result == 'success' && needs.page.outputs.whole == 'yes' && needs.pictures.outputs.kept != '' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$KEPT"
+        env: { GH_TOKEN: "${{ github.token }}", KEPT: "${{ needs.pictures.outputs.kept }}" }
