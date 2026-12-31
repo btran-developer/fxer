@@ -6,7 +6,7 @@ import SwiftUI
 /// Clicks as a hand makes them: the button of the mouse goes down and up at a place in the window, and AppKit finds out what that means.
 /// `performClick` asks nobody where a control can be hit.
 extension SelfTest {
-    private static func mouse(_ type: NSEvent.EventType, _ point: NSPoint, _ window: NSWindow, _ count: Int) -> NSEvent {
+    static func mouse(_ type: NSEvent.EventType, _ point: NSPoint, _ window: NSWindow, _ count: Int) -> NSEvent {
         NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: clicksSoFar, clickCount: count, pressure: 1)!
     }
 

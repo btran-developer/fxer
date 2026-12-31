@@ -189,11 +189,37 @@ extension SelfTest {
                 !list.changesBar.isHidden && !list.filterBar.isHidden && !browser.scene.sheet.split.splitViewItems[1].isCollapsed && abs(browser.scene.places.view.frame.width - 704) < 0.5
             }
             list.filterBar.isHidden = true
+            // The bars need more than a list usually does, and the preview wants more than is left.
+            let restless = await restless(browser, window)
+            await check("half a screen: beside a list of changes the preview comes to rest in every width\(restless.isEmpty ? "" : ", but not at \(restless)")") { restless.isEmpty }
             widen(window, 1200)
+            await check("half a screen: and with more room it has its usual width again") {
+                abs(browser.sidePreview.frame.width - PreviewShare.besideList(Settings.previewShare, in: browser.scene.sheet.split.splitView.bounds.width)) < 1
+            }
         }
         model.setFilter("", subfolders: false)
         model.endChanges()
         await check("(footer: back to the folder)", quiet: true) { model.changes == nil }
+        if let window = browser.window {
+            let restless = await restless(browser, window)
+            await check("half a screen: and so it does back in the folder\(restless.isEmpty ? "" : ", but not at \(restless)")") { restless.isEmpty }
+            widen(window, 1200)
+        }
+    }
+
+    /// The widths of the window in which something still moves after a moment, with how often it did.
+    private static func restless(_ browser: BrowserWindowController, _ window: NSWindow) async -> String {
+        var found: [String] = []
+        for width in stride(from: 1000, through: 700, by: -20) as StrideThrough<CGFloat> {
+            widen(window, width)
+            try? await Task.sleep(for: .milliseconds(300))
+            var moves = 0
+            let watch = NotificationCenter.default.addObserver(forName: NSSplitView.didResizeSubviewsNotification, object: browser.scene.sheet.split.splitView, queue: nil) { _ in MainActor.assumeIsolated { moves += 1 } }
+            try? await Task.sleep(for: .milliseconds(200))
+            NotificationCenter.default.removeObserver(watch)
+            if moves > 0 { found.append("\(Int(width)): \(moves)") }
+        }
+        return found.joined(separator: ", ")
     }
 }
 #endif

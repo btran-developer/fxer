@@ -360,7 +360,7 @@ final class PreviewView: NSView {
         wrap.isHidden = shown !== code
         wrap.state = Settings.wrapsCode ? .on : .off
         wrap.bezelColor = Settings.wrapsCode ? Theme.accent : nil
-        wrap.contentTintColor = Settings.wrapsCode ? Theme.onAccent : Theme.accentLine
+        wrap.contentTintColor = Settings.wrapsCode ? nil : Theme.accentLine // White when lit: see `FocusButton`.
         notice.show(cut)
         noticeHeight.constant = cut == nil ? 0 : CutNotice.height
         heading.facts = facts

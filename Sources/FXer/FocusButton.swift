@@ -26,7 +26,8 @@ final class FocusButton: NSButton {
         image = NSImage(systemSymbolName: isOn ? Theme.Icon.unfocus : Theme.Icon.focus, accessibilityDescription: "Focused Layout")
         state = isOn ? .on : .off
         bezelColor = isOn ? Theme.accent : nil
-        contentTintColor = isOn ? Theme.onAccent : Theme.accentLine
+        // Lit, macOS draws the symbol white by itself, and black when it is given a colour.
+        contentTintColor = isOn ? nil : Theme.accentLine
         toolTip = isOn ? "Leave the Focused Layout (⌘E or esc)" : "Focused Layout: nearly all of the window for the code (⌘E)"
     }
 

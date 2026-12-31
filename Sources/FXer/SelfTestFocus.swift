@@ -19,6 +19,7 @@ extension SelfTest {
 
         let stage = FocusStage(browser, window)
         await stage.thereAndBack()
+        await stage.litButtons()
         await stage.discarding(base + "/src/c.ts")
         await stage.escapes()
         await stage.otherWaysOut(base)
@@ -125,6 +126,43 @@ private struct FocusStage {
     }
 
     // MARK: In and out
+
+    /// macOS draws the symbol of a lit button white by itself, and black when it is given any colour, even white.
+    func litButtons() async {
+        let before = (Settings.theme, NSApp.appearance), wrap = browser.sidePreview.wrap
+        await begin()
+        SelfTest.click(button)
+        await check("(focus: two lit buttons)", quiet: true) { isFocused && button.state == .on && wrap.state == .on && !wrap.isHiddenOrHasHiddenAncestor }
+        for theme in WindowTheme.allCases {
+            for look in [NSAppearance.Name.aqua, .darkAqua] {
+                (Settings.theme, NSApp.appearance) = (theme, NSAppearance(named: look))
+                try? await Task.sleep(for: .milliseconds(80))
+                window.layoutIfNeeded()
+                SelfTest.drawnInUse(window, true)
+                let found = [wrap, button].map(whitest)
+                SelfTest.drawnInUse(window, false)
+                await check("focus: \(theme), \(look == .aqua ? "light" : "dark"): both lit buttons have a white symbol in a window in use: \(found.map { String(format: "%.2f", $0) })") { found.allSatisfy { $0 > 0.85 } }
+            }
+        }
+        (Settings.theme, NSApp.appearance) = before
+        SelfTest.click(button)
+        await check("(focus: and out again)", quiet: true) { !isFocused }
+    }
+
+    /// How white the whitest point in the middle of it is, from 0 to 1.
+    private func whitest(_ button: NSButton) -> CGFloat {
+        guard let picture = button.bitmapImageRepForCachingDisplay(in: button.bounds) else { return 0 }
+        button.cacheDisplay(in: button.bounds, to: picture)
+        let wide = picture.pixelsWide, high = picture.pixelsHigh
+        var most: CGFloat = 0
+        for x in wide / 4 ..< wide * 3 / 4 {
+            for y in high / 4 ..< high * 3 / 4 {
+                guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), colour.alphaComponent > 0.9 else { continue }
+                most = max(most, min(colour.redComponent, colour.greenComponent, colour.blueComponent))
+            }
+        }
+        return most
+    }
 
     func thereAndBack() async {
         await begin()

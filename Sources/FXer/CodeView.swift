@@ -326,7 +326,8 @@ final class CodeView: NSView {
         private func line(at event: NSEvent) -> Int? {
             guard let code, code.onLines != nil else { return nil }
             let y = min(max(convert(event.locationInWindow, from: nil).y, 0), bounds.height - 1) + code.scroll.contentView.bounds.minY
-            return code.rows(in: NSRect(x: 0, y: y, width: 1, height: 1)).first { $0.y <= y && y < $0.y + $0.height && lines.indices.contains($0.line) && (lines[$0.line].number ?? lines[$0.line].old) != nil }?.line
+            // Asked for this one place, macOS guesses how high the lines above it are, and may answer with another line than the number that is drawn there.
+            return code.rows(in: bounds.offsetBy(dx: 0, dy: code.scroll.contentView.bounds.minY)).first { $0.y <= y && y < $0.y + $0.height && lines.indices.contains($0.line) && (lines[$0.line].number ?? lines[$0.line].old) != nil }?.line
         }
 
         override func mouseMoved(with event: NSEvent) { hovered = line(at: event) }

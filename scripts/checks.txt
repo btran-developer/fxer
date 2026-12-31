@@ -1,7 +1,7 @@
 edges-on-screen 396
-screen 1137
+screen 1147
 manual 73
-hidden 916
+hidden 926
 edges 1780
 sky 263
 pace 11

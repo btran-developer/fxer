@@ -104,6 +104,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   → **Do:** make a choice in the toolbar of `ViewButton`s: macOS puts them on one glass, and they draw the mark themselves. (0.12.0, `ViewButtonsCheck`)
 - A window that is never shown is never in use, and AppKit draws some controls differently there: the chosen one of those buttons was softly grey in 59 pictures and every check, and bright blue with a white symbol on the screen. Only one real picture showed it.
   → **Do:** look at a new control in a window in use as well, with `--in-use`, and measure its colours there, not only whether something is drawn. (0.12.0, `SelfTest.drawnInUse`)
+- The symbol of a lit `NSButton` was black on blue, since 0.13.0 at the latest: with a `bezelColor`, macOS paints it black as soon as `contentTintColor` is set, even to white, and white by itself when it isn't. Pictures of a window that isn't in use have a grey button and hide it.
+  → **Do:** give a button with a `bezelColor` no `contentTintColor`, and look at it with `--in-use`. (0.14.0, `FocusStage.litButtons`)
 - Four toolbar items side by side leave one point between the second and the third where a click does nothing, whatever their width; two and three leave none. Tries on a grid inside each button missed it. → **Do:** click across the borders as well, at every half point.
   (0.12.0, `ViewButton.hitTest`)
 - Chosen rows showed only the two ends of their bar, or in Storage none of it, once they had scrolled away and back; so did a folder with files over it. A row that draws nothing by `wantsUpdateLayer` gets a layer in the table's colour
@@ -378,6 +380,11 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 
 - **In a narrow preview, a click on the number of a line that wraps sometimes did nothing.** With `allowsNonContiguousLayout`, macOS answers which letters are at a place by a guess, until those lines are laid out, and the guess was a line far below. The next question got the right answer, so every look into it hid the fault.
   → **Do:** `ensureLayout` for an area before asking what is in it. A check that first asks where the line is lays it out by that, so click several times after asking once. (`SelfTestComments`, lines that wrap)
+  That was not enough: right after the file changed, the area itself is at a guessed height, and a click was taken for a line up to three below.
+  → **Do:** find what was clicked among all rows on show, the same way as they are drawn, and never by asking for one point.
+- **In a window about 890 points wide the preview trembled for ever**, once a list of changes had been open: between two widths and with every line wrapped anew. The bars above the list need more than its usual least width. Asking for the preview's usual width made the split view wider than the window,
+  macOS took that back, and both looked like another width, so it was asked for again. Every check passed; once in eleven runs a click was lost, because the text moved under it.
+  → **Do:** ignore the news that one's own change makes. And a check that fails once has a cause: log what moves, instead of running it again. (`PreviewWidth`, `half a screen: … comes to rest`)
 
 - **A message at the bottom moved the preview's edge, and moved it back two seconds later.** It didn't hold the window wide, but it was stronger than the dividers inside it, and it may only take a part of the bar, so the list had to be as wide as that asked for.
   → **Do:** give whatever shows a text of any length less resistance than every divider beside it (260), not only than the window (500). (`SelfTestNewer`, "no message moves its edge")
