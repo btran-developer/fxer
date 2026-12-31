@@ -321,6 +321,11 @@ import Testing
         private var list: [SharedComments.Request] = []
         var all: [SharedComments.Request] { lock.withLock { list } }
         func add(_ new: [SharedComments.Request]) { lock.withLock { list += new } }
+        /// The script ends as soon as its request is taken, which is a moment before it is read and noted here.
+        func all(once count: Int) -> [SharedComments.Request] {
+            for _ in 0..<500 where all.count < count { usleep(20_000) }
+            return all
+        }
     }
 
     /// `fxer review`, with a stand-in for FXer that hands the comments over.
@@ -379,7 +384,7 @@ import Testing
         shared.write([.init(root: root, isNew: false, message: message, waiting: [2, 12]), .init(root: root + "/inner", isNew: false, message: "", waiting: [1]), .init(root: night, isNew: true, message: "night\n")])
         #expect(try say("app/src", "2", "It’s `done` $(now)", "\\n") == (0, "FXer shows your answer with comment 2\n"))
         #expect(try say("app", "12", piping: "First\nanswer 2\n") == (0, "FXer shows your answer with comment 12\n"))
-        #expect(heard.all == [.init(root: root, answer: .init(number: 2, text: "It’s `done` $(now) \\n\n")), .init(root: root, answer: .init(number: 12, text: "First\nanswer 2\n"))])
+        #expect(heard.all(once: 2) == [.init(root: root, answer: .init(number: 2, text: "It’s `done` $(now) \\n\n")), .init(root: root, answer: .init(number: 12, text: "First\nanswer 2\n"))])
         #expect(try say("app", "1", "x") == (1, "fxer: no comment here has the number 1. These wait for an answer: 2 12\n"))
         #expect(try say("app/.claude/worktrees/night", "2", "x") == (1, "fxer: no comment here waits for an answer\n"))
         #expect(try say("apple", "2", "x") == (1, "fxer: there are no comments in FXer about the files in \(work)/apple\n"))
@@ -388,7 +393,7 @@ import Testing
         // Characters and not bytes, in whatever language the shell runs. Code keeps its empty lines, and the room at the beginning of each.
         let code = "  if a {\n\n\tb(\"$x\")\n  }", long = String(repeating: "ß", count: 2_000)
         for answer in [try say("app", "2", long), try say("app", "2", piping: code + "\n\n")] { #expect(answer == (0, "FXer shows your answer with comment 2\n")) }
-        #expect(heard.all.suffix(2) == [.init(root: root, answer: .init(number: 2, text: long + "\n")), .init(root: root, answer: .init(number: 2, text: code + "\n"))])
+        #expect(heard.all(once: 4).suffix(2) == [.init(root: root, answer: .init(number: 2, text: long + "\n")), .init(root: root, answer: .init(number: 2, text: code + "\n"))])
         // Settled but for an older one: nothing to read, though that can still be answered.
         #expect(try run("app/inner") == (1, "fxer: there are no comments in FXer about the files in \(root)/inner\n") && say("app/inner", "1", "x").status == 0)
         withExtendedLifetime(bell) {}

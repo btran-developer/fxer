@@ -274,6 +274,7 @@ wrong instead of adding a second one. Leave out what the code already shows, per
   the merge itself. (50b8977, b4fe3d1)
 - `let a = f { … }!, b = f { … }!` as properties on one line: `b` runs the closure of `a`, without a warning (Swift 6.3). → **Do:** give each a line of
   its own. (`AgentSkillTests`)
+- `theComments` failed once on GitHub's Mac: `fxer answer` ends when its request is gone, a moment before the listener in the test has noted the words. → **Do:** wait for what another thread notes, with a limit, and don't take the end of a program for it.
 - `cancellingMidwayLeavesNothing` failed once on GitHub's Mac: the task that should cancel got its turn only after 300 MB were moved, because other tests filled the pool. → **Do:** let a test that must act in the middle of something do it from a `Thread` of its own.
 - A file whose comment was settled came back as changed without a comment. The hidden check found it, the design had missed it. → **Do:** for each thing that can leave a list, ask which other list it falls into.
 - GitHub counts a job that was skipped as passed. The checks skipped themselves for drafts, so as a condition for merging they would have let a change through that nothing had tried. → **Do:** no `if` on a job that a merge needs. (`noRequiredCheckSkipsItself`)
