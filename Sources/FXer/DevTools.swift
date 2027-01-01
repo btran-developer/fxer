@@ -632,9 +632,20 @@ enum DevTools {
         return below
     }
 
+    /// The window as in a picture, without what floats above it.
+    static func flat(_ frame: NSView) -> NSBitmapImageRep {
+        let bitmap = draw(frame)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        frame.effectiveAppearance.performAsCurrentDrawingAppearance { drawGlass(in: frame) }
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap
+    }
+
     /// Glass is made by the window server and comes out blank here. So each glass
     /// surface gets a plain fill, and what lies on it is drawn again on top.
     private static func drawGlass(in frame: NSView) {
+        PictureCheck.settleGlass(in: frame)
         func all(_ view: NSView, _ matches: (NSView) -> Bool) -> [NSView] {
             (matches(view) ? [view] : []) + view.subviews.flatMap { all($0, matches) }
         }
