@@ -26,7 +26,7 @@ import FXCore
 ///     FXer --snapshot out.png --folder /some/folder [--favourite /some/folder] [--say "a message in the footer"]
 ///     FXer --snapshot out.png --folder /some/project --changes --branch [--remark "a comment|another"]     what a branch changes, with comments on its new lines
 ///         --branches "words" [--return [--online]]: the list of branches with that typed. Return with a link fetches it, from the real server only with --online
-///         --servers DIR [--fetch 128]: from a folder that stands for servers, as scripts/sample-branches.sh makes it
+///         --servers DIR [--fetch 128]: from a folder that stands for servers, as scripts/sample-branches.sh makes it; with --next-version its author then pushes another one, and it is fetched again
 ///     FXer --snapshot out.png --folder /some/folder --as-full-screen     the sky in its two pieces, one for the toolbar's window
 ///     FXer --soak 600 --folder /some/folder     stays open and reports time, memory and open files each minute
 ///     FXer --storage out.png --state disk | tools | … [--dark] [--width 380]     the storage view alone, with a made-up count: see StorageCheck.swift
@@ -319,6 +319,13 @@ enum DevTools {
         }
         // Comments on lines that a branch adds there, with a bar between them.
         if let words = value("--remark") { browser.sidePreview.commentForTest(onNew: words.split(separator: "|").map(String.init)); try? await Task.sleep(for: .seconds(0.5)) }
+        // Then its author pushes what sample-branches.sh has as the next version, and somebody fetches again.
+        if arguments.contains("--next-version"), let servers = value("--servers"), let number = value("--fetch") {
+            let request = URL(filePath: "\(servers)/git.example.com/sea/lighthouse.git/refs/merge-requests/\(number)")
+            guard let next = try? Data(contentsOf: request.appending(path: "next")), (try? next.write(to: request.appending(path: "head"))) != nil else { fail("there is no next version") }
+            browser.fetchReviewAgain(nil)
+            try? await Task.sleep(for: .seconds(4))
+        }
         // The list of branches, with words typed into it.
         if let text = value("--branches") {
             browser.chooseBranch(nil)

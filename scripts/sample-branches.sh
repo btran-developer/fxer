@@ -45,6 +45,9 @@ mkdir -p ../.servers/git.example.com/sea && mv ../.origin.git ../.servers/git.ex
     "${G[@]}" add -A && as "Mara Lind" commit -qm "Name $number"
   done
   "${G[@]}" push -q origin harbor-names harbor-names:refs/merge-requests/128/head
+  # What its author pushes later, in a picture: another version of the line in tide.ts.
+  sed -i '' 's/return calm/return { height: 0, isRising: false }/' src/lib/tide.ts
+  as "Mara Lind" commit -qam "Say what calm is" && "${G[@]}" push -q origin HEAD:refs/merge-requests/128/next
   "${G[@]}" switch -q main && "${G[@]}" switch -qc buoys/red && echo 'red' > docs/buoys.md && "${G[@]}" add -A && as "Jon Okoro" commit -qm "Red buoys" && "${G[@]}" push -q origin buoys/red
 )
 rm -rf ../.others
