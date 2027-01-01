@@ -22,13 +22,13 @@ final class StoragePlace: NSObject {
         let path: String
         var count: StorageCount
         let id = UUID()
-        /// What was in the Trash before it began, by its place there, and so is not in it.
-        let before: Set<String>
+        /// What was in the Trash before it began, and so is not in it.
+        let before: Set<Trashed>
         var ended: Date?
-        /// Taken out of the count, with their places in the Trash.
-        var trashed: [String: String] = [:]
-        /// Deleted there for good.
-        var deleted: Set<String> = []
+        /// Taken out of the count, by their paths.
+        var trashed: [String: Trashed] = [:]
+        /// No longer in the Trash, although the ledger has them: deleted there for good, or put back in Finder.
+        var left: Set<Trashed> = []
         var kind: StorageKind?
         var chosen: [String] = []
     }
@@ -191,7 +191,7 @@ final class StoragePlace: NSObject {
             here = nil
             return view.show(.notCounted("This is a test."), at: path)
         }
-        let new = Counted(path: path, count: .nothing(at: path), before: Set(OperationCenter.shared.ledger.trashed.map(\.inTrash)))
+        let new = Counted(path: path, count: .nothing(at: path), before: Set(OperationCenter.shared.ledger.trashed))
         here = new
         view.show(new.count)
         let counter = StorageCounter(places: StoragePlaces(home: Self.home, opens: Settings.countsAsked ? .all : .only(Settings.foldersRead)))
@@ -254,49 +254,59 @@ final class StoragePlace: NSObject {
 
     private func applyLedger() {
         guard var now = here else { return }
-        let steps = OperationCenter.shared.ledger.trashed.filter { !now.before.contains($0.inTrash) }
-        let there = Dictionary(steps.map { ($0.path, $0.inTrash) }, uniquingKeysWith: { $1 })
+        let steps = OperationCenter.shared.ledger.trashed.filter { !now.before.contains($0) }
+        let there = Dictionary(steps.map { ($0.path, $0) }, uniquingKeysWith: { $1 })
         // What holds others first, or they have nowhere to go.
         for path in now.trashed.keys.sorted(by: { $0.utf8.count < $1.utf8.count }) where there[path] != now.trashed[path] {
             now.count.putBack(path)
             now.trashed[path] = nil
         }
-        for step in steps where there[step.path] == step.inTrash && now.trashed[step.path] == nil && !now.deleted.contains(step.inTrash) {
-            if now.count.moveToTrash(step.path) { now.trashed[step.path] = step.inTrash }
+        for step in steps where there[step.path] == step && now.trashed[step.path] == nil && !now.left.contains(step) {
+            if now.count.moveToTrash(step.path) { now.trashed[step.path] = step }
         }
         here = now
     }
 
-    /// Emptied, here or in Finder. Said only when macOS says that nothing of it is there any more.
+    /// Somebody may have emptied it, here or in Finder, or put something back there.
     private func lookIntoTrash() {
         guard let now = here, !now.trashed.isEmpty else { return }
         Task { [weak self] in
-            let (isGone, room) = await Self.look(for: Array(now.trashed.values), disk: now.count.root)
-            if isGone { self?.trashWasEmptied(of: now, room) }
+            let (found, room) = await Self.look(for: Array(now.trashed.values), disk: now.count.root)
+            self?.trashWasSeen(of: now, found, room)
         }
     }
 
-    /// Undo takes things out of the Trash before the ledger says so, and that is not the same as emptying it. Once it is done, `follow` looks again.
-    private func trashWasEmptied(of now: Counted, _ room: DiskRoom?) {
+    /// Undo takes things out of the Trash before the ledger says so, and that is neither emptying it nor Finder's Put Back. Once it is done, `follow` looks again.
+    private func trashWasSeen(of now: Counted, _ found: [Trashed: Trashed.Whereabouts], _ room: DiskRoom?) {
         guard isShown, OperationCenter.shared.active.isEmpty else { return }
+        // Nothing to do, which is nearly always.
+        let returned = now.trashed.values.filter { found[$0] == .returned }, others = now.trashed.values.filter { found[$0] != .returned }
+        // Said only when macOS says that nothing of it is there any more.
+        let isEmptied = !others.isEmpty && others.allSatisfy { found[$0] == .gone }
+        guard !returned.isEmpty || isEmptied else { return }
         applyLedger()
         guard here?.id == now.id, here?.trashed == now.trashed else { return follow(always: true) }
-        here?.deleted.formUnion(now.trashed.values)
-        here?.trashed = [:]
-        here?.count.trashWasEmptied(room)
+        // What holds others first, or they have nowhere to go.
+        for item in returned.sorted(by: { $0.path.utf8.count < $1.path.utf8.count }) {
+            here?.count.putBack(item.path)
+            here?.trashed[item.path] = nil
+            here?.left.insert(item)
+        }
+        if isEmptied {
+            here?.left.formUnion(others)
+            here?.trashed = [:]
+            here?.count.trashWasEmptied(room)
+        }
         if let here { view.show(here.count, at: here.ended) }
     }
 
     #if DEBUG || FXER_TOOLS
     /// As when it looked into the Trash just now, and nothing was there.
-    func foundTrashEmptyForTest() { if let here { trashWasEmptied(of: here, nil) } }
+    func foundTrashEmptyForTest() { if let here { trashWasSeen(of: here, Dictionary(uniqueKeysWithValues: here.trashed.values.map { ($0, .gone) }), nil) } }
     #endif
 
-    @concurrent private static func look(for paths: [String], disk root: String) async -> (Bool, DiskRoom?) {
-        let isGone = paths.allSatisfy { path in
-            var info = stat()
-            return lstat(path, &info) != 0 && errno == ENOENT
-        }
-        return (isGone, isGone ? DiskRoom.of(root) : nil)
+    @concurrent private static func look(for items: [Trashed], disk root: String) async -> ([Trashed: Trashed.Whereabouts], DiskRoom?) {
+        let found = Dictionary(items.map { ($0, $0.whereabouts()) }, uniquingKeysWith: { $1 })
+        return (found, found.values.contains(.gone) ? DiskRoom.of(root) : nil)
     }
 }

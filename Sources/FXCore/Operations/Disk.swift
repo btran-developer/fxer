@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// What a path held at one moment. Links are never followed.
-struct Stamp: Equatable, Sendable, Codable {
+struct Stamp: Hashable, Sendable, Codable {
     let device: Int32
     let inode: UInt64
     let type: mode_t
