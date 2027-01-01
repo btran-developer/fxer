@@ -354,6 +354,8 @@ wrong instead of adding a second one. Leave out what the code already shows, per
 - **Faults put in on purpose hide each other when they are tried together.** 28 of them in five groups all looked noticed; three of a group had no failing
   check of their own, and one was a real guard that nothing tested. → **Do:** group them to save time, but name the check that belongs to each, and try
   alone what has none. (`SelfTestStorage`, a late count)
+- “The preview takes its share of a wide window” failed once, and the guess written down was a window that had just grown. It was a real fault: the message of the check before, with two long names, pushed the preview to 280 of 1,607 points for its three seconds, and a check gives up after three seconds as well.
+  The numbers in the note, 280 and 1,607, came out again at the first try with the version of that day. By then a person had met the fault, and it was mended for another reason. → **Do:** try a failure on the version it happened in, look for what was still on show from the check before, and check an effect while it lasts, not after it. (`SelfTest.longNames`)
 
 - **A made-up home asks no questions, the real one asks many.** The storage view passed every check, and on the first real disk macOS asked about folder after folder, and one forgotten folder of 800,000 others kept
   everything large waiting. → **Do:** let a test play the question (`StorageCounter.onRead`), and look at the 20 largest things of each kind on a real disk before calling a view of it done. (`StorageKindTests`)

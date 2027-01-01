@@ -217,6 +217,11 @@ extension SelfTest {
                 let still = window.frame.width
                 list.pathBar.flash("Compressed “\(long).txt” and 12,345 other items to “\(long).zip”", isGood: true)
                 await check("\(name): a long message doesn’t widen the window") { window.layoutIfNeeded(); return window.frame.width == still }
+                if isPreviewed, width > 620 {
+                    // By the share it should have: an earlier message may still show, and pushed it, too.
+                    let now = browser.sidePreview.frame.width, wanted = PreviewShare.besideList(nil, in: browser.scene.sheet.split.splitView.bounds.width)
+                    await check("\(name): nor does it push the preview aside, which is \(now) wide and should be \(wanted)") { abs(now - wanted) < 3 && list.pathBar.shownText.hasPrefix("Compressed") }
+                }
             }
         }
 
