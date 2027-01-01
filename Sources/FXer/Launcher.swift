@@ -24,7 +24,7 @@ final class Launcher {
     /// Asks Launch Services, which knows apps wherever they are installed.
     func refresh() { Task { apps = await Self.find() } }
 
-    @concurrent private static func find() async -> [App] {
+    @concurrent static func find() async -> [App] {
         KnownApp.all.compactMap { known in
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: known.id) else { return nil }
             return App(known: known, path: url.path(percentEncoded: false).trimmingSuffix("/"),

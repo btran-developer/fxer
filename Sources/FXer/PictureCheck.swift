@@ -49,6 +49,7 @@ enum PictureCheck {
 
 extension SelfTest {
     static func pictures(_ browser: BrowserWindowController) async {
+        await terminalIcon()
         await iconsThatComeLate()
         guard let frame = browser.window?.contentView?.superview else { return }
         let before = PictureCheck.toolbarGlass(in: frame).map { ($0, $0.appearance) }
@@ -68,6 +69,15 @@ extension SelfTest {
         let buttons = ["sidebar", "up", "view.icons", "view.list", "view.columns", "view.storage"].compactMap { name in controls(browser.window!)[name].map { (name, difference($0)) } }
         let pale = buttons.filter { $0.1 < 0.15 }.map { "\($0.0) \($0.1)" }
         await check("pictures: the toolbar’s symbols can be seen, whatever macOS made of its glass\(pale.isEmpty ? "" : ", but not \(pale)")") { buttons.count == 6 && pale.isEmpty }
+    }
+
+    /// Terminal isn't in /Applications, and something that doesn't exist has the icon of an empty page.
+    private static func terminalIcon() async {
+        let nothing = PictureCheck.pixels(MainMenu.icon(ofFile: "/Applications/There is no such app.app"))
+        func isDrawn(_ app: Launcher.App?) -> Bool { app.map { PictureCheck.pixels(MainMenu.icon(ofFile: $0.path)) != nothing } == true }
+        let found = await Launcher.find().first { $0.known.id == "com.apple.Terminal" }
+        await check("Open In: Terminal is found with its own icon, at \(found?.path ?? "no place")") { isDrawn(found) }
+        await check("Open In: so it is in pictures") { isDrawn(Launcher.shared.apps.first { $0.known.id == "com.apple.Terminal" }) }
     }
 
     private static func iconsThatComeLate() async {

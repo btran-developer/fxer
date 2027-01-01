@@ -121,7 +121,7 @@ enum DevTools {
         Settings.terminal = nil
         // The same on every Mac.
         Launcher.shared.apps = ["dev.zed.Zed", "com.microsoft.VSCode", "com.mitchellh.ghostty", "com.apple.Terminal"].compactMap { id in
-            KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
+            KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: id == "com.apple.Terminal" ? "/System/Applications/Utilities/Terminal.app" : "/Applications/\($0.name).app", executable: nil) }
         }
         // No personal places or disk names in pictures.
         Settings.favourites = Places.standard.map(\.path) + [value("--favourite")].compactMap(\.self)

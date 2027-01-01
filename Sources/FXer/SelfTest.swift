@@ -656,7 +656,7 @@ enum SelfTest {
         await press("t", [.command, .shift])
         await check("Shift-Cmd-T opens the terminal in its folder") { plans.last == .open(paths: [project], app: "/Applications/Ghostty.app") }
         choose("File", "Open In: Terminal")
-        await check("or any other one") { plans.last == .open(paths: [project], app: "/Applications/Terminal.app") }
+        await check("or any other one") { plans.last == .open(paths: [project], app: "/System/Applications/Utilities/Terminal.app") }
 
         await press("/", .command)
         await check("Cmd-/ lists the shortcuts of the menus") {
