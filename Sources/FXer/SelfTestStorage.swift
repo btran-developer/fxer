@@ -221,8 +221,9 @@ extension SelfTest {
         view()?.letGo()
         view()?.select([back[1]])
         choose(#selector(Browser.trashSelection))
-        await check("as storage: and it can go again, to the same place in the Trash") { still() && !has("anchor.txt") && view()?.rows.contains { $0.path == back[1] } == false && (view()?.count?.inTrash ?? 0) > 0 }
-        await press("z", .command)
+        let went = await check("as storage: and it can go again, to the same place in the Trash") { still() && !has("anchor.txt") && view()?.rows.contains { $0.path == back[1] } == false && (view()?.count?.inTrash ?? 0) > 0 }
+        // Otherwise ⌘Z would mean the step before, and a question about it would wait for an answer that nobody gives.
+        if went { await press("z", .command) }
         await check("as storage: and come back by Undo") { still() && has("anchor.txt") && view()?.count == whole }
         view()?.letGo()
         let inBin = Set((try? files.contentsOfDirectory(atPath: bin)) ?? [])
