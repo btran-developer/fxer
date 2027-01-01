@@ -74,3 +74,10 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **When:** the first fetch from such a server.
 - **How likely:** some.
 - **Why it waits:** it needs accounts and servers that no test has.
+
+## A file's icon can stay a white page on a busy Mac
+
+- **What happens:** when macOS's own service for icons doesn't answer, every kind of file gets a white page, and FXer keeps the first icon it got for each kind until it is opened again. Seen in two test pictures, in a real window not yet.
+- **When:** right after the Mac started, or while it is very busy.
+- **How likely:** unknown. GitHub's fresh Mac showed it in 2 of about 340 pictures.
+- **Why it waits:** whether macOS mends such an icon by itself isn't known. It has to be seen in a window before something is changed for it. The pictures wait for the icons now (`PictureCheck.waitForIcons`).

@@ -184,6 +184,9 @@ enum DevTools {
             }
             if let kind = CommandLine.arguments.firstIndex(of: "--talk").map({ CommandLine.arguments[$0 + 1] }) { await SelfTest.talk(kind, in: folder, waiting: seconds) }
         }
+        // What `IconProvider` gets before macOS has the icons, it keeps.
+        let late = await PictureCheck.waitForIcons(of: (FileManager.default.enumerator(atPath: folder)?.lazy.compactMap { $0 as? String }.filter { !$0.contains(".git/") }.prefix(2000)).map(Array.init) ?? [])
+        if !late.isEmpty { print("no icon of their own: \(late.joined(separator: ", "))") }
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))
         // Down from a folder above, as with the right arrow.
