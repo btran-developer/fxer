@@ -15,6 +15,7 @@ extension SelfTest {
         await stage.shows()
         await stage.reads()
         await stage.comments()
+        await stage.strays()
         await stage.commentsHere()
         await stage.fails()
         await stage.narrow()
@@ -205,6 +206,46 @@ private struct FetchStage {
         Looking.shared.scriptedAnswer = { true }
         await check("fetching: Remove takes it away") { if !bar.remove.isHidden { SelfTest.click(bar.remove) }; return bar.comments.isHidden && model.away.map { Comments.shared.of($0.key).isEmpty } == true }
         Looking.shared.scriptedAnswer = scripted
+    }
+
+    /// The author changes the very lines that somebody commented on.
+    func strays() async {
+        let view = browser.sidePreview, card = view.strays
+        guard let away = model.away else { return await check("fetching: an MR is on show") { false } }
+        func fetchAgain(_ text: String) async {
+            request(text)
+            browser.fetchReviewAgain(nil)
+            await check("(fetching: version \(text))", quiet: true) { model.branchLook.fetching == nil && view.code.text.string.contains("let b = \(text)00") }
+        }
+        if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
+        await check("(fetching: its lines)", quiet: true) { view.code.text.string.contains("let b = 200") && view.canComment }
+        let rows = view.code.text.string.components(separatedBy: "\n").enumerated().filter { $0.element.contains("let b = 200") }.map(\.offset)
+        guard rows.count == 2 else { return await check("fetching: the line is there twice") { false } }
+        view.commentForTest("Why 200 here?", on: rows[0]...rows[0])
+        view.commentForTest("And why again?", on: rows[1]...rows[1])
+        await check("fetching: comments beside their lines need nothing else") { view.code.marked == Set(rows) && card.isHidden && card.frame.height == 0 }
+        await fetchAgain("3")
+        await check("fetching: a comment whose line the author changed stands above the code, with the line it was about") {
+            browser.window?.layoutIfNeeded()
+            return view.code.marked.isEmpty && !card.isHidden && card.frame.height > 40 && card.words.stringValue == "“Why 200 here?”" && card.quote.stringValue == "let b = 200" && card.heading.stringValue == "On line 2 of an earlier version"
+        }
+        await check("fetching: and nothing of it is cut off or reaches over the code") {
+            [card.heading, card.quote, card.words, card.edit, card.next].allSatisfy { card.bounds.insetBy(dx: -3, dy: -3).contains($0.convert($0.bounds, to: card)) } && view.code.convert(view.code.bounds, to: view).intersection(card.frame).isEmpty
+        }
+        await check("(fetching: two of them)", quiet: true) { !card.next.isHidden && card.next.title == "1 of 2" }
+        SelfTest.click(card.next)
+        await check("fetching: a click shows the next one") { card.words.stringValue == "“And why again?”" && card.next.title == "2 of 2" }
+        // As the bubble does when it closes without words.
+        if let id = Comments.shared.of(away.key).all.first(where: { $0.text.hasPrefix("And") })?.id { Comments.shared.change(away.key) { $0.change(id, to: "") } }
+        await check("fetching: a deleted one goes from there, and the other stays") { card.words.stringValue == "“Why 200 here?”" && card.next.isHidden && !card.isHidden }
+        if let item = model.items.first(where: { $0.name == "pier.ts" }) { list.selectForTest(item.key) }
+        await check("fetching: it is only above its own file") { view.code.text.string.contains("let pier") && card.isHidden && card.frame.height == 0 }
+        if let item = model.items.first(where: { $0.name == "tide.ts" }) { list.selectForTest(item.key) }
+        await check("(fetching: and there again)", quiet: true) { !card.isHidden }
+        await fetchAgain("2")
+        await check("fetching: when the line is as it was, the comment is beside it again") { view.code.marked == [rows[0]] && card.isHidden }
+        Comments.shared.change(away.key) { $0 = ReviewComments() }
+        await check("(fetching: no comments left)", quiet: true) { view.code.marked.isEmpty }
     }
 
     /// On the branch that is checked out: the folder's own, by the lines of its files.

@@ -49,6 +49,24 @@ public struct ShownLines: Sendable {
         return number(of: comment).flatMap { number in rows.firstIndex { $0.new == number } }
     }
 
+    /// A comment on lines that aren't on show.
+    public struct Stray: Sendable, Equatable {
+        public let comment: ReviewComment
+        /// The lines are in this version, but not in the part on show, because nothing changes there any more. Otherwise the comment is about an earlier version.
+        public let isThere: Bool
+        /// Their number in this version, if they are there.
+        public let line: Int?
+    }
+
+    /// Those without a row, in the order of the file.
+    public func strays(among comments: [ReviewComment], in rows: [ReviewComment.Line]) -> [Stray] {
+        comments.filter { !$0.isAboutFile && place(of: $0, in: rows) == nil }.sorted(by: ReviewComment.isBefore).map { comment in
+            if comment.isAboutRemoved { let isSame = comment.blob != nil && comment.blob == old; return Stray(comment: comment, isThere: isSame, line: isSame ? comment.first : nil) }
+            let line = number(of: comment)
+            return Stray(comment: comment, isThere: line != nil, line: line)
+        }
+    }
+
     private func number(of comment: ReviewComment) -> Int? {
         let first = comment.first, quote = comment.quote
         if comment.blob == blob, Self.has(quote, at: first, in: shown) { return first }

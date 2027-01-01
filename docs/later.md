@@ -68,12 +68,12 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **How likely:** seldom. Taking the permission away in System Settings ▸ Privacy & Security leaves them out as well.
 - **Why it waits:** it takes a setting of its own, with its place in the settings window and in the manual.
 
-## A comment on an MR that lost its line is only in the message
+## A comment on a file that left the MR is only in the message
 
-- **What happens:** after Fetch Again, a comment whose lines changed, or can't be told apart from others, isn't shown beside the code any more. It still counts, and Copy Comments has it, but nothing in FXer shows which file it is on.
-- **When:** the author changed the very lines that somebody commented on.
-- **How likely:** likely in a review with more than one round.
-- **Why it waits:** it needs a place to show such comments, thought through together with Answers.
+- **What happens:** after Fetch Again, a comment on a file that the MR doesn't change any more has no place, because the file isn't in the list. It still counts, and Copy Comments has it.
+- **When:** the author took back every change of a file that somebody commented on.
+- **How likely:** some. A comment whose lines changed in a file that is still listed stands above its code (`StrayComments`).
+- **Why it waits:** it needs a row for a file that isn't there.
 
 ## Comments on a branch don't come along when it is checked out
 
