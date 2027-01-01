@@ -31,7 +31,7 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **What happens:** just above the lower edge of the toolbar, the sky is about ten steps of 255 darker than below it.
 - **When:** in full screen, in every theme, and only without tabs. 0.10.0 had it as well.
 - **How likely:** certain, and hard to see.
-- **Why it waits:** only a real full screen has it. `ToolbarCheck` prints the colours around the edge, which should tell where it comes from.
+- **Why it waits:** only a real full screen has it. `scripts/full-screen-edge.sh` takes one thing away after the other there and says with which the edge goes: about a minute, with the Mac to itself.
 
 ## The toolbar's symbols can be missing in a picture
 
