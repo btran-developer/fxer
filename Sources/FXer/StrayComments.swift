@@ -31,6 +31,7 @@ final class StrayComments: NSView {
         edit.set("Edit…")
         edit.toolTip = "Change this comment, or delete it"
         edit.onClick = { [weak self] in self?.change() }
+        next.imagePosition = .imageTrailing
         next.toolTip = "Show the next comment that isn’t beside its lines"
         next.onClick = { [weak self] in self?.goOn() }
         let gap = NSView()
@@ -78,9 +79,10 @@ final class StrayComments: NSView {
         let stray = strays[place], comment = stray.comment
         chosen = comment.id
         heading.stringValue = stray.title
-        heading.toolTip = stray.story
-        quote.stringValue = SmallFile.displayable((comment.quote.first { !$0.allSatisfy(\.isWhitespace) } ?? "").trimmingCharacters(in: .whitespaces))
-        quote.toolTip = SmallFile.displayable(comment.quote.joined(separator: "\n"))
+        // Its end is cut off in a narrow preview.
+        heading.toolTip = stray.title + ". " + stray.story
+        quote.stringValue = SmallFile.displayable((comment.quote.first { !$0.allSatisfy(\.isWhitespace) } ?? "").trimmingCharacters(in: .whitespaces), limit: 300)
+        quote.toolTip = (comment.quote.prefix(20).map { SmallFile.displayable($0, limit: 300) } + (comment.quote.count > 20 ? ["…"] : [])).joined(separator: "\n")
         quote.isHidden = quote.stringValue.isEmpty
         words.stringValue = "“\(comment.text)”"
         words.toolTip = comment.text
