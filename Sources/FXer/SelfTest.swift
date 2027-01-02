@@ -30,7 +30,7 @@ enum SelfTest {
         browser.window?.setFrame(NSRect(x: 200, y: 200, width: 1100, height: 700), display: true)
         browser.window?.makeFirstResponder(browser.list.table)
         // One part alone, while working on it.
-        if CommandLine.arguments.contains("--only-branches") { await branches(browser, root + "/branches") } else if CommandLine.arguments.contains("--only-focus") { await Looking.shared.open(KeptFolders(in: root + "-support")); await focus(browser, root + "/focus") } else if CommandLine.arguments.contains("--only-toolbar") { await toolbars(browser, root) } else { await newer(browser, root, bin) }
+        if CommandLine.arguments.contains("--only-branches") { await branches(browser, root + "/branches") } else if CommandLine.arguments.contains("--only-focus") { await Looking.shared.open(KeptFolders(in: root + "-support")); await focus(browser, root + "/focus") } else if CommandLine.arguments.contains("--only-toolbar") { await toolbars(browser, root) } else if CommandLine.arguments.contains("--only-looks") { await looks(browser, root); await pictures(browser) } else { await newer(browser, root, bin) }
         print("\(checks - failures) of \(checks) checks passed, with a window that was never shown")
         return failures == 0
     }
@@ -656,7 +656,7 @@ enum SelfTest {
         await press("t", [.command, .shift])
         await check("Shift-Cmd-T opens the terminal in its folder") { plans.last == .open(paths: [project], app: "/Applications/Ghostty.app") }
         choose("File", "Open In: Terminal")
-        await check("or any other one") { plans.last == .open(paths: [project], app: "/Applications/Terminal.app") }
+        await check("or any other one") { plans.last == .open(paths: [project], app: "/System/Applications/Utilities/Terminal.app") }
 
         await press("/", .command)
         await check("Cmd-/ lists the shortcuts of the menus") {
