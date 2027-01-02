@@ -16,6 +16,7 @@ extension SelfTest {
         await stage.reads()
         await stage.comments()
         await stage.strays()
+        await stage.someStray()
         await stage.commentsHere()
         await stage.fails()
         await stage.narrow()
@@ -246,6 +247,34 @@ private struct FetchStage {
         await check("fetching: when the line is as it was, the comment is beside it again") { view.code.marked == [rows[0]] && card.isHidden }
         Comments.shared.change(away.key) { $0 = ReviewComments() }
         await check("(fetching: no comments left)", quiet: true) { view.code.marked.isEmpty }
+    }
+
+    /// Three comments in one file, and its author changes the lines of the first and the last, and adds one above them all.
+    func someStray() async {
+        let view = browser.sidePreview, card = view.strays
+        guard let away = model.away else { return await check("fetching: an MR is on show") { false } }
+        func row(_ text: String) -> Int? { view.code.text.string.components(separatedBy: "\n").firstIndex { $0.contains(text) } }
+        func fetchAgain(_ below: String, until text: String) async {
+            request("2", below: below)
+            browser.fetchReviewAgain(nil)
+            await check("(fetching: a version with \(text))", quiet: true) { model.branchLook.fetching == nil && row(text) != nil && view.canComment }
+        }
+        await fetchAgain("let c = 10\nlet d = 20\nlet e = 30\n", until: "let e = 30")
+        // Not in the order of the file.
+        for (text, line) in [("About e", "let e = 30"), ("About c", "let c = 10"), ("About d", "let d = 20")] { if let row = row(line) { view.commentForTest(text, on: row...row) } }
+        await check("fetching: three comments in one file stand beside their lines") { view.code.marked == Set(["let c = 10", "let d = 20", "let e = 30"].compactMap(row)) && view.code.marked.count == 3 && card.isHidden }
+        await fetchAgain("let new = 5\nlet c = 11\nlet d = 20\nlet e = 31\n", until: "let e = 31")
+        await check("fetching: when two of the three lines changed, the other comment stays beside its own, which moved down") { view.code.marked == Set([row("let d = 20")].compactMap(\.self)) && view.code.marked.count == 1 }
+        await check("fetching: and the two stand above the code, the first in the file first") { card.words.stringValue == "“About c”" && card.quote.stringValue == "let c = 10" && card.heading.stringValue == "On line 4 of an earlier version" && card.next.title == "1 of 2" }
+        SelfTest.click(card.next)
+        await check("fetching: then the other one, with its own line") { card.words.stringValue == "“About e”" && card.quote.stringValue == "let e = 30" && card.heading.stringValue == "On line 6 of an earlier version" && card.next.title == "2 of 2" }
+        SelfTest.click(card.next)
+        await check("fetching: and after the last the first again") { card.words.stringValue == "“About c”" && card.next.title == "1 of 2" }
+        await check("fetching: the message has all three") { ["About c", "About d", "About e"].allSatisfy { Comments.shared.of(away.key).message(in: away.key)?.text.contains($0) == true } }
+        Comments.shared.change(away.key) { $0 = ReviewComments() }
+        request("2")
+        browser.fetchReviewAgain(nil)
+        await check("(fetching: as it was)", quiet: true) { model.branchLook.fetching == nil && row("let e") == nil && row("let b = 200") != nil && view.code.marked.isEmpty && card.isHidden }
     }
 
     /// On the branch that is checked out: the folder's own, by the lines of its files.

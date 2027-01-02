@@ -44,6 +44,13 @@ import Testing
         #expect(ShownLines(blob: "c", old: "a2", shown: commit, folder: nil).strays(among: [removed], in: all) == [.init(comment: removed, isThere: false, line: nil)])
     }
 
+    @Test func onlyThoseOnChangedLinesLeaveTheirPlace() throws {
+        let shown = ShownLines(blob: "b", old: "a", shown: "new\none, changed\ntwo\nthree, changed\nfour\n", folder: nil), all = rows("new\none, changed\ntwo\nthree, changed\nfour\n")
+        let one = try comment(1, "one", blob: "older"), two = try comment(2, "two", blob: "older"), three = try comment(3, "three", blob: "older"), four = try comment(4, "four", blob: "older")
+        #expect([one, two, three, four].map { shown.place(of: $0, in: all) } == [nil, 2, nil, 4])
+        #expect(shown.strays(among: [four, three, two, one], in: all).map(\.comment) == [one, three])
+    }
+
     @Test func aNewOneGetsTheNumbersOfTheFolder() throws {
         let folder = "head\n}\nsame\n}\nnew one\n}\nmiddle\n}\ntail\n}\nend\n", shown = ShownLines(blob: "b", old: "a", shown: commit, folder: folder)
         let moved = shown.noted([.init(old: nil, new: 7, text: "tail"), .init(old: nil, new: 8, text: "}")])

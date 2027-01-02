@@ -165,12 +165,16 @@ discard() { # app, where to
   shoot "$1" "$2" lines-discarded --folder "$DIR/discarding/lighthouse" --changes --focus --select tide.ts --width 1200 --discard 0
 }
 
-# Its author changes the line of a comment on the server, which both versions ask. So one after the other, and then it is as it was.
-rewrite() { # app, where to
+# Its author changes lines with comments on the server, which both versions ask. So one after the other, and then it is as it was.
+rewrite() { # app, where to, name, number, comments
   local server="$SERVERS/git.example.com/sea/lighthouse.git" was
-  was="$(git --git-dir "$server" rev-parse refs/merge-requests/128/head)"
-  shoot "$1" "$2" request-rewritten --folder "$REVIEW" --servers "$SERVERS" --fetch 128 --side-preview --select tide.ts --width 1200 --remark "Is calm right here?" --next-version
-  git --git-dir "$server" update-ref refs/merge-requests/128/head "$was"
+  was="$(git --git-dir "$server" rev-parse "refs/merge-requests/$4/head")"
+  shoot "$1" "$2" "$3" --folder "$REVIEW" --servers "$SERVERS" --fetch "$4" --side-preview --select tide.ts --width 1200 --remark "$5" --next-version
+  git --git-dir "$server" update-ref "refs/merge-requests/$4/head" "$was"
+}
+rewrites() { # app, where to
+  rewrite "$1" "$2" request-rewritten 128 "Is calm right here?"
+  rewrite "$1" "$2" request-rewritten-partly 129 "Who checks for null?|Why not 12.42 hours any more?|Is this still right at low tide?"
 }
 
 rm -rf "$OUT/pictures"
@@ -180,6 +184,6 @@ scenes "$OUT/now/$APP_NAME.app" "$OUT/pictures/now" &
 wait
 discard "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
 discard "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
-rewrite "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
-rewrite "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
+rewrites "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
+rewrites "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
 swift scripts/compare-pictures.swift "$OUT/pictures"
