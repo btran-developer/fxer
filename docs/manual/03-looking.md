@@ -88,7 +88,7 @@ FXer counts only when you ask for this view. __A whole disk can take a minute__,
 
 1. Press ⌘4, As Storage, in your home folder or on the whole disk.
 2. Click **Made by tools**. These are build folders, packages and caches. Your tools make them again when they need them.
-3. Choose what can go, and click **Move to Trash**. ⌘Z brings it back.
+3. Choose what can go, and click **Move to Trash**. ⌘Z brings it back, and so does Put Back in Finder.
 4. Empty the Trash. __Only then the space is free.__
 
 You can do the same with any other file there:

@@ -204,6 +204,28 @@ extension SelfTest {
         await go(home)
         _ = await check("(storage: home again)", quiet: true) { isCounted(home) }
         view()?.letGo()
+        // Put back in Finder, which FXer hears of only when somebody comes back to it.
+        let whole = view()?.count, back = ["wreck.txt", "anchor.txt"].map { home + "/" + $0 }
+        func inTrash(_ path: String) -> String? { center.ledger.trashed.last { $0.path == path }?.inTrash }
+        view()?.select(Set(back))
+        choose(#selector(Browser.trashSelection))
+        await check("as storage: two go to the Trash") { still() && !has("wreck.txt") && !has("anchor.txt") && (view()?.count?.inTrash ?? 0) > 0 && view()?.rows.contains { back.contains($0.path) } == false }
+        for (path, left) in zip(back, [1, 0]) {
+            if let place = inTrash(path) { try? files.moveItem(atPath: place, toPath: path) }
+            NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+            await check("as storage: \(PathTools.name(of: path)), put back in Finder, has its row again, and \(left) still in the Trash") {
+                view()?.rows.contains { $0.path == path } == true && view()?.rows.filter { back.contains($0.path) }.count == 2 - left && ((view()?.count?.inTrash ?? 0) > 0) == (left > 0)
+            }
+        }
+        await check("as storage: with both back, the numbers are what they were") { view()?.count == whole && view()?.footer.hasPrefix("Counted") == true }
+        view()?.letGo()
+        view()?.select([back[1]])
+        choose(#selector(Browser.trashSelection))
+        let went = await check("as storage: and it can go again, to the same place in the Trash") { still() && !has("anchor.txt") && view()?.rows.contains { $0.path == back[1] } == false && (view()?.count?.inTrash ?? 0) > 0 }
+        // Otherwise ⌘Z would mean the step before, and a question about it would wait for an answer that nobody gives.
+        if went { await press("z", .command) }
+        await check("as storage: and come back by Undo") { still() && has("anchor.txt") && view()?.count == whole }
+        view()?.letGo()
         let inBin = Set((try? files.contentsOfDirectory(atPath: bin)) ?? [])
         view()?.select([home + "/wreck.txt"])
         choose(#selector(Browser.trashSelection))
