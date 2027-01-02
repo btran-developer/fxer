@@ -511,6 +511,7 @@ extension SelfTest {
         await commentsApart(browser, work + "/apart")
         await talking(browser, work + "/talk")
         await looks(browser, work)
+        await pictures(browser)
         await sides(browser, work + "/sides")
         await focus(browser, work + "/focus")
         await branches(browser, work + "/branches")

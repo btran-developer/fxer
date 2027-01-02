@@ -50,6 +50,11 @@ final class IconProvider {
     /// For something that isn't on the disk, by its name alone.
     func icon(named name: String) -> NSImage { genericIcon(for: FileItem(path: "/" + name, name: name, isFolder: false)) }
 
+    #if DEBUG || FXER_TOOLS
+    /// Asks macOS anew for every kind.
+    func forget() { generic = [:] }
+    #endif
+
     private func genericIcon(for item: FileItem) -> NSImage {
         let ext = (item.name as NSString).pathExtension.lowercased()
         let key = item.isFolder ? "/folder" : item.isPackage ? "/package" : item.isBrokenLink ? "/broken"
