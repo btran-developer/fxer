@@ -121,7 +121,7 @@ enum DevTools {
         Settings.terminal = nil
         // The same on every Mac.
         Launcher.shared.apps = ["dev.zed.Zed", "com.microsoft.VSCode", "com.mitchellh.ghostty", "com.apple.Terminal"].compactMap { id in
-            KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: "/Applications/\($0.name).app", executable: nil) }
+            KnownApp.all.first { $0.id == id }.map { Launcher.App(known: $0, path: id == "com.apple.Terminal" ? "/System/Applications/Utilities/Terminal.app" : "/Applications/\($0.name).app", executable: nil) }
         }
         // No personal places or disk names in pictures.
         Settings.favourites = Places.standard.map(\.path) + [value("--favourite")].compactMap(\.self)
@@ -184,6 +184,9 @@ enum DevTools {
             }
             if let kind = CommandLine.arguments.firstIndex(of: "--talk").map({ CommandLine.arguments[$0 + 1] }) { await SelfTest.talk(kind, in: folder, waiting: seconds) }
         }
+        // What `IconProvider` gets before macOS has the icons, it keeps.
+        let late = await PictureCheck.waitForIcons(of: (FileManager.default.enumerator(atPath: folder)?.lazy.compactMap { $0 as? String }.filter { !$0.contains(".git/") }.prefix(2000)).map(Array.init) ?? [])
+        if !late.isEmpty { print("no icon of their own: \(late.joined(separator: ", "))") }
         let browser = AppDelegate.shared.openWindow(at: folder)
         try? await Task.sleep(for: .seconds(1))
         // Down from a folder above, as with the right arrow.
@@ -639,9 +642,20 @@ enum DevTools {
         return below
     }
 
+    /// The window as in a picture, without what floats above it.
+    static func flat(_ frame: NSView) -> NSBitmapImageRep {
+        let bitmap = draw(frame)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        frame.effectiveAppearance.performAsCurrentDrawingAppearance { drawGlass(in: frame) }
+        NSGraphicsContext.restoreGraphicsState()
+        return bitmap
+    }
+
     /// Glass is made by the window server and comes out blank here. So each glass
     /// surface gets a plain fill, and what lies on it is drawn again on top.
     private static func drawGlass(in frame: NSView) {
+        PictureCheck.settleGlass(in: frame)
         func all(_ view: NSView, _ matches: (NSView) -> Bool) -> [NSView] {
             (matches(view) ? [view] : []) + view.subviews.flatMap { all($0, matches) }
         }
