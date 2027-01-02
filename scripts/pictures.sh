@@ -166,15 +166,13 @@ discard() { # app, where to
 }
 
 # Its author changes lines with comments on the server, which both versions ask. So one after the other, and then it is as it was.
-rewrite() { # app, where to, name, number, comments
-  local server="$SERVERS/git.example.com/sea/lighthouse.git" was
-  was="$(git --git-dir "$server" rev-parse "refs/merge-requests/$4/head")"
-  shoot "$1" "$2" "$3" --folder "$REVIEW" --servers "$SERVERS" --fetch "$4" --side-preview --select tide.ts --width 1200 --remark "$5" --next-version
-  git --git-dir "$server" update-ref "refs/merge-requests/$4/head" "$was"
-}
 rewrites() { # app, where to
-  rewrite "$1" "$2" request-rewritten 128 "Is calm right here?"
-  rewrite "$1" "$2" request-rewritten-partly 129 "Who checks for null?|Why not 12.42 hours any more?|Is this still right at low tide?"
+  local server="$SERVERS/git.example.com/sea/lighthouse.git" asked=(--folder "$REVIEW" --servers "$SERVERS" --side-preview --select tide.ts --width 1200 --next-version) one three
+  one="$(git --git-dir "$server" rev-parse refs/merge-requests/128/head)" three="$(git --git-dir "$server" rev-parse refs/merge-requests/129/head)"
+  shoot "$1" "$2" request-rewritten "${asked[@]}" --fetch 128 --remark "Is calm right here?"
+  shoot "$1" "$2" request-rewritten-partly "${asked[@]}" --fetch 129 --remark "Who checks for null?|Why not 12.42 hours any more?|Is this still right at low tide?"
+  git --git-dir "$server" update-ref refs/merge-requests/128/head "$one"
+  git --git-dir "$server" update-ref refs/merge-requests/129/head "$three"
 }
 
 rm -rf "$OUT/pictures"
