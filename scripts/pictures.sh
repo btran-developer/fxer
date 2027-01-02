@@ -165,6 +165,16 @@ discard() { # app, where to
   shoot "$1" "$2" lines-discarded --folder "$DIR/discarding/lighthouse" --changes --focus --select tide.ts --width 1200 --discard 0
 }
 
+# Its author changes lines with comments on the server, which both versions ask. So one after the other, and then it is as it was.
+rewrites() { # app, where to
+  local server="$SERVERS/git.example.com/sea/lighthouse.git" asked=(--folder "$REVIEW" --servers "$SERVERS" --side-preview --select tide.ts --width 1200 --next-version) one three
+  one="$(git --git-dir "$server" rev-parse refs/merge-requests/128/head)" three="$(git --git-dir "$server" rev-parse refs/merge-requests/129/head)"
+  shoot "$1" "$2" request-rewritten "${asked[@]}" --fetch 128 --remark "Is calm right here?"
+  shoot "$1" "$2" request-rewritten-partly "${asked[@]}" --fetch 129 --remark "Who checks for null?|Why not 12.42 hours any more?|Is this still right at low tide?"
+  git --git-dir "$server" update-ref refs/merge-requests/128/head "$one"
+  git --git-dir "$server" update-ref refs/merge-requests/129/head "$three"
+}
+
 rm -rf "$OUT/pictures"
 mkdir -p "$OUT/pictures/before" "$OUT/pictures/now" "$OUT/pictures/changed"
 scenes "$BEFORE/$APP_NAME.app" "$OUT/pictures/before" &
@@ -172,4 +182,6 @@ scenes "$OUT/now/$APP_NAME.app" "$OUT/pictures/now" &
 wait
 discard "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
 discard "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
+rewrites "$BEFORE/$APP_NAME.app" "$OUT/pictures/before"
+rewrites "$OUT/now/$APP_NAME.app" "$OUT/pictures/now"
 swift scripts/compare-pictures.swift "$OUT/pictures"

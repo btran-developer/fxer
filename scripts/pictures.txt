@@ -40,6 +40,8 @@ branches-dark: Choosing a branch, dark
 branches-link: Pasting the link of a merge request
 request: Reviewing a merge request
 request-focused-dark: The focused layout with a merge request, dark
+request-rewritten: Reviewing a merge request whose author changed the line of a comment
+request-rewritten-partly: Three comments in one file, after the author changed the lines of two
 request-missing: A merge request that isn't there
 right-click-file: The menu of a right-click on a changed file
 right-click-empty: The menu of a right-click on empty space

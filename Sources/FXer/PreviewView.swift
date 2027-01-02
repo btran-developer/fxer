@@ -26,7 +26,7 @@ final class PreviewView: NSView {
     let wrap = NSButton()
     let fileComment = NSButton()
     let focus = FocusButton()
-    let answerCard = AnswerCard()
+    let answerCard = AnswerCard(), strays = StrayComments()
     let notice = CutNotice()
     private var noticeHeight: NSLayoutConstraint!
     /// The file on show, for the notice's button.
@@ -124,7 +124,7 @@ final class PreviewView: NSView {
         messageBox.spacing = 10
         messageBox.setViews([symbol, message], in: .center)
 
-        for view in [bar, line, notice, answerCard, body, discarded] {
+        for view in [bar, line, notice, answerCard, strays, body, discarded] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -147,7 +147,8 @@ final class PreviewView: NSView {
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: isPanel ? 36 : 14), end,
             line.topAnchor.constraint(equalTo: bar.bottomAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             answerCard.topAnchor.constraint(equalTo: notice.bottomAnchor), answerCard.leadingAnchor.constraint(equalTo: leadingAnchor), answerCard.trailingAnchor.constraint(equalTo: trailingAnchor),
-            body.topAnchor.constraint(equalTo: answerCard.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
+            strays.topAnchor.constraint(equalTo: answerCard.bottomAnchor), strays.leadingAnchor.constraint(equalTo: leadingAnchor), strays.trailingAnchor.constraint(equalTo: trailingAnchor),
+            body.topAnchor.constraint(equalTo: strays.bottomAnchor), body.leadingAnchor.constraint(equalTo: leadingAnchor),
             body.trailingAnchor.constraint(equalTo: trailingAnchor), body.bottomAnchor.constraint(equalTo: discarded.topAnchor),
             discarded.leadingAnchor.constraint(equalTo: leadingAnchor), discarded.trailingAnchor.constraint(equalTo: trailingAnchor), discarded.bottomAnchor.constraint(equalTo: bottomAnchor),
             message.widthAnchor.constraint(lessThanOrEqualToConstant: 260), half,
@@ -255,6 +256,7 @@ final class PreviewView: NSView {
         source = nil
         discarded.hide()
         show(nil, nil, in: nil)
+        strays.show([], in: nil)
         code.onLines = nil
         code.whyNotOnLines = nil
     }
@@ -377,6 +379,9 @@ final class PreviewView: NSView {
         let all = comments
         code.marked = Set(all.filter { $0.number == nil }.compactMap(place))
         code.asked = Set(all.filter { $0.number != nil }.compactMap(place))
+        // Nobody else would say where they are. Those on the folder's files are in Answers, once an agent has them.
+        let isAway = subject.map { AwaySubject($0.root) != nil } == true
+        strays.show(isAway && !lines.isEmpty ? shownLines?.strays(among: all, in: lines) ?? [] : [], in: subject?.root)
         let there = all.first(where: \.isAboutFile)
         fileComment.image = NSImage(systemSymbolName: there == nil ? Theme.Icon.addComment : there?.number == nil ? Theme.Icon.comment : Theme.Icon.askedComment, accessibilityDescription: "Comment on the whole file")
         fileComment.contentTintColor = Theme.accentLine
@@ -575,63 +580,6 @@ final class PreviewView: NSView {
         let others: [UTType] = [.image, .audiovisualContent, .pdf, .archive, .rtf, .font, .spreadsheet, .presentation, .diskImage, .internetLocation]
         return !others.contains(where: type.conforms)
     }
-}
-
-/// Above a file that is not all there, so that nobody takes the end of what is shown for the end of the file.
-final class CutNotice: NSView {
-    static let height: CGFloat = 42
-    var onOpen: (() -> Void)?
-    let label = NSTextField(wrappingLabelWithString: "")
-    let button = NSButton(title: "Open", target: nil, action: nil)
-
-    init() {
-        super.init(frame: .zero)
-        clipsToBounds = true
-        label.font = Theme.font(12, .semibold)
-        label.textColor = Theme.orange
-        label.maximumNumberOfLines = 2
-        label.isSelectable = false
-        // Below the 260 with which the preview keeps its width, or long words hold it wide.
-        label.setContentCompressionResistancePriority(.init(200), for: .horizontal)
-        button.controlSize = .small
-        button.target = self
-        button.action = #selector(open)
-        let icon = NSImageView(image: NSImage(systemSymbolName: Theme.Icon.cut, accessibilityDescription: nil)!)
-        icon.contentTintColor = Theme.orange
-        icon.setAccessibilityElement(false)
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        for view in [icon, label, button] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-            view.centerYAnchor.constraint(equalTo: topAnchor, constant: Self.height / 2).isActive = true
-        }
-        let end = button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
-        end.priority = .init(999)
-        NSLayoutConstraint.activate([
-            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14), label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
-            button.leadingAnchor.constraint(greaterThanOrEqualTo: label.trailingAnchor, constant: 10), end,
-        ])
-        isHidden = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func show(_ text: String?) {
-        isHidden = text == nil
-        guard let text else { return }
-        label.stringValue = text
-        let editor = Launcher.shared.preferred(.editor)
-        button.isHidden = editor == nil
-        button.title = "Open in \(editor?.known.name ?? "Editor")"
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        Theme.notice.setFill()
-        bounds.fill()
-    }
-
-    @objc private func open() { onOpen?() }
 }
 
 nonisolated extension PreviewText {

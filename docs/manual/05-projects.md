@@ -140,7 +140,7 @@ __To comment__, click a line’s number, as in any list of changes. **Copy Comme
 - __FXer posts nothing.__ You paste the message where it belongs.
 - They stay after copying. **Remove…** takes them all away, and asks first. By themselves they go 30 days after you last copied them.
 - __Your agent doesn’t get them__ with `fxer review`, and the message tells it to change nothing in your folder.
-- After **Fetch Again**, a comment is shown only where its lines are certain. The message has all of them.
+- After **Fetch Again**, a comment whose lines changed stands __above the code__, with the line as it was. **Edit…** changes or deletes it.
 
 The same holds for a [branch](#review-a-branch) that isn’t the one you are on.
 

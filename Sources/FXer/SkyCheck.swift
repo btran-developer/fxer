@@ -344,7 +344,7 @@ enum SkyCheck {
         let words = [("text", Theme.text), ("secondary", Theme.secondary)]
         let signs = [("orange", Theme.orange), ("green", Theme.green), ("teal", Theme.teal), ("blue", Theme.blue), ("red", Theme.red), ("purple", Theme.purple), ("pink", Theme.pink)]
         let pairs: [(String, NSColor, [(String, NSColor)])] = [
-            ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary), ("accentLine", Theme.accentLine)]), ("a panel", Theme.panel, words + [("red", Theme.red), ("tertiary", Theme.tertiary)]),
+            ("the sheet", Theme.page, words + signs + [("tertiary", Theme.tertiary), ("accentLine", Theme.accentLine)]), ("a panel", Theme.panel, words + [("red", Theme.red), ("orange", Theme.orange), ("tertiary", Theme.tertiary)]),
             ("a row chosen without the keyboard", Theme.chosen, words + signs), ("a chosen row", Theme.accent, [("onAccent", Theme.onAccent), ("onAccentSecondary", Theme.onAccentSecondary)]),
             ("a button", Theme.wash, words), ("code", Theme.code, words + signs), ("added lines", Theme.added, words + signs), ("removed lines", Theme.removed, words + signs),
             ("a folded column", Theme.wash, words), ("the same under the pointer", Theme.chosen, words), ("the same with files over it", Theme.accent, [("onAccent", Theme.onAccent)]),

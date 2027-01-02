@@ -33,6 +33,24 @@ import Testing
         #expect(shown.place(of: try comment(4, "}", blob: "older"), in: rows("a\n}\nb\n}\nc\n")) == nil)
     }
 
+    @Test func thoseWithoutARowAreKnown() throws {
+        let shown = ShownLines(blob: "b", old: "a", shown: commit, folder: nil), all = rows(commit)
+        let there = try comment(5, "middle", blob: "older"), gone = try comment(3, "was here", blob: "older"), bracket = try comment(2, "}", blob: "older"), file = try #require(ReviewComment(path: "a.ts", text: "x"))
+        #expect(shown.strays(among: [gone, there, file, bracket], in: all) == [.init(comment: bracket, isThere: false, line: nil), .init(comment: gone, isThere: false, line: nil)])
+        // Still in the file, where nothing changes any more.
+        #expect(shown.strays(among: [there], in: rows(commit, from: 7)) == [.init(comment: there, isThere: true, line: 5)])
+        let removed = try #require(ReviewComment(path: "a.ts", lines: [.init(old: 4, new: nil, text: "old")], text: "x", blob: "a"))
+        #expect(shown.strays(among: [removed], in: all) == [.init(comment: removed, isThere: true, line: 4)])
+        #expect(ShownLines(blob: "c", old: "a2", shown: commit, folder: nil).strays(among: [removed], in: all) == [.init(comment: removed, isThere: false, line: nil)])
+    }
+
+    @Test func onlyThoseOnChangedLinesLeaveTheirPlace() throws {
+        let shown = ShownLines(blob: "b", old: "a", shown: "new\none, changed\ntwo\nthree, changed\nfour\n", folder: nil), all = rows("new\none, changed\ntwo\nthree, changed\nfour\n")
+        let one = try comment(1, "one", blob: "older"), two = try comment(2, "two", blob: "older"), three = try comment(3, "three", blob: "older"), four = try comment(4, "four", blob: "older")
+        #expect([one, two, three, four].map { shown.place(of: $0, in: all) } == [nil, 2, nil, 4])
+        #expect(shown.strays(among: [four, three, two, one], in: all).map(\.comment) == [one, three])
+    }
+
     @Test func aNewOneGetsTheNumbersOfTheFolder() throws {
         let folder = "head\n}\nsame\n}\nnew one\n}\nmiddle\n}\ntail\n}\nend\n", shown = ShownLines(blob: "b", old: "a", shown: commit, folder: folder)
         let moved = shown.noted([.init(old: nil, new: 7, text: "tail"), .init(old: nil, new: 8, text: "}")])
