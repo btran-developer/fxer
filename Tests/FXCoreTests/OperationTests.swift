@@ -53,6 +53,34 @@ private func leftovers(_ root: String) -> [String] { contents(root).filter { $0.
 @Suite struct OperationTests {
     // MARK: Copy, move, duplicate
 
+    @Test func whereWhatWasTrashedIsNow() throws {
+        let desk = try Desk(), path = desk.a + "/one.txt", files = FileManager.default
+        try desk.write("a/one.txt", "1")
+        func trash() -> Trashed {
+            var ledger = UndoLedger()
+            ledger.add(desk.ops.perform(.trash([path])).record)
+            return ledger.trashed[0]
+        }
+        let first = trash()
+        #expect(first.path == path && first.whereabouts() == .inTrash)
+        // Another file with that name isn't the one that went.
+        try desk.write("a/one.txt", "2")
+        #expect(first.whereabouts() == .inTrash)
+        try files.moveItem(atPath: path, toPath: desk.b + "/other.txt")
+        // Put back in Finder.
+        try files.moveItem(atPath: first.inTrash, toPath: path)
+        #expect(first.whereabouts() == .returned)
+        // And gone again, to the same place: that is another time.
+        let second = trash()
+        #expect(second.inTrash == first.inTrash && second != first && second.whereabouts() == .inTrash)
+        try files.moveItem(atPath: second.inTrash, toPath: desk.b + "/elsewhere.txt")
+        #expect(second.whereabouts() == .gone)
+        // Something else took both of its places.
+        try files.moveItem(atPath: desk.b + "/other.txt", toPath: path)
+        try desk.write("bin/one.txt", "3")
+        #expect(second.whereabouts() == .gone)
+    }
+
     @Test func copyLeavesTheOriginal() throws {
         let desk = try Desk()
         try desk.write("a/x.txt", "one")

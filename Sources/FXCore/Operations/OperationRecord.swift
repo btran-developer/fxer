@@ -50,8 +50,8 @@ public struct UndoLedger: Sendable {
     public init() {}
 
     /// What went into the Trash and was not taken back, with its place there.
-    public var trashed: [(path: String, inTrash: String)] {
-        undo.flatMap(\.steps).compactMap { if case .trashed(let path, let inTrash, _) = $0 { (path, inTrash) } else { nil } }
+    public var trashed: [Trashed] {
+        undo.flatMap { record in record.steps.compactMap { if case .trashed(let path, let inTrash, let stamp) = $0 { Trashed(path: path, inTrash: inTrash, stamp: stamp, date: record.date) } else { nil } } }
     }
 
     init(earlier records: [OperationRecord]) {

@@ -40,13 +40,6 @@ What we know doesn't work well yet, can happen on an ordinary day, and is too bi
 - **How likely:** likely, now and then. Copy and paste work instead.
 - **Why it waits:** after a move the count has to follow, as it does with the Trash, and so far it only knows that way.
 
-## The storage view notices Put Back in Finder only after ⌘R
-
-- **What happens:** something moved to the Trash in the storage view and put back in Finder has no row and isn't in the numbers, until Refresh, ⌘R. Undo in FXer is followed at once.
-- **When:** somebody changes their mind in Finder, and comes back to FXer.
-- **How likely:** now and then.
-- **Why it waits:** FXer looks whether what it moved is still in the Trash, and can't tell from that whether it was put back or deleted. It has to look at the old place as well.
-
 ## Count Them Too can't be taken back in FXer
 
 - **What happens:** once clicked, every later count in Storage includes the folders that macOS asks about. FXer has no switch to leave them out again.
